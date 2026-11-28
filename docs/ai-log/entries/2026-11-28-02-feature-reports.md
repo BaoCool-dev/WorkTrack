@@ -27,6 +27,8 @@ Làm CF-10, CF-11: báo cáo tỷ lệ tuân thủ thời hạn và độ lệch
 - Application `internal/application/report`: port `Store`/`Projects`, `Service` với luật quyền (Admin/ngoài dự án → 404, Member → 403, Dashboard công ty chỉ CEO), `MyWeek` (mục tiêu 40 giờ/tuần); test bảng cho từng vai trò.
 - Repository `postgres/report_repo.go` + integration test (việc cha + con, log 90 + 30 phút, Duyệt → Done; chỉ việc gốc, giờ 120, giờ tuần, quyền).
 - HTTP `report_handler.go`: `GET /projects/{id}/reports`, `GET /reports/company`, `GET /me/week-hours` — chỉ GET; test API 200/400/401/403/404 và test POST/PUT/PATCH/DELETE bị từ chối (CEO chỉ xem).
+- Frontend `features/reports`: `api/` (reportsApi + hook TanStack Query), `model/` (type DTO, định dạng tỷ lệ "—" khi mẫu số 0), component `SummaryCards`, `StatCard`, `ReportTables`, `HoursByAssignee`, `ProjectReport` (Manager/CEO), `CompanyDashboard` (CEO, khối "chỉ để theo dõi", không nút ghi), `WeekHoursWidget` ở sidebar (chỉ Manager/Member); trang `ReportsPage`, `CompanyPage`, route + menu; test RTL + MSW cho tải/rỗng/lỗi/thành công và ẩn theo vai trò.
+- Tài liệu: `docs/testing/kpi3-report-fixture.md` (bảng tính tay KPI 3), dòng mục C trong `docs/decisions.md`, §4.8 trong `manual-test-guide.md`, mục CF-10/CF-11 trong `traceability-matrix.md`.
 
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
@@ -40,8 +42,15 @@ Làm CF-10, CF-11: báo cáo tỷ lệ tuân thủ thời hạn và độ lệch
 | Fixture sinh ID bằng `byte(r.n)` | Viết nhanh, không để ý gosec G115 | `golangci-lint` báo G115 | Dùng `strconv.Itoa(r.n)` |
 | Dùng hằng `domain.StatusGroupTodo` không tồn tại | Đoán tên hằng thay vì tra code | `go build` báo undefined | Đổi sang `domain.GroupTodo` đã có |
 | Khai báo lại `uuidString` trong `report_handler.go` | Không kiểm tra helper sẵn có trong gói | `go build` báo redeclared | Xóa bản trùng, dùng hàm ở `collab_handler.go` |
+| Ghép số vào template string không qua `String()` (10 chỗ) | Quen viết JS lỏng, quên rule `restrict-template-expressions` | `eslint` báo 10 lỗi | Bọc `String()` |
+| 9 file FE sai định dạng | Không chạy Prettier sau khi viết | `prettier --check` đỏ | `prettier --write` |
+| Import `PROJECT_STATUSES` từ `features/projects` nhưng `index.ts` chưa export | Giả định barrel đã export | `tsc` báo lỗi | Thêm export vào `features/projects/index.ts` |
+| Dữ liệu test FE lệch type DTO | Viết fixture trước khi chốt type | `tsc` báo lỗi | Sửa fixture theo type |
+| `report_test.go` dẫn tới tài liệu bảng tính tay chưa tồn tại | Viết comment tham chiếu trước khi tạo file | Rà lại tham chiếu | Tạo `docs/testing/kpi3-report-fixture.md` |
+| Bản nháp SQL kiểm tay §4.8 JOIN `time_log` theo cha + con, có thể đếm trùng giờ của cha | Không đọc kỹ view có sẵn | Đối chiếu migration `task_view` | Dùng `task_view.actual_minutes` |
 
 ## Kiểm chứng
 - Domain: `go test ./internal/domain/...` ok; `golangci-lint run ./internal/domain/...` 0 issues.
 - Backend: `go test ./...` ok; `golangci-lint run ./...` 0 issues (kể cả `--build-tags=integration` cho gói postgres).
 - Integration: `TEST_DATABASE_URL=… go test -tags=integration ./internal/infrastructure/postgres/ -run TestReport_` ok trên Postgres cục bộ.
+- Toàn bộ (ngày 2026-11-28): `make lint` xanh (golangci-lint 0 issues, eslint, `tsc -b --noEmit`, prettier); `make test` xanh (mọi gói Go ok; Vitest 33 file, 362 test pass).

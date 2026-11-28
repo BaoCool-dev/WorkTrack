@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 import { RequireAccess, RequireAuth } from '@/features/auth'
 import { ActivatePage } from '@/pages/ActivatePage'
 import { AdminUsersPage } from '@/pages/AdminUsersPage'
+import { CompanyPage } from '@/pages/CompanyPage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyTasksPage } from '@/pages/MyTasksPage'
@@ -10,6 +11,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { ProjectDetailPage } from '@/pages/ProjectDetailPage'
 import { ProjectsPage } from '@/pages/ProjectsPage'
+import { ReportsPage } from '@/pages/ReportsPage'
 import { AppLayout } from './layout/AppLayout'
 import { MENU } from './layout/menu'
 
@@ -18,6 +20,8 @@ const PAGES: Record<string, ReactNode> = {
   '/admin/users': <AdminUsersPage />,
   '/projects': <ProjectsPage />,
   '/my-tasks': <MyTasksPage />,
+  '/reports': <ReportsPage />,
+  '/company': <CompanyPage />,
 }
 
 // Trang con dùng chung guard với mục menu cha.
