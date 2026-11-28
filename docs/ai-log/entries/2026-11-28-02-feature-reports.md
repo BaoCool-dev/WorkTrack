@@ -23,6 +23,10 @@ Làm CF-10, CF-11: báo cáo tỷ lệ tuân thủ thời hạn và độ lệch
   - `HoursLevelOf` (ok / warn ≤ 20% / bad, tính bằng phút nguyên, khớp `hoursLevel.ts` ở FE).
   - `SummarizeTasks`, `BuildProjectReport` (tổng + theo người + từng dòng), `BuildCompanyReport` (tổng tính lại từ toàn bộ việc, không lấy trung bình các dự án), `WeekRange` (thứ Hai–Chủ nhật giờ VN).
   - Bộ dữ liệu mẫu KPI 3: 32 công việc gốc, 3 người + chưa giao; kỳ vọng tính tay cho tổng, từng người, từng dòng.
+- Truy vấn `db/queries/report.sql` (sqlc): công việc gốc của dự án / toàn công ty kèm tổng giờ cha + con, ngày Done, cờ bị trả lại; danh sách dự án kèm tên Manager; tổng phút của một người trong khoảng ngày.
+- Application `internal/application/report`: port `Store`/`Projects`, `Service` với luật quyền (Admin/ngoài dự án → 404, Member → 403, Dashboard công ty chỉ CEO), `MyWeek` (mục tiêu 40 giờ/tuần); test bảng cho từng vai trò.
+- Repository `postgres/report_repo.go` + integration test (việc cha + con, log 90 + 30 phút, Duyệt → Done; chỉ việc gốc, giờ 120, giờ tuần, quyền).
+- HTTP `report_handler.go`: `GET /projects/{id}/reports`, `GET /reports/company`, `GET /me/week-hours` — chỉ GET; test API 200/400/401/403/404 và test POST/PUT/PATCH/DELETE bị từ chối (CEO chỉ xem).
 
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
@@ -34,6 +38,10 @@ Làm CF-10, CF-11: báo cáo tỷ lệ tuân thủ thời hạn và độ lệch
 |---|---|---|---|
 | Bảng tính tay ghi việc 22 (ước 480, thực 600 phút, vượt 25%) ở mức `warn` | Tính nhẩm sai ngưỡng 20% | Test KPI 3 đỏ ở dòng việc 22 | Sửa kỳ vọng sang `bad`; code đúng |
 | Fixture sinh ID bằng `byte(r.n)` | Viết nhanh, không để ý gosec G115 | `golangci-lint` báo G115 | Dùng `strconv.Itoa(r.n)` |
+| Dùng hằng `domain.StatusGroupTodo` không tồn tại | Đoán tên hằng thay vì tra code | `go build` báo undefined | Đổi sang `domain.GroupTodo` đã có |
+| Khai báo lại `uuidString` trong `report_handler.go` | Không kiểm tra helper sẵn có trong gói | `go build` báo redeclared | Xóa bản trùng, dùng hàm ở `collab_handler.go` |
 
 ## Kiểm chứng
 - Domain: `go test ./internal/domain/...` ok; `golangci-lint run ./internal/domain/...` 0 issues.
+- Backend: `go test ./...` ok; `golangci-lint run ./...` 0 issues (kể cả `--build-tags=integration` cho gói postgres).
+- Integration: `TEST_DATABASE_URL=… go test -tags=integration ./internal/infrastructure/postgres/ -run TestReport_` ok trên Postgres cục bộ.
