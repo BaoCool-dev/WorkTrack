@@ -39,7 +39,16 @@ Môi trường: máy không có Docker (B12). PostgreSQL chạy bằng Homebrew.
 | `make cover` (gói cốt lõi domain + application) | ✅ 90,4% |
 | `gitleaks detect --no-banner` | ✅ no leaks found |
 | `python3 scripts/ai-log/ai_log.py check` | ⚠️ Các commit của nhánh này không có lỗi. Còn 2 lỗi cũ từ `release/v1`, không thuộc nhánh: entry `2026-11-27-01-test-cases.md` và commit `8712025` thiếu trailer `AI-Log`. Có cảnh báo mục "Phần tôi đã sửa" chưa điền |
-| `docker build`, `make test-integration` (CI) | Xem mục CI |
+| `docker build`, `make test-integration` (CI) | ✅ xanh trên CI (xem mục CI) |
+
+## CI (PR #22)
+| Mục | Kết quả |
+|---|---|
+| Run | [46186148196](https://github.com/BaoCool-dev/WorkTrack/actions/runs/46186148196) — commit `839ec08` |
+| Backend (build → lint → test, gồm integration testcontainers) | ✅ success |
+| Frontend (build → lint → test) | ✅ success |
+| Secret scan (gitleaks) | ✅ success |
+| Docker build | ✅ success |
 
 ## Bảo mật / Validate / UX
 | Hạng mục | Ca đã kiểm | Kết quả | Test hoặc minh chứng |
