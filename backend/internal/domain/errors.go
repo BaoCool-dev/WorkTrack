@@ -106,4 +106,11 @@ var (
 	// CF-09 — nghiệm thu.
 	ErrTaskNotInReview     = errors.New("task is not waiting for review")
 	ErrInvalidReviewReason = errors.New("reject reason is empty or too long")
+
+	// CF-12 — Trợ lý AI.
+	ErrInvalidAIRequirement = errors.New("ai requirement is too short or too long")
+	ErrAITimeout            = errors.New("ai assistant timed out")
+	ErrAIUnavailable        = errors.New("ai assistant is unavailable")
+	ErrAIBadOutput          = errors.New("ai assistant returned invalid output")
+	ErrAINoCandidates       = errors.New("project has no member to suggest")
 )
