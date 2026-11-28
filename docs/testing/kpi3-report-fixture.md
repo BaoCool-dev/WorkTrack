@@ -11,7 +11,8 @@
 - Thời hạn so theo **ngày lịch giờ VN**: xong trong ngày hạn (kể cả 23:30) là đúng hạn; xong 00:30 ngày hôm sau là trễ.
 - Quá hạn = chưa Done và ngày hạn **trước** hôm nay (28/11). Hạn đúng 28/11 chưa quá hạn.
 - Mức giờ: `ok` khi thực tế ≤ dự kiến; `warn` khi vượt **dưới 20%**; `bad` khi vượt **từ 20% trở lên** (tính bằng phút nguyên: `lệch × 5 < dự kiến` → warn). Dự kiến 0 mà có giờ → `bad`.
-- Tỷ lệ tuân thủ = đúng hạn ÷ (đúng hạn + trễ). Việc Done không có hạn đếm riêng, không vào mẫu số.
+- Tỷ lệ tuân thủ = đúng hạn ÷ **tổng việc Done** (công thức skill `worktrack-domain`). Việc Done không đặt hạn vẫn vào mẫu số nhưng không vào tử số.
+- Giờ (dự kiến, thực tế, lệch, mức) ở tổng và theo người chỉ cộng **việc Done**; việc đang mở chưa tính vì chưa xong.
 - Tỷ lệ làm lại = số việc bị trả lại ≥ 1 lần ÷ số việc đã nghiệm thu.
 - Phần trăm làm tròn 1 chữ số thập phân; mẫu số 0 → không có giá trị (UI hiện "—").
 - Người: A = An Nguyễn, B = Bình Trần, C = Chi Lê, `-` = chưa giao. Tháng của mọi ngày là 11/2026.
@@ -59,7 +60,7 @@
 |---|---|
 | Số việc theo nhóm | Cần làm 5 · Đang làm 7 · Hoàn thành 20 · Tổng 32 |
 | Story Point | Hoàn thành 59 / Tổng 89 |
-| Tuân thủ thời hạn | Đúng hạn 12 · Trễ 6 · Không hạn 2 → **66,7%** |
+| Tuân thủ thời hạn | Đúng hạn 12 · Trễ 6 · Không hạn 2 → 12 ÷ 20 = **60,0%** |
 | Giờ | Dự kiến 14.160 phút · Thực tế 14.397 phút · Lệch +237 → `warn` |
 | Quá hạn | 5 (việc 22, 24, 27, 30, 32) |
 | Tỷ lệ làm lại | 5 / 20 = **25,0%** (việc 3, 8, 12, 15, 22) |
@@ -68,9 +69,9 @@
 
 | Người | Done | Đúng hạn | Trễ | Không hạn | Tuân thủ | Dự kiến | Thực tế | Lệch | Mức | Việc đang mở |
 |---|---|---|---|---|---|---|---|---|---|---|
-| An Nguyễn | 6 | 3 | 2 | 1 | 60,0% | 3.840 | 4.000 | +160 | warn | 3 |
+| An Nguyễn | 6 | 3 | 2 | 1 | 50,0% | 3.840 | 4.000 | +160 | warn | 3 |
 | Bình Trần | 7 | 5 | 2 | 0 | 71,4% | 6.000 | 6.407 | +407 | warn | 3 |
-| Chi Lê | 6 | 3 | 2 | 1 | 60,0% | 3.840 | 3.990 | +150 | warn | 4 |
+| Chi Lê | 6 | 3 | 2 | 1 | 50,0% | 3.840 | 3.990 | +150 | warn | 4 |
 | Chưa giao | 1 | 1 | 0 | 0 | 100,0% | 480 | 0 | −480 | ok | 2 |
 
 ## Ca biên cố ý đưa vào

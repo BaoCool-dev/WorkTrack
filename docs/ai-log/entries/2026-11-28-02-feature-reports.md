@@ -28,6 +28,7 @@ Làm CF-10, CF-11: báo cáo tỷ lệ tuân thủ thời hạn và độ lệch
 - Repository `postgres/report_repo.go` + integration test (việc cha + con, log 90 + 30 phút, Duyệt → Done; chỉ việc gốc, giờ 120, giờ tuần, quyền).
 - HTTP `report_handler.go`: `GET /projects/{id}/reports`, `GET /reports/company`, `GET /me/week-hours` — chỉ GET; test API 200/400/401/403/404 và test POST/PUT/PATCH/DELETE bị từ chối (CEO chỉ xem).
 - Frontend `features/reports`: `api/` (reportsApi + hook TanStack Query), `model/` (type DTO, định dạng tỷ lệ "—" khi mẫu số 0), component `SummaryCards`, `StatCard`, `ReportTables`, `HoursByAssignee`, `ProjectReport` (Manager/CEO), `CompanyDashboard` (CEO, khối "chỉ để theo dõi", không nút ghi), `WeekHoursWidget` ở sidebar (chỉ Manager/Member); trang `ReportsPage`, `CompanyPage`, route + menu; test RTL + MSW cho tải/rỗng/lỗi/thành công và ẩn theo vai trò.
+- Sửa sau review: mẫu số tuân thủ = tổng việc Done; giờ tổng chỉ cộng việc Done; test biên (chỉ việc không hạn → 0%, Done thiếu `DoneAt` → đúng hạn, giờ việc đang mở không vào tổng); `SummaryCards.test.tsx`.
 - Tài liệu: `docs/testing/kpi3-report-fixture.md` (bảng tính tay KPI 3), dòng mục C trong `docs/decisions.md`, §4.8 trong `manual-test-guide.md`, mục CF-10/CF-11 trong `traceability-matrix.md`.
 
 ## Phần tôi đã sửa / hoàn thiện
@@ -48,6 +49,8 @@ Làm CF-10, CF-11: báo cáo tỷ lệ tuân thủ thời hạn và độ lệch
 | Dữ liệu test FE lệch type DTO | Viết fixture trước khi chốt type | `tsc` báo lỗi | Sửa fixture theo type |
 | `report_test.go` dẫn tới tài liệu bảng tính tay chưa tồn tại | Viết comment tham chiếu trước khi tạo file | Rà lại tham chiếu | Tạo `docs/testing/kpi3-report-fixture.md` |
 | Bản nháp SQL kiểm tay §4.8 JOIN `time_log` theo cha + con, có thể đếm trùng giờ của cha | Không đọc kỹ view có sẵn | Đối chiếu migration `task_view` | Dùng `task_view.actual_minutes` |
+| Mẫu số tỷ lệ tuân thủ = đúng hạn + trễ, trái công thức skill `worktrack-domain` (÷ tổng việc Done) | Không đối chiếu skill, tự đặt giả định mục C | Agent `go-reviewer` báo chặn | Đổi mẫu số sang tổng Done, tính lại bảng KPI 3 (tổng 60,0%, An/Chi 50,0%), sửa ghi chú UI hiện cả số việc không hạn |
+| Test FE ban đầu kỳ vọng `60,0%` | Đoán định dạng thay vì đọc `formatNumber` | Vitest đỏ | Sửa kỳ vọng thành `60%` |
 
 ## Kiểm chứng
 - Domain: `go test ./internal/domain/...` ok; `golangci-lint run ./internal/domain/...` 0 issues.

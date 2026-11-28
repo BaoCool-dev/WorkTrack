@@ -199,7 +199,7 @@ func TestBuildProjectReport_KPI3(t *testing.T) {
 	if s.Compliance.OnTime != 12 || s.Compliance.Late != 6 || s.Compliance.NoDue != 2 {
 		t.Errorf("Compliance = %+v", s.Compliance)
 	}
-	pct(t, "Compliance.Percent", s.Compliance.Percent, 66.7)
+	pct(t, "Compliance.Percent", s.Compliance.Percent, 60.0) // 12 ÷ 20 việc Done (gồm 2 không hạn)
 	if s.Hours != (domain.HoursSummary{EstimatedMinutes: 14160, ActualMinutes: 14397, DeviationMinutes: 237, Level: domain.HoursWarn}) {
 		t.Errorf("Hours = %+v", s.Hours)
 	}
@@ -220,9 +220,9 @@ func TestBuildProjectReport_KPI3(t *testing.T) {
 		open                      int
 	}
 	want := []wantPerson{
-		{"An Nguyễn", 6, 3, 2, 1, 60.0, 3840, 4000, 160, domain.HoursWarn, 3},
+		{"An Nguyễn", 6, 3, 2, 1, 50.0, 3840, 4000, 160, domain.HoursWarn, 3},
 		{"Bình Trần", 7, 5, 2, 0, 71.4, 6000, 6407, 407, domain.HoursWarn, 3},
-		{"Chi Lê", 6, 3, 2, 1, 60.0, 3840, 3990, 150, domain.HoursWarn, 4},
+		{"Chi Lê", 6, 3, 2, 1, 50.0, 3840, 3990, 150, domain.HoursWarn, 4},
 		{"", 1, 1, 0, 0, 100.0, 480, 0, -480, domain.HoursOK, 2},
 	}
 	if len(rep.Assignees) != len(want) {
@@ -285,7 +285,7 @@ func TestSummarizeTasks_EmptyHasNilPercents(t *testing.T) {
 func TestBuildCompanyReport_RecomputesFromTasks(t *testing.T) {
 	project2 := uuid.MustParse("00000000-0000-0000-0000-000000000102")
 	tasks := fixtureTasks()
-	// Dự án 2: 1 việc Done trễ — tỷ lệ toàn công ty phải tính lại trên tổng (12/19), không trung bình (66.7 + 0)/2.
+	// Dự án 2: 1 việc Done trễ — tỷ lệ toàn công ty phải tính lại trên tổng (12/21), không trung bình (60 + 0)/2.
 	extra := fixtureRows[2].task() // việc 3: Done trễ
 	extra.ID = uuid.New()
 	extra.ProjectID = project2
@@ -297,7 +297,7 @@ func TestBuildCompanyReport_RecomputesFromTasks(t *testing.T) {
 	}
 	rep := domain.BuildCompanyReport(projects, tasks, reportNow)
 
-	pct(t, "company compliance", rep.Summary.Compliance.Percent, 63.2) // 12/19
+	pct(t, "company compliance", rep.Summary.Compliance.Percent, 57.1) // 12 ÷ 21 việc Done
 	if rep.Summary.Counts.Total != 33 {
 		t.Errorf("Total = %d, muốn 33", rep.Summary.Counts.Total)
 	}
@@ -307,7 +307,7 @@ func TestBuildCompanyReport_RecomputesFromTasks(t *testing.T) {
 	if len(rep.Projects) != 3 {
 		t.Fatalf("Projects = %d, muốn 3", len(rep.Projects))
 	}
-	pct(t, "project1", rep.Projects[0].Summary.Compliance.Percent, 66.7)
+	pct(t, "project1", rep.Projects[0].Summary.Compliance.Percent, 60.0)
 	pct(t, "project2", rep.Projects[1].Summary.Compliance.Percent, 0)
 	if rep.Projects[2].Summary.Counts.Total != 0 || rep.Projects[2].Summary.Compliance.Percent != nil {
 		t.Errorf("dự án rỗng: %+v", rep.Projects[2].Summary)
@@ -331,5 +331,42 @@ func TestWeekRange_MondayToSundayVN(t *testing.T) {
 				t.Errorf("WeekRange = %s..%s, muốn %s..%s", s.Format("2006-01-02"), e.Format("2006-01-02"), tt.start, tt.end)
 			}
 		})
+	}
+}
+
+// Chỉ có việc Done không đặt hạn: mẫu số = 2, tử số = 0 → 0% (không phải "—").
+func TestSummarizeTasks_OnlyNoDueDone(t *testing.T) {
+	done := time.Date(2026, 11, 20, 9, 0, 0, 0, vn)
+	tasks := []domain.ReportTask{
+		{ID: uuid.New(), StatusGroup: domain.GroupDone, DoneAt: &done},
+		{ID: uuid.New(), StatusGroup: domain.GroupDone, DoneAt: &done},
+	}
+	s := domain.SummarizeTasks(tasks, reportNow)
+	if s.Compliance.NoDue != 2 || s.Compliance.OnTime != 0 {
+		t.Fatalf("Compliance = %+v, muốn NoDue 2, OnTime 0", s.Compliance)
+	}
+	pct(t, "tuân thủ chỉ việc không hạn", s.Compliance.Percent, 0)
+}
+
+// Done có hạn nhưng thiếu DoneAt (dữ liệu cũ) → coi là đúng hạn, không phạt người làm.
+func TestReportTaskDeadline_DoneWithoutDoneAt(t *testing.T) {
+	due := time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
+	task := domain.ReportTask{StatusGroup: domain.GroupDone, DueDate: &due}
+	if got := task.Deadline(); got != domain.DeadlineOnTime {
+		t.Errorf("Deadline = %s, muốn on_time", got)
+	}
+}
+
+// Giờ của việc đang mở không cộng vào tổng giờ (chỉ việc Done mới có Actual cuối cùng).
+func TestSummarizeTasks_OpenTaskHoursExcluded(t *testing.T) {
+	sp, est := 2, 480
+	done := time.Date(2026, 11, 20, 9, 0, 0, 0, vn)
+	tasks := []domain.ReportTask{
+		{ID: uuid.New(), StatusGroup: domain.GroupDone, StoryPoint: &sp, EstimatedMinutes: &est, ActualMinutes: 400, DoneAt: &done},
+		{ID: uuid.New(), StatusGroup: domain.GroupInProgress, StoryPoint: &sp, EstimatedMinutes: &est, ActualMinutes: 900},
+	}
+	s := domain.SummarizeTasks(tasks, reportNow)
+	if s.Hours.ActualMinutes != 400 || s.Hours.EstimatedMinutes != 480 {
+		t.Errorf("Hours = %+v, muốn thực tế 400 / dự kiến 480", s.Hours)
 	}
 }

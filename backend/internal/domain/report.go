@@ -111,8 +111,9 @@ type StoryPoints struct {
 	Done, Total int
 }
 
-// Compliance: tỷ lệ tuân thủ thời hạn = Done đúng hạn ÷ Done có hạn.
-// Việc Done không đặt hạn không thể "đúng" hay "trễ" nên đứng riêng ở NoDue (giả định mục C).
+// Compliance: tỷ lệ tuân thủ thời hạn = Done đúng hạn ÷ TỔNG việc Done (công thức worktrack-domain).
+// Việc Done không đặt hạn (NoDue) vẫn nằm trong mẫu số nhưng không vào tử số: không có hạn thì
+// không chứng minh được là "đúng hạn". Đếm riêng NoDue để UI giải thích vì sao tỷ lệ thấp.
 type Compliance struct {
 	OnTime, Late, NoDue int
 	Percent             *float64
@@ -190,7 +191,7 @@ func (a *summaryAcc) add(t ReportTask, now time.Time) {
 func (a *summaryAcc) finish() ReportSummary {
 	s := a.s
 	k := a.compliance
-	s.Compliance = Compliance{OnTime: k.onTime, Late: k.late, NoDue: k.noDue, Percent: percent(k.onTime, k.onTime+k.late)}
+	s.Compliance = Compliance{OnTime: k.onTime, Late: k.late, NoDue: k.noDue, Percent: percent(k.onTime, k.onTime+k.late+k.noDue)}
 	s.Hours.DeviationMinutes = s.Hours.ActualMinutes - s.Hours.EstimatedMinutes
 	s.Hours.Level = HoursLevelOf(s.Hours.ActualMinutes, s.Hours.EstimatedMinutes)
 	s.Rework.Percent = percent(s.Rework.Rejected, s.Rework.Reviewed)

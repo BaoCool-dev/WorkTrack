@@ -744,8 +744,9 @@ export const messages = {
     noValue: '—',
     cards: {
       compliance: 'Tuân thủ thời hạn',
-      complianceNote: (onTime: number, late: number) =>
-        `${String(onTime)} đúng hạn · ${String(late)} trễ`,
+      // Mẫu số = tổng việc Done (gồm cả việc không đặt hạn) — công thức worktrack-domain.
+      complianceNote: (onTime: string, late: string, noDue: string) =>
+        `${onTime} đúng hạn · ${late} trễ · ${noDue} không hạn`,
       hours: 'Giờ thực tế / dự kiến',
       hoursNote: (dev: string) => `Lệch ${dev}`,
       progress: 'Tiến độ',

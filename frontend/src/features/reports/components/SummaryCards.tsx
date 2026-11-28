@@ -16,7 +16,15 @@ export function SummaryCards({ summary }: { summary: ReportSummary }) {
       <StatCard
         title={t.compliance}
         value={formatPercent(compliance.percent)}
-        note={t.complianceNote(compliance.onTime, compliance.late)}
+        note={
+          <span className="num">
+            {t.complianceNote(
+              formatNumber(compliance.onTime),
+              formatNumber(compliance.late),
+              formatNumber(compliance.noDue),
+            )}
+          </span>
+        }
       />
       <StatCard
         title={t.hours}

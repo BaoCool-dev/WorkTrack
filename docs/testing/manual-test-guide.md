@@ -1177,7 +1177,8 @@ ROLLBACK;
 ### 4.8. CF-10, CF-11 — Báo cáo và Dashboard
 
 Báo cáo chỉ tính **công việc gốc** (`parent_task_id IS NULL`); giờ của việc con đã cộng lên việc cha. Công thức (chi tiết ở `docs/testing/kpi3-report-fixture.md`):
-- **Tuân thủ thời hạn** = đúng hạn ÷ (đúng hạn + trễ hạn), chỉ xét việc đã Done có hạn; so theo **ngày lịch giờ VN**. Việc không đặt hạn không vào mẫu số.
+- **Tuân thủ thời hạn** = đúng hạn ÷ tổng việc đã Done; so theo **ngày lịch giờ VN**. Việc Done không đặt hạn vẫn vào mẫu số (không được tính là đúng hạn). Thẻ ghi "12 đúng hạn · 6 trễ · 2 không hạn".
+- **Giờ** ở thẻ tổng và theo người chỉ cộng việc đã Done.
 - **Mức giờ**: thực tế ≤ dự kiến → trong định mức; vượt < 20% → vượt nhẹ; vượt ≥ 20% → vượt nặng. Dự kiến = Story Point × 4 giờ.
 - **Tỷ lệ bị trả lại** = số việc bị từ chối ≥ 1 lần ÷ số việc đã qua nghiệm thu (bảng `task_review`).
 - Mẫu số bằng 0 → hiển thị "—".

@@ -278,7 +278,7 @@ Trạng thái "pass" = ngày 2026-11-28: xem `docs/gates/feature-reports.md` (l�
 | # | Tiêu chí | Loại ca | Test | Trạng thái |
 |---|---|---|---|---|
 | 1 | KPI 3: báo cáo khớp 100% bảng tính tay trên 32 công việc gốc (tổng, từng người, từng dòng) — `docs/testing/kpi3-report-fixture.md` | dương (dữ liệu mẫu) | pdom `TestBuildProjectReport_KPI3` | pass |
-| 2 | Tuân thủ hạn = đúng hạn ÷ (đúng hạn + trễ), so theo ngày lịch giờ VN; không hạn / chưa xong không vào mẫu; mẫu = 0 → "—" | EP/biên (23:59 và 00:00 giờ VN, Done đúng ngày hạn) | pdom `TestReportTaskDeadline_VNDate`, `TestReportTaskOverdue`, `TestSummarizeTasks_EmptyHasNilPercents` | pass |
+| 2 | Tuân thủ hạn = đúng hạn ÷ tổng việc Done, so theo ngày lịch giờ VN; Done không hạn vào mẫu, chưa xong không vào; mẫu = 0 → "—" | EP/biên (23:30 và 00:30 giờ VN, Done đúng ngày hạn) | pdom `TestReportTaskDeadline_VNDate`, `TestReportTaskOverdue`, `TestSummarizeTasks_EmptyHasNilPercents` | pass |
 | 3 | Mức giờ: ≤ dự kiến → ok; vượt < 20% → warn; ≥ 20% → bad; khớp `getHoursLevel` ở FE | biên (đúng bằng, vượt 1 phút, ngay dưới 20%, đúng 20%, dự kiến 0 có/không giờ) | pdom `TestHoursLevelOf_B5` | pass |
 | 4 | Chỉ công việc gốc; giờ việc con cộng lên cha (`task_view.actual_minutes`) | dương | pit `TestReport_RepoAndService_CF10_CF11` (cha + con, log 90 + 30 → 120 phút) | pass |
 | 5 | Tỷ lệ làm lại tính từ `task_review` (việc từng bị Từ chối) | dương | pdom `TestBuildProjectReport_KPI3`; pit `TestReport_RepoAndService_CF10_CF11` | pass |
