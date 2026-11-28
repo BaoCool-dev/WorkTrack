@@ -103,7 +103,7 @@ func TestResolveAISuggestions(t *testing.T) {
 	refs := map[string]uuid.UUID{"U1": u1, "U2": u2, "U3": u3, "U4": u4}
 	raw := func(pairs ...string) []domain.AIRawSuggestion {
 		out := []domain.AIRawSuggestion{}
-		for i := 0; i < len(pairs); i += 2 {
+		for i := 0; i+1 < len(pairs); i += 2 {
 			out = append(out, domain.AIRawSuggestion{Ref: pairs[i], Reason: pairs[i+1]})
 		}
 		return out
