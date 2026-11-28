@@ -100,6 +100,8 @@ type Querier interface {
 	ListBoardTasks(ctx context.Context, arg ListBoardTasksParams) ([]TaskView, error)
 	// Thứ tự hiện tại các công việc cha trong một cột (để chèn thẻ vào vị trí mới).
 	ListColumnTaskIDs(ctx context.Context, arg ListColumnTaskIDsParams) ([]uuid.UUID, error)
+	// Công việc gốc của mọi dự án — Dashboard CEO (chỉ đọc). Cùng cột với ListProjectReportTasks.
+	ListCompanyReportTasks(ctx context.Context) ([]ListCompanyReportTasksRow, error)
 	// CF-02: toàn bộ cây (dữ liệu nhỏ), kèm số nhân sự trực tiếp của từng phòng ban.
 	ListDepartments(ctx context.Context) ([]ListDepartmentsRow, error)
 	ListJobTitles(ctx context.Context) ([]ListJobTitlesRow, error)
@@ -113,12 +115,22 @@ type Querier interface {
 	// Thông báo của chính @user_id, mới nhất trước; @unread_only chỉ lấy chưa đọc.
 	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error)
 	ListProjectMembers(ctx context.Context, projectID uuid.UUID) ([]ListProjectMembersRow, error)
+	// CF-10, CF-11 — dữ liệu thô cho báo cáo. Công thức tính nằm ở domain/report.go (test KPI 3),
+	// SQL chỉ lấy dòng: CHỈ công việc gốc (parent_task_id IS NULL, CLAUDE.md §5.8),
+	// giờ thực tế = giờ cha + giờ con (task_view.actual_minutes, §5.7).
+	// Công việc gốc của một dự án.
+	//   done_at  : lần gần nhất chuyển TỪ ngoài nhóm done VÀO nhóm done (cùng luật với LastDoneAt của CF-08);
+	//              việc đang Done mà không có lịch sử (dữ liệu cũ) → updated_at.
+	//   reviewed / rejected : đã nghiệm thu / từng bị từ chối ít nhất một lần (CF-09) — cho tỷ lệ làm lại.
+	ListProjectReportTasks(ctx context.Context, projectID uuid.UUID) ([]ListProjectReportTasksRow, error)
 	// CF-06, B9: công việc cha của một dự án, sắp theo thứ tự cột rồi vị trí trong cột.
 	// @search là mẫu ILIKE đã thoát ký tự ở Go; @unassigned = true chỉ lấy việc chưa có người nhận.
 	ListProjectTasks(ctx context.Context, arg ListProjectTasksParams) ([]TaskView, error)
 	// CF-03, B9: phân trang offset, mới tạo trước. @visible_to NULL = xem tất cả (CEO);
 	// có giá trị = chỉ dự án người đó là thành viên. @search là mẫu ILIKE đã thoát ký tự ở Go.
 	ListProjects(ctx context.Context, arg ListProjectsParams) ([]ListProjectsRow, error)
+	// Danh sách dự án cho Dashboard CEO, kèm tên Manager phụ trách.
+	ListReportProjects(ctx context.Context) ([]ListReportProjectsRow, error)
 	ListSkills(ctx context.Context) ([]ListSkillsRow, error)
 	// CF-07 — công việc con 1 cấp (không Story Point, không qua workflow_transition).
 	// Con của một công việc cha, theo thứ tự tạo. Mỗi cha có ít việc con nên không phân trang.
@@ -173,6 +185,8 @@ type Querier interface {
 	SetTaskAssignee(ctx context.Context, arg SetTaskAssigneeParams) (int64, error)
 	// Đánh lại vị trí 0..n-1 theo thứ tự mảng @ids (một câu lệnh, không vòng lặp).
 	SetTaskPositions(ctx context.Context, ids []uuid.UUID) error
+	// Tổng phút người dùng đã ghi trong khoảng ngày làm việc [from, to] — khối "Giờ của tôi tuần này".
+	SumUserMinutesBetween(ctx context.Context, arg SumUserMinutesBetweenParams) (int32, error)
 	TransitionAllowed(ctx context.Context, arg TransitionAllowedParams) (bool, error)
 	UpdateBoardColumn(ctx context.Context, arg UpdateBoardColumnParams) (int64, error)
 	UpdateDepartment(ctx context.Context, arg UpdateDepartmentParams) (int64, error)

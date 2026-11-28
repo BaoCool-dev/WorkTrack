@@ -23,6 +23,7 @@ import (
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/notification"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/org"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/project"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/report"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/setting"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/subtask"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/task"
@@ -147,7 +148,9 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		// CF-08
 		TimeLogs: timelog.NewService(postgres.NewTimeLogRepo(pool), postgres.NewTimeLogTx(pool), projects, hub, time.Now),
 		// CF-09: nghiệm thu dùng lại luật chuyển cột của kanban.Service.
-		Reviews:  kanban.NewReviewService(postgres.NewReviewRepo(pool), postgres.NewReviewTx(pool), projects, hub),
+		Reviews: kanban.NewReviewService(postgres.NewReviewRepo(pool), postgres.NewReviewTx(pool), projects, hub),
+		// CF-10, CF-11: báo cáo chỉ đọc, không cần transaction.
+		Reports:  report.NewService(postgres.NewReportRepo(pool), projects, now),
 		Labels:   label.NewService(postgres.NewLabelRepo(pool)),
 		Settings: settings,
 		Tokens:   jwt,
