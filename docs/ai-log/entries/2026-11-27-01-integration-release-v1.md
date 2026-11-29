@@ -167,3 +167,8 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 ### Bước 12
 - Gộp `feature/review` (không xung đột). Test sau gộp và sau dọn: 1650 test, pass 1650 (API 468, Integration 7, Unit 829, FE 346); coverage 89.9%. Test Postgres thật `TestReviewRepo_*_CF09` pass.
 - `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (10 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ.
+
+### Bước 13
+- Gộp `feature/reports` (không xung đột). Test sau gộp và sau dọn: 1709 test, pass 1709 (API 479, Integration 7, Unit 860, FE 363); coverage 90.4%. Test Postgres thật `TestReport_RepoAndService_CF10_CF11` pass.
+- `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (10 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ.
+- knip mới (`reportKeys`, `makeTaskRow`, `HoursLevel`, `DeadlineState`, `ProjectListParams`): giữ vì còn ở bản cuối `feature/ai`. Không có commit `fix(integration)`/`fix(config)`/`chore(cleanup)`. Báo cáo: `docs/integration/13-reports.md`.
