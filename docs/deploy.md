@@ -37,7 +37,7 @@ su - deploy
 git clone git@github.com:BaoCool-dev/WorkTrack.git /opt/worktrack
 cd /opt/worktrack
 git checkout main            # hoặc release/v1 nếu chưa gộp main
-cp deploy/.env.production.example deploy/.env
+cp deploy/env.production.example deploy/.env
 nano deploy/.env             # điền DOMAIN, mật khẩu, JWT_SECRET (openssl rand -hex 32), Gmail, Gemini
 ./deploy/deploy.sh up
 ```

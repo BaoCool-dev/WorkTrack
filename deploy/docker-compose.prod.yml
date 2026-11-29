@@ -1,5 +1,5 @@
 # Môi trường triển khai (VPS). Chạy qua deploy/deploy.sh, không gọi tay.
-# Biến lấy từ deploy/.env (mẫu: deploy/.env.production.example). Chỉ Caddy mở cổng ra ngoài (80, 443).
+# Biến lấy từ deploy/.env (mẫu: deploy/env.production.example). Chỉ Caddy mở cổng ra ngoài (80, 443).
 name: worktrack
 
 services:
