@@ -1,0 +1,289 @@
+import { Trash2 } from 'lucide-react'
+import { useId, useState } from 'react'
+import { cn } from '@/shared/lib/cn'
+import { formatNumber } from '@/shared/lib/format'
+import { messages } from '@/shared/lib/messages'
+import { Button, Dialog, FormAlert, Select, useToast } from '@/shared/ui'
+import { useDecompose } from '../api/queries'
+import {
+  AI_STORY_POINTS,
+  AI_TITLE_MAX,
+  REQUIREMENT_MAX,
+  REQUIREMENT_MIN,
+  type DecomposeItem,
+} from '../model/types'
+import { AiButton, AiChip, AiElapsed, AiLoading, AiSuggestionBlock } from './AiBlock'
+import { aiErrorMessage } from '../model/errors'
+
+const t = messages.ai
+const td = messages.ai.decompose
+const SP_OPTIONS = AI_STORY_POINTS.map((sp) => ({ value: String(sp), label: String(sp) }))
+
+export interface AiDecomposeDialogProps {
+  projectId: string
+  /** Tạo một công việc cha thật — chỉ gọi khi người dùng bấm Chấp nhận (R: AI chỉ là bản xem trước). */
+  onCreate: (item: DecomposeItem) => Promise<unknown>
+  onClose: () => void
+}
+
+function validateRequirement(text: string): string | null {
+  const n = text.trim().length
+  if (n < REQUIREMENT_MIN) return td.tooShort
+  if (n > REQUIREMENT_MAX) return td.tooLong
+  return null
+}
+
+/** CF-12: Manager mô tả yêu cầu → AI đề xuất công việc cha + Story Point → duyệt/sửa → tạo. */
+export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeDialogProps) {
+  const inputId = useId()
+  const noteId = useId()
+  const toast = useToast()
+  const decompose = useDecompose(projectId)
+  const [requirement, setRequirement] = useState('')
+  const [inputError, setInputError] = useState<string | null>(null)
+  // Bản nháp người dùng đang duyệt; null = chưa có kết quả (đang nhập hoặc đang chờ AI).
+  const [items, setItems] = useState<DecomposeItem[] | null>(null)
+  const [elapsedMs, setElapsedMs] = useState(0)
+  const [editing, setEditing] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  const submit = () => {
+    const err = validateRequirement(requirement)
+    setInputError(err)
+    if (err) return
+    decompose.mutate(requirement.trim(), {
+      onSuccess: (r) => {
+        setItems(r.items)
+        setElapsedMs(r.elapsedMs)
+        setEditing(false)
+        setSaveError(null)
+      },
+    })
+  }
+
+  // Bỏ qua: quay về ô nhập, giữ nguyên yêu cầu để người dùng chỉnh rồi thử lại.
+  const dismiss = () => {
+    setItems(null)
+    setEditing(false)
+    setSaveError(null)
+    decompose.reset()
+  }
+
+  const updateItem = (index: number, patch: Partial<DecomposeItem>) => {
+    setItems((prev) => prev?.map((it, i) => (i === index ? { ...it, ...patch } : it)) ?? prev)
+  }
+
+  const removeItem = (index: number) => {
+    setItems((prev) => prev?.filter((_, i) => i !== index) ?? prev)
+  }
+
+  // Tạo lần lượt (không song song) để lỗi giữa chừng biết chính xác việc nào đã tạo;
+  // việc đã tạo rời khỏi bản xem trước, việc còn lại giữ nguyên để thử lại — không tạo trùng.
+  const accept = async () => {
+    if (!items || items.length === 0) return
+    if (items.some((it) => it.title.trim() === '')) {
+      setSaveError(td.titleRequired)
+      return
+    }
+    setSaving(true)
+    setSaveError(null)
+    const total = items.length
+    let done = 0
+    try {
+      for (const item of items) {
+        await onCreate({ ...item, title: item.title.trim() })
+        done++
+      }
+      toast.show(td.created(formatNumber(total)))
+      onClose()
+    } catch (e) {
+      setItems(items.slice(done))
+      setSaveError(
+        done > 0
+          ? `${td.partial(formatNumber(done), formatNumber(total))} ${aiErrorMessage(e) ?? ''}`
+          : aiErrorMessage(e),
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const requestError = aiErrorMessage(decompose.error)
+  const count = requirement.trim().length
+
+  let body
+  if (decompose.isPending) {
+    body = <AiLoading text={td.loading} onStop={decompose.stop} />
+  } else if (items) {
+    body = (
+      <AiSuggestionBlock label={td.previewTitle(formatNumber(items.length))}>
+        <div className="flex items-center gap-2">
+          <AiChip />
+          <h3 className="text-base font-semibold text-ink">
+            {td.previewTitle(formatNumber(items.length))}
+          </h3>
+        </div>
+        {items.length === 0 ? (
+          <p className="text-sm text-ink-muted">{td.empty}</p>
+        ) : (
+          <ol className="flex flex-col gap-2">
+            {items.map((item, i) => (
+              <PreviewRow
+                // Danh sách chỉ thêm/bớt bằng thao tác của người dùng; index đủ ổn định.
+                key={i}
+                index={i}
+                item={item}
+                editing={editing}
+                onChange={(patch) => {
+                  updateItem(i, patch)
+                }}
+                onRemove={() => {
+                  removeItem(i)
+                }}
+              />
+            ))}
+          </ol>
+        )}
+        <AiElapsed ms={elapsedMs} />
+        <p className="text-sm text-ink-muted">{t.previewNote}</p>
+        <FormAlert message={saveError} />
+        <div className="flex gap-2">
+          <AiButton
+            variant="primary"
+            onClick={() => void accept()}
+            disabled={saving || items.length === 0}
+          >
+            {t.accept}
+          </AiButton>
+          <AiButton
+            onClick={() => {
+              setEditing((v) => !v)
+            }}
+            disabled={saving}
+            aria-pressed={editing}
+          >
+            {t.edit}
+          </AiButton>
+          <AiButton variant="ghost" onClick={dismiss} disabled={saving}>
+            {t.dismiss}
+          </AiButton>
+        </div>
+      </AiSuggestionBlock>
+    )
+  } else {
+    body = (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={inputId} className="text-sm font-semibold text-ink-muted">
+            {td.requirement}
+          </label>
+          <textarea
+            id={inputId}
+            rows={6}
+            value={requirement}
+            placeholder={td.placeholder}
+            aria-invalid={inputError ? true : false}
+            aria-describedby={noteId}
+            onChange={(e) => {
+              setRequirement(e.target.value)
+              if (inputError) setInputError(null)
+            }}
+            className={cn(
+              'rounded-md border bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-faint focus:ring-1 focus:outline-none',
+              inputError
+                ? 'border-bad focus:border-bad focus:ring-bad'
+                : 'border-line-strong focus:border-accent focus:ring-accent',
+            )}
+          />
+          <div id={noteId} className="flex justify-between text-sm">
+            <span className="text-bad">{inputError}</span>
+            <span className={count > REQUIREMENT_MAX ? 'text-bad' : 'text-ink-muted'}>
+              {td.counter(formatNumber(count), formatNumber(REQUIREMENT_MAX))}
+            </span>
+          </div>
+        </div>
+        <FormAlert message={requestError} />
+      </div>
+    )
+  }
+
+  const showSubmit = !decompose.isPending && !items
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={td.title}
+      description={td.description}
+      size="lg"
+      body={body}
+    >
+      <Button variant="secondary" onClick={onClose} disabled={saving}>
+        {messages.common.close}
+      </Button>
+      {showSubmit && <Button onClick={submit}>{td.submit}</Button>}
+    </Dialog>
+  )
+}
+
+interface PreviewRowProps {
+  index: number
+  item: DecomposeItem
+  editing: boolean
+  onChange: (patch: Partial<DecomposeItem>) => void
+  onRemove: () => void
+}
+
+function PreviewRow({ index, item, editing, onChange, onRemove }: PreviewRowProps) {
+  const n = formatNumber(index + 1)
+  if (!editing) {
+    return (
+      <li className="flex items-start gap-3 rounded-md border border-line bg-surface px-3 py-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-base font-semibold text-ink">{item.title}</span>
+          {item.description && <span className="text-sm text-ink-muted">{item.description}</span>}
+        </div>
+        <span className="shrink-0 rounded-sm bg-subtle px-1.5 py-0.5 text-sm font-semibold text-ink-muted">
+          {item.storyPoint} SP
+        </span>
+      </li>
+    )
+  }
+  return (
+    <li className="flex items-end gap-2 rounded-md border border-line bg-surface px-3 py-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <label className="sr-only" htmlFor={`ai-item-${n}`}>
+          {td.itemTitle(n)}
+        </label>
+        <input
+          id={`ai-item-${n}`}
+          value={item.title}
+          maxLength={AI_TITLE_MAX}
+          onChange={(e) => {
+            onChange({ title: e.target.value })
+          }}
+          className="h-10 rounded-md border border-line-strong bg-surface px-3 text-base text-ink focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+        />
+      </div>
+      <div className="w-20">
+        <Select
+          label={td.itemStoryPoint(n)}
+          hideLabel
+          options={SP_OPTIONS}
+          value={String(item.storyPoint)}
+          onChange={(e) => {
+            onChange({ storyPoint: Number(e.target.value) })
+          }}
+        />
+      </div>
+      <AiButton
+        variant="ghost"
+        className="h-10"
+        aria-label={td.removeItem(item.title)}
+        onClick={onRemove}
+      >
+        <Trash2 size={14} strokeWidth={2} aria-hidden />
+      </AiButton>
+    </li>
+  )
+}
