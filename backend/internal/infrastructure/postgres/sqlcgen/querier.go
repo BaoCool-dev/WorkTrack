@@ -80,6 +80,8 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
 	// CF-02: một tài khoản kèm phòng ban/chức danh (cùng tập cột với ListUsers).
 	GetUserDetail(ctx context.Context, id uuid.UUID) (GetUserDetailRow, error)
+	// CF-12: mỗi lần gọi Trợ lý AI ghi một dòng, kể cả khi lỗi/timeout (CLAUDE.md §5.9).
+	InsertAIUsageLog(ctx context.Context, arg InsertAIUsageLogParams) error
 	// CF-07 — thông báo trong hệ thống (chuông).
 	// Một thông báo cho mỗi người trong @user_ids (đã bỏ trùng, bỏ người gây ra ở tầng domain).
 	InsertNotifications(ctx context.Context, arg InsertNotificationsParams) error
@@ -94,6 +96,11 @@ type Querier interface {
 	// Cột nguồn không còn tồn tại (đã xóa) coi như ngoài nhóm done.
 	// NULL khi chưa có lịch sử (dữ liệu cũ) → tầng trên dùng updated_at.
 	LastDoneAt(ctx context.Context, taskID uuid.UUID) (pgtype.Timestamptz, error)
+	// CF-12: ứng viên nhận việc cho gợi ý nhân sự — thành viên dự án là Manager/Member chưa bị khóa.
+	// Kèm tải hiện tại: số công việc CHA đang ở nhóm in_progress (cách đếm WIP, CLAUDE.md §5.6)
+	// và tổng phút đã ghi trong khoảng ngày [from_date, to_date] (tuần hiện tại).
+	// Không lấy email/điện thoại: dữ liệu này dùng để dựng prompt.
+	ListAssigneeCandidates(ctx context.Context, arg ListAssigneeCandidatesParams) ([]ListAssigneeCandidatesRow, error)
 	// CF-03, CF-06: task_count đếm cả việc cha và con nằm trong cột (cột còn việc không xóa được).
 	ListBoardColumns(ctx context.Context, projectID uuid.UUID) ([]ListBoardColumnsRow, error)
 	// Toàn bộ công việc cha của bảng Kanban (lọc nhãn/người nhận làm ở client). Giới hạn an toàn @max_rows.

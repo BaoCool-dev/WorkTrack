@@ -1,0 +1,213 @@
+// Package gemini cài đặt port ai.Assistant (CF-12) bằng SDK chính thức google.golang.org/genai.
+// Adapter chỉ gọi mô hình và parse JSON; quyền, timeout, ghi ai_usage_log và kiểm tra
+// nghiệp vụ (Story Point Fibonacci, mã ứng viên hợp lệ) nằm ở application/ai và domain.
+package gemini
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"google.golang.org/genai"
+
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/ai"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
+)
+
+// Config cấu hình adapter. APIKey và Model lấy từ biến môi trường, không hard-code.
+type Config struct {
+	APIKey string
+	Model  string
+	// BaseURL để trống dùng endpoint mặc định của Gemini API; test trỏ vào httptest.
+	BaseURL    string
+	HTTPClient *http.Client
+}
+
+// Client cài đặt ai.Assistant.
+type Client struct {
+	client *genai.Client
+	model  string
+}
+
+var _ ai.Assistant = (*Client)(nil)
+
+// New tạo Client. Truyền API key tường minh để SDK không tự đọc GOOGLE_API_KEY/GEMINI_API_KEY.
+func New(ctx context.Context, cfg Config) (*Client, error) {
+	if cfg.APIKey == "" {
+		return nil, errors.New("gemini: missing api key")
+	}
+	if cfg.Model == "" {
+		return nil, errors.New("gemini: missing model")
+	}
+	cc := &genai.ClientConfig{
+		APIKey:     cfg.APIKey,
+		Backend:    genai.BackendGeminiAPI,
+		HTTPClient: cfg.HTTPClient,
+	}
+	if cfg.BaseURL != "" {
+		cc.HTTPOptions = genai.HTTPOptions{BaseURL: cfg.BaseURL}
+	}
+	c, err := genai.NewClient(ctx, cc)
+	if err != nil {
+		return nil, fmt.Errorf("gemini new client: %w", err)
+	}
+	return &Client{client: c, model: cfg.Model}, nil
+}
+
+// Model trả tên mô hình để ghi ai_usage_log.
+func (c *Client) Model() string { return c.model }
+
+// Decompose gọi Gemini phân rã yêu cầu thành công việc cha.
+func (c *Client) Decompose(ctx context.Context, in ai.DecomposeInput) ([]domain.AIDraftTask, error) {
+	text, err := c.generate(ctx, decomposePrompt(in), decomposeSchema())
+	if err != nil {
+		return nil, err
+	}
+	return parseDecompose(text)
+}
+
+// SuggestAssignees gọi Gemini chọn tối đa 3 mã ứng viên kèm lý do.
+func (c *Client) SuggestAssignees(ctx context.Context, in ai.SuggestInput) ([]domain.AIRawSuggestion, error) {
+	text, err := c.generate(ctx, suggestPrompt(in), suggestSchema())
+	if err != nil {
+		return nil, err
+	}
+	return parseSuggest(text)
+}
+
+// generate yêu cầu đầu ra JSON theo schema (structured output) và trả phần text.
+func (c *Client) generate(ctx context.Context, prompt string, schema *genai.Schema) (string, error) {
+	res, err := c.client.Models.GenerateContent(ctx, c.model, genai.Text(prompt), &genai.GenerateContentConfig{
+		ResponseMIMEType: "application/json",
+		ResponseSchema:   schema,
+	})
+	if err != nil {
+		return "", mapError(ctx, err)
+	}
+	text := strings.TrimSpace(res.Text())
+	if text == "" {
+		return "", fmt.Errorf("gemini empty response: %w", domain.ErrAIBadOutput)
+	}
+	return text, nil
+}
+
+// mapError: lỗi context giữ nguyên để use case phân loại timeout/hủy;
+// mọi lỗi khác (HTTP 4xx/5xx từ genai.APIError, lỗi mạng) → ErrAIUnavailable.
+func mapError(ctx context.Context, err error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return fmt.Errorf("gemini: %w", ctxErr)
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return fmt.Errorf("gemini: %w", err)
+	}
+	var apiErr genai.APIError
+	if errors.As(err, &apiErr) {
+		return fmt.Errorf("gemini api %d %s: %w", apiErr.Code, apiErr.Status, domain.ErrAIUnavailable)
+	}
+	return fmt.Errorf("gemini call: %w: %w", err, domain.ErrAIUnavailable)
+}
+
+func decomposeSchema() *genai.Schema {
+	return &genai.Schema{
+		Type: genai.TypeObject,
+		Properties: map[string]*genai.Schema{
+			"tasks": {
+				Type: genai.TypeArray,
+				Items: &genai.Schema{
+					Type: genai.TypeObject,
+					Properties: map[string]*genai.Schema{
+						"title":       {Type: genai.TypeString},
+						"description": {Type: genai.TypeString},
+						"storyPoint":  {Type: genai.TypeInteger},
+					},
+					Required:         []string{"title", "description", "storyPoint"},
+					PropertyOrdering: []string{"title", "description", "storyPoint"},
+				},
+			},
+		},
+		Required: []string{"tasks"},
+	}
+}
+
+func suggestSchema() *genai.Schema {
+	return &genai.Schema{
+		Type: genai.TypeObject,
+		Properties: map[string]*genai.Schema{
+			"suggestions": {
+				Type: genai.TypeArray,
+				Items: &genai.Schema{
+					Type: genai.TypeObject,
+					Properties: map[string]*genai.Schema{
+						"ref":    {Type: genai.TypeString},
+						"reason": {Type: genai.TypeString},
+					},
+					Required:         []string{"ref", "reason"},
+					PropertyOrdering: []string{"ref", "reason"},
+				},
+			},
+		},
+		Required: []string{"suggestions"},
+	}
+}
+
+// Trường con trỏ để phân biệt "thiếu trường" với giá trị rỗng/0 — không tin đầu ra AI.
+type decomposeOut struct {
+	Tasks *[]struct {
+		Title       *string `json:"title"`
+		Description *string `json:"description"`
+		StoryPoint  *int    `json:"storyPoint"`
+	} `json:"tasks"`
+}
+
+type suggestOut struct {
+	Suggestions *[]struct {
+		Ref    *string `json:"ref"`
+		Reason *string `json:"reason"`
+	} `json:"suggestions"`
+}
+
+func parseDecompose(text string) ([]domain.AIDraftTask, error) {
+	var out decomposeOut
+	if err := json.Unmarshal([]byte(text), &out); err != nil {
+		return nil, fmt.Errorf("gemini decompose json: %w: %w", err, domain.ErrAIBadOutput)
+	}
+	if out.Tasks == nil {
+		return nil, fmt.Errorf("gemini decompose: missing tasks: %w", domain.ErrAIBadOutput)
+	}
+	tasks := make([]domain.AIDraftTask, 0, len(*out.Tasks))
+	for i, t := range *out.Tasks {
+		if t.Title == nil || t.StoryPoint == nil {
+			return nil, fmt.Errorf("gemini decompose: task %d missing field: %w", i, domain.ErrAIBadOutput)
+		}
+		if *t.StoryPoint <= 0 {
+			return nil, fmt.Errorf("gemini decompose: task %d story point %d: %w", i, *t.StoryPoint, domain.ErrAIBadOutput)
+		}
+		d := domain.AIDraftTask{Title: *t.Title, StoryPoint: *t.StoryPoint}
+		if t.Description != nil {
+			d.Description = *t.Description
+		}
+		tasks = append(tasks, d)
+	}
+	return tasks, nil
+}
+
+func parseSuggest(text string) ([]domain.AIRawSuggestion, error) {
+	var out suggestOut
+	if err := json.Unmarshal([]byte(text), &out); err != nil {
+		return nil, fmt.Errorf("gemini suggest json: %w: %w", err, domain.ErrAIBadOutput)
+	}
+	if out.Suggestions == nil {
+		return nil, fmt.Errorf("gemini suggest: missing suggestions: %w", domain.ErrAIBadOutput)
+	}
+	res := make([]domain.AIRawSuggestion, 0, len(*out.Suggestions))
+	for i, s := range *out.Suggestions {
+		if s.Ref == nil || s.Reason == nil {
+			return nil, fmt.Errorf("gemini suggest: item %d missing field: %w", i, domain.ErrAIBadOutput)
+		}
+		res = append(res, domain.AIRawSuggestion{Ref: *s.Ref, Reason: *s.Reason})
+	}
+	return res, nil
+}

@@ -131,7 +131,8 @@ func (fakeVerifier) Verify(token string, _ time.Time) (authz.Principal, error) {
 	if err != nil {
 		return authz.Principal{}, err
 	}
-	return authz.Principal{UserID: uuid.New(), Role: r}, nil
+	// UserID cố định theo vai trò để test giới hạn tần suất theo người dùng.
+	return authz.Principal{UserID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(token)), Role: r}, nil
 }
 
 type testAPI struct {

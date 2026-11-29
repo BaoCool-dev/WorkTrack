@@ -1,5 +1,6 @@
 import { SearchX } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { AiSuggestAssignees } from '@/features/ai'
 import { useAuth, useCan } from '@/features/auth'
 import { statusGroupTone, useBoard } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
@@ -234,6 +235,23 @@ export function TaskDetailDialog({ initial, canEdit, onClose }: TaskDetailDialog
             )}
           </Field>
         </dl>
+        {/* CF-12: gợi ý người nhận chỉ cho việc cha chưa xong; giao thật chỉ khi Manager bấm Chấp nhận. */}
+        {canEdit && task.parentId === null && task.column.statusGroup !== 'done' && (
+          <AiSuggestAssignees
+            taskId={task.id}
+            onAccept={async (s) => {
+              await update.mutateAsync({
+                title: task.title,
+                description: task.description,
+                storyPoint: task.storyPoint,
+                assigneeId: s.userId,
+                dueDate: task.dueDate,
+                labelIds: task.labels.map((l) => l.id),
+              })
+              toast.show(messages.ai.suggest.assigned(s.fullName))
+            }}
+          />
+        )}
         <section className="flex flex-col gap-1">
           <h3 className="text-sm font-semibold text-ink-faint">{t.description}</h3>
           {task.description ? (

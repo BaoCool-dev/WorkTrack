@@ -82,8 +82,24 @@ func (l *rateLimiter) evictFull(now time.Time) {
 
 // middleware áp giới hạn theo IP của kết nối (RemoteAddr). Không tin X-Forwarded-For vì giả mạo được.
 func (l *rateLimiter) middleware(next http.Handler) http.Handler {
+	return l.limitBy(clientIP, next)
+}
+
+// userMiddleware giới hạn theo người dùng đã đăng nhập (đặt SAU requireAuth) — dùng cho endpoint
+// tốn chi phí như gọi Gemini, để một tài khoản không đốt hết hạn mức của cả công ty.
+// Không có principal (không nên xảy ra) → rơi về IP.
+func (l *rateLimiter) userMiddleware(next http.Handler) http.Handler {
+	return l.limitBy(func(r *http.Request) string {
+		if p, ok := principalFrom(r.Context()); ok {
+			return "u:" + p.UserID.String()
+		}
+		return clientIP(r)
+	}, next)
+}
+
+func (l *rateLimiter) limitBy(key func(*http.Request) string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ok, wait := l.allow(clientIP(r))
+		ok, wait := l.allow(key(r))
 		if !ok {
 			secs := int(math.Ceil(wait.Seconds()))
 			w.Header().Set("Retry-After", strconv.Itoa(max(secs, 1)))

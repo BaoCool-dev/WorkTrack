@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -137,8 +138,18 @@ var domainErrors = []struct {
 	// CF-09: nghiệm thu.
 	{domain.ErrTaskNotInReview, httpError{http.StatusConflict, "TASK_NOT_IN_REVIEW", "Công việc không ở cột Chờ nghiệm thu, bảng đã tải lại bản mới nhất"}},
 	{domain.ErrInvalidReviewReason, httpError{http.StatusUnprocessableEntity, "REVIEW_REASON_INVALID", "Lý do từ chối là bắt buộc, tối đa 500 ký tự"}},
+	// CF-12: Trợ lý AI. Lỗi phía AI dùng 502/503/504 để giao diện hiện "thử lại", không phải lỗi người dùng.
+	{domain.ErrInvalidAIRequirement, httpError{http.StatusUnprocessableEntity, "AI_REQUIREMENT_INVALID", "Mô tả yêu cầu cần từ 10 đến 5000 ký tự"}},
+	{domain.ErrAINoCandidates, httpError{http.StatusConflict, "AI_NO_CANDIDATES", "Dự án chưa có thành viên nào để gợi ý"}},
+	{domain.ErrAISuggestRootOnly, httpError{http.StatusUnprocessableEntity, "AI_SUGGEST_ROOT_ONLY", "Chỉ gợi ý người nhận cho công việc cha, không áp dụng cho việc con"}},
+	{domain.ErrAITimeout, httpError{http.StatusGatewayTimeout, "AI_TIMEOUT", "Trợ lý AI phản hồi quá lâu, vui lòng thử lại"}},
+	{domain.ErrAIUnavailable, httpError{http.StatusServiceUnavailable, "AI_UNAVAILABLE", "Trợ lý AI tạm thời không khả dụng, vui lòng thử lại sau"}},
+	{domain.ErrAIBadOutput, httpError{http.StatusBadGateway, "AI_BAD_OUTPUT", "Trợ lý AI trả kết quả không hợp lệ, vui lòng thử lại"}},
 	{domain.ErrCannotChangeOwnRole, httpError{http.StatusUnprocessableEntity, "USER_CANNOT_CHANGE_OWN_ROLE", "Bạn không thể tự đổi vai trò của chính mình"}},
 }
+
+// statusClientClosedRequest: client đóng kết nối trước khi có phản hồi (không có trong net/http).
+const statusClientClosedRequest = 499
 
 // writeError là nơi DUY NHẤT ánh xạ lỗi → HTTP status + mã lỗi.
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
@@ -152,6 +163,16 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 			writeJSON(w, m.he.status, errorBody{Error: errorDetail{Code: m.he.code, Message: m.he.msg}})
 			return
 		}
+	}
+	// Người dùng đóng tab / bấm "Dừng" khi đang chờ (vd. gọi AI): không phải lỗi máy chủ,
+	// ghi INFO để log ERROR không bị nhiễu. Mã 499 (quy ước nginx) — client đã đi nên không ai đọc body.
+	if errors.Is(err, context.Canceled) {
+		slog.InfoContext(r.Context(), "client canceled request", "path", r.URL.Path)
+		writeJSON(w, statusClientClosedRequest, errorBody{Error: errorDetail{
+			Code:    "REQUEST_CANCELED",
+			Message: "Yêu cầu đã bị hủy",
+		}})
+		return
 	}
 	slog.ErrorContext(r.Context(), "unhandled error", "err", err)
 	writeJSON(w, http.StatusInternalServerError, errorBody{Error: errorDetail{
