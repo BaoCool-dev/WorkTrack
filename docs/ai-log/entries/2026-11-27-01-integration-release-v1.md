@@ -29,6 +29,9 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 ### Bước 08 — feature/kanban
 > Chế độ tự chạy (CLAUDE.md §7c) — không hỏi người dùng. Đang TÍCH HỢP từng bước vào nhánh release/v1 (KHÔNG phải main). Bước 08/9: vừa gộp nhánh feature/kanban … Việc phải làm: 1. TEST … 2. CẤU HÌNH … 3. CODE RÁC … 4. Chạy lại … 5. BÁO CÁO docs/integration/08-kanban.md … 6. Commit báo cáo qua skill ai-usage-log … [rút gọn]
 
+### Bước 10 — feature/subtasks
+> Chế độ tự chạy (CLAUDE.md §7c) — không hỏi người dùng. Đang TÍCH HỢP từng bước vào nhánh release/v1 (KHÔNG phải main). Bước 10/14: vừa gộp nhánh feature/subtasks … Việc phải làm: 1. TEST … 2. CẤU HÌNH … 3. CODE RÁC … 4. Chạy lại … 5. BÁO CÁO docs/integration/10-subtasks.md … 6. Commit báo cáo qua skill ai-usage-log … [rút gọn]
+
 ## Nội dung AI tạo ra
 ### Bước 01 — chore/ai-workflow
 - `.gitignore`: thêm `.playwright-mcp/` (trước đó chỉ được bỏ qua nhờ `.git/info/exclude` cục bộ).
@@ -79,6 +82,12 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 - Rà code rác: deadcode rỗng; export knip báo đều dùng nội bộ và còn ở bản cuối → giữ. Không commit `chore(cleanup)`.
 - `docs/integration/08-kanban.md`: báo cáo bước 08.
 
+### Bước 10 — feature/subtasks
+- 10 commit CF-07 (việc con, bình luận, thông báo, chuông Topbar) + 2 migration. Test sau gộp/sau dọn 1272/1272 → không `fix(integration)`, không issue mới.
+- `fix(config)` `.env.example`: `SMTP_USER`→`SMTP_USERNAME`, `MAIL_FROM`→`SMTP_FROM` (đặt trong ngoặc kép vì script `source .env`), thêm `APP_BASE_URL`, bỏ `REFRESH_TOKEN_TTL` (không code nào đọc), `JWT_SECRET` mẫu đủ 32 byte. Bình luận vào issue #13, không đóng.
+- Rà code rác: deadcode rỗng; knip báo thêm `notificationKeys`, `AppNotification`, `NotificationType` — dùng nội bộ, còn ở bản cuối `feature/ai` → giữ. Không commit `chore(cleanup)`.
+- `docs/integration/10-subtasks.md`: báo cáo bước 10.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 
@@ -128,3 +137,7 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 - Gộp `test/test-cases` (không xung đột). Test sau gộp và sau dọn: 1150 test, pass 1150 (API 363, Integration 7, Unit 557, FE 223); coverage 90.4%.
 - `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (5 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ.
 - Không có commit `fix(integration)`/`fix(config)`/`chore(cleanup)`. Ghi chú: `deny` `.env*` trong settings bị thu hẹp — để người dùng quyết (báo cáo §f).
+
+### Bước 10
+- Gộp `feature/subtasks` (không xung đột). Test sau gộp và sau dọn: 1272 test, pass 1272 (API 405, Integration 7, Unit 613, FE 247); coverage 89.8%. `TestCollab_ServiceFlow_CF07` (Postgres thật) pass.
+- `source .env.example` OK. `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (7 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ.
