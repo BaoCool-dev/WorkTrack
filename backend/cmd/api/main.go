@@ -16,6 +16,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/ai"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/auth"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/comment"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/kanban"
@@ -29,6 +30,7 @@ import (
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/task"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/timelog"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/infrastructure/email"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/infrastructure/gemini"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/infrastructure/postgres"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/infrastructure/realtime"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/infrastructure/security"
@@ -125,12 +127,18 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		return httpapi.Deps{}, fmt.Errorf("mailer: %w", err)
 	}
 
+	assistant, err := newAssistant(cfg)
+	if err != nil {
+		return httpapi.Deps{}, fmt.Errorf("ai assistant: %w", err)
+	}
+
 	users := postgres.NewUserRepo(pool)
 	now := time.Now
 	projects := project.NewService(postgres.NewProjectRepo(pool), postgres.NewProjectTx(pool))
 	settings := setting.NewService(postgres.NewSettingRepo(pool))
 	// Hub trong bộ nhớ: đủ cho một tiến trình API (docs/decisions.md mục C, feature/kanban).
 	hub := realtime.NewHub()
+	tasks := task.NewService(postgres.NewTaskRepo(pool), postgres.NewTaskTx(pool), projects, settings, hub)
 	return httpapi.Deps{
 		DB:         pool,
 		CORSOrigin: cfg.CORSOrigin,
@@ -138,7 +146,7 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		Accounts:   account.NewService(users, mailer, cfg.AppBaseURL, now, slog.Default()),
 		Org:        org.NewService(postgres.NewOrgRepo(pool)),
 		Projects:   projects,
-		Tasks:      task.NewService(postgres.NewTaskRepo(pool), postgres.NewTaskTx(pool), projects, settings, hub),
+		Tasks:      tasks,
 		Kanban:     kanban.NewService(postgres.NewTaskRepo(pool), postgres.NewKanbanTx(pool), projects, hub),
 		// CF-07
 		Subtasks:      subtask.NewService(postgres.NewSubtaskRepo(pool), postgres.NewSubtaskTx(pool), projects),
@@ -150,10 +158,27 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		// CF-09: nghiệm thu dùng lại luật chuyển cột của kanban.Service.
 		Reviews: kanban.NewReviewService(postgres.NewReviewRepo(pool), postgres.NewReviewTx(pool), projects, hub),
 		// CF-10, CF-11: báo cáo chỉ đọc, không cần transaction.
-		Reports:  report.NewService(postgres.NewReportRepo(pool), projects, now),
+		Reports: report.NewService(postgres.NewReportRepo(pool), projects, now),
+		// CF-12: kết quả AI chỉ là bản xem trước, use case không ghi task.
+		AI:       ai.NewService(assistant, postgres.NewAIRepo(pool), projects, tasks, cfg.AITimeout, now),
 		Labels:   label.NewService(postgres.NewLabelRepo(pool)),
 		Settings: settings,
 		Tokens:   jwt,
 		Now:      now,
 	}, nil
+}
+
+// newAssistant chọn adapter Gemini thật khi có GEMINI_API_KEY, ngược lại dùng giả lập
+// để demo và test chạy được mà không cần key (docs/decisions.md mục C, feature/ai).
+func newAssistant(cfg config) (ai.Assistant, error) {
+	if cfg.GeminiAPIKey == "" {
+		slog.Warn("GEMINI_API_KEY trống: Trợ lý AI dùng adapter giả lập", "model", gemini.FakeModel)
+		return gemini.Fake{}, nil
+	}
+	c, err := gemini.New(context.Background(), gemini.Config{APIKey: cfg.GeminiAPIKey, Model: cfg.GeminiModel})
+	if err != nil {
+		return nil, err
+	}
+	slog.Info("Trợ lý AI dùng Gemini", "model", cfg.GeminiModel)
+	return c, nil
 }

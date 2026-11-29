@@ -36,6 +36,8 @@ type Deps struct {
 	Reviews ReviewService
 	// CF-10, CF-11: báo cáo chỉ đọc
 	Reports ReportService
+	// CF-12: Trợ lý AI — chỉ trả bản xem trước
+	AI AIService
 
 	// Now mặc định time.Now; test truyền đồng hồ giả.
 	Now func() time.Time
@@ -97,6 +99,7 @@ func mountHTTP(r chi.Router, d Deps) {
 	tlh := &timeLogHandler{svc: d.TimeLogs, validate: v}
 	rh := &reviewHandler{svc: d.Reviews, validate: v}
 	rph := &reportHandler{svc: d.Reports}
+	aih := &aiHandler{svc: d.AI, validate: v}
 	loginRL := newRateLimiter(d.LoginLimit, d.Now)
 	refreshRL := newRateLimiter(d.RefreshLimit, d.Now)
 
@@ -166,6 +169,8 @@ func mountHTTP(r chi.Router, d Deps) {
 					r.Post("/tasks", th.createTask)
 					// CF-10: Dashboard dự án (Manager phụ trách, CEO) — chỉ GET.
 					r.Get("/reports", rph.project)
+					// CF-12: AI phân rã yêu cầu → công việc cha nháp (Manager phụ trách; không ghi CSDL).
+					r.Post("/ai/decompose", aih.decompose)
 				})
 			})
 
@@ -187,6 +192,8 @@ func mountHTTP(r chi.Router, d Deps) {
 				r.Post("/review/approve", rh.approve)
 				r.Post("/review/reject", rh.reject)
 				r.Get("/reviews", rh.list)
+				// CF-12: AI gợi ý tối đa 3 người nhận việc (Manager phụ trách; không tự giao).
+				r.Post("/ai/suggest-assignees", aih.suggestAssignees)
 			})
 			r.Delete("/time-logs/{logID}", tlh.delete)
 			r.Post("/subtasks/{subtaskID}/move", ch.moveSubtask)

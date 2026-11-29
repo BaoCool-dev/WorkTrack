@@ -137,6 +137,12 @@ var domainErrors = []struct {
 	// CF-09: nghiệm thu.
 	{domain.ErrTaskNotInReview, httpError{http.StatusConflict, "TASK_NOT_IN_REVIEW", "Công việc không ở cột Chờ nghiệm thu, bảng đã tải lại bản mới nhất"}},
 	{domain.ErrInvalidReviewReason, httpError{http.StatusUnprocessableEntity, "REVIEW_REASON_INVALID", "Lý do từ chối là bắt buộc, tối đa 500 ký tự"}},
+	// CF-12: Trợ lý AI. Lỗi phía AI dùng 502/503/504 để giao diện hiện "thử lại", không phải lỗi người dùng.
+	{domain.ErrInvalidAIRequirement, httpError{http.StatusUnprocessableEntity, "AI_REQUIREMENT_INVALID", "Mô tả yêu cầu cần từ 10 đến 5000 ký tự"}},
+	{domain.ErrAINoCandidates, httpError{http.StatusConflict, "AI_NO_CANDIDATES", "Dự án chưa có thành viên nào để gợi ý"}},
+	{domain.ErrAITimeout, httpError{http.StatusGatewayTimeout, "AI_TIMEOUT", "Trợ lý AI phản hồi quá lâu, vui lòng thử lại"}},
+	{domain.ErrAIUnavailable, httpError{http.StatusServiceUnavailable, "AI_UNAVAILABLE", "Trợ lý AI tạm thời không khả dụng, vui lòng thử lại sau"}},
+	{domain.ErrAIBadOutput, httpError{http.StatusBadGateway, "AI_BAD_OUTPUT", "Trợ lý AI trả kết quả không hợp lệ, vui lòng thử lại"}},
 	{domain.ErrCannotChangeOwnRole, httpError{http.StatusUnprocessableEntity, "USER_CANNOT_CHANGE_OWN_ROLE", "Bạn không thể tự đổi vai trò của chính mình"}},
 }
 
