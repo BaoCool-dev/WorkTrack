@@ -11,7 +11,7 @@
 #   ./deploy/deploy.sh psql                    mở psql vào CSDL
 set -euo pipefail
 cd "$(dirname "$0")"
-[ -f .env ] || { echo "✗ Thiếu deploy/.env — sao chép từ .env.production.example và điền giá trị"; exit 1; }
+[ -f .env ] || { echo "✗ Thiếu deploy/.env — sao chép từ env.production.example và điền giá trị"; exit 1; }
 set -a; . ./.env; set +a
 for v in DOMAIN POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB JWT_SECRET; do
   [ -n "${!v:-}" ] || { echo "✗ deploy/.env thiếu $v"; exit 1; }
