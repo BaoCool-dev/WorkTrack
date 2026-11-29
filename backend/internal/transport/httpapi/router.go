@@ -34,6 +34,8 @@ type Deps struct {
 	TimeLogs TimeLogService
 	// CF-09
 	Reviews ReviewService
+	// CF-10, CF-11: báo cáo chỉ đọc
+	Reports ReportService
 
 	// Now mặc định time.Now; test truyền đồng hồ giả.
 	Now func() time.Time
@@ -94,6 +96,7 @@ func mountHTTP(r chi.Router, d Deps) {
 	ch := &collabHandler{subtasks: d.Subtasks, comments: d.Comments, notifications: d.Notifications, validate: v}
 	tlh := &timeLogHandler{svc: d.TimeLogs, validate: v}
 	rh := &reviewHandler{svc: d.Reviews, validate: v}
+	rph := &reportHandler{svc: d.Reports}
 	loginRL := newRateLimiter(d.LoginLimit, d.Now)
 	refreshRL := newRateLimiter(d.RefreshLimit, d.Now)
 
@@ -161,6 +164,8 @@ func mountHTTP(r chi.Router, d Deps) {
 					r.Put("/wip-limit", kh.setWIPLimit)
 					r.Get("/tasks", th.listProjectTasks)
 					r.Post("/tasks", th.createTask)
+					// CF-10: Dashboard dự án (Manager phụ trách, CEO) — chỉ GET.
+					r.Get("/reports", rph.project)
 				})
 			})
 
@@ -192,6 +197,9 @@ func mountHTTP(r chi.Router, d Deps) {
 			r.Post("/me/notifications/read-all", ch.markAllRead)
 			r.Post("/me/notifications/{notificationID}/read", ch.markRead)
 			r.Get("/me/tasks", th.listMyTasks)
+			// CF-11: Dashboard toàn công ty (chỉ CEO, chỉ xem) và giờ tuần này của chính mình.
+			r.Get("/reports/company", rph.company)
+			r.Get("/me/week-hours", rph.myWeek)
 			r.Get("/me/wip", th.myWIP)
 			r.Get("/labels", th.listLabels)
 			r.Post("/labels", th.createLabel)

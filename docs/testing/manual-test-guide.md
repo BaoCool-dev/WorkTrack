@@ -1174,6 +1174,65 @@ UPDATE task_review SET reason = NULL WHERE decision = 'rejected';   -- lỗi CHE
 ROLLBACK;
 ```
 
+### 4.8. CF-10, CF-11 — Báo cáo và Dashboard
+
+Báo cáo chỉ tính **công việc gốc** (`parent_task_id IS NULL`); giờ của việc con đã cộng lên việc cha. Công thức (chi tiết ở `docs/testing/kpi3-report-fixture.md`):
+- **Tuân thủ thời hạn** = đúng hạn ÷ tổng việc đã Done; so theo **ngày lịch giờ VN**. Việc Done không đặt hạn vẫn vào mẫu số (không được tính là đúng hạn). Thẻ ghi "12 đúng hạn · 6 trễ · 2 không hạn".
+- **Giờ** ở thẻ tổng và theo người chỉ cộng việc đã Done.
+- **Mức giờ**: thực tế ≤ dự kiến → trong định mức; vượt < 20% → vượt nhẹ; vượt ≥ 20% → vượt nặng. Dự kiến = Story Point × 4 giờ.
+- **Tỷ lệ bị trả lại** = số việc bị từ chối ≥ 1 lần ÷ số việc đã qua nghiệm thu (bảng `task_review`).
+- Mẫu số bằng 0 → hiển thị "—".
+
+Quyền: Manager phụ trách dự án và CEO xem báo cáo dự án; Member → 403; Admin hoặc Manager ngoài dự án → 404. **Dashboard toàn công ty chỉ CEO**, chỉ xem, không có endpoint ghi.
+
+**Trên giao diện:**
+1. Đăng nhập Manager, mở **Báo cáo hiệu suất** ở sidebar.
+   - Mong đợi: nếu chỉ quản lý một dự án thì dự án được chọn sẵn; nhiều dự án thì chọn ở ô **Dự án**.
+   - Hiện 5 thẻ chỉ số: Tuân thủ thời hạn, Giờ thực tế / dự kiến, Tiến độ (SP), Tỷ lệ bị trả lại, Quá hạn.
+   - Biểu đồ "Giờ dự kiến và thực tế theo người", bảng "Theo người thực hiện" và "Từng công việc".
+2. Đối chiếu với §4.6 và §4.7: việc cha có log của việc con → cột **Thực tế** bằng cha + con; việc vừa bị từ chối có badge **Bị trả lại**; việc chưa xong quá hạn có badge **Quá hạn**.
+3. Dự án chưa có công việc cha → trạng thái rỗng "Dự án chưa có công việc".
+4. Sidebar của Manager và Member có khối **Giờ của tôi tuần này** (`x/40h`, thứ Hai – Chủ nhật). Log thêm giờ (§4.6) rồi tải lại trang → số tăng tương ứng. Admin và CEO không có khối này.
+5. Đăng nhập CEO, mở **Dashboard toàn công ty**.
+   - Mong đợi: khối thông tin "Màn hình này chỉ để theo dõi"; thẻ tổng toàn công ty; "Dự án theo trạng thái"; bảng "Các dự án" (Manager, ngày kết thúc, tuân thủ, giờ).
+   - Không có nút tạo / sửa / xóa nào.
+6. CEO mở **Báo cáo hiệu suất** của một dự án bất kỳ → xem được.
+7. Member và Admin không thấy mục **Báo cáo hiệu suất** / **Dashboard toàn công ty**. Gõ thẳng `/reports` hoặc `/company` → màn hình không có quyền.
+
+**Bằng curl** (cần `H`, `$API` ở §2.2; `SEED_PID` ở §4.3 bước 1):
+1. Báo cáo dự án (Manager và CEO):
+   ```bash
+   curl -s $API/projects/$SEED_PID/reports -H "$(H manager)" | jq '.summary'
+   curl -s $API/projects/$SEED_PID/reports -H "$(H manager)" | jq -c '.assignees[] | {name, compliance: .summary.compliance.percent, hours: .summary.hours}'
+   curl -s $API/projects/$SEED_PID/reports -H "$(H manager)" | jq -c '.tasks[] | {title, estimatedMinutes, actualMinutes, level, deadline, overdue, rejected}'
+   curl -s -o /dev/null -w '%{http_code}\n' $API/projects/$SEED_PID/reports -H "$(H ceo)"     # 200
+   ```
+2. Dashboard công ty và giờ tuần:
+   ```bash
+   curl -s $API/reports/company -H "$(H ceo)" | jq '{summary, statusCounts, projects: [.projects[] | {name, managerName, endDate}]}'
+   curl -s $API/me/week-hours -H "$(H member)" | jq   # {from, to, loggedMinutes, targetMinutes: 2400}
+   ```
+3. Quyền và chỉ xem:
+   ```bash
+   curl -s $API/projects/$SEED_PID/reports -H "$(H member)" | jq -c .   # 403 FORBIDDEN
+   curl -s $API/projects/$SEED_PID/reports -H "$(H admin)"  | jq -c .   # 404 PROJECT_NOT_FOUND
+   curl -s $API/reports/company -H "$(H manager)" | jq -c .            # 403 FORBIDDEN
+   curl -s -o /dev/null -w '%{http_code}\n' $API/projects/not-a-uuid/reports -H "$(H manager)"   # 400
+   curl -s -o /dev/null -w '%{http_code}\n' $API/reports/company                                 # 401
+   for m in POST PUT PATCH DELETE; do
+     curl -s -o /dev/null -w "$m %{http_code}\n" -X $m $API/reports/company -H "$(H ceo)"        # 405 hoặc 404
+   done
+   ```
+
+**Đối chiếu bằng SQL** (giờ của từng công việc gốc = cha + con — phải khớp cột `actualMinutes` của API):
+```sql
+SELECT v.title, v.story_point, v.estimated_minutes, v.actual_minutes, v.due_date
+FROM task_view v
+WHERE v.parent_task_id IS NULL AND v.project_id = :'pid'
+ORDER BY v.title;
+```
+Bảng tính tay đầy đủ 32 công việc gốc (KPI 3) ở `docs/testing/kpi3-report-fixture.md`, được test `TestBuildProjectReport_KPI3` so khớp 100%.
+
 ---
 
 ## 5. Xem CSDL bằng psql và pgAdmin
@@ -1476,6 +1535,15 @@ Không dùng `DROP DATABASE`, không xóa thư mục dữ liệu của PostgreSQ
 - [ ] Không ở Chờ nghiệm thu → 409 `TASK_NOT_IN_REVIEW`; lý do sai → 422; version cũ → 409; Member/CEO → 403; Admin → 404 (§4.7 curl bước 4)
 - [ ] Member, CEO, Manager khác không thấy nút Nghiệm thu/Từ chối (§4.7 UI bước 7)
 - [ ] `task_review` và `task_move_history` có dòng tương ứng (SQL §4.7)
+
+### CF-10, CF-11 — Báo cáo
+- [ ] Manager xem Báo cáo hiệu suất: 5 thẻ chỉ số, biểu đồ theo người, bảng từng công việc (§4.8 UI bước 1)
+- [ ] Giờ việc cha = cha + con; badge Bị trả lại, Quá hạn đúng (§4.8 UI bước 2)
+- [ ] Khối "Giờ của tôi tuần này" chỉ ở Manager/Member và tăng sau khi log (§4.8 UI bước 4)
+- [ ] CEO xem Dashboard công ty chỉ xem, không nút ghi (§4.8 UI bước 5)
+- [ ] Member/Admin không thấy menu báo cáo, gõ URL → không có quyền (§4.8 UI bước 7)
+- [ ] curl: Member 403, Admin 404, Manager vào /reports/company 403, POST/PUT/PATCH/DELETE bị từ chối (§4.8 curl bước 3)
+- [ ] SQL `task_view.actual_minutes` khớp `actualMinutes` của API (§4.8 SQL)
 
 ### Dọn dẹp
 - [ ] Chạy SQL §7.3 với `ROLLBACK` trước, rồi `COMMIT`

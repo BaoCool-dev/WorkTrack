@@ -260,3 +260,34 @@ Trạng thái "pass" = ngày 2026-11-28: `go test -count=1 ./...` xanh; Vitest 3
 | 12 | Đoán lỗi XSS: lý do chứa HTML hiển thị nguyên văn, không sinh thẻ `img`/`script` | âm | rui "lý do chứa HTML hiển thị nguyên văn trong lịch sử…" | pass |
 
 **Khoảng trống đã biết:** (1) Chưa có AC chính thức. Xem ghi chú đầu mục. (2) Chưa có E2E Playwright tự động. (3) `COLUMN_HAS_REVIEWS` mới có ca ở tầng repo, chưa có ca API/FE khi Manager xóa cột. (4) `task.moved` sau nghiệm thu chưa có test WebSocket hai trình duyệt (dựa vào test Kanban). (5) Tỷ lệ làm lại tính từ `task_review` thuộc CF-10/11, chưa test.
+
+## CF-10, CF-11 — Báo cáo hiệu suất và Dashboard (nhánh `feature/reports`)
+
+> `docs/requirements/` chưa có acceptance criteria chính thức cho CF-10/CF-11. Tiêu chí dưới đây lấy từ
+> CLAUDE.md §5.2, §5.7–§5.8, skill `worktrack-domain` (công thức báo cáo), mục C ngày 2026-11-28 của `docs/decisions.md` (các dòng `feature/reports`)
+> và checklist CF-10, CF-11 trong `docs/testing/manual-test-guide.md` §4.8. Không đặt mã AC mới.
+
+Viết tắt: **pdom** = `backend/internal/domain/report_test.go` · **psvc** = `backend/internal/application/report/service_test.go` ·
+**papi** = `backend/internal/transport/httpapi/report_api_test.go` ·
+**pit** = `backend/internal/infrastructure/postgres/report_integration_test.go` (tag `integration`) ·
+**pui** = `frontend/src/features/reports/components/ProjectReport.test.tsx` · **cui** = `frontend/src/features/reports/components/CompanyDashboard.test.tsx` ·
+**wui** = `frontend/src/features/reports/components/WeekHours.test.tsx`
+
+Trạng thái "pass" = ngày 2026-11-28: xem `docs/gates/feature-reports.md` (lệnh và số liệu thật của lần chạy gate).
+
+| # | Tiêu chí | Loại ca | Test | Trạng thái |
+|---|---|---|---|---|
+| 1 | KPI 3: báo cáo khớp 100% bảng tính tay trên 32 công việc gốc (tổng, từng người, từng dòng) — `docs/testing/kpi3-report-fixture.md` | dương (dữ liệu mẫu) | pdom `TestBuildProjectReport_KPI3` | pass |
+| 2 | Tuân thủ hạn = đúng hạn ÷ tổng việc Done, so theo ngày lịch giờ VN; Done không hạn vào mẫu, chưa xong không vào; mẫu = 0 → "—" | EP/biên (23:30 và 00:30 giờ VN, Done đúng ngày hạn) | pdom `TestReportTaskDeadline_VNDate`, `TestReportTaskOverdue`, `TestSummarizeTasks_EmptyHasNilPercents` | pass |
+| 3 | Mức giờ: ≤ dự kiến → ok; vượt < 20% → warn; ≥ 20% → bad; khớp `getHoursLevel` ở FE | biên (đúng bằng, vượt 1 phút, ngay dưới 20%, đúng 20%, dự kiến 0 có/không giờ) | pdom `TestHoursLevelOf_B5` | pass |
+| 4 | Chỉ công việc gốc; giờ việc con cộng lên cha (`task_view.actual_minutes`) | dương | pit `TestReport_RepoAndService_CF10_CF11` (cha + con, log 90 + 30 → 120 phút) | pass |
+| 5 | Tỷ lệ làm lại tính từ `task_review` (việc từng bị Từ chối) | dương | pdom `TestBuildProjectReport_KPI3`; pit `TestReport_RepoAndService_CF10_CF11` | pass |
+| 6 | Quyền báo cáo dự án: Manager phụ trách, CEO → 200; Member → 403 `FORBIDDEN`; Admin/người ngoài → 404 `PROJECT_NOT_FOUND`; không token → 401; id sai → 400 | bảng quyết định | psvc `TestProjectReportAuthz`, `TestProjectReportStoreError`; papi `TestReportAPI_Project_OK_CF10`, `TestReportAPI_Errors_CF10_CF11`; pui "server từ chối (403)…" | pass |
+| 7 | Dashboard công ty chỉ CEO; tổng tính lại từ toàn bộ việc, không lấy trung bình các dự án | bảng quyết định/dương | psvc `TestCompanyReportOnlyCEO`; pdom `TestBuildCompanyReport_RecomputesFromTasks`; papi `TestReportAPI_CompanyAndWeek_OK_CF11`; cui "hiện tổng…", "server từ chối (403)…" | pass |
+| 8 | CEO chỉ xem: không endpoint ghi (POST/PUT/PATCH/DELETE bị từ chối), UI không có nút ghi, có khối "chỉ để theo dõi" | âm | papi `TestReportAPI_NoWriteEndpoints_CF11`; cui "không có nút thao tác ghi nào trong vùng nội dung" | pass |
+| 9 | Giờ của tôi tuần này: thứ Hai–Chủ nhật giờ VN, mục tiêu 40 giờ; chỉ Manager/Member thấy widget, Admin/CEO không gọi API | biên (đầu/cuối tuần)/bảng quyết định | pdom `TestWeekRange_MondayToSundayVN`; psvc `TestMyWeek`; papi `TestReportAPI_CompanyAndWeek_OK_CF11`; wui "%s thấy giờ đã ghi trên mục tiêu", "%s không có widget và không gọi API" | pass |
+| 10 | Trạng thái màn hình: một dự án chọn sẵn / nhiều dự án yêu cầu chọn / rỗng / lỗi có Thử lại | EP | pui "một dự án thì chọn sẵn…", "nhiều dự án thì yêu cầu chọn dự án", "không có dự án…", "dự án chưa có công việc…", "lỗi server…"; cui "chưa có dự án…", "lỗi server…" | pass |
+
+Mục này đóng khoảng trống (5) của CF-09 (tỷ lệ làm lại) và khoảng trống (3) của CF-08 (widget giờ tuần).
+
+**Khoảng trống đã biết:** (1) Chưa có AC chính thức. Xem ghi chú đầu mục. (2) Chưa có E2E Playwright tự động. (3) Integration cần PostgreSQL cục bộ qua `TEST_DATABASE_URL` (không có Docker). (4) Chưa có artboard 07/08/09 trong repo; giao diện theo `docs/design/design-system.md` (mục C).

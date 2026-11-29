@@ -2,6 +2,7 @@ import { Clock, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { canAccess, useAuth } from '@/features/auth'
+import { WeekHoursWidget } from '@/features/reports'
 import { cn } from '@/shared/lib/cn'
 import { messages } from '@/shared/lib/messages'
 import { Avatar, useToast } from '@/shared/ui'
@@ -68,6 +69,9 @@ export function Sidebar() {
           )
         })}
       </nav>
+
+      {/* Chỉ người ghi giờ (Manager, Member) mới có "giờ của tôi"; Admin/CEO không log time. */}
+      {(user.role === 'manager' || user.role === 'member') && <WeekHoursWidget />}
 
       <div className="flex items-center gap-2 border-t border-line px-1.5 pt-3">
         <Avatar name={user.fullName} size={28} />
