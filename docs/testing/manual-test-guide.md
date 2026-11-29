@@ -1233,6 +1233,66 @@ ORDER BY v.title;
 ```
 Bảng tính tay đầy đủ 32 công việc gốc (KPI 3) ở `docs/testing/kpi3-report-fixture.md`, được test `TestBuildProjectReport_KPI3` so khớp 100%.
 
+
+### 4.9. CF-12 — Trợ lý AI (phân rã yêu cầu, gợi ý người nhận)
+
+Kết quả AI **luôn là bản xem trước**: không có gì được ghi vào CSDL cho tới khi Manager bấm **Chấp nhận**. Mỗi lần gọi mô hình (kể cả lần thử lại khi đầu ra sai) ghi **một dòng** `ai_usage_log` với thời gian phản hồi; bảng này **không** lưu prompt hay kết quả.
+
+- **Chưa có `GEMINI_API_KEY`**: backend log cảnh báo `GEMINI_API_KEY trống: Trợ lý AI dùng adapter giả lập` và trả dữ liệu mẫu cố định; `ai_usage_log.model = 'fake'`. Toàn bộ luồng dưới đây vẫn kiểm được.
+- **Có key thật**: đặt `GEMINI_API_KEY` (và tùy chọn `GEMINI_MODEL`, mặc định `gemini-2.5-flash`; `AI_TIMEOUT`, mặc định `15s`, phải < 30s) trong biến môi trường rồi khởi động lại API.
+- Prompt không chứa email/số điện thoại (bị che) và không chứa tên người: ứng viên gửi đi dưới mã `U1..Un`.
+
+Quyền: chỉ **Manager phụ trách dự án**. Member/CEO → 403; Admin hoặc Manager ngoài dự án → 404. Gợi ý người nhận chỉ cho **công việc gốc**.
+
+**Trên giao diện:**
+1. Đăng nhập Manager, mở dự án seed → tab **Công việc** → bấm **Phân rã bằng AI**.
+   - Gõ dưới 10 ký tự rồi bấm **Phân rã** → báo "Nhập ít nhất 10 ký tự.", không gọi API (tab Network trống).
+2. Nhập yêu cầu (vd. "Người dùng đăng nhập bằng email và đặt lại mật khẩu qua email") → **Phân rã**.
+   - Mong đợi: trạng thái "Trợ lý AI đang phân rã yêu cầu…" với nút **Dừng**; sau đó danh sách "n công việc đề xuất" kèm Story Point và dòng "Bản xem trước — chưa có gì được lưu…".
+   - Lúc này danh sách công việc của dự án **chưa đổi**.
+3. Bấm **Sửa**: đổi tên một mục, đổi Story Point, bỏ một mục (nút ✕). Xóa trống tên → **Chấp nhận** báo "Tên công việc không được để trống.".
+4. Bấm **Chấp nhận** → toast "Đã tạo n công việc từ gợi ý AI", hộp thoại đóng, các công việc cha mới xuất hiện ở cột đầu tiên, chưa có người nhận.
+5. Mở lại, phân rã rồi bấm **Bỏ qua** → quay về ô nhập, yêu cầu vẫn giữ nguyên. Thử **Dừng** khi đang chờ → cũng quay về ô nhập.
+6. Mở một công việc cha (vừa tạo ở bước 4) → **Gợi ý người nhận**.
+   - Mong đợi: tối đa 3 người, mỗi người có lý do và tải hiện tại ("x việc đang làm · y giờ tuần này").
+   - Bấm **Giao cho <tên>** → toast "Đã giao công việc cho <tên>", trường Người thực hiện cập nhật.
+7. Đăng nhập Member và CEO: không thấy nút **Phân rã bằng AI** và **Gợi ý người nhận**.
+
+**Bằng curl** (cần `H`, `$API` ở §2.2; `SEED_PID` ở §4.3 bước 1):
+1. Phân rã yêu cầu:
+   ```bash
+   curl -s -X POST $API/projects/$SEED_PID/ai/decompose -H "$(H manager)" -H 'Content-Type: application/json' \
+     -d '{"requirement":"Người dùng đăng nhập bằng email và đặt lại mật khẩu qua email"}' | jq
+   # {items:[{title, description, storyPoint}, ...]} — chưa có công việc nào được tạo
+   ```
+2. Gợi ý người nhận cho một công việc gốc:
+   ```bash
+   AI_TID=$(curl -s "$API/projects/$SEED_PID/tasks?page=1&pageSize=1" -H "$(H manager)" | jq -r '.items[0].id')
+   curl -s -X POST $API/tasks/$AI_TID/ai/suggest-assignees -H "$(H manager)" | jq
+   # {items:[{userId, fullName, reason, activeTasks, weekMinutes}, ...]} — tối đa 3
+   ```
+3. Lỗi và quyền:
+   ```bash
+   D='{"requirement":"Người dùng đăng nhập bằng email"}'
+   curl -s -X POST $API/projects/$SEED_PID/ai/decompose -H "$(H member)" -H 'Content-Type: application/json' -d "$D" | jq -c .  # 403 FORBIDDEN
+   curl -s -X POST $API/projects/$SEED_PID/ai/decompose -H "$(H ceo)"    -H 'Content-Type: application/json' -d "$D" | jq -c .  # 403 FORBIDDEN
+   curl -s -X POST $API/projects/$SEED_PID/ai/decompose -H "$(H admin)"  -H 'Content-Type: application/json' -d "$D" | jq -c .  # 404 PROJECT_NOT_FOUND
+   curl -s -X POST $API/projects/$SEED_PID/ai/decompose -H "$(H manager)" -H 'Content-Type: application/json' -d '{"requirement":"ngắn"}' | jq -c .  # 422 AI_REQUIREMENT_INVALID
+   curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/projects/$SEED_PID/ai/decompose -d "$D"    # 401
+   curl -s -X POST $API/tasks/$AI_TID/ai/suggest-assignees -H "$(H member)" | jq -c .              # 403 FORBIDDEN
+   ```
+   - Việc con (lấy id ở §4.5) → `422 AI_SUGGEST_ROOT_ONLY`. Dự án không có thành viên nào → `409 AI_NO_CANDIDATES`.
+   - Chỉ gặp với key thật: `504 AI_TIMEOUT` (quá `AI_TIMEOUT`), `503 AI_UNAVAILABLE` (key sai/dịch vụ lỗi), `502 AI_BAD_OUTPUT` (đầu ra sai 2 lần liên tiếp).
+
+**SQL** — mỗi lần gọi có một dòng, không có cột prompt/kết quả:
+```sql
+SELECT task_kind, model, duration_ms, success, error_code, created_at
+FROM ai_usage_log
+ORDER BY created_at DESC
+LIMIT 10;
+```
+Mong đợi: các lần gọi ở bước UI/curl đều có dòng; lần bị 403/404/422 **không** có dòng (bị chặn trước khi gọi AI). Với adapter giả lập, `model = 'fake'`.
+
 ---
 
 ## 5. Xem CSDL bằng psql và pgAdmin
@@ -1544,6 +1604,15 @@ Không dùng `DROP DATABASE`, không xóa thư mục dữ liệu của PostgreSQ
 - [ ] Member/Admin không thấy menu báo cáo, gõ URL → không có quyền (§4.8 UI bước 7)
 - [ ] curl: Member 403, Admin 404, Manager vào /reports/company 403, POST/PUT/PATCH/DELETE bị từ chối (§4.8 curl bước 3)
 - [ ] SQL `task_view.actual_minutes` khớp `actualMinutes` của API (§4.8 SQL)
+
+### CF-12 — Trợ lý AI
+- [ ] Member/CEO không thấy nút Phân rã bằng AI, Gợi ý người nhận (§4.9 UI bước 7)
+- [ ] Yêu cầu < 10 ký tự bị chặn ở FE, API trả 422 `AI_REQUIREMENT_INVALID` (§4.9 UI bước 1, curl bước 3)
+- [ ] Phân rã hiện bản xem trước kèm Story Point, chưa ghi gì vào CSDL (§4.9 UI bước 2)
+- [ ] Sửa / Bỏ qua / Dừng hoạt động; Chấp nhận tạo đúng các công việc cha (§4.9 UI bước 3–5)
+- [ ] Gợi ý người nhận: tối đa 3 người kèm lý do; Giao cho → cập nhật người thực hiện (§4.9 UI bước 6)
+- [ ] curl: Member/CEO 403, Admin 404, không token 401, việc con 422 (§4.9 curl bước 3)
+- [ ] `ai_usage_log` có một dòng cho mỗi lần gọi, có `duration_ms`, không có prompt/kết quả (§4.9 SQL)
 
 ### Dọn dẹp
 - [ ] Chạy SQL §7.3 với `ROLLBACK` trước, rồi `COMMIT`

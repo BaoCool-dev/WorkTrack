@@ -11,6 +11,12 @@ import (
 const (
 	defaultAccessTTL = 15 * time.Minute // B4
 	minJWTSecretLen  = 32               // khớp security.MinSecretLength
+
+	// CF-12: mô hình mặc định khi GEMINI_MODEL để trống (docs/decisions.md mục C).
+	defaultGeminiModel = "gemini-2.5-flash"
+	defaultAITimeout   = 15 * time.Second
+	// maxAITimeout phải nhỏ hơn timeout 30s của route để lỗi AI_TIMEOUT kịp trả về.
+	maxAITimeout = 30 * time.Second
 )
 
 // config đọc từ biến môi trường (xem .env.example ở gốc repo).
@@ -32,6 +38,11 @@ type config struct {
 	SMTPFrom     string
 	SMTPUsername string
 	SMTPPassword string
+
+	// CF-12. GeminiAPIKey trống thì dùng adapter giả lập. Không bao giờ log key.
+	GeminiAPIKey string
+	GeminiModel  string
+	AITimeout    time.Duration
 }
 
 func loadConfig() (config, error) {
@@ -46,6 +57,8 @@ func loadConfig() (config, error) {
 		SMTPFrom:     getenv("SMTP_FROM", "WorkTrack <no-reply@worktrack.local>"),
 		SMTPUsername: os.Getenv("SMTP_USERNAME"),
 		SMTPPassword: os.Getenv("SMTP_PASSWORD"),
+		GeminiAPIKey: os.Getenv("GEMINI_API_KEY"),
+		GeminiModel:  getenv("GEMINI_MODEL", defaultGeminiModel),
 	}
 
 	var errs []error
@@ -69,6 +82,15 @@ func loadConfig() (config, error) {
 			errs = append(errs, errors.New("ACCESS_TOKEN_TTL must be a positive duration, e.g. 15m"))
 		}
 		c.AccessTTL = d
+	}
+
+	c.AITimeout = defaultAITimeout
+	if v := os.Getenv("AI_TIMEOUT"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 || d >= maxAITimeout {
+			errs = append(errs, errors.New("AI_TIMEOUT must be a positive duration below 30s, e.g. 15s"))
+		}
+		c.AITimeout = d
 	}
 
 	if err := errors.Join(errs...); err != nil {

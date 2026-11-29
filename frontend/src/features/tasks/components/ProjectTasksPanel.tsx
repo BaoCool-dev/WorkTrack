@@ -1,6 +1,7 @@
-import { ListTodo, Plus, Search } from 'lucide-react'
+import { ListTodo, Plus, Search, Sparkles } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
+import { AiDecomposeDialog } from '@/features/ai'
 import { useCan } from '@/features/auth'
 import { PAGE_SIZE, STATUS_GROUPS, useProjectMembers, type Project } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
@@ -30,6 +31,7 @@ export function ProjectTasksPanel({ project, canManage }: ProjectTasksPanelProps
   const [page, setPage] = useState(1)
   const [resetKey, setResetKey] = useState(0)
   const [creating, setCreating] = useState(false)
+  const [decomposing, setDecomposing] = useState(false)
   const [open, setOpen] = useState<Task | null>(null)
   const tasks = useProjectTasks(project.id, { ...filters, page, pageSize: PAGE_SIZE })
   const members = useProjectMembers(project.id)
@@ -185,7 +187,21 @@ export function ProjectTasksPanel({ project, canManage }: ProjectTasksPanelProps
             {t.clearFilters}
           </Button>
         )}
-        {addButton && <div className="ml-auto">{addButton}</div>}
+        {addButton && (
+          <div className="ml-auto flex gap-2">
+            {/* CF-12: chỉ Manager phụ trách (canManage) — backend vẫn kiểm tra quyền thật. */}
+            <Button
+              variant="secondary"
+              icon={<Sparkles size={16} strokeWidth={2} aria-hidden />}
+              onClick={() => {
+                setDecomposing(true)
+              }}
+            >
+              {messages.ai.decompose.open}
+            </Button>
+            {addButton}
+          </div>
+        )}
       </div>
       {content}
       {creating && (
@@ -194,6 +210,24 @@ export function ProjectTasksPanel({ project, canManage }: ProjectTasksPanelProps
           save={(body) => create.mutateAsync(body)}
           onClose={() => {
             setCreating(false)
+          }}
+        />
+      )}
+      {decomposing && (
+        <AiDecomposeDialog
+          projectId={project.id}
+          onCreate={(item) =>
+            create.mutateAsync({
+              title: item.title,
+              description: item.description,
+              storyPoint: item.storyPoint,
+              assigneeId: null,
+              dueDate: null,
+              labelIds: [],
+            })
+          }
+          onClose={() => {
+            setDecomposing(false)
           }}
         />
       )}

@@ -1,0 +1,210 @@
+package ai
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strconv"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
+)
+
+// Mã lỗi ghi vào ai_usage_log.error_code.
+const (
+	codeTimeout     = "timeout"
+	codeUnavailable = "unavailable"
+	codeBadOutput   = "bad_output"
+	codeCanceled    = "canceled"
+)
+
+// maxAttempts: thử lại đúng 1 lần khi AI trả đầu ra sai định dạng (mô hình ngôn ngữ đôi khi
+// lệch schema). Hết giờ hay dịch vụ lỗi thì không thử lại — người dùng đã chờ đủ lâu.
+const maxAttempts = 2
+
+// Service là use case Trợ lý AI. Chỉ tạo BẢN XEM TRƯỚC — không ghi công việc hay phân công;
+// thứ duy nhất được ghi là ai_usage_log (CLAUDE.md §5.9).
+type Service struct {
+	assistant Assistant
+	store     Store
+	projects  Projects
+	tasks     Tasks
+	timeout   time.Duration
+	now       func() time.Time
+}
+
+// NewService tạo Service. timeout là tổng thời gian tối đa cho một yêu cầu (kể cả lần thử lại).
+func NewService(assistant Assistant, store Store, projects Projects, tasks Tasks, timeout time.Duration, now func() time.Time) *Service {
+	return &Service{assistant: assistant, store: store, projects: projects, tasks: tasks, timeout: timeout, now: now}
+}
+
+// Decompose phân rã một yêu cầu thành danh sách công việc cha có Story Point (bản xem trước).
+// Chỉ Manager phụ trách dự án: không xem được dự án → 404, xem được nhưng không phụ trách → 403.
+func (s *Service) Decompose(ctx context.Context, actor authz.Principal, projectID uuid.UUID, requirement string) ([]domain.AIDraftTask, error) {
+	p, err := s.projects.Get(ctx, actor, projectID)
+	if err != nil {
+		return nil, err
+	}
+	if err := authz.RequireProjectManager(actor, p.ManagerID); err != nil {
+		return nil, err
+	}
+	req, err := domain.NormalizeAIRequirement(requirement)
+	if err != nil {
+		return nil, err
+	}
+	// Che email/số điện thoại trước khi rời hệ thống.
+	in := DecomposeInput{ProjectName: domain.RedactSensitive(p.Name), Requirement: domain.RedactSensitive(req)}
+
+	var drafts []domain.AIDraftTask
+	err = s.run(ctx, actor.UserID, projectID, domain.AIKindDecompose, func(ctx context.Context) error {
+		out, err := s.assistant.Decompose(ctx, in)
+		if err != nil {
+			return err
+		}
+		drafts, err = domain.ValidateAIDraftTasks(out)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return drafts, nil
+}
+
+// SuggestAssignees gợi ý tối đa 3 người cho một công việc gốc, kèm lý do (bản xem trước).
+// Tên người KHÔNG vào prompt: mỗi ứng viên mang mã ẩn danh U1..Un, kết quả được ánh xạ ngược.
+func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, taskID uuid.UUID) ([]Suggestion, error) {
+	t, err := s.tasks.Get(ctx, actor, taskID)
+	if err != nil {
+		return nil, err
+	}
+	p, err := s.projects.Get(ctx, actor, t.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	if err := authz.RequireProjectManager(actor, p.ManagerID); err != nil {
+		return nil, err
+	}
+	// Việc con do Member tự tạo và tự làm — chỉ gợi ý cho công việc gốc.
+	if t.ParentID != nil {
+		return nil, domain.ErrAISuggestRootOnly
+	}
+	from, to := domain.WeekRange(s.now())
+	cands, err := s.store.Candidates(ctx, p.ID, from, to)
+	if err != nil {
+		return nil, fmt.Errorf("ai candidates: %w", err)
+	}
+	if len(cands) == 0 {
+		return nil, domain.ErrAINoCandidates
+	}
+
+	in, refs := buildSuggestInput(t, cands)
+	var picked []domain.AISuggestion
+	err = s.run(ctx, actor.UserID, p.ID, domain.AIKindSuggestAssignees, func(ctx context.Context) error {
+		raw, err := s.assistant.SuggestAssignees(ctx, in)
+		if err != nil {
+			return err
+		}
+		picked, err = domain.ResolveAISuggestions(raw, refs)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	byID := make(map[uuid.UUID]Candidate, len(cands))
+	for _, c := range cands {
+		byID[c.UserID] = c
+	}
+	out := make([]Suggestion, 0, len(picked))
+	for _, sg := range picked {
+		c := byID[sg.UserID]
+		out = append(out, Suggestion{UserID: c.UserID, FullName: c.FullName, Reason: sg.Reason,
+			ActiveTasks: c.ActiveTasks, WeekMinutes: c.WeekMinutes})
+	}
+	return out, nil
+}
+
+// buildSuggestInput dựng prompt input ẩn danh và bảng mã → người thật.
+func buildSuggestInput(t domain.Task, cands []Candidate) (SuggestInput, map[string]uuid.UUID) {
+	refs := make(map[string]uuid.UUID, len(cands))
+	pcs := make([]PromptCandidate, 0, len(cands))
+	for i, c := range cands {
+		ref := "U" + strconv.Itoa(i+1)
+		refs[ref] = c.UserID
+		pcs = append(pcs, PromptCandidate{Ref: ref, Skills: c.Skills, ActiveTasks: c.ActiveTasks, WeekMinutes: c.WeekMinutes})
+	}
+	labels := make([]string, 0, len(t.Labels))
+	for _, l := range t.Labels {
+		labels = append(labels, l.Name)
+	}
+	return SuggestInput{
+		TaskTitle:       domain.RedactSensitive(t.Title),
+		TaskDescription: domain.RedactSensitive(t.Description),
+		StoryPoint:      t.StoryPoint,
+		Labels:          labels,
+		Candidates:      pcs,
+	}, refs
+}
+
+// run gọi AI với timeout tổng, thử lại 1 lần khi đầu ra sai, và ghi ai_usage_log cho MỖI lần gọi.
+// Ghi nhật ký thất bại thì cả yêu cầu thất bại — luật "mọi lần gọi đều có nhật ký" không được lặng lẽ vỡ.
+func (s *Service) run(ctx context.Context, userID, projectID uuid.UUID, kind domain.AIKind, call func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	var err error
+	for range maxAttempts {
+		start := time.Now()
+		err = classify(ctx, call(ctx))
+		entry := UsageLog{
+			UserID: userID, ProjectID: projectID, Kind: kind, Model: s.assistant.Model(),
+			DurationMs: int(time.Since(start).Milliseconds()), Success: err == nil, ErrorCode: errorCode(err),
+		}
+		// WithoutCancel: vẫn ghi được nhật ký khi ctx của yêu cầu đã hết giờ.
+		if lerr := s.store.LogUsage(context.WithoutCancel(ctx), entry); lerr != nil {
+			return fmt.Errorf("ai usage log: %w", lerr)
+		}
+		if err != nil {
+			// Ghi lý do lỗi của Gemini để vận hành tra cứu; không log nội dung prompt.
+			slog.WarnContext(ctx, "ai call failed", "kind", kind, "code", entry.ErrorCode, "err", err)
+		}
+		if !errors.Is(err, domain.ErrAIBadOutput) {
+			return err
+		}
+	}
+	return err
+}
+
+// classify chuẩn hóa lỗi adapter về các lỗi domain mà httpapi biết ánh xạ.
+func classify(ctx context.Context, err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, domain.ErrAITimeout), errors.Is(err, context.DeadlineExceeded),
+		errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return fmt.Errorf("%w: %w", domain.ErrAITimeout, err)
+	case errors.Is(err, context.Canceled):
+		return err
+	case errors.Is(err, domain.ErrAIBadOutput), errors.Is(err, domain.ErrAIUnavailable):
+		return err
+	}
+	return fmt.Errorf("%w: %w", domain.ErrAIUnavailable, err)
+}
+
+func errorCode(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, domain.ErrAITimeout):
+		return codeTimeout
+	case errors.Is(err, domain.ErrAIBadOutput):
+		return codeBadOutput
+	case errors.Is(err, context.Canceled):
+		return codeCanceled
+	}
+	return codeUnavailable
+}
