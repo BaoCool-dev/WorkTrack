@@ -4,7 +4,9 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -110,7 +112,21 @@ func (l *rateLimiter) limitBy(key func(*http.Request) string, next http.Handler)
 	})
 }
 
+// trustForwardedFor bật khi API chỉ nhận request qua reverse proxy (Caddy, deploy/docker-compose.prod.yml).
+// Khi đó RemoteAddr luôn là IP của proxy — mọi người dùng chung một bucket — nên lấy IP thật từ
+// X-Forwarded-For mà proxy đặt. Chỉ bật khi cổng API KHÔNG mở ra ngoài, vì client tự gửi header này được.
+var trustForwardedFor = os.Getenv("TRUST_PROXY_HEADERS") == "true"
+
 func clientIP(r *http.Request) string {
+	if trustForwardedFor {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			// Proxy nối IP client vào CUỐI danh sách; phần tử cuối là phần proxy tin cậy của ta thêm vào.
+			parts := strings.Split(xff, ",")
+			if ip := strings.TrimSpace(parts[len(parts)-1]); ip != "" {
+				return ip
+			}
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
