@@ -32,6 +32,9 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 ### Bước 10 — feature/subtasks
 > Chế độ tự chạy (CLAUDE.md §7c) — không hỏi người dùng. Đang TÍCH HỢP từng bước vào nhánh release/v1 (KHÔNG phải main). Bước 10/14: vừa gộp nhánh feature/subtasks … Việc phải làm: 1. TEST … 2. CẤU HÌNH … 3. CODE RÁC … 4. Chạy lại … 5. BÁO CÁO docs/integration/10-subtasks.md … 6. Commit báo cáo qua skill ai-usage-log … [rút gọn]
 
+### Bước 11 — feature/logtime
+> Chế độ tự chạy (CLAUDE.md §7c) — không hỏi người dùng. Đang TÍCH HỢP từng bước vào nhánh release/v1 (KHÔNG phải main). Bước 11/14: vừa gộp nhánh feature/logtime … Việc phải làm: 1. TEST … 2. CẤU HÌNH … 3. CODE RÁC … 4. Chạy lại … 5. BÁO CÁO docs/integration/11-logtime.md … 6. Commit báo cáo qua skill ai-usage-log … [rút gọn]
+
 ## Nội dung AI tạo ra
 ### Bước 01 — chore/ai-workflow
 - `.gitignore`: thêm `.playwright-mcp/` (trước đó chỉ được bỏ qua nhờ `.git/info/exclude` cục bộ).
@@ -88,6 +91,12 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 - Rà code rác: deadcode rỗng; knip báo thêm `notificationKeys`, `AppNotification`, `NotificationType` — dùng nội bộ, còn ở bản cuối `feature/ai` → giữ. Không commit `chore(cleanup)`.
 - `docs/integration/10-subtasks.md`: báo cáo bước 10.
 
+### Bước 11 — feature/logtime
+- 16 commit CF-08 (bảng `time_log`, giờ thực tế trong `task_view`, API ghi/xem/xóa log, hộp Log giờ, thanh giờ trên thẻ Kanban) + 1 migration. Test sau gộp/sau dọn 1516/1516 → không `fix(integration)`, không issue mới.
+- Rà cấu hình: không biến môi trường mới, không khác biệt sau `go mod tidy`/lockfile/`sqlc`; không commit `fix(config)`.
+- Rà code rác: deadcode rỗng; knip không có mục mới so với bước 10; không TODO/debug/comment-out; không còn đường dẫn cũ của `HoursLevelMark`/`hoursTone`. Không commit `chore(cleanup)`.
+- `docs/integration/11-logtime.md`: báo cáo bước 11.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 
@@ -141,3 +150,7 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 ### Bước 10
 - Gộp `feature/subtasks` (không xung đột). Test sau gộp và sau dọn: 1272 test, pass 1272 (API 405, Integration 7, Unit 613, FE 247); coverage 89.8%. `TestCollab_ServiceFlow_CF07` (Postgres thật) pass.
 - `source .env.example` OK. `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (7 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ.
+
+### Bước 11
+- Gộp `feature/logtime` (không xung đột). Test sau gộp và sau dọn: 1516 test, pass 1516 (API 442, Integration 7, Unit 753, FE 314); coverage 89.7%. 5 test Postgres thật `TestTimeLog_*_CF08` pass.
+- `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (8 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ. `bash -n scripts/auto-run.sh`: OK.
