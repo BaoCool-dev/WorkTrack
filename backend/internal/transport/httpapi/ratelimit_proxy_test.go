@@ -11,7 +11,7 @@ func TestClientIP_TrustForwardedFor_Deploy(t *testing.T) {
 	old := trustForwardedFor
 	t.Cleanup(func() { trustForwardedFor = old })
 
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	r.RemoteAddr = "172.18.0.5:41234"
 	r.Header.Set("X-Forwarded-For", "198.51.100.7, 203.0.113.9")
 
