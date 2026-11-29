@@ -172,3 +172,9 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 - Gộp `feature/reports` (không xung đột). Test sau gộp và sau dọn: 1709 test, pass 1709 (API 479, Integration 7, Unit 860, FE 363); coverage 90.4%. Test Postgres thật `TestReport_RepoAndService_CF10_CF11` pass.
 - `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (10 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ.
 - knip mới (`reportKeys`, `makeTaskRow`, `HoursLevel`, `DeadlineState`, `ProjectListParams`): giữ vì còn ở bản cuối `feature/ai`. Không có commit `fix(integration)`/`fix(config)`/`chore(cleanup)`. Báo cáo: `docs/integration/13-reports.md`.
+
+### Bước 14
+- Gộp `feature/ai` (không xung đột). Test sau gộp và sau dọn: 1831 test, pass 1831 (API 499, Integration 7, Unit 945, FE 380); coverage 90.7%. Test Postgres thật `TestAIRepo_LogUsageAndCandidates_CF12` pass.
+- `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (11 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ.
+- `fix(config)` `ded8b98`: `docker-compose.yml` chưa truyền `GEMINI_API_KEY`/`GEMINI_MODEL`/`AI_TIMEOUT` cho service `api` → thêm; `.env.example` thêm chú thích mặc định. Chưa chạy `docker compose up` thật (máy không có Docker) — để người dùng xác nhận.
+- knip mới (`Timed`, `AiDecomposeDialogProps`, `AiSuggestAssigneesProps`, `AssigneeSuggestion`, `DecomposeItem`): giữ vì dùng nội bộ / là API công khai của feature. Không có commit `fix(integration)`/`chore(cleanup)`. Báo cáo: `docs/integration/14-ai.md`.
