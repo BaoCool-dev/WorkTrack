@@ -119,7 +119,9 @@ def ai_commits_without_log() -> list[str]:
             continue
         short, subj, assisted, log, body = parts
         coauthored_ai = re.search(r"Co-Authored-By:.*(Claude|Copilot|Gemini|GPT)", body, re.I)
-        if (assisted.strip() or coauthored_ai) and not log.strip():
+        # Commit cũ có dòng "AI-Log:" nhưng nằm sai đoạn (git không nhận là trailer): lịch sử đã đẩy lên
+        # nên không viết lại; vẫn coi là có nhật ký. Hook commit-msg chặn lỗi này cho commit mới.
+        if (assisted.strip() or coauthored_ai) and not log.strip() and not re.search(r"^AI-Log:\s*\S", body, re.M):
             bad.append(f"{short} {subj}")
     return bad
 
@@ -201,6 +203,71 @@ def cmd_human_diff(a) -> int:
         text = re.sub(r"(## Phần tôi đã sửa / hoàn thiện\n)", r"\1" + block.replace("\\", "\\\\") + "\n\n", text, count=1)
     path.write_text(text, encoding="utf-8")
     print(f"Đã cập nhật {key}")
+    return 0
+
+
+def guess_entry(files: list[str]) -> str | None:
+    """Đoán entry cho một lần tự sửa: entry của commit AI gần nhất từng đụng tới các file này."""
+    votes: dict[str, int] = defaultdict(int)
+    for f in files:
+        out = git("log", "-n", "20", "--format=%(trailers:key=AI-Log,valueonly,separator=%x1e)", "--", f)
+        for line in out.splitlines():
+            logs = [x.strip() for x in line.split("\x1e") if x.strip()]
+            if logs:
+                votes[logs[0]] += 1
+                break
+    live = {k: v for k, v in votes.items() if (ROOT / k).exists()}
+    return max(live, key=live.get) if live else None
+
+
+def cmd_human_note(a) -> int:
+    """Ghi một lần TỰ SỬA (commit Human-Edit) vào mục 'Phần tôi đã sửa / hoàn thiện' của entry.
+
+    Gọi tự động từ .githooks/post-commit. Mỗi commit một dòng, giữ trong khối human-edits để chạy lại
+    không bị trùng. Nội dung lấy từ chính commit message (tiêu đề + thân) — người dùng viết lý do ở đó.
+    """
+    ref = a.commit
+    full = git("rev-parse", ref).strip()
+    if not full:
+        print(f"Không tìm thấy commit {ref}", file=sys.stderr)
+        return 1
+    short = full[:7]
+    subj = git("log", "-1", "--format=%s", full).strip()
+    body = git("log", "-1", "--format=%b", full)
+    body = "\n".join(l for l in body.splitlines()
+                     if l.strip() and not re.match(r"^[A-Za-z-]+:\s", l)).strip()
+    date = git("log", "-1", "--format=%ad", "--date=format:%d/%m/%Y", full).strip()
+    files = [f for f in git("diff-tree", "--no-commit-id", "--name-only", "-r", full).split()
+             if not f.startswith("docs/ai-log/")]
+    stat = git("diff", "--shortstat", f"{full}~1", full, "--", *files).strip() if files else ""
+    entry = a.entry or git("log", "-1", "--format=%(trailers:key=AI-Log,valueonly)", full).strip() or guess_entry(files)
+    if not entry or not (ROOT / entry).exists():
+        print("Không xác định được entry. Thêm trailer 'AI-Log: docs/ai-log/entries/<file>.md' vào commit "
+              "hoặc chạy: ai_log.py human-note --entry <file> " + short, file=sys.stderr)
+        return 2
+    path = ROOT / entry
+    text = path.read_text(encoding="utf-8")
+    if f"`{short}`" in text:
+        print(f"{entry}: đã có {short}, bỏ qua")
+        return 0
+    shown = ", ".join(files[:6]) + (f" (+{len(files) - 6} file)" if len(files) > 6 else "")
+    line = f"- {date} `{short}` — **{subj}**"
+    if body:
+        line += "\n  " + body.replace("\n", "\n  ")
+    line += f"\n  File: {shown or '(không đổi mã)'}" + (f" · {stat}" if stat else "")
+    sec = "## Phần tôi đã sửa / hoàn thiện\n"
+    start, end = "<!-- human-edits:start -->", "<!-- human-edits:end -->"
+    if start in text:
+        text = text.replace(end, line + "\n" + end, 1)
+    elif sec in text:
+        block = f"**Các lần tự sửa (tự ghi từ commit Human-Edit):**\n{start}\n{line}\n{end}\n"
+        text = text.replace(sec, sec + block + "\n", 1)
+    else:
+        print(f"{entry}: thiếu mục '## Phần tôi đã sửa / hoàn thiện'", file=sys.stderr)
+        return 1
+    text = text.replace(PLACEHOLDER + "\n", "", 1) if start in text and PLACEHOLDER in text else text
+    path.write_text(text, encoding="utf-8")
+    print(f"Đã ghi {short} vào {entry}")
     return 0
 
 
@@ -375,6 +442,10 @@ def main() -> int:
     hd = sp.add_parser("human-diff", help="chèn diff thay đổi của người dùng sau commit AI")
     hd.add_argument("entry")
     hd.set_defaults(fn=cmd_human_diff)
+    hn = sp.add_parser("human-note", help="ghi một commit Human-Edit vào 'Phần tôi đã sửa' (post-commit gọi)")
+    hn.add_argument("commit", nargs="?", default="HEAD")
+    hn.add_argument("--entry")
+    hn.set_defaults(fn=cmd_human_note)
     sp.add_parser("check", help="kiểm tra nhật ký và liên kết commit").set_defaults(fn=cmd_check)
     ex = sp.add_parser("export", help="xuất file nộp bài")
     ex.add_argument("--out", default="dist/AI_USAGE_LOG.md")
