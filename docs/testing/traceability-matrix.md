@@ -291,3 +291,37 @@ Trạng thái "pass" = ngày 2026-11-28: xem `docs/gates/feature-reports.md` (l�
 Mục này đóng khoảng trống (5) của CF-09 (tỷ lệ làm lại) và khoảng trống (3) của CF-08 (widget giờ tuần).
 
 **Khoảng trống đã biết:** (1) Chưa có AC chính thức. Xem ghi chú đầu mục. (2) Chưa có E2E Playwright tự động. (3) Integration cần PostgreSQL cục bộ qua `TEST_DATABASE_URL` (không có Docker). (4) Chưa có artboard 07/08/09 trong repo; giao diện theo `docs/design/design-system.md` (mục C).
+
+## CF-12 — Trợ lý AI: phân rã yêu cầu, gợi ý người nhận (nhánh `feature/ai`)
+
+> `docs/requirements/` chưa có acceptance criteria chính thức cho CF-12. Tiêu chí dưới đây lấy từ
+> CLAUDE.md §5.3–§5.4, §5.9, skill `worktrack-domain` (mục AI), mục C ngày 2026-11-29 của `docs/decisions.md` (các dòng `feature/ai`)
+> và checklist CF-12 trong `docs/testing/manual-test-guide.md` §4.9. Không đặt mã AC mới.
+
+Viết tắt: **adom** = `backend/internal/domain/ai_test.go` · **asvc** = `backend/internal/application/ai/service_test.go` ·
+**gcli** = `backend/internal/infrastructure/gemini/client_test.go` · **gfake** = `backend/internal/infrastructure/gemini/fake_test.go` ·
+**aapi** = `backend/internal/transport/httpapi/ai_api_test.go` · **cfg** = `backend/cmd/api/config_test.go` ·
+**ait** = `backend/internal/infrastructure/postgres/ai_integration_test.go` (tag `integration`) ·
+**aui** = `frontend/src/features/tasks/components/AiAssistant.test.tsx`
+
+Trạng thái "pass" = ngày 2026-11-29: `make test` (Go + Vitest 35 file / 381 ca) và
+`go test -tags=integration -run 'CF12|AI' ./internal/infrastructure/postgres/` trên PostgreSQL cục bộ (`TEST_DATABASE_URL`). Ca gắn "(QA)" do QA bổ sung.
+
+| # | Tiêu chí | Loại ca | Test | Trạng thái |
+|---|---|---|---|---|
+| 1 | Kết quả AI là bản xem trước: phân rã không ghi công việc; chỉ bấm Chấp nhận mới tạo công việc cha (có Story Point, chưa người nhận); gợi ý người nhận không tự giao | dương | asvc `TestDecomposeSuccessRedactsAndLogs` (service chỉ trả bản nháp); aapi `TestAIAPI_Decompose_OK_CF12`, `TestAIAPI_Suggest_OK_CF12`; aui "hiện bản xem trước, chưa ghi gì; Chấp nhận tạo từng công việc…", "Manager xem 3 người kèm lý do, Chấp nhận giao việc…" (0 PUT trước khi bấm) | pass |
+| 2 | Sửa / Bỏ qua / Dừng: đổi tên, SP, bỏ mục; tên trống → chặn; Bỏ qua và Dừng quay về ô nhập, giữ yêu cầu | dương/âm | aui "Sửa: đổi tên, Story Point và bỏ một đề xuất…", "Sửa để trống tên…", "Bỏ qua: quay lại ô nhập…", "Dừng khi đang chờ AI…" | pass |
+| 3 | Chấp nhận tạo tuần tự; lỗi giữa chừng → dừng, báo số đã tạo, giữ mục còn lại; bấm lại không tạo trùng | âm/đoán lỗi | aui "tạo lỗi giữa chừng: báo số đã tạo, giữ việc còn lại, bấm lại không tạo trùng (QA)" | pass |
+| 4 | Yêu cầu 10–5000 ký tự sau khi cắt khoảng trắng (backend đếm theo ký tự, tiếng Việt có dấu); ngoài miền → 422 `AI_REQUIREMENT_INVALID`, không gọi AI, không ghi log; FE chặn trước | EP/BVA (rỗng, 9, 10, 5000, 5001) | adom `TestNormalizeAIRequirement`; asvc `TestDecomposeInvalidRequirementNoCall`; aapi `TestAIAPI_Errors_CF12` ("yêu cầu quá ngắn", "thiếu requirement"); aui "yêu cầu quá ngắn…", "yêu cầu đúng 10 ký tự… (biên dưới) (QA)", "yêu cầu 9 ký tự kèm khoảng trắng… (QA)", "yêu cầu 5001 ký tự… (QA)" | pass |
+| 5 | Đầu ra phân rã hợp lệ: 1–15 việc, tiêu đề 1–200 ký tự, SP thuộc thang Fibonacci; sai → thử lại đúng 1 lần, vẫn sai → 502 `AI_BAD_OUTPUT` | EP/BVA (0/15/16 việc, SP 0/4/21, tiêu đề rỗng/201) | adom `TestValidateAIDraftTasks`; asvc `TestDecomposeRetriesOnceOnBadOutput`; gcli `TestDecomposeParsesStructuredOutput`, `TestDecomposeBadOutput`; gfake `TestFakeDecomposeProducesValidDrafts`, `TestFakeDecomposeLongTextIsShortened`; aapi "AI trả sai" | pass |
+| 6 | Gợi ý người nhận: tối đa 3 người kèm lý do và tải hiện tại (số việc gốc đang làm, phút tuần này); bỏ mã người lạ, trùng, lý do rỗng; không còn ai → thử lại 1 lần rồi 502 | EP/biên (3, 4 → cắt 3, 0 hợp lệ) | adom `TestResolveAISuggestions`; asvc `TestSuggestAnonymizesAndMapsBack`, `TestSuggestRetriesWhenAllRefsInvalid`; gcli `TestSuggestBadOutput`, `TestEmptyCandidatesIsBadOutput`; gfake `TestFakeSuggestPicksLeastLoaded`; ait `TestAIRepo_LogUsageAndCandidates_CF12` (kỹ năng, 1 việc đang làm, 45 phút, khoảng tuần khác = 0); aui "Manager xem 3 người kèm lý do…" | pass |
+| 7 | Dự án không có ứng viên → 409 `AI_NO_CANDIDATES`, không gọi AI; FE báo câu tiếng Việt, không giao việc | âm | asvc `TestSuggestNoCandidates`; aapi "không có ứng viên"; aui "dự án không có ứng viên (409)… (QA)" | pass |
+| 8 | Chỉ Manager phụ trách dự án: Member/CEO → 403 `FORBIDDEN`; Admin, Manager ngoài dự án → 404; quyền kiểm trước khi gọi AI; FE ẩn nút với Member/CEO | bảng quyết định | asvc `TestDecomposeAuthz`, `TestSuggestAuthz`; aapi "member phân rã", "ngoài dự án", "việc không thấy"; aui "%s không thấy nút Phân rã bằng AI" (member, ceo), "%s không thấy nút Gợi ý người nhận" (member, ceo — ceo do QA thêm) | pass |
+| 9 | Gợi ý người nhận chỉ cho công việc gốc: việc con → 422 `SUBTASK_PARENT_NOT_ROOT` | âm | asvc `TestSuggestAuthz` ("việc con → không gợi ý"); aapi "việc con" | pass |
+| 10 | Mỗi lần gọi mô hình (kể cả lần thử lại) ghi một dòng `ai_usage_log` (người gọi, dự án, loại, model, `duration_ms`, thành công/mã lỗi); ghi log lỗi → báo lỗi; bị chặn trước khi gọi → không có dòng | dương/âm | asvc `TestDecomposeSuccessRedactsAndLogs`, `TestDecomposeRetriesOnceOnBadOutput` (2 dòng), `TestDecomposeTimeout`, `TestDecomposeLogFailureIsError`, `TestDecomposeInvalidRequirementNoCall`, `TestSuggestNoCandidates`; ait `TestAIRepo_LogUsageAndCandidates_CF12` | pass |
+| 11 | Có timeout (mặc định 15s, phải < 30s); hết giờ → 504 `AI_TIMEOUT`, không thử lại; dịch vụ lỗi → 503 `AI_UNAVAILABLE`, không thử lại; FE hiện câu tiếng Việt | biên (30s bị từ chối)/âm | cfg `TestLoadConfig_Defaults`, `TestLoadConfig_Invalid_ReturnsError_CF01` (AI_TIMEOUT âm, sai định dạng, 30s); asvc `TestDecomposeTimeout`, `TestDecomposeRetriesOnceOnBadOutput` ("dịch vụ lỗi không thử lại", "lỗi lạ coi như unavailable"); gcli `TestAPIErrorIsUnavailable`, `TestDeadlineKeepsContextError`; gfake `TestFakeRespectsCanceledContext`; aapi "AI quá giờ", "AI không sẵn sàng"; aui "AI quá thời gian (504)…" | pass |
+| 12 | Không gửi dữ liệu cá nhân ra ngoài: email/số điện thoại bị che; ứng viên gửi dưới mã `U1..Un`, backend ánh xạ ngược | dương/âm (số ngắn, ngày không bị che) | adom `TestRedactSensitive`; asvc `TestDecomposeSuccessRedactsAndLogs`, `TestSuggestAnonymizesAndMapsBack`; gcli `TestSuggestParsesAndPromptHasNoPersonalData` | pass |
+| 13 | Không có `GEMINI_API_KEY` → adapter giả lập, vẫn chạy end-to-end; adapter thật cần key và model | EP | gcli `TestNewRequiresKeyAndModel`; gfake (4 ca) | pass |
+| 14 | Đoán lỗi HTTP: không token → 401; id sai, JSON hỏng → 400 | âm | aapi `TestAIAPI_Errors_CF12` ("chưa đăng nhập…", "JSON sai", "projectID sai", "taskID sai") | pass |
+
+**Khoảng trống đã biết:** (1) Chưa có AC chính thức. Xem ghi chú đầu mục. (2) Chưa có E2E Playwright tự động. (3) Chưa có ca tự động khẳng định `ai_usage_log` không có cột prompt/kết quả (mục C) — mới kiểm thủ công (manual-test-guide §4.9 SQL). (4) `ait` chưa có việc con trong dữ liệu nên chưa chứng minh "việc con không tính vào số việc đang làm". (5) Ca CEO 403 ở tầng API dùng service giả; bảng quyết định vai trò chỉ có ở tầng service. (6) FE đếm độ dài yêu cầu bằng `String.length` (UTF-16), backend đếm theo ký tự: với emoji, FE có thể chặn yêu cầu mà backend chấp nhận (FE chặt hơn, không lọt dữ liệu sai) — chưa có ca. (7) KPI 4 (≥ 95% lần phân rã < 10 giây) chỉ đo được với key thật, chưa có số liệu.

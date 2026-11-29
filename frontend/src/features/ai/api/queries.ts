@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { aiApi } from './aiApi'
 
 /** Kết quả AI kèm thời gian phản hồi đo ở trình duyệt (hiện dưới khối gợi ý — §6). */
@@ -23,6 +23,8 @@ async function timed<T>(call: () => Promise<{ items: T[] }>): Promise<Timed<T>> 
  */
 function useStoppable<A, T>(call: (arg: A, signal: AbortSignal) => Promise<{ items: T[] }>) {
   const controller = useRef<AbortController | null>(null)
+  // Rời màn hình khi AI đang chạy → hủy request, không để kết quả về muộn.
+  useEffect(() => () => controller.current?.abort(), [])
   const mutation = useMutation({
     mutationFn: (arg: A) => {
       controller.current?.abort()

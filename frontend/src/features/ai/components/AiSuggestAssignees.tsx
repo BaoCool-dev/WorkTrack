@@ -65,7 +65,7 @@ export function AiSuggestAssignees({ taskId, onAccept }: AiSuggestAssigneesProps
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-base font-semibold text-ink">{s.fullName}</span>
                 <span className="text-sm text-ink">{s.reason}</span>
-                <span className="text-sm text-ink-muted">
+                <span className="num text-sm text-ink-muted">
                   {ts.workload(formatNumber(s.activeTasks), formatMinutesAsHours(s.weekMinutes))}
                 </span>
               </div>

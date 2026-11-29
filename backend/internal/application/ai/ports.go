@@ -45,7 +45,7 @@ type SuggestInput struct {
 type PromptCandidate struct {
 	Ref         string
 	Skills      []CandidateSkill
-	ActiveTasks int // số công việc gốc đang làm trong dự án
+	ActiveTasks int // số công việc gốc đang làm ở mọi dự án
 	WeekMinutes int // số phút đã ghi tuần này
 }
 

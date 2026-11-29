@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -133,5 +134,43 @@ func TestAIAPI_Errors_CF12(t *testing.T) {
 				t.Errorf("không được gọi service khi %d", c.want)
 			}
 		})
+	}
+}
+
+func TestAIAPI_RateLimited_PerUser_Returns429_CF12(t *testing.T) {
+	f := &fakeAI{}
+	a := newTestAPI(t, func(d *Deps) {
+		d.AI = f
+		d.AILimit = RateLimit{Burst: 2, Every: time.Minute}
+	})
+	dec := "/api/v1/projects/" + uuid.NewString() + "/ai/decompose"
+	body := `{"requirement":"Xây dựng chức năng đăng nhập"}`
+	for i := range 2 {
+		if rec := a.do(t, http.MethodPost, dec, body, withToken("valid-manager")); rec.Code != http.StatusOK {
+			t.Fatalf("lần %d: status = %d", i+1, rec.Code)
+		}
+	}
+	// Gợi ý nhân sự dùng chung hạn mức với phân rã.
+	rec := a.do(t, http.MethodPost, "/api/v1/tasks/"+uuid.NewString()+"/ai/suggest-assignees", "", withToken("valid-manager"))
+	if rec.Code != http.StatusTooManyRequests || errCode(t, rec) != "RATE_LIMITED" {
+		t.Fatalf("status = %d, body %s", rec.Code, rec.Body)
+	}
+	if got := rec.Header().Get("Retry-After"); got != "60" {
+		t.Errorf("Retry-After = %q, muốn 60", got)
+	}
+	if f.calls != 2 {
+		t.Errorf("service bị gọi %d lần, muốn 2", f.calls)
+	}
+	// Người dùng khác không bị ảnh hưởng (giới hạn theo người, không theo IP).
+	if rec := a.do(t, http.MethodPost, dec, body, withToken("valid-member")); rec.Code != http.StatusOK {
+		t.Errorf("người khác: status = %d", rec.Code)
+	}
+}
+
+func TestAIAPI_ClientCanceled_Returns499_CF12(t *testing.T) {
+	rec := newAIAPI(t, &fakeAI{err: context.Canceled}).do(t, http.MethodPost,
+		"/api/v1/projects/"+uuid.NewString()+"/ai/decompose", `{"requirement":"Xây dựng chức năng đăng nhập"}`, withToken("valid-manager"))
+	if rec.Code != statusClientClosedRequest || errCode(t, rec) != "REQUEST_CANCELED" {
+		t.Fatalf("status = %d, body %s", rec.Code, rec.Body)
 	}
 }

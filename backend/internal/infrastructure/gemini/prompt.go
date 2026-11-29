@@ -55,7 +55,7 @@ func suggestPrompt(in ai.SuggestInput) string {
 		if len(skills) == 0 {
 			skills = append(skills, "chưa khai báo")
 		}
-		fmt.Fprintf(&b, "- %s: kỹ năng %s; đang làm %d việc; đã ghi %d phút tuần này\n",
+		fmt.Fprintf(&b, "- %s: kỹ năng %s; đang làm %d việc (mọi dự án); đã ghi %d phút tuần này\n",
 			c.Ref, strings.Join(skills, ", "), c.ActiveTasks, c.WeekMinutes)
 	}
 	return b.String()

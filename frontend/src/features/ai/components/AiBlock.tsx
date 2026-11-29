@@ -47,7 +47,7 @@ export function AiChip() {
   )
 }
 
-/** Khung tím nhạt của bản xem trước AI (§6). */
+/** Khung nền ai-bg (be nhạt) của bản xem trước AI (§6). */
 export function AiSuggestionBlock({
   children,
   label,
@@ -94,5 +94,5 @@ export function AiLoading({ text, onStop }: { text: string; onStop: () => void }
 
 /** "Phản hồi trong 1,2 giây" — thời gian chờ thật để người dùng biết AI chậm hay nhanh. */
 export function AiElapsed({ ms }: { ms: number }) {
-  return <p className="text-sm text-ink-muted">{t.elapsed(formatHoursValue(ms / 1000))}</p>
+  return <p className="num text-sm text-ink-muted">{t.elapsed(formatHoursValue(ms / 1000))}</p>
 }

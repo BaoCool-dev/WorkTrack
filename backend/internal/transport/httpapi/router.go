@@ -44,11 +44,14 @@ type Deps struct {
 	// LoginLimit / RefreshLimit: giới hạn tần suất theo IP. Bỏ trống → mặc định.
 	LoginLimit   RateLimit
 	RefreshLimit RateLimit
+	// AILimit: giới hạn gọi Trợ lý AI theo người dùng (CF-12). Bỏ trống → mặc định.
+	AILimit RateLimit
 }
 
 var (
 	defaultLoginLimit   = RateLimit{Burst: 10, Every: 6 * time.Second}
 	defaultRefreshLimit = RateLimit{Burst: 30, Every: 2 * time.Second}
+	defaultAILimit      = RateLimit{Burst: 5, Every: 12 * time.Second} // ~5 lượt/phút/người
 )
 
 // NewRouter dựng toàn bộ route của API.
@@ -61,6 +64,9 @@ func NewRouter(d Deps) http.Handler {
 	}
 	if d.RefreshLimit.Burst == 0 {
 		d.RefreshLimit = defaultRefreshLimit
+	}
+	if d.AILimit.Burst == 0 {
+		d.AILimit = defaultAILimit
 	}
 
 	r := chi.NewRouter()
@@ -102,6 +108,7 @@ func mountHTTP(r chi.Router, d Deps) {
 	aih := &aiHandler{svc: d.AI, validate: v}
 	loginRL := newRateLimiter(d.LoginLimit, d.Now)
 	refreshRL := newRateLimiter(d.RefreshLimit, d.Now)
+	aiRL := newRateLimiter(d.AILimit, d.Now)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		// Công khai (có giới hạn tần suất).
@@ -170,7 +177,7 @@ func mountHTTP(r chi.Router, d Deps) {
 					// CF-10: Dashboard dự án (Manager phụ trách, CEO) — chỉ GET.
 					r.Get("/reports", rph.project)
 					// CF-12: AI phân rã yêu cầu → công việc cha nháp (Manager phụ trách; không ghi CSDL).
-					r.Post("/ai/decompose", aih.decompose)
+					r.With(aiRL.userMiddleware).Post("/ai/decompose", aih.decompose)
 				})
 			})
 
@@ -193,7 +200,7 @@ func mountHTTP(r chi.Router, d Deps) {
 				r.Post("/review/reject", rh.reject)
 				r.Get("/reviews", rh.list)
 				// CF-12: AI gợi ý tối đa 3 người nhận việc (Manager phụ trách; không tự giao).
-				r.Post("/ai/suggest-assignees", aih.suggestAssignees)
+				r.With(aiRL.userMiddleware).Post("/ai/suggest-assignees", aih.suggestAssignees)
 			})
 			r.Delete("/time-logs/{logID}", tlh.delete)
 			r.Post("/subtasks/{subtaskID}/move", ch.moveSubtask)

@@ -110,6 +110,77 @@ describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
     expect(bodies).toHaveLength(0)
   })
 
+  // BVA độ dài yêu cầu (đếm sau khi cắt khoảng trắng): 9 | 10 ở biên dưới, 5001 ở biên trên.
+  it('yêu cầu đúng 10 ký tự sau khi cắt khoảng trắng: gửi AI (biên dưới) [QA]', async () => {
+    mockProject()
+    const bodies = mockDecompose()
+    const { user, dialog } = await openDecompose()
+    await user.type(within(dialog).getByLabelText(td.requirement), '  1234567890  ')
+    await user.click(within(dialog).getByRole('button', { name: td.submit }))
+    await within(dialog).findByRole('region', { name: td.previewTitle('2') })
+    expect(bodies).toEqual([{ requirement: '1234567890' }])
+  })
+
+  it('yêu cầu 9 ký tự kèm khoảng trắng: chặn, không gọi AI (ngay dưới biên) [QA]', async () => {
+    mockProject()
+    const bodies = mockDecompose()
+    const { user, dialog } = await openDecompose()
+    await user.type(within(dialog).getByLabelText(td.requirement), '   123456789   ')
+    await user.click(within(dialog).getByRole('button', { name: td.submit }))
+    expect(await within(dialog).findByText(td.tooShort)).toBeInTheDocument()
+    expect(bodies).toHaveLength(0)
+  })
+
+  it('yêu cầu 5001 ký tự: báo quá dài, không gọi AI (ngay trên biên) [QA]', async () => {
+    mockProject()
+    const bodies = mockDecompose()
+    const { user, dialog } = await openDecompose()
+    await user.click(within(dialog).getByLabelText(td.requirement))
+    await user.paste('a'.repeat(5001))
+    await user.click(within(dialog).getByRole('button', { name: td.submit }))
+    expect(await within(dialog).findByText(td.tooLong)).toBeInTheDocument()
+    expect(bodies).toHaveLength(0)
+  })
+
+  it('tạo lỗi giữa chừng: báo số đã tạo, giữ việc còn lại, bấm lại không tạo trùng [QA]', async () => {
+    mockProject()
+    mockDecompose()
+    const titles: string[] = []
+    let failNext = true
+    server.use(
+      mock.post(`${API}/api/v1/projects/p-1/tasks`, async ({ request }) => {
+        const body = (await request.json()) as TaskInput
+        titles.push(body.title)
+        if (titles.length === 2 && failNext) {
+          failNext = false
+          return HttpResponse.json(
+            { error: { code: 'INTERNAL', message: 'Lỗi máy chủ' } },
+            { status: 500 },
+          )
+        }
+        return HttpResponse.json(
+          makeTask({ id: `t-new-${String(titles.length)}`, title: body.title }),
+          {
+            status: 201,
+          },
+        )
+      }),
+    )
+    const { user, dialog } = await runDecompose()
+    await user.click(within(dialog).getByRole('button', { name: ai.accept }))
+
+    expect(
+      await within(dialog).findByText(`${td.partial('1', '2')} Lỗi máy chủ`),
+    ).toBeInTheDocument()
+    const rest = within(dialog).getByRole('region', { name: td.previewTitle('1') })
+    expect(within(rest).getByText('Màn hình đăng nhập')).toBeInTheDocument()
+    expect(within(rest).queryByText('API đăng nhập')).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: ai.accept }))
+    expect(await screen.findByText(td.created('1'))).toBeInTheDocument()
+    expect(titles).toEqual(['API đăng nhập', 'Màn hình đăng nhập', 'Màn hình đăng nhập'])
+  })
+
   it('hiện bản xem trước, chưa ghi gì; Chấp nhận tạo từng công việc rồi báo thành công', async () => {
     mockProject()
     const requests = mockDecompose()
@@ -279,10 +350,32 @@ describe('Gợi ý người nhận bằng AI (CF-12)', () => {
     expect(puts[0]).toMatchObject({ assigneeId: 'u-3', title: 'Thiết kế API đăng nhập' })
   })
 
-  it('Member không thấy nút Gợi ý người nhận', async () => {
+  it.each<Role>(['member', 'ceo'])('%s không thấy nút Gợi ý người nhận', async (role) => {
     mockProject()
-    const { dialog } = await openDetail('member')
+    const { dialog } = await openDetail(role)
     await within(dialog).findByText('Thiết kế API đăng nhập')
     expect(within(dialog).queryByRole('button', { name: ts.open })).not.toBeInTheDocument()
+  })
+
+  it('dự án không có ứng viên (409): báo lỗi tiếng Việt, không giao việc [QA]', async () => {
+    mockProject()
+    const puts: unknown[] = []
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-1/ai/suggest-assignees`, () =>
+        HttpResponse.json(
+          { error: { code: 'AI_NO_CANDIDATES', message: 'no candidates' } },
+          { status: 409 },
+        ),
+      ),
+      mock.put(`${API}/api/v1/tasks/t-1`, async ({ request }) => {
+        puts.push(await request.json())
+        return HttpResponse.json(makeTask())
+      }),
+    )
+    const { user, dialog } = await openDetail('manager')
+    await user.click(await within(dialog).findByRole('button', { name: ts.open }))
+    expect(await within(dialog).findByText(ai.errors.AI_NO_CANDIDATES)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('list', { name: ts.listLabel })).not.toBeInTheDocument()
+    expect(puts).toHaveLength(0)
   })
 })

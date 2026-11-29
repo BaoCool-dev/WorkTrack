@@ -198,7 +198,7 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
           />
           <div id={noteId} className="flex justify-between text-sm">
             <span className="text-bad">{inputError}</span>
-            <span className={count > REQUIREMENT_MAX ? 'text-bad' : 'text-ink-muted'}>
+            <span className={count > REQUIREMENT_MAX ? 'num text-bad' : 'num text-ink-muted'}>
               {td.counter(formatNumber(count), formatNumber(REQUIREMENT_MAX))}
             </span>
           </div>
@@ -212,7 +212,7 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={saving ? () => {} : onClose}
       title={td.title}
       description={td.description}
       size="lg"
@@ -243,7 +243,7 @@ function PreviewRow({ index, item, editing, onChange, onRemove }: PreviewRowProp
           <span className="text-base font-semibold text-ink">{item.title}</span>
           {item.description && <span className="text-sm text-ink-muted">{item.description}</span>}
         </div>
-        <span className="shrink-0 rounded-sm bg-subtle px-1.5 py-0.5 text-sm font-semibold text-ink-muted">
+        <span className="shrink-0 num rounded-sm bg-subtle px-1.5 py-0.5 text-sm font-semibold text-ink-muted">
           {item.storyPoint} SP
         </span>
       </li>

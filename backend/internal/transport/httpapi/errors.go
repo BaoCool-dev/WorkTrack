@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -146,6 +147,9 @@ var domainErrors = []struct {
 	{domain.ErrCannotChangeOwnRole, httpError{http.StatusUnprocessableEntity, "USER_CANNOT_CHANGE_OWN_ROLE", "Bạn không thể tự đổi vai trò của chính mình"}},
 }
 
+// statusClientClosedRequest: client đóng kết nối trước khi có phản hồi (không có trong net/http).
+const statusClientClosedRequest = 499
+
 // writeError là nơi DUY NHẤT ánh xạ lỗi → HTTP status + mã lỗi.
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	var he *httpError
@@ -158,6 +162,16 @@ func writeError(w http.ResponseWriter, r *http.Request, err error) {
 			writeJSON(w, m.he.status, errorBody{Error: errorDetail{Code: m.he.code, Message: m.he.msg}})
 			return
 		}
+	}
+	// Người dùng đóng tab / bấm "Dừng" khi đang chờ (vd. gọi AI): không phải lỗi máy chủ,
+	// ghi INFO để log ERROR không bị nhiễu. Mã 499 (quy ước nginx) — client đã đi nên không ai đọc body.
+	if errors.Is(err, context.Canceled) {
+		slog.InfoContext(r.Context(), "client canceled request", "path", r.URL.Path)
+		writeJSON(w, statusClientClosedRequest, errorBody{Error: errorDetail{
+			Code:    "REQUEST_CANCELED",
+			Message: "Yêu cầu đã bị hủy",
+		}})
+		return
 	}
 	slog.ErrorContext(r.Context(), "unhandled error", "err", err)
 	writeJSON(w, http.StatusInternalServerError, errorBody{Error: errorDetail{
