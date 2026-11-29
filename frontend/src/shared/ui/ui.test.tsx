@@ -32,6 +32,22 @@ describe('Input', () => {
     expect(input).toHaveAttribute('aria-invalid', 'false')
     expect(input).toHaveAccessibleDescription('Tối thiểu 8 ký tự.')
   })
+
+  it('ô mật khẩu: nút con mắt hiện rồi ẩn lại mật khẩu', async () => {
+    const user = userEvent.setup()
+    render(<Input label="Mật khẩu" type="password" />)
+    const input = screen.getByLabelText('Mật khẩu')
+    expect(input).toHaveAttribute('type', 'password')
+    await user.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }))
+    expect(input).toHaveAttribute('type', 'text')
+    await user.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }))
+    expect(input).toHaveAttribute('type', 'password')
+  })
+
+  it('ô thường không có nút hiện mật khẩu', () => {
+    render(<Input label="Email" type="email" />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
 })
 
 describe('Badge, Avatar', () => {

@@ -25,6 +25,8 @@ export const messages = {
     reportError: 'Báo lỗi',
     errorRef: 'Mã lỗi',
     staleData: 'Dữ liệu bạn đang xem có thể đã cũ.',
+    showPassword: 'Hiện mật khẩu',
+    hidePassword: 'Ẩn mật khẩu',
   },
   roles: {
     admin: 'Quản trị viên',
