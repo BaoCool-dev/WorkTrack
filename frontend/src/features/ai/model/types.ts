@@ -24,6 +24,7 @@ export const AI_ERROR_CODES = [
   'AI_UNAVAILABLE',
   'AI_BAD_OUTPUT',
   'AI_NO_CANDIDATES',
+  'AI_SUGGEST_ROOT_ONLY',
   'AI_REQUIREMENT_INVALID',
 ] as const
 export type AiErrorCode = (typeof AI_ERROR_CODES)[number]
@@ -31,3 +32,5 @@ export type AiErrorCode = (typeof AI_ERROR_CODES)[number]
 /** Dãy Story Point hợp lệ (R..: Fibonacci) — lặp lại ở đây vì ai không import features/tasks. */
 export const AI_STORY_POINTS = [1, 2, 3, 5, 8, 13, 21] as const
 export const AI_TITLE_MAX = 200
+/** Bằng TaskDescriptionMaxRunes ở backend. */
+export const AI_DESCRIPTION_MAX = 5000

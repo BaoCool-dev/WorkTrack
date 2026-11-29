@@ -141,6 +141,7 @@ var domainErrors = []struct {
 	// CF-12: Trợ lý AI. Lỗi phía AI dùng 502/503/504 để giao diện hiện "thử lại", không phải lỗi người dùng.
 	{domain.ErrInvalidAIRequirement, httpError{http.StatusUnprocessableEntity, "AI_REQUIREMENT_INVALID", "Mô tả yêu cầu cần từ 10 đến 5000 ký tự"}},
 	{domain.ErrAINoCandidates, httpError{http.StatusConflict, "AI_NO_CANDIDATES", "Dự án chưa có thành viên nào để gợi ý"}},
+	{domain.ErrAISuggestRootOnly, httpError{http.StatusUnprocessableEntity, "AI_SUGGEST_ROOT_ONLY", "Chỉ gợi ý người nhận cho công việc cha, không áp dụng cho việc con"}},
 	{domain.ErrAITimeout, httpError{http.StatusGatewayTimeout, "AI_TIMEOUT", "Trợ lý AI phản hồi quá lâu, vui lòng thử lại"}},
 	{domain.ErrAIUnavailable, httpError{http.StatusServiceUnavailable, "AI_UNAVAILABLE", "Trợ lý AI tạm thời không khả dụng, vui lòng thử lại sau"}},
 	{domain.ErrAIBadOutput, httpError{http.StatusBadGateway, "AI_BAD_OUTPUT", "Trợ lý AI trả kết quả không hợp lệ, vui lòng thử lại"}},

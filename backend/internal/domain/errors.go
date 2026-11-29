@@ -113,4 +113,5 @@ var (
 	ErrAIUnavailable        = errors.New("ai assistant is unavailable")
 	ErrAIBadOutput          = errors.New("ai assistant returned invalid output")
 	ErrAINoCandidates       = errors.New("project has no member to suggest")
+	ErrAISuggestRootOnly    = errors.New("ai assignee suggestion only for root tasks")
 )

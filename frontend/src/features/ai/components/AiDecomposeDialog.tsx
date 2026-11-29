@@ -6,6 +6,7 @@ import { messages } from '@/shared/lib/messages'
 import { Button, Dialog, FormAlert, Select, useToast } from '@/shared/ui'
 import { useDecompose } from '../api/queries'
 import {
+  AI_DESCRIPTION_MAX,
   AI_STORY_POINTS,
   AI_TITLE_MAX,
   REQUIREMENT_MAX,
@@ -236,6 +237,8 @@ interface PreviewRowProps {
 
 function PreviewRow({ index, item, editing, onChange, onRemove }: PreviewRowProps) {
   const n = formatNumber(index + 1)
+  // useId: id duy nhất kể cả khi có hai hộp thoại cùng hiển thị dòng số n.
+  const baseId = useId()
   if (!editing) {
     return (
       <li className="flex items-start gap-3 rounded-md border border-line bg-surface px-3 py-2">
@@ -250,19 +253,33 @@ function PreviewRow({ index, item, editing, onChange, onRemove }: PreviewRowProp
     )
   }
   return (
-    <li className="flex items-end gap-2 rounded-md border border-line bg-surface px-3 py-2">
+    <li className="flex items-start gap-2 rounded-md border border-line bg-surface px-3 py-2">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <label className="sr-only" htmlFor={`ai-item-${n}`}>
+        <label className="sr-only" htmlFor={`${baseId}-title`}>
           {td.itemTitle(n)}
         </label>
         <input
-          id={`ai-item-${n}`}
+          id={`${baseId}-title`}
           value={item.title}
           maxLength={AI_TITLE_MAX}
           onChange={(e) => {
             onChange({ title: e.target.value })
           }}
           className="h-10 rounded-md border border-line-strong bg-surface px-3 text-base text-ink focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+        />
+        {/* Mô tả cũng được gửi khi Chấp nhận nên phải sửa được, không gửi ngầm. */}
+        <label className="sr-only" htmlFor={`${baseId}-desc`}>
+          {td.itemDescription(n)}
+        </label>
+        <textarea
+          id={`${baseId}-desc`}
+          value={item.description}
+          rows={2}
+          maxLength={AI_DESCRIPTION_MAX}
+          onChange={(e) => {
+            onChange({ description: e.target.value })
+          }}
+          className="rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
         />
       </div>
       <div className="w-20">

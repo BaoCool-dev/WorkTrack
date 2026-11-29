@@ -218,7 +218,7 @@ describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
     })
   })
 
-  it('Sửa: đổi tên, Story Point và bỏ một đề xuất trước khi chấp nhận', async () => {
+  it('Sửa: đổi tên, mô tả, Story Point và bỏ một đề xuất trước khi chấp nhận', async () => {
     mockProject()
     mockDecompose()
     const created = mockCreate()
@@ -228,6 +228,9 @@ describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
     const title = within(dialog).getByLabelText(td.itemTitle('1'))
     await user.clear(title)
     await user.type(title, 'API đăng nhập bằng email')
+    const desc = within(dialog).getByLabelText(td.itemDescription('1'))
+    await user.clear(desc)
+    await user.type(desc, 'Trả JWT khi đúng mật khẩu')
     await user.selectOptions(within(dialog).getByLabelText(td.itemStoryPoint('1')), '5')
     await user.click(
       within(dialog).getByRole('button', { name: td.removeItem('Màn hình đăng nhập') }),
@@ -236,7 +239,11 @@ describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
 
     expect(await screen.findByText(td.created('1'))).toBeInTheDocument()
     expect(created).toHaveLength(1)
-    expect(created[0]).toMatchObject({ title: 'API đăng nhập bằng email', storyPoint: 5 })
+    expect(created[0]).toMatchObject({
+      title: 'API đăng nhập bằng email',
+      description: 'Trả JWT khi đúng mật khẩu',
+      storyPoint: 5,
+    })
   })
 
   it('Sửa để trống tên: báo lỗi, không tạo công việc', async () => {

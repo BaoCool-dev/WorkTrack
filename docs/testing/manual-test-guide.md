@@ -1281,7 +1281,7 @@ Quyền: chỉ **Manager phụ trách dự án**. Member/CEO → 403; Admin ho�
    curl -s -o /dev/null -w '%{http_code}\n' -X POST $API/projects/$SEED_PID/ai/decompose -d "$D"    # 401
    curl -s -X POST $API/tasks/$AI_TID/ai/suggest-assignees -H "$(H member)" | jq -c .              # 403 FORBIDDEN
    ```
-   - Việc con (lấy id ở §4.5) → `422 SUBTASK_PARENT_NOT_ROOT`. Dự án không có thành viên nào → `409 AI_NO_CANDIDATES`.
+   - Việc con (lấy id ở §4.5) → `422 AI_SUGGEST_ROOT_ONLY`. Dự án không có thành viên nào → `409 AI_NO_CANDIDATES`.
    - Chỉ gặp với key thật: `504 AI_TIMEOUT` (quá `AI_TIMEOUT`), `503 AI_UNAVAILABLE` (key sai/dịch vụ lỗi), `502 AI_BAD_OUTPUT` (đầu ra sai 2 lần liên tiếp).
 
 **SQL** — mỗi lần gọi có một dòng, không có cột prompt/kết quả:

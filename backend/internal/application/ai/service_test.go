@@ -279,7 +279,7 @@ func TestSuggestAuthz(t *testing.T) {
 		{"CEO → 403", pr(ceoID, domain.RoleCEO), rootTask, domain.ErrForbidden},
 		{"admin → 404", pr(adminID, domain.RoleAdmin), rootTask, domain.ErrTaskNotFound},
 		{"việc không tồn tại → 404", pr(managerID, domain.RoleManager), uuid.New(), domain.ErrTaskNotFound},
-		{"việc con → không gợi ý", pr(managerID, domain.RoleManager), subTask, domain.ErrSubtaskParentNotRoot},
+		{"việc con → không gợi ý", pr(managerID, domain.RoleManager), subTask, domain.ErrAISuggestRootOnly},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -89,7 +90,7 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 	}
 	// Việc con do Member tự tạo và tự làm — chỉ gợi ý cho công việc gốc.
 	if t.ParentID != nil {
-		return nil, domain.ErrSubtaskParentNotRoot
+		return nil, domain.ErrAISuggestRootOnly
 	}
 	from, to := domain.WeekRange(s.now())
 	cands, err := s.store.Candidates(ctx, p.ID, from, to)
@@ -166,6 +167,10 @@ func (s *Service) run(ctx context.Context, userID, projectID uuid.UUID, kind dom
 		// WithoutCancel: vẫn ghi được nhật ký khi ctx của yêu cầu đã hết giờ.
 		if lerr := s.store.LogUsage(context.WithoutCancel(ctx), entry); lerr != nil {
 			return fmt.Errorf("ai usage log: %w", lerr)
+		}
+		if err != nil {
+			// Ghi lý do lỗi của Gemini để vận hành tra cứu; không log nội dung prompt.
+			slog.WarnContext(ctx, "ai call failed", "kind", kind, "code", entry.ErrorCode, "err", err)
 		}
 		if !errors.Is(err, domain.ErrAIBadOutput) {
 			return err

@@ -110,7 +110,7 @@ func TestAIAPI_Errors_CF12(t *testing.T) {
 		{"ngoài dự án", dec, okBody, "valid-manager", domain.ErrProjectNotFound, 404, "PROJECT_NOT_FOUND"},
 		{"việc không thấy", sug, "", "valid-manager", domain.ErrTaskNotFound, 404, "TASK_NOT_FOUND"},
 		{"yêu cầu quá ngắn", dec, okBody, "valid-manager", domain.ErrInvalidAIRequirement, 422, "AI_REQUIREMENT_INVALID"},
-		{"việc con", sug, "", "valid-manager", domain.ErrSubtaskParentNotRoot, 422, "SUBTASK_PARENT_NOT_ROOT"},
+		{"việc con", sug, "", "valid-manager", domain.ErrAISuggestRootOnly, 422, "AI_SUGGEST_ROOT_ONLY"},
 		{"không có ứng viên", sug, "", "valid-manager", domain.ErrAINoCandidates, 409, "AI_NO_CANDIDATES"},
 		{"AI quá giờ", dec, okBody, "valid-manager", domain.ErrAITimeout, 504, "AI_TIMEOUT"},
 		{"AI không sẵn sàng", sug, "", "valid-manager", domain.ErrAIUnavailable, 503, "AI_UNAVAILABLE"},

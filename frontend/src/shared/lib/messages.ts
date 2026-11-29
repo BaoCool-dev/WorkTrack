@@ -825,6 +825,7 @@ export const messages = {
       AI_UNAVAILABLE: 'Trợ lý AI đang tạm ngưng. Bạn vẫn có thể tạo công việc thủ công.',
       AI_BAD_OUTPUT: 'Trợ lý AI trả kết quả không hợp lệ. Thử lại hoặc viết rõ yêu cầu hơn.',
       AI_NO_CANDIDATES: 'Dự án chưa có thành viên nào để gợi ý.',
+      AI_SUGGEST_ROOT_ONLY: 'Chỉ gợi ý người nhận cho công việc cha, không áp dụng cho việc con.',
       AI_REQUIREMENT_INVALID: 'Yêu cầu phải dài từ 10 đến 5.000 ký tự.',
     },
     decompose: {
@@ -842,6 +843,7 @@ export const messages = {
       previewTitle: (n: string) => `${n} công việc đề xuất`,
       itemTitle: (i: string) => `Tên công việc ${i}`,
       itemStoryPoint: (i: string) => `Story Point công việc ${i}`,
+      itemDescription: (i: string) => `Mô tả công việc ${i}`,
       removeItem: (title: string) => `Bỏ "${title}" khỏi đề xuất`,
       titleRequired: 'Tên công việc không được để trống.',
       empty: 'Đã bỏ hết đề xuất. Bấm Bỏ qua để nhập lại yêu cầu.',
