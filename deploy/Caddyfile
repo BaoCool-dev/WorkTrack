@@ -1,0 +1,18 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS (Let's Encrypt) cho {$DOMAIN}.
+# Cùng một tên miền: /api/* và /healthz đi vào api, còn lại là frontend → không cần CORS, cookie refresh dùng được.
+{$DOMAIN} {
+	encode gzip
+	@api path /api/* /healthz
+	handle @api {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:80
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
