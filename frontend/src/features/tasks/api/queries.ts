@@ -1,0 +1,289 @@
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
+import { projectKeys } from '@/features/projects'
+import {
+  COMMENT_PAGE_SIZE,
+  TIME_LOG_PAGE_SIZE,
+  type SubtaskInput,
+  type Task,
+  type TaskInput,
+  type TimeLog,
+  type TimeLogInput,
+} from '../model/types'
+import { tasksApi, type MyTaskListParams, type TaskListParams } from './tasksApi'
+
+export const taskKeys = {
+  all: ['tasks'] as const,
+  project: (projectId: string) => [...taskKeys.all, 'project', projectId] as const,
+  list: (projectId: string, p: TaskListParams) => [...taskKeys.project(projectId), p] as const,
+  /** Thẻ trên bảng Kanban — nằm dưới project(...) để mọi lần ghi công việc cũng làm mới bảng. */
+  board: (projectId: string) => [...taskKeys.project(projectId), 'board'] as const,
+  detail: (id: string) => [...taskKeys.all, 'detail', id] as const,
+  subtasks: (parentId: string) => [...taskKeys.detail(parentId), 'subtasks'] as const,
+  comments: (taskId: string) => [...taskKeys.detail(taskId), 'comments'] as const,
+  commentPage: (taskId: string, page: number) => [...taskKeys.comments(taskId), page] as const,
+  timeLogs: (taskId: string) => [...taskKeys.detail(taskId), 'timeLogs'] as const,
+  timeLogPage: (taskId: string, page: number) => [...taskKeys.timeLogs(taskId), page] as const,
+  reviews: (taskId: string) => [...taskKeys.detail(taskId), 'reviews'] as const,
+  mine: () => [...taskKeys.all, 'mine'] as const,
+  mineList: (p: MyTaskListParams) => [...taskKeys.mine(), 'list', p] as const,
+  wip: () => [...taskKeys.mine(), 'wip'] as const,
+  labels: ['labels'] as const,
+  settings: ['settings'] as const,
+}
+
+/** Sau khi ghi một công việc: cập nhật chi tiết, làm mới danh sách liên quan và số việc trên cột. */
+export function afterTaskWrite(qc: QueryClient, task: Task) {
+  qc.setQueryData(taskKeys.detail(task.id), task)
+  void qc.invalidateQueries({ queryKey: taskKeys.project(task.projectId) })
+  void qc.invalidateQueries({ queryKey: taskKeys.mine() })
+  void qc.invalidateQueries({ queryKey: projectKeys.board(task.projectId) })
+  void qc.invalidateQueries({ queryKey: taskKeys.labels })
+}
+
+export function useProjectTasks(projectId: string, params: TaskListParams) {
+  return useQuery({
+    queryKey: taskKeys.list(projectId, params),
+    queryFn: () => tasksApi.list(projectId, params),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useTask(id: string, enabled = true) {
+  return useQuery({ queryKey: taskKeys.detail(id), queryFn: () => tasksApi.get(id), enabled })
+}
+
+export function useCreateTask(projectId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: TaskInput) => tasksApi.create(projectId, body),
+    onSuccess: (t) => {
+      afterTaskWrite(qc, t)
+    },
+  })
+}
+
+export function useUpdateTask(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: TaskInput) => tasksApi.update(id, body),
+    onSuccess: (t) => {
+      afterTaskWrite(qc, t)
+    },
+  })
+}
+
+export function useClaimTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => tasksApi.claim(id),
+    onSuccess: (t) => {
+      afterTaskWrite(qc, t)
+    },
+  })
+}
+
+export function useMyTasks(params: MyTaskListParams) {
+  return useQuery({
+    queryKey: taskKeys.mineList(params),
+    queryFn: () => tasksApi.mine(params),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useMyWip() {
+  return useQuery({
+    queryKey: taskKeys.wip(),
+    queryFn: async () => (await tasksApi.myWip()).count,
+  })
+}
+
+export function useLabels() {
+  return useQuery({
+    queryKey: taskKeys.labels,
+    queryFn: async () => (await tasksApi.labels()).items,
+  })
+}
+
+export function useSaveLabel() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, name }: { id?: string; name: string }) =>
+      id ? tasksApi.renameLabel(id, name) : tasksApi.createLabel(name),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: taskKeys.labels })
+      // Tên nhãn hiển thị trong công việc.
+      void qc.invalidateQueries({ queryKey: taskKeys.all })
+    },
+  })
+}
+
+export function useDeleteLabel() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => tasksApi.deleteLabel(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.labels }),
+  })
+}
+
+export function useSettings() {
+  return useQuery({ queryKey: taskKeys.settings, queryFn: tasksApi.settings })
+}
+
+export function useUpdateSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: tasksApi.updateSettings,
+    onSuccess: (s) => {
+      qc.setQueryData(taskKeys.settings, s)
+    },
+  })
+}
+
+// ---- CF-07: công việc con ----
+// Con không phát sự kiện realtime và không lên bảng Kanban (decisions.md C) — sau mỗi thao tác
+// chỉ cần làm mới danh sách con của cha.
+
+export function useSubtasks(parentId: string, enabled = true) {
+  return useQuery({
+    queryKey: taskKeys.subtasks(parentId),
+    queryFn: async () => (await tasksApi.subtasks(parentId)).items,
+    enabled,
+  })
+}
+
+export function useCreateSubtask(parentId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: SubtaskInput) => tasksApi.createSubtask(parentId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.subtasks(parentId) }),
+  })
+}
+
+export function useMoveSubtask(parentId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, columnId }: { id: string; columnId: string }) =>
+      tasksApi.moveSubtask(id, columnId),
+    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.subtasks(parentId) }),
+  })
+}
+
+export function useDeleteSubtask(parentId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => tasksApi.deleteSubtask(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.subtasks(parentId) }),
+  })
+}
+
+// ---- CF-07: bình luận ----
+
+export function useComments(taskId: string, page: number) {
+  return useQuery({
+    queryKey: taskKeys.commentPage(taskId, page),
+    queryFn: () => tasksApi.comments(taskId, page, COMMENT_PAGE_SIZE),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useCreateComment(taskId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: string) => tasksApi.createComment(taskId, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.comments(taskId) }),
+  })
+}
+
+// ---- CF-08: Log time ----
+
+/**
+ * Sau khi ghi/xóa log: giờ thực tế đổi ở chính việc, ở việc cha (giờ con cộng lên cha),
+ * ở danh sách con, danh sách công việc và thẻ trên bảng Kanban.
+ * detail(...) bao cả lịch sử log nên chỉ cần làm mới theo tiền tố.
+ */
+function afterTimeLogWrite(qc: QueryClient, task: Task) {
+  void qc.invalidateQueries({ queryKey: taskKeys.detail(task.id) })
+  if (task.parentId) {
+    void qc.invalidateQueries({ queryKey: taskKeys.detail(task.parentId) })
+  }
+  void qc.invalidateQueries({ queryKey: taskKeys.project(task.projectId) })
+  void qc.invalidateQueries({ queryKey: taskKeys.mine() })
+  void qc.invalidateQueries({ queryKey: projectKeys.board(task.projectId) })
+}
+
+export function useTimeLogs(taskId: string, page: number) {
+  return useQuery({
+    queryKey: taskKeys.timeLogPage(taskId, page),
+    queryFn: () => tasksApi.timeLogs(taskId, page, TIME_LOG_PAGE_SIZE),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * task là công việc đang mở trong hộp chi tiết; đích ghi có thể là chính nó hoặc một việc con
+ * (chọn trong hộp Log giờ) nên taskId đi kèm biến của mutation.
+ */
+export function useCreateTimeLog(task: Task) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ taskId, ...body }: TimeLogInput & { taskId: string }) =>
+      tasksApi.createTimeLog(taskId, body),
+    onSuccess: (_data, vars) => {
+      void qc.invalidateQueries({ queryKey: taskKeys.detail(vars.taskId) })
+      afterTimeLogWrite(qc, task)
+    },
+  })
+}
+
+export function useDeleteTimeLog(task: Task) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (log: TimeLog) => tasksApi.deleteTimeLog(log.id),
+    onSuccess: (_data, log) => {
+      void qc.invalidateQueries({ queryKey: taskKeys.detail(log.taskId) })
+      afterTimeLogWrite(qc, task)
+    },
+  })
+}
+
+// ---- Nghiệm thu (CF-09) ----
+
+export function useTaskReviews(taskId: string) {
+  return useQuery({
+    queryKey: taskKeys.reviews(taskId),
+    queryFn: async () => (await tasksApi.reviews(taskId)).items,
+  })
+}
+
+/** Sau Duyệt/Từ chối: thẻ đổi cột nên làm mới chi tiết, danh sách, bảng và lịch sử nghiệm thu. */
+function afterReview(qc: QueryClient, task: Task) {
+  afterTaskWrite(qc, task)
+  void qc.invalidateQueries({ queryKey: taskKeys.reviews(task.id) })
+}
+
+export function useApproveTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (task: Task) => tasksApi.approve(task.id, task.version),
+    onSuccess: (t) => {
+      afterReview(qc, t)
+    },
+  })
+}
+
+export function useRejectTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ task, reason }: { task: Task; reason: string }) =>
+      tasksApi.reject(task.id, task.version, reason),
+    onSuccess: (t) => {
+      afterReview(qc, t)
+    },
+  })
+}

@@ -1,0 +1,117 @@
+package domain
+
+import "errors"
+
+// Lỗi nghiệp vụ dùng chung. Ánh xạ sang HTTP ở transport/httpapi/errors.go.
+var (
+	ErrForbidden       = errors.New("forbidden")
+	ErrUnauthenticated = errors.New("unauthenticated")
+	ErrInvalidRole     = errors.New("invalid role")
+
+	// CF-01 — tài khoản và đăng nhập.
+	ErrUserNotFound           = errors.New("user not found")
+	ErrEmailTaken             = errors.New("email already taken")
+	ErrPasswordTooWeak        = errors.New("password does not meet policy")
+	ErrInvalidCredentials     = errors.New("invalid email or password")
+	ErrAccountLocked          = errors.New("account temporarily locked")
+	ErrAccountNotActive       = errors.New("account not activated")
+	ErrAccountDisabled        = errors.New("account disabled")
+	ErrActivationTokenInvalid = errors.New("activation token invalid or expired")
+	ErrUserAlreadyActive      = errors.New("user already active")
+	ErrRefreshTokenNotFound   = errors.New("refresh token not found")
+	ErrEmailDeliveryFailed    = errors.New("email delivery failed")
+	ErrInvalidFullName        = errors.New("full name is empty or too long")
+
+	// CF-02 — cơ cấu tổ chức.
+	ErrInvalidOrgName        = errors.New("org name is empty or too long")
+	ErrDepartmentNotFound    = errors.New("department not found")
+	ErrDepartmentNameTaken   = errors.New("department name already used under the same parent")
+	ErrDepartmentCycle       = errors.New("department parent would create a cycle")
+	ErrDepartmentHasChildren = errors.New("department has sub-departments")
+	ErrDepartmentInUse       = errors.New("department has members")
+	ErrJobTitleNotFound      = errors.New("job title not found")
+	ErrJobTitleNameTaken     = errors.New("job title name already used")
+	ErrJobTitleInUse         = errors.New("job title is assigned to users")
+	ErrSkillNotFound         = errors.New("skill not found")
+	ErrSkillNameTaken        = errors.New("skill name already used")
+	ErrSkillInUse            = errors.New("skill is used in user profiles")
+	ErrInvalidSkillLevel     = errors.New("invalid skill level")
+	ErrDuplicateSkill        = errors.New("duplicate skill in profile")
+	ErrTooManySkills         = errors.New("too many skills in profile")
+	ErrInvalidSearch         = errors.New("search keyword too long")
+	ErrInvalidUserStatus     = errors.New("invalid user status")
+	ErrCannotChangeOwnRole   = errors.New("cannot change own role")
+
+	// CF-03 — dự án và cấu hình Kanban.
+	ErrProjectNotFound            = errors.New("project not found")
+	ErrProjectNameTaken           = errors.New("project name already used")
+	ErrInvalidProjectName         = errors.New("project name is empty or too long")
+	ErrInvalidProjectDescription  = errors.New("project description too long")
+	ErrInvalidProjectDates        = errors.New("project end date before start date")
+	ErrInvalidProjectStatus       = errors.New("invalid project status")
+	ErrInvalidProjectManager      = errors.New("project manager must be an active manager")
+	ErrInvalidProjectMember       = errors.New("user cannot be added to project")
+	ErrProjectMemberNotFound      = errors.New("project member not found")
+	ErrCannotRemoveProjectManager = errors.New("cannot remove project manager")
+	ErrInvalidStatusGroup         = errors.New("invalid status group")
+	ErrInvalidColumnName          = errors.New("column name is empty or too long")
+	ErrColumnNameTaken            = errors.New("column name already used in board")
+	ErrColumnCount                = errors.New("board must have 2 to 8 columns")
+	ErrBoardNeedsDoneColumn       = errors.New("board needs at least one done column")
+	ErrColumnNotFound             = errors.New("column not found")
+	ErrColumnHasTasks             = errors.New("column still has tasks")
+	ErrColumnHasReviews           = errors.New("column is referenced by review history")
+	ErrInvalidColumnOrder         = errors.New("column order must list every column once")
+	ErrInvalidTransition          = errors.New("transition must connect two different columns")
+	ErrInvalidTransitionRole      = errors.New("invalid transition role")
+	ErrMemberTransitionToDone     = errors.New("member cannot move tasks into done group")
+	ErrDuplicateTransition        = errors.New("duplicate transition")
+
+	// CF-06 — công việc cha, nhãn, tham số hệ thống.
+	ErrTaskNotFound           = errors.New("task not found")
+	ErrInvalidTaskTitle       = errors.New("task title is empty or too long")
+	ErrInvalidTaskDescription = errors.New("task description too long")
+	ErrInvalidStoryPoint      = errors.New("story point must be one of 1, 2, 3, 5, 8, 13, 21")
+	ErrTooManyLabels          = errors.New("too many labels on task")
+	ErrLabelNotFound          = errors.New("label not found")
+	ErrLabelNameTaken         = errors.New("label name already used")
+	ErrLabelInUse             = errors.New("label is attached to tasks")
+	ErrInvalidAssignee        = errors.New("assignee must be an active manager or member of the project")
+	ErrTaskAlreadyAssigned    = errors.New("task already has an assignee")
+	ErrTaskNotClaimable       = errors.New("only unassigned tasks in a todo column can be claimed")
+	ErrBoardNeedsTodoColumn   = errors.New("board needs a todo column to create tasks")
+	ErrInvalidSetting         = errors.New("invalid setting value")
+
+	// CF-04, CF-05 — kéo thả Kanban, giới hạn WIP.
+	ErrTransitionNotAllowed = errors.New("transition not allowed for this role")
+	ErrTaskNotAssignee      = errors.New("only the assignee or project manager can move this task")
+	ErrTaskVersionConflict  = errors.New("task was changed by someone else")
+	ErrWIPLimitReached      = errors.New("assignee reached the project WIP limit")
+	ErrInvalidWIPLimit      = errors.New("WIP limit must be between 1 and 20")
+
+	// CF-07 — công việc con, bình luận, thông báo.
+	ErrSubtaskNotAllowed    = errors.New("only the project manager or the assignee can change subtasks")
+	ErrSubtaskParentNotRoot = errors.New("subtask parent must be a root task")
+	ErrInvalidComment       = errors.New("comment is empty or too long")
+	ErrNotificationNotFound = errors.New("notification not found")
+
+	// CF-08 — Log time.
+	ErrInvalidLogMinutes = errors.New("logged minutes must be between 1 and 1440")
+	ErrInvalidLogNote    = errors.New("time log note is empty or too long")
+	ErrInvalidLogDate    = errors.New("work date must not be in the future or before the task was created")
+	ErrTimeLogClosed     = errors.New("task has been done for more than 24 hours")
+	ErrTimeLogNotAllowed = errors.New("only the project manager or the assignee can log time")
+	ErrTimeLogNotFound   = errors.New("time log not found")
+
+	// CF-09 — nghiệm thu.
+	ErrTaskNotInReview     = errors.New("task is not waiting for review")
+	ErrInvalidReviewReason = errors.New("reject reason is empty or too long")
+
+	// CF-12 — Trợ lý AI.
+	ErrInvalidAIRequirement = errors.New("ai requirement is too short or too long")
+	ErrAITimeout            = errors.New("ai assistant timed out")
+	ErrAIUnavailable        = errors.New("ai assistant is unavailable")
+	ErrAIBadOutput          = errors.New("ai assistant returned invalid output")
+	ErrAINoCandidates       = errors.New("project has no member to suggest")
+	ErrAISuggestRootOnly    = errors.New("ai assignee suggestion only for root tasks")
+)

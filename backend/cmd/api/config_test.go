@@ -1,0 +1,72 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func setValidEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("DATABASE_URL", "postgres://u:p@localhost:5432/db")
+	t.Setenv("JWT_SECRET", strings.Repeat("k", 32))
+	t.Setenv("HTTP_ADDR", "")
+	t.Setenv("APP_ENV", "")
+	t.Setenv("SMTP_PORT", "")
+	t.Setenv("ACCESS_TOKEN_TTL", "")
+	t.Setenv("GEMINI_API_KEY", "")
+	t.Setenv("GEMINI_MODEL", "")
+	t.Setenv("AI_TIMEOUT", "")
+}
+
+func TestLoadConfig_MissingDatabaseURL_ReturnsError(t *testing.T) {
+	setValidEnv(t)
+	t.Setenv("DATABASE_URL", "")
+
+	if _, err := loadConfig(); err == nil {
+		t.Fatal("want error when DATABASE_URL is empty")
+	}
+}
+
+func TestLoadConfig_Defaults(t *testing.T) {
+	setValidEnv(t)
+
+	c, err := loadConfig()
+	if err != nil {
+		t.Fatalf("loadConfig: %v", err)
+	}
+	if c.HTTPAddr != ":8080" || c.AppEnv != "development" || c.SMTPPort != 1025 || c.AccessTTL != 15*time.Minute {
+		t.Errorf("defaults = HTTPAddr %q AppEnv %q SMTPPort %d AccessTTL %v", c.HTTPAddr, c.AppEnv, c.SMTPPort, c.AccessTTL)
+	}
+	// CF-12: không có key → dùng adapter giả lập; timeout mặc định 15s.
+	if c.GeminiAPIKey != "" || c.GeminiModel != defaultGeminiModel || c.AITimeout != 15*time.Second {
+		t.Errorf("AI defaults = model %q timeout %v keySet %v", c.GeminiModel, c.AITimeout, c.GeminiAPIKey != "")
+	}
+}
+
+func TestLoadConfig_Invalid_ReturnsError_CF01(t *testing.T) {
+	tests := []struct {
+		name, key, value string
+	}{
+		{"thiếu JWT_SECRET", "JWT_SECRET", ""},
+		{"JWT_SECRET quá ngắn", "JWT_SECRET", "short"},
+		{"SMTP_PORT không phải số", "SMTP_PORT", "abc"},
+		{"ACCESS_TOKEN_TTL âm", "ACCESS_TOKEN_TTL", "-5m"},
+		{"AI_TIMEOUT âm", "AI_TIMEOUT", "-1s"},
+		{"AI_TIMEOUT không phải thời lượng", "AI_TIMEOUT", "abc"},
+		{"AI_TIMEOUT không nhỏ hơn 30s", "AI_TIMEOUT", "30s"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setValidEnv(t)
+			t.Setenv(tt.key, tt.value)
+			_, err := loadConfig()
+			if err == nil {
+				t.Fatal("want error")
+			}
+			if strings.Contains(err.Error(), strings.Repeat("k", 32)) {
+				t.Error("thông báo lỗi lộ secret")
+			}
+		})
+	}
+}
