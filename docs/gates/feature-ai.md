@@ -58,6 +58,15 @@ Môi trường:
 | `python3 scripts/ai-log/ai_log.py check` | ⚠️ Các commit của nhánh này không có lỗi. Còn 2 lỗi cũ từ `release/v1`, không thuộc nhánh: entry `2026-11-27-01-test-cases.md` và commit `8712025` thiếu trailer `AI-Log`. Mục "Phần tôi đã sửa" chưa điền (người dùng tự điền) |
 | `docker build`, `make test-integration` (CI) | Xem mục CI |
 
+## CI (PR #24)
+| Mục | Kết quả |
+|---|---|
+| Run | [46233066895](https://github.com/BaoCool-dev/WorkTrack/actions/runs/46233066895) — commit `7f6c399` |
+| Backend (build → lint → test, gồm integration testcontainers) | ✅ success |
+| Frontend (build → lint → test) | ✅ success |
+| Secret scan (gitleaks) | ✅ success |
+| Docker build | ✅ success |
+
 ## Bảo mật / Validate / UX
 | Hạng mục | Ca đã kiểm | Kết quả | Test hoặc minh chứng |
 |---|---|---|---|
