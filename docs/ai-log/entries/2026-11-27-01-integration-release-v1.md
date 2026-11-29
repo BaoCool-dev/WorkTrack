@@ -5,7 +5,7 @@ tool: Claude Code
 model: claude-opus-5-5
 surface: terminal
 type: review
-scope: Tích hợp release/v1 (bước 01..09)
+scope: Tích hợp release/v1 (bước 01..12)
 ---
 
 ## Mục tiêu
@@ -34,6 +34,9 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 
 ### Bước 11 — feature/logtime
 > Chế độ tự chạy (CLAUDE.md §7c) — không hỏi người dùng. Đang TÍCH HỢP từng bước vào nhánh release/v1 (KHÔNG phải main). Bước 11/14: vừa gộp nhánh feature/logtime … Việc phải làm: 1. TEST … 2. CẤU HÌNH … 3. CODE RÁC … 4. Chạy lại … 5. BÁO CÁO docs/integration/11-logtime.md … 6. Commit báo cáo qua skill ai-usage-log … [rút gọn]
+
+### Bước 12 — feature/review
+> Chế độ tự chạy (CLAUDE.md §7c) — không hỏi người dùng. Đang TÍCH HỢP từng bước vào nhánh release/v1 (KHÔNG phải main). Bước 12/14: vừa gộp nhánh feature/review … Việc phải làm: 1. TEST … 2. CẤU HÌNH … 3. CODE RÁC … 4. Chạy lại … 5. BÁO CÁO docs/integration/12-review.md … 6. Commit báo cáo qua skill ai-usage-log … [rút gọn]
 
 ## Nội dung AI tạo ra
 ### Bước 01 — chore/ai-workflow
@@ -97,6 +100,12 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 - Rà code rác: deadcode rỗng; knip không có mục mới so với bước 10; không TODO/debug/comment-out; không còn đường dẫn cũ của `HoursLevelMark`/`hoursTone`. Không commit `chore(cleanup)`.
 - `docs/integration/11-logtime.md`: báo cáo bước 11.
 
+### Bước 12 — feature/review
+- 11 commit CF-09 (bảng `task_review`, use case Duyệt/Từ chối dùng lại luật chuyển cột Kanban, API `/review/approve|reject`, `/reviews`, giao diện khối Nghiệm thu và hộp Từ chối) + 2 migration. Test sau gộp/sau dọn 1650/1650 → không `fix(integration)`, không issue mới.
+- Rà cấu hình: không biến môi trường mới, không đổi file cấu hình; tidy/lockfile/`sqlc`/goose/gitleaks/golangci-lint sạch → không commit `fix(config)`.
+- Rà code rác: deadcode rỗng; knip giống bước 11 (chỉ lệch số dòng `afterTaskWrite`); không TODO/debug/comment-out trong diff → không commit `chore(cleanup)`.
+- `docs/integration/12-review.md`: báo cáo bước 12.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 
@@ -154,3 +163,7 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 ### Bước 11
 - Gộp `feature/logtime` (không xung đột). Test sau gộp và sau dọn: 1516 test, pass 1516 (API 442, Integration 7, Unit 753, FE 314); coverage 89.7%. 5 test Postgres thật `TestTimeLog_*_CF08` pass.
 - `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (8 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ. `bash -n scripts/auto-run.sh`: OK.
+
+### Bước 12
+- Gộp `feature/review` (không xung đột). Test sau gộp và sau dọn: 1650 test, pass 1650 (API 468, Integration 7, Unit 829, FE 346); coverage 89.9%. Test Postgres thật `TestReviewRepo_*_CF09` pass.
+- `go mod tidy`, lockfile, `sqlc generate`: không khác biệt. `goose validate` (10 migration): OK. `golangci-lint run`: 0 issues. `gitleaks detect`: no leaks found. JSON `.claude/settings.json`, `.mcp.json`: hợp lệ.
