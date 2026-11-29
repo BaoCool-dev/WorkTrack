@@ -115,6 +115,13 @@ Dùng `git add <đường dẫn cụ thể>`; xem `git status` trước khi add.
 - Nhật ký AI chế độ **tối giản** cho nhánh này: một entry, prompt chính, tóm tắt phần AI viết; vẫn bắt buộc trailer `AI-Assisted` + `AI-Log` trên mỗi commit.
 - Phần người dùng chỉnh sửa về sau đi qua commit `Human-Edit: yes` (mẫu hai commit, skill `ai-usage-log` §6) — đây là bằng chứng phần tự làm khi vấn đáp.
 
+## 7d. Giai đoạn rà soát: tự sửa → chốt → lên main
+Sau khi gộp đủ vào `release/v1`, mọi chỉnh sửa đi qua `scripts/fix.sh` (chi tiết: `docs/quy-trinh-tu-sua-len-main.md`):
+- Mỗi chỗ sửa một nhánh `fix/<ten>` tạo từ `release/v1` (`./scripts/fix.sh moi <ten>`).
+- Người dùng tự sửa → `./scripts/fix.sh luu "<tiêu đề>" "<lý do>"` (commit `Human-Edit: yes`); hook `post-commit` tự ghi vào mục "Phần tôi đã sửa / hoàn thiện" của entry liên quan.
+- Claude được nhờ sửa trên nhánh `fix/*` thì commit như thường (AI-Assisted + AI-Log, skill `ai-usage-log`); **không** dùng `fix.sh luu` cho phần Claude viết (Human-Edit chỉ dành cho phần người dùng tự làm).
+- `./scripts/fix.sh chot` (test + gộp vào `release/v1`) và `./scripts/fix.sh len-main` (PR → main, hỏi xác nhận) do **người dùng tự chạy**. Claude không chạy `len-main`, không merge vào main.
+
 ## 7c. Chế độ tự chạy (người dùng không ngồi trước máy)
 
 Áp dụng khi prompt có cụm **"chế độ tự chạy"** hoặc phiên chạy bằng `scripts/auto-run.sh`.
