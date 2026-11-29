@@ -35,6 +35,10 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: '1025'
       SMTP_FROM: ${SMTP_FROM:-WorkTrack <no-reply@worktrack.local>}
+      # CF-12: trống GEMINI_API_KEY → adapter giả lập (docs/decisions.md mục C, feature/ai)
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      AI_TIMEOUT: ${AI_TIMEOUT:-15s}
     ports:
       - '8080:8080'
     depends_on:
