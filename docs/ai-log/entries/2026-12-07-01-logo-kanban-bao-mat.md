@@ -25,6 +25,8 @@ Người dùng tự thiết kế bộ logo (thư mục WorkTrack_Logo: logo đ�
 - `AuthCard.tsx`: bố cục chia đôi theo mục 4.3.11.1 của báo cáo — nửa trái nền navy của logo, biểu tượng lớn, chữ WORKTRACK, dòng định vị, 3 điểm nổi bật; nửa phải biểu mẫu. Dưới 1024px ẩn nửa trái. Áp dụng chung cho Đăng nhập và Kích hoạt.
 - `Sidebar.tsx`: thay icon đồng hồ bằng biểu tượng WorkTrack.
 - `theme.css`: thêm 4 token `brand-*` lấy từ màu logo, chỉ dùng cho khối nhận diện.
+- Kanban: mỗi cột hiện 20 thẻ đầu, nút "Xem thêm 20 thẻ (còn N)" và "Thu gọn" (`KanbanBoard.tsx`, `boardState.ts` thêm `CARDS_PER_PAGE`, `BOARD_MAX_TASKS`). Dữ liệu vẫn tải một lần; chỉ giới hạn số thẻ vẽ ra. Khi bảng chạm giới hạn an toàn 500 việc của backend, hiện dải thông báo thay vì im lặng thiếu thẻ. Test mới trong `KanbanBoard.test.tsx` (25 thẻ → 20, xem thêm, thu gọn).
+- Rà N+1: không có truy vấn đọc trong vòng lặp; nhãn của danh sách công việc và kỹ năng của danh sách nhân sự đều nạp gom bằng `= ANY($ids)`. Các vòng lặp ghi (tạo 5 cột mặc định, ghi lại luật chuyển, đổi thứ tự cột) có số phần tử bị chặn trên (≤ 8 cột) nên không phải vấn đề.
 
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]

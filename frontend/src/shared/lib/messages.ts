@@ -676,6 +676,10 @@ export const messages = {
     columnCount: (n: number) => `${String(n)} việc`,
     addTask: (col: string) => `Tạo công việc trong cột ${col}`,
     columnEmpty: 'Chưa có thẻ',
+    showMore: (next: number, rest: number) => `Xem thêm ${String(next)} thẻ (còn ${String(rest)})`,
+    showLess: 'Thu gọn',
+    boardCapped: (max: number) =>
+      `Bảng chỉ tải ${String(max)} công việc đầu tiên. Xem đầy đủ và tìm kiếm ở tab Công việc.`,
     readOnly: 'Bạn chỉ xem bảng này. Chỉ Quản lý dự án và người nhận việc được kéo thẻ.',
     memberHint: 'Bạn kéo được thẻ đang giao cho mình.',
     dropHere: 'Thả vào đây',

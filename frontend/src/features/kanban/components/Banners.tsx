@@ -1,4 +1,4 @@
-import { CircleAlert, WifiOff, X } from 'lucide-react'
+import { CircleAlert, Info, WifiOff, X } from 'lucide-react'
 
 import { messages } from '@/shared/lib/messages'
 
@@ -43,6 +43,19 @@ export function SaveErrorBanner({
       >
         <X size={14} strokeWidth={2} aria-hidden />
       </button>
+    </div>
+  )
+}
+
+/** Bảng có thể đã bị cắt ở giới hạn an toàn: nói rõ thay vì im lặng thiếu thẻ (design-system §6). */
+export function BoardCappedBanner({ max }: { max: number }) {
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-sm text-ink-muted"
+    >
+      <Info size={16} strokeWidth={2} aria-hidden className="shrink-0" />
+      <span>{t.boardCapped(max)}</span>
     </div>
   )
 }
