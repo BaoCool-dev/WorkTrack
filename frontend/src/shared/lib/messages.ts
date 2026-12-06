@@ -35,6 +35,12 @@ export const messages = {
     ceo: 'Giám đốc (CEO)',
   },
   auth: {
+    brandTagline: 'Quản trị công việc và cộng tác nội bộ',
+    brandHighlights: [
+      'Bảng Kanban theo luật chuyển và giới hạn WIP',
+      'Ghi giờ theo từng đầu việc, báo cáo lệch giờ',
+      'Trợ lý AI phân rã yêu cầu và gợi ý người nhận',
+    ],
     loginTitle: 'Đăng nhập',
     loginSubtitle: 'Quản trị công việc và ghi giờ theo từng đầu việc',
     email: 'Email',

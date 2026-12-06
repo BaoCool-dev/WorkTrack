@@ -1,11 +1,11 @@
-import { Clock, LogOut } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { canAccess, useAuth } from '@/features/auth'
 import { WeekHoursWidget } from '@/features/reports'
 import { cn } from '@/shared/lib/cn'
 import { messages } from '@/shared/lib/messages'
-import { Avatar, useToast } from '@/shared/ui'
+import { Avatar, BrandMark, useToast } from '@/shared/ui'
 import { MENU, MENU_GROUPS } from './menu'
 
 /** §4: sidebar 236px, logo, nhóm menu theo vai trò, đáy là người dùng hiện tại. */
@@ -21,9 +21,7 @@ export function Sidebar() {
   return (
     <aside className="flex w-59 shrink-0 flex-col border-r border-line bg-surface px-2.5 py-3">
       <div className="flex items-center gap-2 px-1.5 pb-4">
-        <span className="flex size-7 items-center justify-center rounded-md bg-accent text-white">
-          <Clock size={16} strokeWidth={2} aria-hidden />
-        </span>
+        <BrandMark className="h-7" />
         <div className="flex flex-col leading-tight">
           <span className="text-base font-semibold text-ink">{messages.appName}</span>
           <span className="text-sm text-ink-faint">{role}</span>

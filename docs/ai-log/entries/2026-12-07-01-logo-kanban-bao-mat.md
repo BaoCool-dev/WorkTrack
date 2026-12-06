@@ -1,0 +1,42 @@
+---
+title: Nhận diện thương hiệu (logo), phân trang thẻ Kanban, rà N+1 và bảo mật
+date: 2026-12-07
+tool: Claude (claude.ai, kết nối máy)
+model: claude-opus-5-5
+surface: claude.ai
+type: code
+scope: S01 (màn đăng nhập 4.3.11.1), S05 Kanban, YCPCN bảo mật
+---
+
+## Mục tiêu
+Người dùng tự thiết kế bộ logo (thư mục WorkTrack_Logo: logo đầy đủ, biểu tượng nền sáng/tối, một màu, favicon, app icon) và yêu cầu:
+1. Màn đăng nhập chia đôi: một bên biểu tượng, một bên biểu mẫu; đặt biểu tượng ở các chỗ đặc trưng của app.
+2. Giải thích tác dụng của "Trang của tôi" (có ở mọi vai trò).
+3. Kiểm tra lỗi N+1 query.
+4. Phân trang khi có nhiều công việc trên giao diện.
+5. Kiểm tra SQLi, XSS, CSRF, DDoS, Phishing.
+
+## Prompt đã dùng
+> Tôi vừa thêm một sơ sơ thiết kế về logo, biểu tượng của web tôi. Tôi muốn một bên là biểu tượng trưng của web tôi, rồi một bên là form đăng nhập cho chuyên nghiệp và một số nơi biểu tượng để đặc thù app của tôi. Thứ 2 là có một trang là đang hoạt động ở tất cả vai trò rốt cuộc tác dụng của trang đó để làm gì. Tôi cần biết hệ thống đang có lỗi N+1 query không. Thứ 3 là phần thêm công việc lúc nhiều việc trên giao diện chưa có paging. Thứ 5 kiểm tra thử có bị tấn công bảo mật bằng SQLi, XSS, CSRF, DDoS và Phishing không.
+
+## Nội dung AI tạo ra
+- `public/brand/` (biểu tượng nền sáng/tối, app icon — chép nguyên từ thiết kế của người dùng), `public/favicon.svg` thay bằng favicon mới; `index.html` thêm apple-touch-icon, theme-color, description.
+- `shared/ui/BrandMark.tsx`: hiện biểu tượng bằng `<img>` (tránh trùng id `<mask>` khi nhúng SVG nhiều lần).
+- `AuthCard.tsx`: bố cục chia đôi theo mục 4.3.11.1 của báo cáo — nửa trái nền navy của logo, biểu tượng lớn, chữ WORKTRACK, dòng định vị, 3 điểm nổi bật; nửa phải biểu mẫu. Dưới 1024px ẩn nửa trái. Áp dụng chung cho Đăng nhập và Kích hoạt.
+- `Sidebar.tsx`: thay icon đồng hồ bằng biểu tượng WorkTrack.
+- `theme.css`: thêm 4 token `brand-*` lấy từ màu logo, chỉ dùng cho khối nhận diện.
+
+## Phần tôi đã sửa / hoàn thiện
+[NGƯỜI DÙNG ĐIỀN]
+<!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
+     Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
+
+## Lỗi / ảo giác của AI
+
+| Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
+|---|---|---|---|
+| Ở lượt trước AI đề xuất "thêm cơ chế thử lại khi Gemini trả 503" như thể chưa có | AI đề xuất trước khi đọc `application/ai/service.go` | Khi rà N+1 đọc thấy `maxAttempts = 2` | Ghi rõ: đã có thử lại nhưng chỉ cho lỗi đầu ra sai định dạng, chưa áp dụng cho 503/429 |
+
+## Kiểm chứng
+- `tsc --noEmit`, `eslint`, `prettier --check` sạch cho các file đã sửa.
+- **Chưa** chạy `vitest` và chưa xem giao diện thật (máy ảo không chạy được Vite) — người dùng chạy `npm run dev`, xem /login ở màn rộng và hẹp.

@@ -1,4 +1,5 @@
 export { Avatar } from './Avatar'
+export { BrandMark, type BrandMarkProps } from './BrandMark'
 export { Badge, type BadgeTone } from './Badge'
 export { Button, type ButtonProps } from './Button'
 export { Dialog, type DialogProps } from './Dialog'
