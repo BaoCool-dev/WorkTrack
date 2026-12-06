@@ -33,6 +33,7 @@ Thứ tự này đi từ nền móng lên, mỗi phần dùng lại kiến thứ
 | 11 | [11-frontend.md](11-frontend.md) | Toàn bộ giao diện | Mục 4.3 | 2 giờ |
 | 12 | [12-du-lieu-sua-khong-dap.md](12-du-lieu-sua-khong-dap.md) | Xử lý khi dữ liệu có vấn đề | Mục 4.2 | 1 giờ đọc, dùng khi cần |
 | 13 | [13-bang-lech-thiet-ke.md](13-bang-lech-thiet-ke.md) | Tổng hợp mọi chỗ lệch thiết kế | Toàn bộ Ch.3–4 | Đọc cuối, dùng khi sửa quyển |
+| 14 | [14-kiem-tra-bao-mat.md](14-kiem-tra-bao-mat.md) | SQLi, XSS, CSRF, DDoS, Phishing | YCPCN bảo mật | 1 giờ, có lệnh chạy trên bản deploy |
 
 Đi kèm có file SQL chạy được: [`sql/kiem-tra-toan-ven.sql`](sql/kiem-tra-toan-ven.sql). File này dò mọi bất biến dữ liệu chỉ bằng câu lệnh `SELECT`, không sửa gì.
 

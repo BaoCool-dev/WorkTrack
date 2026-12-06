@@ -26,6 +26,7 @@ Người dùng tự thiết kế bộ logo (thư mục WorkTrack_Logo: logo đ�
 - `Sidebar.tsx`: thay icon đồng hồ bằng biểu tượng WorkTrack.
 - `theme.css`: thêm 4 token `brand-*` lấy từ màu logo, chỉ dùng cho khối nhận diện.
 - Kanban: mỗi cột hiện 20 thẻ đầu, nút "Xem thêm 20 thẻ (còn N)" và "Thu gọn" (`KanbanBoard.tsx`, `boardState.ts` thêm `CARDS_PER_PAGE`, `BOARD_MAX_TASKS`). Dữ liệu vẫn tải một lần; chỉ giới hạn số thẻ vẽ ra. Khi bảng chạm giới hạn an toàn 500 việc của backend, hiện dải thông báo thay vì im lặng thiếu thẻ. Test mới trong `KanbanBoard.test.tsx` (25 thẻ → 20, xem thêm, thu gọn).
+- Bảo mật: `deploy/Caddyfile` thêm Content-Security-Policy, X-Frame-Options, Permissions-Policy, Cross-Origin-Opener-Policy. `docs/review/14-kiem-tra-bao-mat.md`: kết quả rà 5 loại tấn công kèm căn cứ trong code và lệnh tự kiểm chứng trên bản deploy.
 - Rà N+1: không có truy vấn đọc trong vòng lặp; nhãn của danh sách công việc và kỹ năng của danh sách nhân sự đều nạp gom bằng `= ANY($ids)`. Các vòng lặp ghi (tạo 5 cột mặc định, ghi lại luật chuyển, đổi thứ tự cột) có số phần tử bị chặn trên (≤ 8 cột) nên không phải vấn đề.
 
 ## Phần tôi đã sửa / hoàn thiện
@@ -41,4 +42,5 @@ Người dùng tự thiết kế bộ logo (thư mục WorkTrack_Logo: logo đ�
 
 ## Kiểm chứng
 - `tsc --noEmit`, `eslint`, `prettier --check` sạch cho các file đã sửa.
+- **Chưa** chạy được lệnh kiểm chứng bảo mật trên bản deploy (máy ảo của AI không truy cập được tên miền sslip.io) — người dùng chạy theo `docs/review/14-kiem-tra-bao-mat.md` và điền bảng kết quả. CSP mới cần kiểm trên trình duyệt: Console không được có lỗi "Refused to …".
 - **Chưa** chạy `vitest` và chưa xem giao diện thật (máy ảo không chạy được Vite) — người dùng chạy `npm run dev`, xem /login ở màn rộng và hẹp.
