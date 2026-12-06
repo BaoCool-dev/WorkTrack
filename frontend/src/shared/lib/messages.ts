@@ -37,10 +37,13 @@ export const messages = {
   auth: {
     brandTagline: 'Quản trị công việc và cộng tác nội bộ',
     brandHighlights: [
-      'Bảng Kanban theo luật chuyển và giới hạn WIP',
-      'Ghi giờ theo từng đầu việc, báo cáo lệch giờ',
-      'Trợ lý AI phân rã yêu cầu và gợi ý người nhận',
+      { title: 'Kanban có luật chuyển', text: 'Giới hạn WIP, cập nhật tức thì cho cả nhóm' },
+      { title: 'Ghi giờ theo đầu việc', text: 'Báo cáo lệch giờ và tuân thủ thời hạn' },
+      { title: 'Trợ lý AI', text: 'Phân rã yêu cầu, gợi ý người nhận phù hợp' },
     ],
+    brandHeadline: 'Làm việc gọn gàng,',
+    brandHeadlineAccent: 'theo dõi rõ ràng.',
+    welcome: 'Chào mừng trở lại',
     loginTitle: 'Đăng nhập',
     loginSubtitle: 'Quản trị công việc và ghi giờ theo từng đầu việc',
     email: 'Email',
