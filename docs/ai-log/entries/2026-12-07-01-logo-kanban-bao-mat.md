@@ -27,6 +27,8 @@ Người dùng tự thiết kế bộ logo (thư mục WorkTrack_Logo: logo đ�
 - `theme.css`: thêm 4 token `brand-*` lấy từ màu logo, chỉ dùng cho khối nhận diện.
 - Kanban: mỗi cột hiện 20 thẻ đầu, nút "Xem thêm 20 thẻ (còn N)" và "Thu gọn" (`KanbanBoard.tsx`, `boardState.ts` thêm `CARDS_PER_PAGE`, `BOARD_MAX_TASKS`). Dữ liệu vẫn tải một lần; chỉ giới hạn số thẻ vẽ ra. Khi bảng chạm giới hạn an toàn 500 việc của backend, hiện dải thông báo thay vì im lặng thiếu thẻ. Test mới trong `KanbanBoard.test.tsx` (25 thẻ → 20, xem thêm, thu gọn).
 - Bảo mật: `deploy/Caddyfile` thêm Content-Security-Policy, X-Frame-Options, Permissions-Policy, Cross-Origin-Opener-Policy. `docs/review/14-kiem-tra-bao-mat.md`: kết quả rà 5 loại tấn công kèm căn cứ trong code và lệnh tự kiểm chứng trên bản deploy.
+- `scripts/audit-night.sh`: kiểm tra qua đêm theo yêu cầu "viết script để agent tự chạy các phần kiểm tra, viết doc mai tôi đọc". Phần 1 không AI (test thật, quét N+1, phân trang, bảo mật tĩnh, npm audit/govulncheck), phần 2 gọi vào web đã deploy (header, SQLi, body 2 MB, API không token, giới hạn tần suất), phần 3 `claude -p` chỉ được đọc code và ghi `docs/audit/` + bảng kết quả ở `docs/review/14`. Tự chờ khi hết giới hạn sử dụng.
+- Màn đăng nhập chỉnh 3 lần theo góp ý trực tiếp của người dùng sau khi xem ảnh: chia đôi từ 640px → mềm hơn (vầng sáng, thẻ điểm nổi bật có icon) → gộp hai nửa thành một thẻ giữa trang ("hai layout rời rạc").
 - Rà N+1: không có truy vấn đọc trong vòng lặp; nhãn của danh sách công việc và kỹ năng của danh sách nhân sự đều nạp gom bằng `= ANY($ids)`. Các vòng lặp ghi (tạo 5 cột mặc định, ghi lại luật chuyển, đổi thứ tự cột) có số phần tử bị chặn trên (≤ 8 cột) nên không phải vấn đề.
 
 ## Phần tôi đã sửa / hoàn thiện
@@ -38,6 +40,8 @@ Người dùng tự thiết kế bộ logo (thư mục WorkTrack_Logo: logo đ�
 
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
 |---|---|---|---|
+| Bản đầu màn đăng nhập chỉ chia đôi từ 1024px, cửa sổ trình duyệt của người dùng hẹp hơn nên chỉ thấy biểu mẫu | AI chọn mốc theo màn hình 1440px trong thiết kế, không tính cửa sổ thu nhỏ | Người dùng gửi ảnh chụp | Hạ mốc xuống 640px, sau đó đổi sang một thẻ giữa trang |
+| Script kiểm tra: chuỗi `\u0027` trong lệnh curl bị chuyển thành dấu nháy đơn thật, làm lệch dấu nháy của bash | Viết chuỗi thoát qua lớp công cụ trung gian | `bash -n` báo lỗi cú pháp | Đổi sang chuỗi trong nháy kép |
 | Ở lượt trước AI đề xuất "thêm cơ chế thử lại khi Gemini trả 503" như thể chưa có | AI đề xuất trước khi đọc `application/ai/service.go` | Khi rà N+1 đọc thấy `maxAttempts = 2` | Ghi rõ: đã có thử lại nhưng chỉ cho lỗi đầu ra sai định dạng, chưa áp dụng cho 503/429 |
 
 ## Kiểm chứng
