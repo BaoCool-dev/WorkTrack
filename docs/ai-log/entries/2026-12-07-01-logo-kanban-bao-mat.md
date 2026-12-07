@@ -32,7 +32,15 @@ Người dùng tự thiết kế bộ logo (thư mục WorkTrack_Logo: logo đ�
 - Rà N+1: không có truy vấn đọc trong vòng lặp; nhãn của danh sách công việc và kỹ năng của danh sách nhân sự đều nạp gom bằng `= ANY($ids)`. Các vòng lặp ghi (tạo 5 cột mặc định, ghi lại luật chuyển, đổi thứ tự cột) có số phần tử bị chặn trên (≤ 8 cột) nên không phải vấn đề.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 07/12/2026 `63ac5cf` — **chore(deps): nâng grpc v1.82.1 → v1.83.1 (GO-2026-6348)**
+  Người dùng tự chạy go get google.golang.org/grpc@v1.83.1 && go mod tidy
+  theo việc P1 trong docs/audit/2026-12-07-bao-cao-kiem-tra.md. Kéo theo
+  các gói phụ thuộc gián tiếp của SDK Google (auth, s2a, gax, genproto).
+  File: backend/go.mod, backend/go.sum · 2 files changed, 18 insertions(+), 106 deletions(-)
+<!-- human-edits:end -->
+
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
