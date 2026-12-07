@@ -192,7 +192,7 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
             <div
               role="region"
               aria-label={t.boardLabel}
-              className="flex h-[calc(100vh-16rem)] min-h-90 items-start gap-2 overflow-x-auto pb-2"
+              className="flex min-h-[calc(100vh-16rem)] items-stretch gap-3 overflow-x-auto pb-3"
             >
               {columns.map((col, i) => {
                 const cards = columnTasks(visible, col.id)

@@ -34,8 +34,8 @@ export function KanbanColumn({ column, count, dropState, onAdd, children }: Prop
       aria-label={column.name}
       data-drop={valid ? 'valid' : blocked ? 'blocked' : undefined}
       className={cn(
-        'flex max-h-full w-[min(260px,100%)] min-w-50 shrink-0 flex-col gap-1.5 rounded-md border bg-subtle p-2',
-        valid && 'border-2 border-accent bg-accent-subtle p-[7px]',
+        'flex w-[min(272px,100%)] min-w-56 shrink-0 flex-col gap-2 rounded-md border bg-subtle p-2.5',
+        valid && 'border-2 border-accent bg-accent-subtle p-[9px]',
         blocked && 'border-dashed border-line-strong opacity-60',
         !valid && !blocked && 'border-line',
       )}
@@ -66,7 +66,8 @@ export function KanbanColumn({ column, count, dropState, onAdd, children }: Prop
         </p>
       )}
 
-      <div className="flex min-h-13.5 flex-col gap-1.5 overflow-y-auto">{children}</div>
+      {/* Không cuộn bên trong cột: cột dài theo số thẻ (tối đa 20 + "Xem thêm"), trang cuộn chung. */}
+      <div className="flex min-h-13.5 flex-1 flex-col gap-2">{children}</div>
     </section>
   )
 }
