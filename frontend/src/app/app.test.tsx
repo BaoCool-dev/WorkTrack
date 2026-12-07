@@ -66,7 +66,7 @@ describe('Route guard [CF-01]', () => {
 describe('Sidebar theo vai trò [CF-01]', () => {
   it.each([
     ['admin', ['Trang của tôi', 'Nhân sự & phòng ban']],
-    ['ceo', ['Trang của tôi', 'Dự án', 'Dashboard toàn công ty', 'Nhân sự & phòng ban']],
+    ['ceo', ['Trang của tôi', 'Dự án', 'Dashboard', 'Nhân sự & phòng ban']],
     ['manager', ['Trang của tôi', 'Dự án', 'Công việc của tôi', 'Báo cáo hiệu suất']],
     ['member', ['Trang của tôi', 'Dự án', 'Công việc của tôi']],
   ] as const)('%s thấy đúng các mục', async (role, expected) => {
@@ -82,9 +82,11 @@ describe('Sidebar theo vai trò [CF-01]', () => {
     expect(within(crumb).getByText('Dự án')).toHaveAttribute('aria-current', 'page')
   })
 
-  it('trang chủ chào theo tên và vai trò', async () => {
+  it('trang chủ chào theo buổi trong ngày, tên và vai trò', async () => {
     setup('/', 'member')
-    expect(await screen.findByRole('heading', { name: 'Xin chào, Đỗ Thu Hà' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: /^Chào buổi (sáng|chiều|tối), Đỗ Thu Hà$/ }),
+    ).toBeInTheDocument()
     expect(screen.getByText('Bạn đang đăng nhập với vai trò Thành viên.')).toBeInTheDocument()
   })
 })
