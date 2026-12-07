@@ -7,7 +7,7 @@ import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 
 const t = messages.tasks.settings
-const PATH = '/admin/users?tab=settings'
+const PATH = '/admin/settings'
 
 let current: Session | undefined
 function setup(role: Role = 'admin') {
@@ -29,11 +29,14 @@ function mockSettings(hours = 4) {
 }
 
 describe('Tab Cấu hình B1 (CF-06)', () => {
-  it('hiện tab "Cấu hình" với giá trị hiện tại', async () => {
+  it('mục "Cấu hình" riêng trên sidebar hiện giá trị hiện tại', async () => {
     mockSettings(4)
     setup()
     expect(
-      await screen.findByRole('tab', { name: messages.admin.tabs.settings, selected: true }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: messages.admin.sections.settings.title,
+      }),
     ).toBeInTheDocument()
     expect(await screen.findByLabelText(t.hours)).toHaveValue(4)
     expect(screen.getByText(t.updatedAt('20/11/2026'))).toBeInTheDocument()

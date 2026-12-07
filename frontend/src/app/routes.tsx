@@ -2,7 +2,14 @@ import type { ReactNode } from 'react'
 import type { RouteObject } from 'react-router'
 import { RequireAccess, RequireAuth } from '@/features/auth'
 import { ActivatePage } from '@/pages/ActivatePage'
-import { AdminUsersPage } from '@/pages/AdminUsersPage'
+import {
+  AdminDepartmentsPage,
+  AdminJobTitlesPage,
+  AdminLabelsPage,
+  AdminSettingsPage,
+  AdminSkillsPage,
+  AdminUsersPage,
+} from '@/pages/AdminUsersPage'
 import { CompanyPage } from '@/pages/CompanyPage'
 import { HomePage } from '@/pages/HomePage'
 import { LoginPage } from '@/pages/LoginPage'
@@ -18,6 +25,11 @@ import { MENU } from './layout/menu'
 // Route đã có màn thật; phần còn lại của menu vẫn là trang giữ chỗ.
 const PAGES: Record<string, ReactNode> = {
   '/admin/users': <AdminUsersPage />,
+  '/admin/departments': <AdminDepartmentsPage />,
+  '/admin/job-titles': <AdminJobTitlesPage />,
+  '/admin/skills': <AdminSkillsPage />,
+  '/admin/labels': <AdminLabelsPage />,
+  '/admin/settings': <AdminSettingsPage />,
   '/projects': <ProjectsPage />,
   '/my-tasks': <MyTasksPage />,
   '/reports': <ReportsPage />,

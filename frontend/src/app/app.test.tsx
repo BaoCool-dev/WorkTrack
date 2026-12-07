@@ -52,9 +52,7 @@ describe('Route guard [CF-01]', () => {
 
   it('Admin vào /admin/users → được vào', async () => {
     setup('/admin/users', 'admin')
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Nhân sự & phòng ban' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nhân sự' })).toBeInTheDocument()
   })
 
   it('đường dẫn không tồn tại → trang không tìm thấy trong app shell', async () => {
@@ -63,10 +61,12 @@ describe('Route guard [CF-01]', () => {
   })
 })
 
+const ADMIN_ITEMS = ['Nhân sự', 'Phòng ban', 'Chức danh', 'Kỹ năng', 'Nhãn', 'Cấu hình']
+
 describe('Sidebar theo vai trò [CF-01]', () => {
   it.each([
-    ['admin', ['Trang của tôi', 'Nhân sự & phòng ban']],
-    ['ceo', ['Trang của tôi', 'Dự án', 'Dashboard', 'Nhân sự & phòng ban']],
+    ['admin', ['Trang của tôi', ...ADMIN_ITEMS]],
+    ['ceo', ['Trang của tôi', 'Dự án', 'Dashboard', ...ADMIN_ITEMS]],
     ['manager', ['Trang của tôi', 'Dự án', 'Công việc của tôi', 'Báo cáo hiệu suất']],
     ['member', ['Trang của tôi', 'Dự án', 'Công việc của tôi']],
   ] as const)('%s thấy đúng các mục', async (role, expected) => {

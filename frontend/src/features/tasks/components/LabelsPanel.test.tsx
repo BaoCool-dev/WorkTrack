@@ -9,7 +9,7 @@ import type { Label } from '../model/types'
 import { LABELS } from '../test-data'
 
 const t = messages.tasks.labels
-const PATH = '/admin/users?tab=labels'
+const PATH = '/admin/labels'
 
 let current: Session | undefined
 function setup(role: Role = 'admin') {
@@ -27,11 +27,11 @@ function mockLabels(items: Label[] = LABELS) {
 }
 
 describe('Tab Nhãn trong Quản trị (CF-06)', () => {
-  it('có tab "Nhãn" và hiện bảng nhãn kèm số công việc', async () => {
+  it('mục "Nhãn" riêng trên sidebar hiện bảng nhãn kèm số công việc', async () => {
     mockLabels()
     setup()
     expect(
-      await screen.findByRole('tab', { name: messages.admin.tabs.labels, selected: true }),
+      await screen.findByRole('heading', { level: 1, name: messages.admin.sections.labels.title }),
     ).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: t.tableLabel })
     expect(within(table).getByText('Backend')).toBeInTheDocument()

@@ -1,9 +1,14 @@
 import {
+  Award,
+  BriefcaseBusiness,
   Building2,
   ChartColumn,
   FolderKanban,
   House,
   ListChecks,
+  Network,
+  Settings2,
+  Tags,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -60,6 +65,42 @@ export const MENU: readonly MenuItem[] = [
     icon: Users,
     group: 'admin',
     access: { permission: 'users.manage' },
+  },
+  // Mỗi danh mục quản trị một mục riêng (07/12/2026): dễ thấy việc cần làm hơn gom chung một trang có tab.
+  {
+    path: '/admin/departments',
+    label: nav.departments,
+    icon: Network,
+    group: 'admin',
+    access: { permission: 'org.manage' },
+  },
+  {
+    path: '/admin/job-titles',
+    label: nav.jobTitles,
+    icon: BriefcaseBusiness,
+    group: 'admin',
+    access: { permission: 'org.manage' },
+  },
+  {
+    path: '/admin/skills',
+    label: nav.skills,
+    icon: Award,
+    group: 'admin',
+    access: { permission: 'org.manage' },
+  },
+  {
+    path: '/admin/labels',
+    label: nav.labels,
+    icon: Tags,
+    group: 'admin',
+    access: { permission: 'org.manage' },
+  },
+  {
+    path: '/admin/settings',
+    label: nav.settings,
+    icon: Settings2,
+    group: 'admin',
+    access: { permission: 'settings.manage' },
   },
 ]
 

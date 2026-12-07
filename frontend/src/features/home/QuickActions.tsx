@@ -35,9 +35,9 @@ const ACTIONS: Record<Role, readonly Action[]> = {
   ],
   admin: [
     { to: '/admin/users', icon: UserRoundPlus, ...q.addUser },
-    { to: '/admin/users?tab=departments', icon: Building2, ...q.departments },
-    { to: '/admin/users?tab=skills', icon: Sparkles, ...q.skills },
-    { to: '/admin/users?tab=settings', icon: Settings2, ...q.settings },
+    { to: '/admin/departments', icon: Building2, ...q.departments },
+    { to: '/admin/skills', icon: Sparkles, ...q.skills },
+    { to: '/admin/settings', icon: Settings2, ...q.settings },
   ],
   ceo: [
     { to: '/company', icon: ChartColumn, ...q.dashboard },

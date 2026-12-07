@@ -164,9 +164,7 @@ describe('Danh sách nhân sự [CF-02][B9]', () => {
   it('hiện họ tên, email, vai trò, phòng ban, chức danh, kỹ năng, trạng thái và tổng số', async () => {
     mockAdminApi()
     setup('/admin/users')
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Nhân sự & phòng ban' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nhân sự' })).toBeInTheDocument()
     const an = await rowOf('Nguyễn Văn An')
     expect(an.getByText('an.nguyen@worktrack.local')).toBeInTheDocument()
     expect(an.getByText('Thành viên')).toBeInTheDocument()
@@ -520,13 +518,21 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     expect(cap.bodies).toEqual([{ method: 'DELETE', path: '/skills/s-2', body: null }])
   })
 
-  it('chuyển tab cập nhật ?tab trên URL', async () => {
+  it('mỗi danh mục là một mục sidebar riêng; bấm "Kỹ năng" mở /admin/skills', async () => {
     const user = userEvent.setup()
     mockAdminApi()
     const { router } = setup('/admin/users')
     await table()
-    await user.click(screen.getByRole('tab', { name: 'Kỹ năng' }))
-    expect(router.state.location.search).toBe('?tab=skills')
+    const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' })
+    await user.click(within(nav).getByRole('link', { name: 'Kỹ năng' }))
+    expect(router.state.location.pathname).toBe('/admin/skills')
     expect(await screen.findByRole('table', { name: 'Danh mục kỹ năng' })).toBeInTheDocument()
+  })
+
+  it('đường dẫn cũ /admin/users?tab=departments chuyển sang /admin/departments', async () => {
+    mockAdminApi()
+    const { router } = setup('/admin/users?tab=departments')
+    expect(await screen.findByRole('table', { name: 'Cây phòng ban' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/departments')
   })
 })
