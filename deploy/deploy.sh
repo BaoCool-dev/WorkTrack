@@ -35,6 +35,9 @@ case "$cmd" in
     $C up -d postgres
     $C run --rm migrate
     $C up -d api web caddy
+    # Caddyfile gắn kiểu bind mount một file: git pull thay file mới (inode mới) nên container vẫn đọc
+    # bản cũ. Khởi động lại caddy để nhận header/cấu hình mới (gián đoạn khoảng 1 giây).
+    $C restart caddy >/dev/null
     health
     echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $TAG $(git log -1 --format=%s | cut -c1-80)" >> "$HIST"
     docker image prune -f >/dev/null ;;
