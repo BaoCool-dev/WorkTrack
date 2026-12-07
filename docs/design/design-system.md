@@ -49,6 +49,11 @@
   --color-label-b-bg: #FCE7F3; --color-label-b-fg: #9D174D;
   --color-label-c-bg: #F4F1EA; --color-label-c-fg: #57534E;
 
+  /* Thương hiệu — lấy từ bộ logo do người dùng thiết kế (07/12/2026).
+     CHỈ dùng cho khối nhận diện ở màn Đăng nhập/Kích hoạt và dải chào ở Trang của tôi. Màu phẳng. */
+  --color-brand-navy: #1B2440;    --color-brand-sky: #A9E7FF;
+  --color-brand-mist: #C8D6F8;    --color-brand-orange: #FF8A3D;
+
   /* Khối AI "Gợi ý" */
   --color-ai-bg: #FBF8F2;
   --color-ai-border: #E7DFD0;
@@ -93,7 +98,7 @@ Font: tải Be Vietnam Pro **chỉ 400 và 600**. Không dùng 500/700.
 Tối ưu 1366×768, thiết kế ở 1440. Desktop-only.
 
 **Sidebar trái** — rộng 236px, nền `surface`, viền phải 1px, padding 12/10.
-- Logo: ô vuông 28px nền `accent` bo 6, icon đồng hồ trắng + "WorkTrack" (14/600) + vai trò hiện tại (12, `ink-faint`).
+- Logo: biểu tượng WorkTrack cao 28px (`public/brand/worktrack-mark.svg`, thay icon đồng hồ từ 07/12/2026 theo bộ logo của người dùng) + "WorkTrack" (14/600) + vai trò hiện tại (12, `ink-faint`).
 - Nhóm menu: tiêu đề nhóm 12/600 `ink-faint` ("Làm việc", "Theo dõi", "Quản trị"). Mục: cao 40px, icon 16px, 14px `ink-muted`; **đang chọn**: nền `accent-subtle`, chữ + icon `accent-hover`, 600.
 - Menu đổi theo vai trò (ẩn mục không có quyền).
 - Đáy: khối "Giờ của tôi tuần này" (`31,5/40h` + thanh 4px), rồi avatar 28px + tên + vai trò.

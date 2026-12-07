@@ -52,7 +52,7 @@ export function StatTile({
       to={to}
       className={cn(
         box,
-        'hover:border-accent-border hover:bg-accent-subtle/40 focus-visible:outline-2 focus-visible:outline-accent',
+        'hover:border-accent-border hover:bg-accent-subtle focus-visible:outline-2 focus-visible:outline-accent',
       )}
     >
       {body}

@@ -53,6 +53,7 @@ Người dùng tự thiết kế bộ logo (thư mục WorkTrack_Logo: logo đ�
 |---|---|---|---|
 | Bản đầu màn đăng nhập chỉ chia đôi từ 1024px, cửa sổ trình duyệt của người dùng hẹp hơn nên chỉ thấy biểu mẫu | AI chọn mốc theo màn hình 1440px trong thiết kế, không tính cửa sổ thu nhỏ | Người dùng gửi ảnh chụp | Hạ mốc xuống 640px, sau đó đổi sang một thẻ giữa trang |
 | Script kiểm tra: chuỗi `\u0027` trong lệnh curl bị chuyển thành dấu nháy đơn thật, làm lệch dấu nháy của bash | Viết chuỗi thoát qua lớp công cụ trung gian | `bash -n` báo lỗi cú pháp | Đổi sang chuỗi trong nháy kép |
+| AI tự dùng gradient, kính mờ, bo 16–24px, đổ bóng và cỡ chữ 28–34px ở màn đăng nhập và dải chào trang chủ, trái `docs/design/design-system.md` §3 (CẤM gradient, glassmorphism; bo tối đa 6px; bóng chỉ cho modal; "thấy cần đổi → hỏi người dùng") | AI chạy theo góp ý "hơi cứng", "đơn điệu" mà không đối chiếu design system | Người dùng hỏi "sao nó đụng quy tắc màu gradient" | Người dùng chọn sửa cho đúng quy tắc: màu phẳng theo token, bo 6, không bóng, chữ theo thang 3 cỡ; cập nhật design-system.md cho logo mới và 4 token thương hiệu |
 | Ở lượt trước AI đề xuất "thêm cơ chế thử lại khi Gemini trả 503" như thể chưa có | AI đề xuất trước khi đọc `application/ai/service.go` | Khi rà N+1 đọc thấy `maxAttempts = 2` | Ghi rõ: đã có thử lại nhưng chỉ cho lỗi đầu ra sai định dạng, chưa áp dụng cho 503/429 |
 
 ## Kiểm chứng

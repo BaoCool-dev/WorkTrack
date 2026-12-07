@@ -55,9 +55,9 @@ export function QuickActions({ role }: { role: Role }) {
           <li key={to + title}>
             <Link
               to={to}
-              className="group flex h-full items-start gap-3 rounded-xl border border-line bg-surface p-4 transition-colors hover:border-accent-border hover:bg-accent-subtle/50 focus-visible:outline-2 focus-visible:outline-accent"
+              className="group flex h-full items-start gap-3 rounded-md border border-line bg-surface p-4 transition-colors hover:border-accent-border hover:bg-accent-subtle focus-visible:outline-2 focus-visible:outline-accent"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent-subtle text-accent-hover transition-colors group-hover:bg-accent group-hover:text-white">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent-hover transition-colors group-hover:bg-accent group-hover:text-white">
                 <Icon size={18} strokeWidth={2} aria-hidden />
               </span>
               <span className="flex flex-col gap-0.5">
