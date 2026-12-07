@@ -68,9 +68,9 @@ for i in $(seq 1 15); do curl -s -o /dev/null -w "%{http_code} " -X POST $W/api/
 
 | # | Kết quả | Ngày chạy |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
-| 6 | | |
+| 1 | Có `Strict-Transport-Security: max-age=31536000`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`. **Không có** `Content-Security-Policy` và `X-Frame-Options`. `last-modified` là 29/11, tức bản có CSP (`deploy/Caddyfile:18-20`) **chưa được deploy**. Nguồn: `.ai-log/audit/20261207-0132/security-live.txt` mục 1 | 2026-12-07 |
+| 2 | **400** `VALIDATION_FAILED` (cả biến thể dùng comment `--`); không gặp 200 hay 500. Đạt. Nguồn: `security-live.txt` mục 2, 2b | 2026-12-07 |
+| 3 | **400**; ngay sau đó `/healthz` vẫn trả **200**, nên server không sập. Đạt. Nguồn: `security-live.txt` mục 3 | 2026-12-07 |
+| 4 | `401×7 → 429×7 → 401`. Chỉ có 7 lần 401 vì lệnh 2, 2b, 3 đã dùng 3 trong 10 lượt; lần 401 cuối là do sau khoảng 6 giây hồi được 1 lượt. Đạt. Nguồn: `security-live.txt` mục 6 | 2026-12-07 |
+| 5 | **CHƯA XÁC MINH**: chưa thử bằng tay. Code không dùng `dangerouslySetInnerHTML`, nhưng vẫn cần chạy bước 5 trên trình duyệt | 2026-12-07 |
+| 6 | **CHƯA XÁC MINH** trên trình duyệt. Code đặt `HttpOnly`, `Secure`, `SameSite=Strict` (`backend/internal/transport/httpapi/auth_handler.go:147-154`); cần mở DevTools để xác nhận | 2026-12-07 |
