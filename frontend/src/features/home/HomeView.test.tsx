@@ -70,6 +70,7 @@ describe('Trang của tôi (S03)', () => {
       await screen.findByRole('link', { name: new RegExp(`^${t.pendingAccounts}\\s*2`) }),
     ).toBeInTheDocument()
     expect(await screen.findByText('Cổng thông tin khách hàng')).toBeInTheDocument()
-    expect(screen.queryByText(t.doingTitle)).not.toBeInTheDocument()
+    // Ô "Việc đang làm" của CEO là số toàn công ty; khối danh sách việc cá nhân (tiêu đề h2) không có.
+    expect(screen.queryByRole('heading', { name: t.doingTitle })).not.toBeInTheDocument()
   })
 })
