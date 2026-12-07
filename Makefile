@@ -20,7 +20,7 @@ dev-local:
 seed:
 	./scripts/seed.sh
 
-# Dữ liệu demo dày (chạy SAU make seed): 26 nhân sự, 13 dự án, ~300 việc — để thử giao diện.
+# Dữ liệu demo dày (chạy SAU make seed): 26 nhân sự, 23 dự án, ~420 việc — để thử giao diện.
 seed-demo:
 	./scripts/seed-demo.sh
 

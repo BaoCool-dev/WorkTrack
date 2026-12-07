@@ -239,9 +239,13 @@ DECLARE
   pnames text[] := ARRAY['Ứng dụng giao hàng nội thành','Cổng tuyển dụng','Hệ thống quản lý kho',
     'Website giới thiệu công ty','Ứng dụng chấm công','Nền tảng khóa học trực tuyến','Hệ thống CRM bán lẻ',
     'Ứng dụng đặt bàn nhà hàng','Chuyển đổi hạ tầng lên đám mây','Cổng thanh toán nội bộ',
-    'Ứng dụng khảo sát khách hàng','Dự án tạm dừng vì đổi ưu tiên'];
+    'Ứng dụng khảo sát khách hàng','Dự án tạm dừng vì đổi ưu tiên','Cổng hỗ trợ khách hàng 24/7',
+    'Hệ thống đặt lịch bảo hành','Ứng dụng ví điểm thưởng','Trang quản lý hợp đồng','Báo cáo tài chính tự động',
+    'Ứng dụng quản lý đội xe','Hệ thống quản lý tài liệu nội bộ','Chatbot tư vấn sản phẩm',
+    'Nâng cấp bảo mật hệ thống cũ','Ứng dụng đặt đồ ăn trưa văn phòng'];
   pstat text[] := ARRAY['in_progress','in_progress','in_progress','completed','new','in_progress','paused',
-    'new','in_progress','cancelled','completed','paused'];
+    'new','in_progress','cancelled','completed','paused','in_progress','new','in_progress','completed',
+    'in_progress','new','paused','in_progress','in_progress','new'];
 BEGIN
   PERFORM setseed(0.42);
   SELECT id, password_hash INTO base_member, pw FROM app_user WHERE lower(email) = 'member@worktrack.local';
@@ -285,7 +289,7 @@ BEGIN
   total := total + pg_temp.make_tasks(pid, 120, ARRAY[22,10,15,8,45], big_members);
   pids := pids || pid;
 
-  -- 12 dự án khác: trạng thái đa dạng, manager khác nhau → danh sách dự án có 2 trang
+  -- 22 dự án khác: trạng thái đa dạng, manager khác nhau → danh sách dự án (20/trang) có 2 trang
   FOR i IN 1..array_length(pnames, 1) LOOP
     pid := pg_temp.make_project(pnames[i], 'Dự án mẫu số ' || i || ' để thử danh sách, lọc và báo cáo.',
       pstat[i], CASE WHEN i % 3 = 0 THEN base_mgr ELSE mgrs[1 + (i % array_length(mgrs, 1))] END,
@@ -293,7 +297,7 @@ BEGIN
       CASE WHEN i % 5 = 0 THEN 3 ELSE 5 END);
     INSERT INTO project_member(project_id, user_id)
     SELECT pid, m FROM unnest(mems) m WHERE random() < 0.35 ON CONFLICT DO NOTHING;
-    IF i <= 5 THEN INSERT INTO project_member(project_id, user_id) VALUES (pid, base_member) ON CONFLICT DO NOTHING; END IF;
+    IF i <= 6 THEN INSERT INTO project_member(project_id, user_id) VALUES (pid, base_member) ON CONFLICT DO NOTHING; END IF;
     IF pstat[i] <> 'new' THEN
       total := total + pg_temp.make_tasks(pid, 4 + floor(random() * 22)::int,
         CASE pstat[i] WHEN 'completed' THEN ARRAY[0,0,0,0,100] WHEN 'cancelled' THEN ARRAY[40,20,20,0,20]
@@ -320,6 +324,12 @@ BEGIN
   FROM generate_series(1, 30) g
   CROSS JOIN LATERAL (SELECT id, project_id FROM task WHERE project_id = ANY(pids) AND parent_task_id IS NULL
                       ORDER BY random() + g * 0 LIMIT 1) tk;
+
+  -- Giữ tổng giờ mỗi người mỗi ngày ≤ 10 giờ (R03 theo ngày) để dữ liệu demo hợp lý.
+  UPDATE time_log tl SET minutes = greatest(15, floor(tl.minutes * 600.0 / d.total)::int)
+  FROM (SELECT user_id, work_date, sum(minutes) AS total FROM time_log
+        WHERE project_id = ANY(pids) GROUP BY user_id, work_date HAVING sum(minutes) > 600) d
+  WHERE tl.user_id = d.user_id AND tl.work_date = d.work_date AND tl.project_id = ANY(pids);
 
   RAISE NOTICE 'Demo: % nhân sự, % dự án, % công việc cha.', array_length(names, 1), array_length(pids, 1), total;
 END $$;
