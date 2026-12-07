@@ -7,7 +7,7 @@ FRONTEND := frontend
 DATABASE_URL ?= postgres://worktrack:worktrack@localhost:5432/worktrack?sslmode=disable
 CORE_PKGS ?= ./internal/domain/... ./internal/application/...
 
-.PHONY: dev dev-local seed test test-integration lint sqlc migrate-up migrate-down migrate-new cover tools
+.PHONY: dev dev-local seed seed-demo test test-integration lint sqlc migrate-up migrate-down migrate-new cover tools
 
 dev:
 	docker compose up --build
@@ -19,6 +19,10 @@ dev-local:
 # Dữ liệu mẫu (B11): 1 tài khoản mỗi vai trò, mật khẩu in ra màn hình.
 seed:
 	./scripts/seed.sh
+
+# Dữ liệu demo dày (chạy SAU make seed): 26 nhân sự, 13 dự án, ~300 việc — để thử giao diện.
+seed-demo:
+	./scripts/seed-demo.sh
 
 test:
 	cd $(BACKEND) && go test ./...
