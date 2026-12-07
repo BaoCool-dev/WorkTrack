@@ -73,4 +73,17 @@ describe('Trang của tôi (S03)', () => {
     // Ô "Việc đang làm" của CEO là số toàn công ty; khối danh sách việc cá nhân (tiêu đề h2) không có.
     expect(screen.queryByRole('heading', { name: t.doingTitle })).not.toBeInTheDocument()
   })
+
+  it('Admin: dải chào có mẹo hôm nay, số nhân sự và lối tắt quản trị', async () => {
+    current = renderApp('/', 'admin').session
+    expect(await screen.findByText(`${t.tipLabel}:`, { exact: false })).toBeInTheDocument()
+    const quick = screen.getByRole('region', { name: t.quickTitle })
+    expect(
+      within(quick).getByRole('link', { name: new RegExp(t.quick.addUser.title) }),
+    ).toHaveAttribute('href', '/admin/users')
+    expect(
+      within(quick).getByRole('link', { name: new RegExp(t.quick.settings.title) }),
+    ).toHaveAttribute('href', '/admin/users?tab=settings')
+    expect(screen.queryByRole('heading', { name: t.doingTitle })).not.toBeInTheDocument()
+  })
 })

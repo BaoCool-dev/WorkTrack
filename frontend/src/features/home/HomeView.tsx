@@ -1,5 +1,6 @@
 import {
-  CalendarClock,
+  Building2,
+  UserRoundCheck,
   CircleCheck,
   CircleDashed,
   FolderKanban,
@@ -10,7 +11,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Link } from 'react-router'
-import { useUsers } from '@/features/admin'
+import { useDepartments, useUsers } from '@/features/admin'
 import { useAuth } from '@/features/auth'
 import { projectStatusTone, useProjects } from '@/features/projects'
 import { useCompanyReport, useWeekHours } from '@/features/reports'
@@ -18,8 +19,10 @@ import { useMyTasks } from '@/features/tasks'
 import { formatDate, formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { Badge, Skeleton } from '@/shared/ui'
+import { HomeHero } from './HomeHero'
 import { Panel, StatTile } from './HomeWidgets'
-import { dayPart, formatToday, isPastDay, useNow } from './useNow'
+import { QuickActions } from './QuickActions'
+import { isPastDay, useNow } from './useNow'
 
 const t = messages.home
 
@@ -29,30 +32,16 @@ const t = messages.home
  */
 export function HomeView() {
   const { user } = useAuth()
-  const now = useNow()
   if (!user) return null
-  const today = formatToday(now)
   const worker = user.role === 'member' || user.role === 'manager'
 
   return (
     <div className="flex flex-col gap-5 px-5 py-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-lg font-semibold text-ink">
-            {t.greetingAt(dayPart(now), user.fullName)}
-          </h1>
-          <p className="text-sm text-ink-faint">{t.roleMeta(messages.roles[user.role])}</p>
-        </div>
-        <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2">
-          <CalendarClock size={16} strokeWidth={2} aria-hidden className="text-ink-muted" />
-          <span className="text-sm text-ink-muted">{today.date}</span>
-          <span className="num text-base font-semibold text-ink">{today.time}</span>
-        </div>
-      </header>
-
+      <HomeHero name={user.fullName} role={user.role} />
       {worker && <MyWork />}
       {user.role === 'ceo' && <CompanyOverview />}
       {(user.role === 'admin' || user.role === 'ceo') && <PeopleOverview />}
+      <QuickActions role={user.role} />
       {(user.role === 'manager' || user.role === 'ceo') && (
         <ProjectsPanel title={user.role === 'ceo' ? t.companyProjects : t.myProjects} />
       )}
@@ -215,7 +204,9 @@ const NO_USER_FILTER = {
 
 function PeopleOverview() {
   const all = useUsers({ ...NO_USER_FILTER, status: '' })
+  const active = useUsers({ ...NO_USER_FILTER, status: 'active' })
   const pending = useUsers({ ...NO_USER_FILTER, status: 'pending' })
+  const departments = useDepartments()
   return (
     <section aria-label={t.people} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
@@ -236,6 +227,14 @@ function PeopleOverview() {
           to="/admin/users"
         />
         <StatTile
+          label={t.activeAccounts}
+          icon={UserRoundCheck}
+          tone="ok"
+          loading={active.isPending}
+          value={active.data?.total ?? '—'}
+          to="/admin/users"
+        />
+        <StatTile
           label={t.pendingAccounts}
           icon={UserRoundPlus}
           tone={(pending.data?.total ?? 0) > 0 ? 'accent' : 'default'}
@@ -243,6 +242,13 @@ function PeopleOverview() {
           value={pending.data?.total ?? '—'}
           note={t.pendingNote}
           to="/admin/users"
+        />
+        <StatTile
+          label={t.departments}
+          icon={Building2}
+          loading={departments.isPending}
+          value={departments.data?.length ?? '—'}
+          to="/admin/users?tab=departments"
         />
       </div>
     </section>

@@ -25,4 +25,5 @@ export const server = setupServer(
   mock.get(`${API}/api/v1/me/tasks`, () => HttpResponse.json(EMPTY_PAGE)),
   mock.get(`${API}/api/v1/projects`, () => HttpResponse.json(EMPTY_PAGE)),
   mock.get(`${API}/api/v1/users`, () => HttpResponse.json(EMPTY_PAGE)),
+  mock.get(`${API}/api/v1/departments`, () => HttpResponse.json({ items: [] })),
 )
