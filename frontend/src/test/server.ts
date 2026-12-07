@@ -3,6 +3,8 @@ import { setupServer } from 'msw/node'
 
 export const API = 'http://localhost:8080'
 
+const EMPTY_PAGE = { items: [], page: 1, pageSize: 20, total: 0 }
+
 /**
  * Máy chủ MSW dùng chung cho mọi test; mỗi test tự khai báo handler bằng server.use().
  * Handler khởi tạo ở đây là mặc định: resetHandlers() giữ lại, server.use() trong test đè lên.
@@ -19,4 +21,8 @@ export const server = setupServer(
       targetMinutes: 2400,
     }),
   ),
+  // "Trang của tôi" (S03) gọi các API này khi test nào đó mở trang chủ; mặc định trả rỗng.
+  mock.get(`${API}/api/v1/me/tasks`, () => HttpResponse.json(EMPTY_PAGE)),
+  mock.get(`${API}/api/v1/projects`, () => HttpResponse.json(EMPTY_PAGE)),
+  mock.get(`${API}/api/v1/users`, () => HttpResponse.json(EMPTY_PAGE)),
 )
