@@ -15,7 +15,7 @@
   --color-accent-border: #bfdbfe;
   --color-accent-soft: #5b82e8; /* chỉ dùng cho chuỗi "Dự kiến" trong biểu đồ */
 
-  /* Thương hiệu — lấy từ bộ logo, CHỈ dùng cho khối nhận diện (màn đăng nhập/kích hoạt) */
+  /* Thương hiệu — lấy từ bộ logo, CHỈ dùng cho khối nhận diện (đăng nhập/kích hoạt, dải chào trang chủ). Màu phẳng, không gradient (design-system §3). */
   --color-brand-navy: #1b2440; /* nền khối thương hiệu, màu chữ WORKTRACK của logo */
   --color-brand-sky: #a9e7ff; /* dòng phụ của logo trên nền tối */
   --color-brand-mist: #c8d6f8; /* chữ phụ trên nền tối */
