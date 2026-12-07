@@ -87,10 +87,10 @@ export function TaskCardView({ task, lifted = false }: { task: Task; lifted?: bo
       )}
     >
       <div className="flex items-start gap-2">
-        {/* Một dòng để mỗi thẻ cao như nhau và cột hiện đủ ≥ 6 thẻ ở 1366×768 (§6). */}
+        {/* Tối đa 2 dòng: tên việc tiếng Việt thường dài, 1 dòng bị cắt mất nghĩa. Cột không còn cuộn riêng nên không cần ép mọi thẻ cao bằng nhau. */}
         <h3
           title={task.title}
-          className="line-clamp-1 flex-1 text-base leading-tight font-semibold text-ink"
+          className="line-clamp-2 flex-1 text-base leading-snug font-semibold text-ink"
         >
           {task.title}
         </h3>

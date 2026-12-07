@@ -24,9 +24,16 @@ import { useBoardTasks } from '../api/queries'
 import { useBoardDrag } from '../hooks/useBoardDrag'
 import { useProjectSocket } from '../hooks/useProjectSocket'
 import { boardAnnouncements, screenReaderInstructions } from '../model/a11y'
-import { columnTasks, filterTasks, wipByAssignee, type BoardFilters } from '../model/boardState'
+import {
+  BOARD_MAX_TASKS,
+  CARDS_PER_PAGE,
+  columnTasks,
+  filterTasks,
+  wipByAssignee,
+  type BoardFilters,
+} from '../model/boardState'
 import { boardRoleOf, canDragTask, type BoardRole } from '../model/dropRules'
-import { DisconnectBanner, SaveErrorBanner } from './Banners'
+import { BoardCappedBanner, DisconnectBanner, SaveErrorBanner } from './Banners'
 import { FilterBar, HoursLegend, LiveIndicator, WipChip } from './BoardToolbar'
 import { KanbanColumn } from './KanbanColumn'
 import { DraggableTaskCard, TaskCardView } from './TaskCard'
@@ -96,6 +103,9 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
   const [wipPerson, setWipPerson] = useState<{ id: string; name: string } | null>(null)
   const [opened, setOpened] = useState<Task | null>(null)
   const [creating, setCreating] = useState(false)
+  // Số thẻ đang hiện ở từng cột (mặc định CARDS_PER_PAGE). Dữ liệu đã tải đủ; chỉ giới hạn số thẻ
+  // vẽ ra để cột Done dài hàng trăm thẻ không làm bảng nặng và khó nhìn.
+  const [shown, setShown] = useState<Record<string, number>>({})
 
   const columns = [...board.columns].sort((a, b) => a.position - b.position)
   const drag = useBoardDrag({
@@ -141,6 +151,7 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
       {socket.status === 'lost' && <DisconnectBanner />}
       {drag.saveError && <SaveErrorBanner message={drag.saveError} onDismiss={drag.dismissError} />}
       <RoleNote boardRole={boardRole} />
+      {tasks.length >= BOARD_MAX_TASKS && <BoardCappedBanner max={BOARD_MAX_TASKS} />}
 
       {tasks.length === 0 ? (
         <EmptyState
@@ -181,10 +192,12 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
             <div
               role="region"
               aria-label={t.boardLabel}
-              className="flex h-[calc(100vh-16rem)] min-h-90 items-start gap-2 overflow-x-auto pb-2"
+              className="flex min-h-[calc(100vh-16rem)] items-stretch gap-3 overflow-x-auto pb-3"
             >
               {columns.map((col, i) => {
                 const cards = columnTasks(visible, col.id)
+                const limit = shown[col.id] ?? CARDS_PER_PAGE
+                const rest = cards.length - limit
                 return (
                   <KanbanColumn
                     key={col.id}
@@ -200,7 +213,7 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
                         : undefined
                     }
                   >
-                    {cards.map((task) => (
+                    {cards.slice(0, limit).map((task) => (
                       <DraggableTaskCard
                         key={task.id}
                         task={task}
@@ -210,6 +223,33 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
                     ))}
                     {cards.length === 0 && (
                       <p className="px-0.5 py-2 text-sm text-ink-faint">{t.columnEmpty}</p>
+                    )}
+                    {(rest > 0 || limit > CARDS_PER_PAGE) && (
+                      <div className="flex gap-1">
+                        {rest > 0 && (
+                          <Button
+                            variant="secondary"
+
+                            className="flex-1"
+                            onClick={() => {
+                              setShown((s) => ({ ...s, [col.id]: limit + CARDS_PER_PAGE }))
+                            }}
+                          >
+                            {t.showMore(Math.min(CARDS_PER_PAGE, rest), rest)}
+                          </Button>
+                        )}
+                        {limit > CARDS_PER_PAGE && (
+                          <Button
+                            variant="secondary"
+
+                            onClick={() => {
+                              setShown((s) => ({ ...s, [col.id]: CARDS_PER_PAGE }))
+                            }}
+                          >
+                            {t.showLess}
+                          </Button>
+                        )}
+                      </div>
                     )}
                   </KanbanColumn>
                 )

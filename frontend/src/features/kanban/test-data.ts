@@ -51,6 +51,18 @@ const BACKLOG = { id: 'c-1', name: 'Backlog', statusGroup: 'todo' as const }
 const DOING = { id: 'c-2', name: 'In Progress', statusGroup: 'in_progress' as const }
 
 /** Bảng mẫu (dùng cột của makeBoard): 2 thẻ Backlog, 1 thẻ đang làm. */
+/** n công việc chưa giao trong cột Backlog, tên "Việc 1".."Việc n" theo đúng thứ tự. */
+export function manyBacklogTasks(n: number): Task[] {
+  return Array.from({ length: n }, (_, i) =>
+    makeTask({
+      id: `m-${String(i + 1)}`,
+      title: `Việc ${String(i + 1)}`,
+      column: BACKLOG,
+      position: i,
+    }),
+  )
+}
+
 export function boardTasks(): Task[] {
   return [
     makeTask({

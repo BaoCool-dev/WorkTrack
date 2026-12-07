@@ -6,6 +6,12 @@ import { messages } from '@/shared/lib/messages'
  * giao diện đổi ngay khi thả, rồi server xác nhận (hoặc trả về và ta khôi phục bản cũ).
  */
 
+/** Số thẻ hiện mỗi lần trong một cột; bấm "Xem thêm" để hiện tiếp. */
+export const CARDS_PER_PAGE = 20
+
+/** Giới hạn an toàn số công việc cha backend tải lên một bảng (khớp kanban.BoardMaxTasks). */
+export const BOARD_MAX_TASKS = 500
+
 export function columnTasks(tasks: readonly Task[], columnId: string): Task[] {
   return tasks.filter((t) => t.column.id === columnId).sort((a, b) => a.position - b.position)
 }

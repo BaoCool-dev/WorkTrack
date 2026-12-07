@@ -35,6 +35,15 @@ export const messages = {
     ceo: 'Giám đốc (CEO)',
   },
   auth: {
+    brandTagline: 'Quản trị công việc và cộng tác nội bộ',
+    brandHighlights: [
+      { title: 'Kanban có luật chuyển', text: 'Giới hạn WIP, cập nhật tức thì cho cả nhóm' },
+      { title: 'Ghi giờ theo đầu việc', text: 'Báo cáo lệch giờ và tuân thủ thời hạn' },
+      { title: 'Trợ lý AI', text: 'Phân rã yêu cầu, gợi ý người nhận phù hợp' },
+    ],
+    brandHeadline: 'Làm việc gọn gàng,',
+    brandHeadlineAccent: 'theo dõi rõ ràng.',
+    welcome: 'Chào mừng trở lại',
     loginTitle: 'Đăng nhập',
     loginSubtitle: 'Quản trị công việc và ghi giờ theo từng đầu việc',
     email: 'Email',
@@ -670,6 +679,10 @@ export const messages = {
     columnCount: (n: number) => `${String(n)} việc`,
     addTask: (col: string) => `Tạo công việc trong cột ${col}`,
     columnEmpty: 'Chưa có thẻ',
+    showMore: (next: number, rest: number) => `Xem thêm ${String(next)} thẻ (còn ${String(rest)})`,
+    showLess: 'Thu gọn',
+    boardCapped: (max: number) =>
+      `Bảng chỉ tải ${String(max)} công việc đầu tiên. Xem đầy đủ và tìm kiếm ở tab Công việc.`,
     readOnly: 'Bạn chỉ xem bảng này. Chỉ Quản lý dự án và người nhận việc được kéo thẻ.',
     memberHint: 'Bạn kéo được thẻ đang giao cho mình.',
     dropHere: 'Thả vào đây',

@@ -10,7 +10,8 @@ import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 
-import { boardTasks, FakeSocket } from '../test-data'
+import { CARDS_PER_PAGE } from '../model/boardState'
+import { boardTasks, FakeSocket, manyBacklogTasks } from '../test-data'
 
 const t = messages.kanban
 const P = `${API}/api/v1/projects/p-1`
@@ -85,6 +86,26 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
     expect(
       screen.queryByRole('button', { name: t.dragHandle('Thiết kế API đăng nhập') }),
     ).not.toBeInTheDocument()
+  })
+
+  it('cột nhiều thẻ: hiện 20 thẻ đầu, "Xem thêm" hiện tiếp, "Thu gọn" về lại 20', async () => {
+    setup('manager', manyBacklogTasks(25))
+    const backlog = await column('Backlog')
+    // Số đếm của cột vẫn là tổng số thẻ, không phải số đang hiện.
+    expect(within(backlog).getByLabelText(t.columnCount(25))).toBeInTheDocument()
+    expect(within(backlog).getByText('Việc 20')).toBeInTheDocument()
+    expect(within(backlog).queryByText('Việc 21')).not.toBeInTheDocument()
+
+    const user = userEvent.setup()
+    await user.click(within(backlog).getByRole('button', { name: t.showMore(5, 5) }))
+    expect(within(backlog).getByText('Việc 25')).toBeInTheDocument()
+    expect(
+      within(backlog).queryByRole('button', { name: t.showMore(5, 5) }),
+    ).not.toBeInTheDocument()
+
+    await user.click(within(backlog).getByRole('button', { name: t.showLess }))
+    expect(within(backlog).queryByText('Việc 21')).not.toBeInTheDocument()
+    expect(CARDS_PER_PAGE).toBe(20)
   })
 
   it('lọc theo nhãn ẩn thẻ không khớp và cập nhật số thẻ cột', async () => {
