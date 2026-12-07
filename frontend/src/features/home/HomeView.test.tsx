@@ -83,7 +83,7 @@ describe('Trang của tôi (S03)', () => {
     ).toHaveAttribute('href', '/admin/users')
     expect(
       within(quick).getByRole('link', { name: new RegExp(t.quick.settings.title) }),
-    ).toHaveAttribute('href', '/admin/users?tab=settings')
+    ).toHaveAttribute('href', '/admin/settings')
     expect(screen.queryByRole('heading', { name: t.doingTitle })).not.toBeInTheDocument()
   })
 })

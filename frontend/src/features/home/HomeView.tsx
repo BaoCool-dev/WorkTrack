@@ -248,7 +248,7 @@ function PeopleOverview() {
           icon={Building2}
           loading={departments.isPending}
           value={departments.data?.length ?? '—'}
-          to="/admin/users?tab=departments"
+          to="/admin/departments"
         />
       </div>
     </section>
