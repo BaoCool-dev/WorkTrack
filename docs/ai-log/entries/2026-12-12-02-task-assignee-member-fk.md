@@ -34,7 +34,8 @@ Theo quyết định người dùng chốt ngày 2026-12-12 (docs/decisions.md):
 - `task_assignee_member_integration_test.go` (mới): 6 subtest — ghi thẳng CSDL bị chặn, repo trả ErrInvalidAssignee, assignee NULL hợp lệ, gỡ thành viên đang nhận việc trả ErrProjectMemberHasTasks, chuyển việc rồi gỡ thành công, xóa dự án vẫn cascade.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-12 trong docs/decisions.md; tôi đã đọc và duyệt.)
+Prompt 2: Tôi quyết định chặn người nhận việc ngoài dự án ngay ở CSDL thay vì chỉ ở code.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
@@ -43,10 +44,11 @@ Theo quyết định người dùng chốt ngày 2026-12-12 (docs/decisions.md):
 |---|---|---|---|
 | Khai báo const trong `errors.go` lệch căn chỉnh gofmt | Claude thêm dòng mới không chạy gofmt | `make lint` báo gofmt | `gofmt -w` |
 | File test có import `github.com/google/uuid` thừa kèm dòng `_ = uuid.Nil` để "che" lỗi unused | Claude viết sẵn import không dùng tới rồi chống lỗi biên dịch bằng mẹo | Rà lại file test trước khi chạy | Xóa import và dòng `_ = uuid.Nil` |
+| Bản đầu migration tự `INSERT` người nhận việc vào `project_member` để dữ liệu cũ thỏa FK — có thể âm thầm cấp lại quyền cho người mà Manager đã gỡ khỏi dự án | Claude ưu tiên cho migration chạy qua, không xét ý nghĩa phân quyền của việc thêm thành viên | Người dùng phát hiện khi review migration | Sửa thành dừng migration (`RAISE EXCEPTION`) kèm danh sách vi phạm, không tự sửa dữ liệu; thêm test `TestIntegration_TaskAssigneeMemberMigration_HaltsOnViolations` |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
-- `make migrate-up`: OK, lên version 20261211201219. `make sqlc`: không thay đổi.
+- `make migrate-up`: không còn migration chờ; `goose status` hiện version 20261211201219 (`task_assignee_must_be_member`) đã áp dụng (bản đã sửa theo hướng dừng khi có vi phạm).
 - `make lint`: exit 0.
 - `make test`: exit 0 (mọi gói Go ok; Vitest 36 file, 388 test pass).
-- `make test-integration`: exit 0; riêng `go test -tags=integration -run TestIntegration_TaskAssigneeMustBeMember -v ./internal/infrastructure/postgres/`: 6/6 subtest PASS.
+- `make test-integration`: exit 0; chạy lại không cache `go test -tags=integration -count=1 -run TaskAssignee -v ./internal/infrastructure/postgres/`: `TestIntegration_TaskAssigneeMustBeMember_CF03_CF06` 6/6 subtest PASS, `TestIntegration_TaskAssigneeMemberMigration_HaltsOnViolations` PASS.

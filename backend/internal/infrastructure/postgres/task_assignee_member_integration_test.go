@@ -9,6 +9,8 @@ package postgres
 
 import (
 	"errors"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -108,4 +110,100 @@ func TestIntegration_TaskAssigneeMustBeMember_CF03_CF06(t *testing.T) {
 			t.Fatalf("xóa dự án bị chặn: %v", err)
 		}
 	})
+}
+
+// Migration gặp dữ liệu cũ vi phạm (việc giao cho người không còn là thành viên dự án)
+// phải DỪNG kèm danh sách vi phạm, không tự sửa dữ liệu. Vì sao không tự sửa: tự thêm
+// lại vào project_member sẽ âm thầm cấp lại quyền cho người Manager đã gỡ; tự đặt
+// assignee_id = NULL sẽ âm thầm mất thông tin giao việc.
+func TestIntegration_TaskAssigneeMemberMigration_HaltsOnViolations(t *testing.T) {
+	pool := newTestPool(t)
+	ctx := t.Context()
+	users := NewUserRepo(pool)
+	mgrID := newIntegrationUser(t, users, "fk-mig-mgr@worktrack.local", domain.RoleManager)
+	memberID := newIntegrationUser(t, users, "fk-mig-member@worktrack.local", domain.RoleMember)
+	mgr := authz.Principal{UserID: mgrID, Role: domain.RoleManager}
+
+	projects := project.NewService(NewProjectRepo(pool), NewProjectTx(pool))
+	settings := setting.NewService(NewSettingRepo(pool))
+	tasks := task.NewService(NewTaskRepo(pool), NewTaskTx(pool), projects, settings, realtime.NewHub())
+
+	p, err := projects.Create(ctx, mgr, project.Input{Name: "Dự án kiểm thử migration FK"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := projects.AddMember(ctx, mgr, p.ID, memberID); err != nil {
+		t.Fatal(err)
+	}
+	sp := 2
+	orphan, err := tasks.Create(ctx, mgr, p.ID, task.Input{Title: "Việc của người sẽ bị gỡ", StoryPoint: &sp, AssigneeID: &memberID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Dựng lại trạng thái trước migration: bỏ FK + index rồi gỡ thành viên
+	// (dữ liệu cũ kiểu này từng có thể xảy ra khi chỉ kiểm ở tầng ứng dụng).
+	if _, err := pool.Exec(ctx, `DROP INDEX ix_task_project_assignee;
+		ALTER TABLE task DROP CONSTRAINT fk_task_assignee_member;`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM project_member WHERE project_id = $1 AND user_id = $2`, p.ID, memberID); err != nil {
+		t.Fatal(err)
+	}
+
+	b, err := os.ReadFile("../../../db/migrations/20261211201219_task_assignee_must_be_member.sql") //nolint:gosec // đường dẫn cố định trong repo
+	if err != nil {
+		t.Fatal(err)
+	}
+	up := string(b)
+	if i := strings.Index(up, "-- +goose Down"); i >= 0 {
+		up = up[:i]
+	}
+
+	// Chạy trong transaction như goose.
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = tx.Exec(ctx, up)
+	_ = tx.Rollback(ctx)
+
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "P0001" {
+		t.Fatalf("migration phải dừng bằng RAISE EXCEPTION (P0001), nhận %v", err)
+	}
+	for _, want := range []string{
+		"task_id=" + orphan.ID.String(),
+		"project_id=" + p.ID.String(),
+		"assignee_id=" + memberID.String(),
+	} {
+		if !strings.Contains(pgErr.Detail, want) {
+			t.Errorf("DETAIL thiếu %q, nhận %q", want, pgErr.Detail)
+		}
+	}
+
+	// Không tự sửa dữ liệu: không thêm lại thành viên, không đổi người nhận việc, chưa có FK.
+	var memberRows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM project_member WHERE project_id = $1 AND user_id = $2`,
+		p.ID, memberID).Scan(&memberRows); err != nil {
+		t.Fatal(err)
+	}
+	if memberRows != 0 {
+		t.Errorf("migration không được tự thêm lại thành viên đã gỡ")
+	}
+	var assignee string
+	if err := pool.QueryRow(ctx, `SELECT assignee_id::text FROM task WHERE id = $1`, orphan.ID).Scan(&assignee); err != nil {
+		t.Fatal(err)
+	}
+	if assignee != memberID.String() {
+		t.Errorf("migration không được đổi người nhận việc, nhận %s", assignee)
+	}
+	var fkCount int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_constraint WHERE conname = $1
+		AND connamespace = current_schema()::regnamespace`, fkTaskAssigneeMember).Scan(&fkCount); err != nil {
+		t.Fatal(err)
+	}
+	if fkCount != 0 {
+		t.Errorf("FK không được tạo khi migration đã dừng")
+	}
 }
