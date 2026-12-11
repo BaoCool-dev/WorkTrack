@@ -240,6 +240,9 @@ func (r *TaskRepo) Create(ctx context.Context, projectID, columnID, createdBy uu
 		AssigneeID: nullUUID(f.AssigneeID), DueDate: date(f.DueDate), CreatedBy: createdBy,
 	})
 	if err != nil {
+		if fkViolation(err) == fkTaskAssigneeMember { // lọt qua checkAssignee (vd. vừa bị gỡ khỏi dự án)
+			return uuid.Nil, domain.ErrInvalidAssignee
+		}
 		return uuid.Nil, fmt.Errorf("postgres.TaskRepo create: %w", err)
 	}
 	if err := r.setLabels(ctx, id, f.LabelIDs); err != nil {
@@ -256,6 +259,9 @@ func (r *TaskRepo) Update(ctx context.Context, id uuid.UUID, f task.Fields) erro
 		AssigneeID: nullUUID(f.AssigneeID), DueDate: date(f.DueDate),
 	})
 	if err != nil {
+		if fkViolation(err) == fkTaskAssigneeMember { // lọt qua checkAssignee (vd. vừa bị gỡ khỏi dự án)
+			return domain.ErrInvalidAssignee
+		}
 		return fmt.Errorf("postgres.TaskRepo update: %w", err)
 	}
 	if err := affected(n, domain.ErrTaskNotFound); err != nil {
@@ -268,6 +274,9 @@ func (r *TaskRepo) Update(ctx context.Context, id uuid.UUID, f task.Fields) erro
 func (r *TaskRepo) SetAssignee(ctx context.Context, id uuid.UUID, assignee *uuid.UUID) error {
 	n, err := r.q.SetTaskAssignee(ctx, sqlcgen.SetTaskAssigneeParams{ID: id, AssigneeID: nullUUID(assignee)})
 	if err != nil {
+		if fkViolation(err) == fkTaskAssigneeMember { // lọt qua checkAssignee (vd. vừa bị gỡ khỏi dự án)
+			return domain.ErrInvalidAssignee
+		}
 		return fmt.Errorf("postgres.TaskRepo set assignee: %w", err)
 	}
 	return affected(n, domain.ErrTaskNotFound)

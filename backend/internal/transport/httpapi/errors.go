@@ -90,6 +90,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidProjectMember, httpError{http.StatusUnprocessableEntity, "PROJECT_MEMBER_INVALID", "Chỉ thêm được Manager hoặc Member chưa bị vô hiệu hóa"}},
 	{domain.ErrProjectMemberNotFound, httpError{http.StatusNotFound, "PROJECT_MEMBER_NOT_FOUND", "Người này không phải thành viên dự án"}},
 	{domain.ErrCannotRemoveProjectManager, httpError{http.StatusUnprocessableEntity, "PROJECT_CANNOT_REMOVE_MANAGER", "Không thể bỏ Manager phụ trách khỏi dự án"}},
+	{domain.ErrProjectMemberHasTasks, httpError{http.StatusConflict, "PROJECT_MEMBER_HAS_TASKS", "Thành viên đang được giao công việc trong dự án, hãy chuyển công việc cho người khác trước khi gỡ"}},
 	{domain.ErrInvalidStatusGroup, httpError{http.StatusUnprocessableEntity, "COLUMN_STATUS_GROUP_INVALID", "Nhóm trạng thái phải là Cần làm, Đang làm hoặc Hoàn thành"}},
 	{domain.ErrInvalidColumnName, httpError{http.StatusUnprocessableEntity, "COLUMN_NAME_INVALID", "Tên cột không được để trống và tối đa 50 ký tự"}},
 	{domain.ErrColumnNameTaken, httpError{http.StatusConflict, "COLUMN_NAME_TAKEN", "Bảng đã có cột cùng tên"}},

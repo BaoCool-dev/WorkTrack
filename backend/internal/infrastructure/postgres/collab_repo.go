@@ -90,6 +90,8 @@ func (r SubtaskRepo) Create(ctx context.Context, parent domain.Task, columnID, c
 		return uuid.Nil, domain.ErrColumnNotFound
 	case "fk_task_parent":
 		return uuid.Nil, domain.ErrTaskNotFound
+	case fkTaskAssigneeMember:
+		return uuid.Nil, domain.ErrInvalidAssignee
 	}
 	return uuid.Nil, fmt.Errorf("postgres.SubtaskRepo create: %w", err)
 }
