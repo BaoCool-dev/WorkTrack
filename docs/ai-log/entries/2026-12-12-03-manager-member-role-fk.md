@@ -29,7 +29,7 @@ Theo quyết định chốt ngày 2026-12-12: chặn ở CSDL trường hợp Ma
 - Luồng tạo dự án, `scripts/seed-demo.sql` và fixture test được kiểm tra bằng grep: đều chèn `project` và `project_member` của Manager trong cùng transaction, không cần sửa.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-12 trong docs/decisions.md; tôi đã đọc và duyệt.) Tôi quyết định chặn ở CSDL việc Manager phụ trách không là thành viên dự án, vì dự án mới tạo luôn có Manager là thành viên đầu tiên; và để danh sách vai trò chỉ nằm ở bảng role. Tôi yêu cầu migration dừng khi gặp dữ liệu vi phạm thay vì tự sửa.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
