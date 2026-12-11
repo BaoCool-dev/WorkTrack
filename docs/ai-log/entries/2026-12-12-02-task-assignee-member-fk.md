@@ -34,6 +34,12 @@ Theo quyết định người dùng chốt ngày 2026-12-12 (docs/decisions.md):
 - `task_assignee_member_integration_test.go` (mới): 6 subtest — ghi thẳng CSDL bị chặn, repo trả ErrInvalidAssignee, assignee NULL hợp lệ, gỡ thành viên đang nhận việc trả ErrProjectMemberHasTasks, chuyển việc rồi gỡ thành công, xóa dự án vẫn cascade.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 12/12/2026 `89ed911` — **fix(db): migration dừng khi có người nhận việc ngoài dự án, không tự cấp lại quyền**
+  File: backend/db/migrations/20261211201219_task_assignee_must_be_member.sql · 1 file changed, 38 insertions(+), 22 deletions(-)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-12 trong docs/decisions.md; tôi đã đọc và duyệt.)
 Prompt 2: Tôi quyết định chặn người nhận việc ngoài dự án ngay ở CSDL thay vì chỉ ở code.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
