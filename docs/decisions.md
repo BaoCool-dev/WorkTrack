@@ -46,6 +46,9 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-12 | time_log.task_id đổi CASCADE sang RESTRICT (lỗi A8) | Như vậy | Không mất giờ đã log khi xóa việc |
 | 2026-12-12 | Thêm nhãn riêng theo dự án (label.project_id NULL = nhãn chung) | Giữ nhãn chung, ghi khác biệt vào quyển | Thiết kế được phép điều chỉnh khi xây dựng |
 | 2026-12-12 | Nhiều người cùng làm một việc (người chính, người hỗ trợ): đưa vào Hướng phát triển, chưa cài | Như vậy | Phạm vi lớn (WIP, log time, AI, báo cáo), sát ngày bảo vệ |
+| 2026-12-12 | Manager phụ trách phải là thành viên dự án, chặn bằng FK ghép DEFERRABLE ở CSDL | Giữ nguyên, chỉ chuẩn bị câu trả lời | Dự án mới tạo luôn có thành viên đầu tiên là Manager |
+| 2026-12-12 | workflow_transition.role tham chiếu bảng role bằng FK tới role(code), không tự liệt kê vai trò | Giữ chuỗi chữ có CHECK riêng | Danh sách vai trò chỉ nằm ở một nơi |
+| 2026-12-12 | Giữ task.project_id: phi chuẩn hóa có kiểm soát | (AI đề xuất giữ) | Là điểm neo cho 3 FK ghép cùng dự án (cột, việc cha, người nhận); FK ghép chặn mọi giá trị lệch nên không có dị thường cập nhật. Khác 4 bảng đã bỏ project_id vì chúng không có gì giữ khớp |
 
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 | # | Chủ đề | Mặc định | Ảnh hưởng nhánh |
