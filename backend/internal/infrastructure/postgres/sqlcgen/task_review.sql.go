@@ -14,13 +14,12 @@ import (
 
 const insertTaskReview = `-- name: InsertTaskReview :exec
 
-INSERT INTO task_review (task_id, project_id, reviewer_id, decision, reason, from_column_id, to_column_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO task_review (task_id, reviewer_id, decision, reason, from_column_id, to_column_id)
+VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertTaskReviewParams struct {
 	TaskID       uuid.UUID   `json:"taskId"`
-	ProjectID    uuid.UUID   `json:"projectId"`
 	ReviewerID   uuid.UUID   `json:"reviewerId"`
 	Decision     string      `json:"decision"`
 	Reason       pgtype.Text `json:"reason"`
@@ -33,7 +32,6 @@ type InsertTaskReviewParams struct {
 func (q *Queries) InsertTaskReview(ctx context.Context, arg InsertTaskReviewParams) error {
 	_, err := q.db.Exec(ctx, insertTaskReview,
 		arg.TaskID,
-		arg.ProjectID,
 		arg.ReviewerID,
 		arg.Decision,
 		arg.Reason,

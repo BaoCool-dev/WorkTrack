@@ -55,7 +55,7 @@ func (r TimeLogRepo) LastDoneAt(ctx context.Context, taskID uuid.UUID) (*time.Ti
 // Create lưu một dòng log. CHECK ở CSDL là lưới an toàn sau validate ở domain.
 func (r TimeLogRepo) Create(ctx context.Context, l timelog.NewLog) (uuid.UUID, error) {
 	id, err := r.q.CreateTimeLog(ctx, sqlcgen.CreateTimeLogParams{
-		TaskID: l.TaskID, ProjectID: l.ProjectID, UserID: l.UserID,
+		TaskID: l.TaskID, UserID: l.UserID,
 		Minutes: int32(l.Minutes), //nolint:gosec // domain giới hạn 1..1440
 		Note:    l.Note, WorkDate: pgtype.Date{Time: l.WorkDate, Valid: true},
 	})

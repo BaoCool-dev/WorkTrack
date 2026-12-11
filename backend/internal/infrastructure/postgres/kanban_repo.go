@@ -118,7 +118,7 @@ func (r *TaskRepo) SetPositions(ctx context.Context, ids []uuid.UUID) error {
 // InsertMoveHistory ghi một dòng lịch sử chuyển cột.
 func (r *TaskRepo) InsertMoveHistory(ctx context.Context, m kanban.MoveRecord) error {
 	err := r.q.InsertTaskMoveHistory(ctx, sqlcgen.InsertTaskMoveHistoryParams{
-		TaskID: m.TaskID, ProjectID: m.ProjectID, FromColumnID: m.FromColumnID, ToColumnID: m.ToColumnID, MovedBy: m.MovedBy,
+		TaskID: m.TaskID, FromColumnID: m.FromColumnID, ToColumnID: m.ToColumnID, MovedBy: m.MovedBy,
 	})
 	if err != nil {
 		return fmt.Errorf("postgres.TaskRepo move history: %w", err)

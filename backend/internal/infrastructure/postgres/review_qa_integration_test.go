@@ -150,8 +150,8 @@ func TestReviewRepo_CheckConstraints_DB_CF09(t *testing.T) {
 	tk := e.newTask(t, "Ràng buộc")
 	from, to := e.cols["Chờ nghiệm thu"], e.cols["Done"]
 	insert := func(decision string, reason *string) error {
-		_, err := e.db.Exec(ctx, `INSERT INTO task_review (task_id, project_id, reviewer_id, decision, reason, from_column_id, to_column_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`, tk.ID, e.p.ID, e.mgr.UserID, decision, reason, from, to)
+		_, err := e.db.Exec(ctx, `INSERT INTO task_review (task_id, reviewer_id, decision, reason, from_column_id, to_column_id)
+			VALUES ($1, $2, $3, $4, $5, $6)`, tk.ID, e.mgr.UserID, decision, reason, from, to)
 		return err
 	}
 	str := func(s string) *string { return &s }

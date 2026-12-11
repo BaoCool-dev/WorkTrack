@@ -288,13 +288,12 @@ func (q *Queries) GetTask(ctx context.Context, id uuid.UUID) (TaskView, error) {
 }
 
 const insertTaskMoveHistory = `-- name: InsertTaskMoveHistory :exec
-INSERT INTO task_move_history (task_id, project_id, from_column_id, to_column_id, moved_by)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO task_move_history (task_id, from_column_id, to_column_id, moved_by)
+VALUES ($1, $2, $3, $4)
 `
 
 type InsertTaskMoveHistoryParams struct {
 	TaskID       uuid.UUID `json:"taskId"`
-	ProjectID    uuid.UUID `json:"projectId"`
 	FromColumnID uuid.UUID `json:"fromColumnId"`
 	ToColumnID   uuid.UUID `json:"toColumnId"`
 	MovedBy      uuid.UUID `json:"movedBy"`
@@ -303,7 +302,6 @@ type InsertTaskMoveHistoryParams struct {
 func (q *Queries) InsertTaskMoveHistory(ctx context.Context, arg InsertTaskMoveHistoryParams) error {
 	_, err := q.db.Exec(ctx, insertTaskMoveHistory,
 		arg.TaskID,
-		arg.ProjectID,
 		arg.FromColumnID,
 		arg.ToColumnID,
 		arg.MovedBy,

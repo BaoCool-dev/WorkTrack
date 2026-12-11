@@ -167,7 +167,7 @@ func TestKanbanRepo_MoveFlow_PositionsAndHistory_CF04(t *testing.T) {
 		t.Fatal(err)
 	}
 	var n int
-	if err := e.db.QueryRow(ctx, `SELECT count(*) FROM task_move_history WHERE project_id = $1`, e.p.ID).Scan(&n); err != nil {
+	if err := e.db.QueryRow(ctx, `SELECT count(*) FROM task_move_history h JOIN task t ON t.id = h.task_id WHERE t.project_id = $1`, e.p.ID).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	if n != 3 {

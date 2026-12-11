@@ -23,7 +23,7 @@ func insertNotifications(ctx context.Context, q sqlcgen.Querier, n domain.NewNot
 	}
 	actor := n.ActorID
 	err := q.InsertNotifications(ctx, sqlcgen.InsertNotificationsParams{
-		UserIds: n.UserIDs, Type: string(n.Type), TaskID: n.TaskID, ProjectID: n.ProjectID,
+		UserIds: n.UserIDs, Type: string(n.Type), TaskID: n.TaskID,
 		ActorID: nullUUID(&actor), Message: n.Message,
 	})
 	if err != nil {
@@ -259,7 +259,7 @@ func (r *NotificationRepo) MarkAllRead(ctx context.Context, userID uuid.UUID) (i
 // RecordMove ghi lịch sử chuyển cột của việc con (cùng bảng với Kanban).
 func (r SubtaskRepo) RecordMove(ctx context.Context, m subtask.MoveRecord) error {
 	err := r.q.InsertTaskMoveHistory(ctx, sqlcgen.InsertTaskMoveHistoryParams{
-		TaskID: m.TaskID, ProjectID: m.ProjectID, FromColumnID: m.FromColumnID, ToColumnID: m.ToColumnID, MovedBy: m.MovedBy,
+		TaskID: m.TaskID, FromColumnID: m.FromColumnID, ToColumnID: m.ToColumnID, MovedBy: m.MovedBy,
 	})
 	if err != nil {
 		return fmt.Errorf("postgres.SubtaskRepo move history: %w", err)

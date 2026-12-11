@@ -113,26 +113,26 @@ BEGIN
 
     -- lịch sử chuyển cột tối thiểu để báo cáo tính được ngày xong / tỉ lệ trả lại
     IF ci >= 3 THEN
-      INSERT INTO task_move_history(task_id, project_id, from_column_id, to_column_id, moved_by, moved_at)
-      VALUES (tid, pid, cols[2], cols[3], coalesce(who, mgr), created + interval '1 day');
+      INSERT INTO task_move_history(task_id, from_column_id, to_column_id, moved_by, moved_at)
+      VALUES (tid, cols[2], cols[3], coalesce(who, mgr), created + interval '1 day');
     END IF;
     IF ci >= 4 THEN
-      INSERT INTO task_move_history(task_id, project_id, from_column_id, to_column_id, moved_by, moved_at)
-      VALUES (tid, pid, cols[3], cols[4], coalesce(who, mgr), created + interval '3 days');
+      INSERT INTO task_move_history(task_id, from_column_id, to_column_id, moved_by, moved_at)
+      VALUES (tid, cols[3], cols[4], coalesce(who, mgr), created + interval '3 days');
       -- ~25% từng bị trả lại một lần trước đó
       IF random() < 0.25 THEN
-        INSERT INTO task_review(task_id, project_id, reviewer_id, decision, reason, from_column_id, to_column_id, created_at)
-        VALUES (tid, pid, mgr, 'rejected', pg_temp.pick(reasons), cols[4], cols[3], created + interval '2 days');
+        INSERT INTO task_review(task_id, reviewer_id, decision, reason, from_column_id, to_column_id, created_at)
+        VALUES (tid, mgr, 'rejected', pg_temp.pick(reasons), cols[4], cols[3], created + interval '2 days');
         IF ci = 4 AND who IS NOT NULL THEN
-          INSERT INTO notification(user_id, type, task_id, project_id, actor_id, created_at, read_at)
-          VALUES (who, 'review_rejected', tid, pid, mgr, created + interval '2 days', NULL);
+          INSERT INTO notification(user_id, type, task_id, actor_id, created_at, read_at)
+          VALUES (who, 'review_rejected', tid, mgr, created + interval '2 days', NULL);
         END IF;
       END IF;
     END IF;
     IF ci = 3 AND random() < 0.2 THEN
       -- đang làm lại sau khi bị trả lại (nhãn "Bị trả lại")
-      INSERT INTO task_review(task_id, project_id, reviewer_id, decision, reason, from_column_id, to_column_id, created_at)
-      VALUES (tid, pid, mgr, 'rejected', pg_temp.pick(reasons), cols[4], cols[3], now() - interval '1 day');
+      INSERT INTO task_review(task_id, reviewer_id, decision, reason, from_column_id, to_column_id, created_at)
+      VALUES (tid, mgr, 'rejected', pg_temp.pick(reasons), cols[4], cols[3], now() - interval '1 day');
     END IF;
     IF ci = 5 THEN
       -- xong: ~70% đúng hạn
@@ -141,10 +141,10 @@ BEGIN
                       ELSE due::timestamptz + make_interval(days => 1 + floor(random() * 5)::int) END;
       IF done_at > now() THEN done_at := now() - interval '2 hours'; END IF;
       IF done_at < created + interval '4 days' THEN done_at := created + interval '4 days'; END IF;
-      INSERT INTO task_move_history(task_id, project_id, from_column_id, to_column_id, moved_by, moved_at)
-      VALUES (tid, pid, cols[4], cols[5], mgr, done_at);
-      INSERT INTO task_review(task_id, project_id, reviewer_id, decision, reason, from_column_id, to_column_id, created_at)
-      VALUES (tid, pid, mgr, 'approved', NULL, cols[4], cols[5], done_at);
+      INSERT INTO task_move_history(task_id, from_column_id, to_column_id, moved_by, moved_at)
+      VALUES (tid, cols[4], cols[5], mgr, done_at);
+      INSERT INTO task_review(task_id, reviewer_id, decision, reason, from_column_id, to_column_id, created_at)
+      VALUES (tid, mgr, 'approved', NULL, cols[4], cols[5], done_at);
       UPDATE task SET updated_at = done_at WHERE id = tid;
     END IF;
 
@@ -154,8 +154,8 @@ BEGIN
       logs := 1 + floor(random() * 4)::int;
       FOR j IN 1..logs LOOP
         m := greatest(30, least(480, total_min / logs));
-        INSERT INTO time_log(task_id, project_id, user_id, minutes, note, work_date, created_at)
-        VALUES (tid, pid, who, m, pg_temp.pick(notes),
+        INSERT INTO time_log(task_id, user_id, minutes, note, work_date, created_at)
+        VALUES (tid, who, m, pg_temp.pick(notes),
                 least(current_date, (created + make_interval(days => j))::date), created + make_interval(days => j));
       END LOOP;
     END IF;
@@ -168,8 +168,8 @@ BEGIN
                 tid, 'Bước ' || j || ': ' || pg_temp.pick(notes), who, j - 1, mgr, created, created)
         RETURNING id INTO sid;
         IF random() < 0.5 THEN
-          INSERT INTO time_log(task_id, project_id, user_id, minutes, note, work_date, created_at)
-          VALUES (sid, pid, who, 30 + floor(random() * 150)::int, pg_temp.pick(notes),
+          INSERT INTO time_log(task_id, user_id, minutes, note, work_date, created_at)
+          VALUES (sid, who, 30 + floor(random() * 150)::int, pg_temp.pick(notes),
                   least(current_date, (created + interval '2 days')::date), created + interval '2 days');
         END IF;
       END LOOP;
@@ -186,8 +186,8 @@ BEGIN
 
     -- thông báo được giao việc
     IF who IS NOT NULL AND random() < 0.5 THEN
-      INSERT INTO notification(user_id, type, task_id, project_id, actor_id, created_at, read_at)
-      VALUES (who, 'task_assigned', tid, pid, mgr, created,
+      INSERT INTO notification(user_id, type, task_id, actor_id, created_at, read_at)
+      VALUES (who, 'task_assigned', tid, mgr, created,
               CASE WHEN random() < 0.6 THEN created + interval '1 hour' END);
     END IF;
   END LOOP;
@@ -206,13 +206,13 @@ END $$;
 
 CREATE TEMP TABLE old_p AS SELECT id FROM project WHERE description LIKE '[Demo]%';
 CREATE TEMP TABLE old_u AS SELECT id FROM app_user WHERE email LIKE '%@demo.worktrack.local';
-DELETE FROM notification WHERE project_id IN (SELECT id FROM old_p) OR user_id IN (SELECT id FROM old_u)
+DELETE FROM notification WHERE task_id IN (SELECT id FROM task WHERE project_id IN (SELECT id FROM old_p)) OR user_id IN (SELECT id FROM old_u)
                             OR actor_id IN (SELECT id FROM old_u);
 DELETE FROM ai_usage_log WHERE project_id IN (SELECT id FROM old_p) OR user_id IN (SELECT id FROM old_u);
-DELETE FROM task_review WHERE project_id IN (SELECT id FROM old_p);
-DELETE FROM time_log WHERE project_id IN (SELECT id FROM old_p);
+DELETE FROM task_review WHERE task_id IN (SELECT id FROM task WHERE project_id IN (SELECT id FROM old_p));
+DELETE FROM time_log WHERE task_id IN (SELECT id FROM task WHERE project_id IN (SELECT id FROM old_p));
 DELETE FROM task_comment WHERE task_id IN (SELECT id FROM task WHERE project_id IN (SELECT id FROM old_p));
-DELETE FROM task_move_history WHERE project_id IN (SELECT id FROM old_p);
+DELETE FROM task_move_history WHERE task_id IN (SELECT id FROM task WHERE project_id IN (SELECT id FROM old_p));
 DELETE FROM task_label WHERE task_id IN (SELECT id FROM task WHERE project_id IN (SELECT id FROM old_p));
 DELETE FROM task WHERE project_id IN (SELECT id FROM old_p) AND parent_task_id IS NOT NULL;
 DELETE FROM task WHERE project_id IN (SELECT id FROM old_p);
@@ -309,17 +309,17 @@ BEGIN
   END LOOP;
 
   -- member@: giờ tuần này ~26h trên các việc đang làm của mình, và đủ thông báo để thử chuông
-  INSERT INTO time_log(task_id, project_id, user_id, minutes, note, work_date)
-  SELECT t.id, t.project_id, base_member, 90 + floor(random() * 150)::int, 'Làm tiếp phần việc trong tuần',
+  INSERT INTO time_log(task_id, user_id, minutes, note, work_date)
+  SELECT t.id, base_member, 90 + floor(random() * 150)::int, 'Làm tiếp phần việc trong tuần',
          date_trunc('week', current_date)::date + d
   FROM (SELECT tk.id, tk.project_id FROM task tk JOIN board_column c ON c.id = tk.column_id
         WHERE tk.assignee_id = base_member AND c.status_group = 'in_progress' AND tk.parent_task_id IS NULL
           AND tk.project_id = ANY(pids) LIMIT 3) t,
        generate_series(0, least(4, (current_date - date_trunc('week', current_date)::date))) d;
 
-  INSERT INTO notification(user_id, type, task_id, project_id, actor_id, created_at, read_at)
+  INSERT INTO notification(user_id, type, task_id, actor_id, created_at, read_at)
   SELECT base_member, (ARRAY['task_assigned','task_commented','review_rejected'])[1 + floor(random() * 3)::int],
-         tk.id, tk.project_id, base_mgr, now() - make_interval(hours => g * 5),
+         tk.id, base_mgr, now() - make_interval(hours => g * 5),
          CASE WHEN g > 8 THEN now() - make_interval(hours => g * 5 - 1) END
   FROM generate_series(1, 30) g
   CROSS JOIN LATERAL (SELECT id, project_id FROM task WHERE project_id = ANY(pids) AND parent_task_id IS NULL
@@ -343,7 +343,7 @@ UNION ALL SELECT 'Công việc cha', count(*)::text FROM task t JOIN project p O
   WHERE p.description LIKE '[Demo]%' AND t.parent_task_id IS NULL
 UNION ALL SELECT 'Việc con', count(*)::text FROM task t JOIN project p ON p.id = t.project_id
   WHERE p.description LIKE '[Demo]%' AND t.parent_task_id IS NOT NULL
-UNION ALL SELECT 'Log giờ', count(*)::text FROM time_log l JOIN project p ON p.id = l.project_id WHERE p.description LIKE '[Demo]%'
-UNION ALL SELECT 'Lần nghiệm thu', count(*)::text FROM task_review r JOIN project p ON p.id = r.project_id WHERE p.description LIKE '[Demo]%'
+UNION ALL SELECT 'Log giờ', count(*)::text FROM time_log l JOIN task t ON t.id = l.task_id JOIN project p ON p.id = t.project_id WHERE p.description LIKE '[Demo]%'
+UNION ALL SELECT 'Lần nghiệm thu', count(*)::text FROM task_review r JOIN task t ON t.id = r.task_id JOIN project p ON p.id = t.project_id WHERE p.description LIKE '[Demo]%'
 UNION ALL SELECT 'Thông báo của member@', count(*)::text FROM notification n JOIN app_user u ON u.id = n.user_id
   WHERE u.email = 'member@worktrack.local';

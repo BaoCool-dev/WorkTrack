@@ -1,12 +1,12 @@
 -- CF-08 — Log time trên công việc cha và con.
 
 -- name: CreateTimeLog :one
-INSERT INTO time_log (task_id, project_id, user_id, minutes, note, work_date)
-VALUES (@task_id, @project_id, @user_id, @minutes, @note, @work_date)
+INSERT INTO time_log (task_id, user_id, minutes, note, work_date)
+VALUES (@task_id, @user_id, @minutes, @note, @work_date)
 RETURNING id;
 
 -- name: GetTimeLog :one
-SELECT l.id, l.task_id, t.title AS task_title, t.parent_task_id, l.project_id,
+SELECT l.id, l.task_id, t.title AS task_title, t.parent_task_id, t.project_id,
        l.user_id, u.full_name AS user_name, l.minutes, l.note, l.work_date, l.created_at
 FROM time_log l
 JOIN task t ON t.id = l.task_id
@@ -15,7 +15,7 @@ WHERE l.id = @id;
 
 -- name: ListTaskTimeLogs :many
 -- Lịch sử log của một công việc; với việc cha gồm cả log của các con (giờ con cộng lên cha). Mới nhất trước.
-SELECT l.id, l.task_id, t.title AS task_title, t.parent_task_id, l.project_id,
+SELECT l.id, l.task_id, t.title AS task_title, t.parent_task_id, t.project_id,
        l.user_id, u.full_name AS user_name, l.minutes, l.note, l.work_date, l.created_at
 FROM time_log l
 JOIN task t ON t.id = l.task_id

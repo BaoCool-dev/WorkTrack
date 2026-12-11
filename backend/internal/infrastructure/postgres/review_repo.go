@@ -65,7 +65,7 @@ func (r ReviewRepo) InsertReview(ctx context.Context, rec kanban.ReviewRecord) e
 		reason = text(*rec.Reason)
 	}
 	err := r.q.InsertTaskReview(ctx, sqlcgen.InsertTaskReviewParams{
-		TaskID: rec.TaskID, ProjectID: rec.ProjectID, ReviewerID: rec.ReviewerID,
+		TaskID: rec.TaskID, ReviewerID: rec.ReviewerID,
 		Decision: string(rec.Decision), Reason: reason,
 		FromColumnID: rec.FromColumnID, ToColumnID: rec.ToColumnID,
 	})

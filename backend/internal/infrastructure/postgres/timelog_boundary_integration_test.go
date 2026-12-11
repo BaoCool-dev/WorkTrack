@@ -162,9 +162,9 @@ func TestTimeLog_DoneWithin24h_DB_CF08(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = f.pool.Exec(ctx, `
-		INSERT INTO task_move_history (task_id, project_id, from_column_id, to_column_id, moved_by, moved_at)
-		SELECT $1, $2, gen_random_uuid(), t.column_id, $3, now() - interval '23 hours' FROM task t WHERE t.id = $1`,
-		f.parentID, f.projID, f.mgr.UserID)
+		INSERT INTO task_move_history (task_id, from_column_id, to_column_id, moved_by, moved_at)
+		SELECT $1, gen_random_uuid(), t.column_id, $2, now() - interval '23 hours' FROM task t WHERE t.id = $1`,
+		f.parentID, f.mgr.UserID)
 	if err != nil {
 		t.Fatal(err)
 	}

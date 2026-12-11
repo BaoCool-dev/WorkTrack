@@ -81,8 +81,7 @@ JOIN project p ON p.id = t.project_id JOIN app_user u ON u.id = t.assignee_id
 WHERE t.parent_task_id IS NULL
 GROUP BY p.name, u.full_name, p.wip_limit HAVING count(*) > p.wip_limit;
 
-\echo '== 15. time_log ghi project_id khác dự án của công việc'
-SELECT l.id, l.task_id FROM time_log l JOIN task t ON t.id = l.task_id WHERE l.project_id <> t.project_id;
+\echo '== 15. (đã bỏ) time_log không còn cột project_id — dự án lấy qua JOIN task (3NF, 2026-12-12) nên không thể lệch'
 
 \echo '== 16. time_log có ngày làm việc ở tương lai (giờ VN)'
 SELECT l.id, l.work_date FROM time_log l
