@@ -29,6 +29,12 @@ Chuẩn hóa CSDL lên 3NF theo quyết định chốt ngày 2026-12-12 trong `d
 - `docs/review/sql/kiem-tra-toan-ven.sql`: bỏ kiểm tra 15 (project_id lệch với task) vì cột không còn tồn tại.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 12/12/2026 `1c0c56c` — **docs(ai-log): ghi phần tự sửa CSDL 3NF**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-12 trong docs/decisions.md; tôi đã đọc và duyệt.)
 
 Tôi chọn bỏ hẳn project_id thay cho phương án AI đề xuất (giữ cột + FK ghép), để CSDL đạt 3NF. Đã đọc diff migration và các truy vấn, lọc theo dự án nay đi qua JOIN task.
