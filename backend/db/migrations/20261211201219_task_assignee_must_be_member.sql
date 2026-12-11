@@ -10,25 +10,43 @@
 
 -- +goose Up
 
--- Bước 1: xử lý dữ liệu cũ vi phạm (việc giao cho người không còn/không phải
--- thành viên dự án). Chọn cách BỔ SUNG người đó vào project_member thay vì đặt
--- assignee_id = NULL, vì:
---   - giữ nguyên lịch sử giao việc, giờ đã log và số liệu báo cáo hiệu suất;
---   - không âm thầm "mồ côi" công việc đang làm;
---   - Manager vẫn có thể chuyển việc rồi gỡ người đó theo luồng bình thường.
--- Trên CSDL dev ngày 2026-12-12 truy vấn kiểm tra trả về 0 dòng vi phạm;
--- câu lệnh vẫn giữ để migration an toàn trên mọi bản dữ liệu.
-INSERT INTO project_member (project_id, user_id)
-SELECT DISTINCT t.project_id, t.assignee_id
-FROM task t
-WHERE t.assignee_id IS NOT NULL
-  AND NOT EXISTS (
-      SELECT 1
-      FROM project_member pm
-      WHERE pm.project_id = t.project_id
-        AND pm.user_id = t.assignee_id
-  )
-ON CONFLICT DO NOTHING;
+-- Bước 1: kiểm tra dữ liệu cũ vi phạm (việc giao cho người không còn/không phải
+-- thành viên dự án). Có vi phạm thì DỪNG migration, báo danh sách, KHÔNG tự sửa:
+--   - tự bổ sung người đó vào project_member sẽ âm thầm cấp lại quyền truy cập
+--     dự án cho người mà Manager đã gỡ (lỗ hổng phân quyền);
+--   - tự đặt assignee_id = NULL sẽ âm thầm mất thông tin giao việc.
+-- Người vận hành xem DETAIL, quyết định từng trường hợp (thêm lại thành viên
+-- hoặc đổi/bỏ người nhận việc) rồi chạy lại migration. Goose chạy migration
+-- trong transaction nên RAISE EXCEPTION hoàn tác toàn bộ, không để lại nửa chừng.
+-- +goose StatementBegin
+DO $$
+DECLARE
+    n          integer;
+    violations text;
+BEGIN
+    SELECT count(*),
+           string_agg(
+               format(
+                   'task_id=%s project_id=%s assignee_id=%s',
+                   t.id, t.project_id, t.assignee_id),
+               E'\n' ORDER BY t.project_id, t.id)
+      INTO n, violations
+      FROM task t
+     WHERE t.assignee_id IS NOT NULL
+       AND NOT EXISTS (
+           SELECT 1
+             FROM project_member pm
+            WHERE pm.project_id = t.project_id
+              AND pm.user_id = t.assignee_id);
+
+    IF n > 0 THEN
+        RAISE EXCEPTION 'fk_task_assignee_member: % công việc giao cho người không phải thành viên dự án', n
+            USING DETAIL = violations,
+                  HINT   = 'Thêm lại thành viên vào dự án hoặc đổi/bỏ người nhận việc, rồi chạy lại migration.';
+    END IF;
+END
+$$;
+-- +goose StatementEnd
 
 -- Bước 2: thêm FK ghép.
 ALTER TABLE task
@@ -43,8 +61,6 @@ CREATE INDEX ix_task_project_assignee
     WHERE assignee_id IS NOT NULL;
 
 -- +goose Down
--- Gỡ ràng buộc và index. Các dòng project_member đã bổ sung ở bước 1 KHÔNG
--- hoàn tác: không phân biệt được với thành viên thêm hợp lệ, và giữ lại thì
--- không làm hỏng dữ liệu.
+-- Gỡ ràng buộc và index. Bước 1 chỉ kiểm tra, không ghi dữ liệu, nên không có gì để hoàn tác.
 DROP INDEX IF EXISTS ix_task_project_assignee;
 ALTER TABLE task DROP CONSTRAINT IF EXISTS fk_task_assignee_member;
