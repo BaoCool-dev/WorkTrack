@@ -34,7 +34,7 @@ Sửa lỗi A8 theo quyết định chốt ngày 2026-12-12 trong `docs/decision
 - Lưu ý hành vi: RESTRICT cũng chặn xóa dự án hoặc việc cha nếu việc con/cháu đã có giờ log (hiện chưa có luồng xóa đó trong ứng dụng); chỉ xóa việc con có kiểm tra trước với thông báo thân thiện.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-12 trong docs/decisions.md; tôi đã đọc và duyệt.) Tôi quyết định sửa lỗi A8: xóa việc đã có giờ log phải bị chặn, không để mất dữ liệu bảng công.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
