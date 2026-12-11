@@ -194,6 +194,8 @@ type Querier interface {
 	SetTaskPositions(ctx context.Context, ids []uuid.UUID) error
 	// Tổng phút người dùng đã ghi trong khoảng ngày làm việc [from, to] — khối "Giờ của tôi tuần này".
 	SumUserMinutesBetween(ctx context.Context, arg SumUserMinutesBetweenParams) (int32, error)
+	// Lỗi A8: việc đã có giờ log thì không được xóa (giữ dữ liệu bảng công).
+	TaskHasTimeLogs(ctx context.Context, taskID uuid.UUID) (bool, error)
 	TransitionAllowed(ctx context.Context, arg TransitionAllowedParams) (bool, error)
 	UpdateBoardColumn(ctx context.Context, arg UpdateBoardColumnParams) (int64, error)
 	UpdateDepartment(ctx context.Context, arg UpdateDepartmentParams) (int64, error)

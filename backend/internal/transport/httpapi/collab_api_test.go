@@ -156,6 +156,7 @@ func TestCollabAPI_ErrorMapping_CF07(t *testing.T) {
 		{"không phải người nhận", domain.ErrSubtaskNotAllowed, http.StatusForbidden, "SUBTASK_NOT_ALLOWED"},
 		{"cha là việc con", domain.ErrSubtaskParentNotRoot, http.StatusUnprocessableEntity, "SUBTASK_PARENT_NOT_ROOT"},
 		{"ngoài dự án", domain.ErrTaskNotFound, http.StatusNotFound, "TASK_NOT_FOUND"},
+		{"việc đã có giờ log (A8)", domain.ErrTaskHasTimeLogs, http.StatusConflict, "TASK_HAS_TIME_LOGS"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

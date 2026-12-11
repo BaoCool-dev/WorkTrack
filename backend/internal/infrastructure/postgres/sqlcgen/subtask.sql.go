@@ -130,3 +130,15 @@ func (q *Queries) MoveSubtask(ctx context.Context, arg MoveSubtaskParams) (int64
 	}
 	return result.RowsAffected(), nil
 }
+
+const taskHasTimeLogs = `-- name: TaskHasTimeLogs :one
+SELECT EXISTS (SELECT 1 FROM time_log WHERE task_id = $1)::boolean AS has_logs
+`
+
+// Lỗi A8: việc đã có giờ log thì không được xóa (giữ dữ liệu bảng công).
+func (q *Queries) TaskHasTimeLogs(ctx context.Context, taskID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, taskHasTimeLogs, taskID)
+	var has_logs bool
+	err := row.Scan(&has_logs)
+	return has_logs, err
+}

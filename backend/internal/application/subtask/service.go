@@ -164,6 +164,16 @@ func (s *Service) Delete(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if _, err := lockChildAndCheck(ctx, st, actor, p.ManagerID, cur.ProjectID, id); err != nil {
 			return err
 		}
+		// Lỗi A8: giờ đã log là dữ liệu bảng công, không được mất khi xóa việc.
+		// Kiểm tra sau khi khóa việc (FOR UPDATE) nên không ai chen log time
+		// vào giữa lúc kiểm tra và lúc xóa.
+		has, err := st.HasTimeLogs(ctx, id)
+		if err != nil {
+			return fmt.Errorf("check subtask time logs: %w", err)
+		}
+		if has {
+			return domain.ErrTaskHasTimeLogs
+		}
 		if err := st.Delete(ctx, id); err != nil {
 			return fmt.Errorf("delete subtask: %w", err)
 		}

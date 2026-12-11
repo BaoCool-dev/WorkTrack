@@ -129,6 +129,7 @@ var domainErrors = []struct {
 	{domain.ErrSubtaskParentNotRoot, httpError{http.StatusUnprocessableEntity, "SUBTASK_PARENT_NOT_ROOT", "Việc con chỉ có 1 cấp, không tạo việc con cho một việc con"}},
 	{domain.ErrInvalidComment, httpError{http.StatusUnprocessableEntity, "COMMENT_INVALID", "Bình luận không được để trống và tối đa 2000 ký tự"}},
 	{domain.ErrNotificationNotFound, httpError{http.StatusNotFound, "NOTIFICATION_NOT_FOUND", "Không tìm thấy thông báo"}},
+	{domain.ErrTaskHasTimeLogs, httpError{http.StatusConflict, "TASK_HAS_TIME_LOGS", "Việc này đã có giờ log nên không thể xóa, để giữ dữ liệu bảng công"}},
 	// CF-08: Log time.
 	{domain.ErrInvalidLogMinutes, httpError{http.StatusUnprocessableEntity, "TIME_LOG_MINUTES_INVALID", "Số phút phải từ 1 đến 1440"}},
 	{domain.ErrInvalidLogNote, httpError{http.StatusUnprocessableEntity, "TIME_LOG_NOTE_INVALID", "Mô tả công việc đã làm là bắt buộc, tối đa 500 ký tự"}},

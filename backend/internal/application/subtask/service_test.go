@@ -32,6 +32,7 @@ type fakeStore struct {
 	projLocks int
 	locks     int
 	moves     []subtask.MoveRecord
+	logged    map[uuid.UUID]bool // việc đã có giờ log (lỗi A8)
 }
 
 func (f *fakeStore) RecordMove(_ context.Context, r subtask.MoveRecord) error {
@@ -116,6 +117,10 @@ func (f *fakeStore) Move(_ context.Context, id, cid uuid.UUID) error {
 	t.ColumnID, t.StatusGroup = cid, f.columns[cid]
 	f.tasks[id] = t
 	return nil
+}
+
+func (f *fakeStore) HasTimeLogs(_ context.Context, id uuid.UUID) (bool, error) {
+	return f.logged[id], nil
 }
 
 func (f *fakeStore) Delete(_ context.Context, id uuid.UUID) error {
@@ -412,5 +417,22 @@ func TestMoveHistory_CF07(t *testing.T) {
 	}
 	if len(f.st.moves) != 1 {
 		t.Fatalf("cùng cột không ghi lịch sử, có %d", len(f.st.moves))
+	}
+}
+
+// Lỗi A8: việc con đã có giờ log thì không xóa được, giờ vẫn còn.
+func TestDelete_BlockedWhenHasTimeLogs(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	c, err := f.svc.Create(ctx, f.member, f.parent.ID, subtask.Input{Title: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.st.logged = map[uuid.UUID]bool{c.ID: true}
+	if err := f.svc.Delete(ctx, f.member, c.ID); !errors.Is(err, domain.ErrTaskHasTimeLogs) {
+		t.Fatalf("want ErrTaskHasTimeLogs, got %v", err)
+	}
+	if _, ok := f.st.tasks[c.ID]; !ok {
+		t.Fatal("việc con có giờ log không được bị xóa")
 	}
 }

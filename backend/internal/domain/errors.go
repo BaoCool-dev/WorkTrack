@@ -96,6 +96,8 @@ var (
 	ErrSubtaskParentNotRoot = errors.New("subtask parent must be a root task")
 	ErrInvalidComment       = errors.New("comment is empty or too long")
 	ErrNotificationNotFound = errors.New("notification not found")
+	// Lỗi A8: xóa việc đã có giờ log làm mất dữ liệu bảng công nên bị chặn.
+	ErrTaskHasTimeLogs = errors.New("task has logged time and cannot be deleted")
 
 	// CF-08 — Log time.
 	ErrInvalidLogMinutes = errors.New("logged minutes must be between 1 and 1440")

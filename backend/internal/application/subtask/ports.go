@@ -30,6 +30,8 @@ type Store interface {
 	Create(ctx context.Context, parent domain.Task, columnID, createdBy uuid.UUID, title, description string) (uuid.UUID, error)
 	// Move đổi cột của con; trả ErrTaskNotFound.
 	Move(ctx context.Context, id, columnID uuid.UUID) error
+	// HasTimeLogs cho biết việc đã có giờ log chưa; có thì không được xóa (lỗi A8).
+	HasTimeLogs(ctx context.Context, id uuid.UUID) (bool, error)
 	// Delete xóa con; trả ErrTaskNotFound.
 	Delete(ctx context.Context, id uuid.UUID) error
 	// RecordMove ghi một dòng task_move_history (cùng giao dịch với Move).

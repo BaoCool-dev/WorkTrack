@@ -108,10 +108,24 @@ func (r SubtaskRepo) Move(ctx context.Context, id, columnID uuid.UUID) error {
 	return affected(n, domain.ErrTaskNotFound)
 }
 
+// HasTimeLogs cho biết việc đã có giờ log chưa (lỗi A8).
+func (r SubtaskRepo) HasTimeLogs(ctx context.Context, id uuid.UUID) (bool, error) {
+	ok, err := r.q.TaskHasTimeLogs(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("postgres.SubtaskRepo has time logs: %w", err)
+	}
+	return ok, nil
+}
+
 // Delete xóa việc con.
 func (r SubtaskRepo) Delete(ctx context.Context, id uuid.UUID) error {
 	n, err := r.q.DeleteSubtask(ctx, id)
 	if err != nil {
+		// Lưới an toàn: FK RESTRICT chặn xóa việc còn giờ log (lỗi A8).
+		// Service đã kiểm tra trước; nhánh này chỉ xảy ra khi bị gọi thẳng.
+		if fkViolation(err) == "fk_time_log_task" {
+			return domain.ErrTaskHasTimeLogs
+		}
 		return fmt.Errorf("postgres.SubtaskRepo delete: %w", err)
 	}
 	return affected(n, domain.ErrTaskNotFound)
