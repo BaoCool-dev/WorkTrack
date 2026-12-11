@@ -37,6 +37,16 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 - Thứ tự nhánh, quy tắc nhánh Kanban: `CLAUDE.md` §7b.
 - Đặt tên: `CONTRIBUTING.md` §10.
 
+### Chỉnh CSDL sau rà soát (người dùng chốt 2026-12-12)
+
+| Ngày | Quyết định | Phương án AI đề xuất | Lý do người dùng chọn |
+|---|---|---|---|
+| 2026-12-12 | Bỏ cột project_id khỏi time_log, task_review, task_move_history, notification; lọc theo dự án bằng JOIN task (đạt 3NF) | Giữ cột, thêm FK ghép (project_id, task_id) | Sửa truy vấn là việc bình thường; ưu tiên đúng chuẩn 3NF |
+| 2026-12-12 | Người nhận việc phải là thành viên dự án, chặn bằng FK ghép ở CSDL | Chỉ chặn ở tầng ứng dụng | Toàn vẹn dữ liệu do CSDL tự giữ |
+| 2026-12-12 | time_log.task_id đổi CASCADE sang RESTRICT (lỗi A8) | Như vậy | Không mất giờ đã log khi xóa việc |
+| 2026-12-12 | Thêm nhãn riêng theo dự án (label.project_id NULL = nhãn chung) | Giữ nhãn chung, ghi khác biệt vào quyển | Thiết kế được phép điều chỉnh khi xây dựng |
+| 2026-12-12 | Nhiều người cùng làm một việc (người chính, người hỗ trợ): đưa vào Hướng phát triển, chưa cài | Như vậy | Phạm vi lớn (WIP, log time, AI, báo cáo), sát ngày bảo vệ |
+
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 | # | Chủ đề | Mặc định | Ảnh hưởng nhánh |
 |---|---|---|---|
