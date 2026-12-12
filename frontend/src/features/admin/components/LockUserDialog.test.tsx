@@ -73,8 +73,12 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
   it('hiện Khóa cho tài khoản active, Mở khóa cho disabled; ẩn với pending và chính mình', async () => {
     mockApi()
     setup()
-    expect((await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa' })).toBeVisible()
-    expect((await rowOf('Lê Thị Cúc')).getByRole('button', { name: 'Mở khóa' })).toBeVisible()
+    expect(
+      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
+    ).toBeVisible()
+    expect(
+      (await rowOf('Lê Thị Cúc')).getByRole('button', { name: 'Mở khóa Lê Thị Cúc' }),
+    ).toBeVisible()
     const binh = await rowOf('Trần Bình')
     expect(binh.queryByRole('button', { name: /Khóa|Mở khóa/ })).toBeNull()
     const me = await rowOf('Trần Thị Mai')
@@ -84,14 +88,18 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
   it('CEO cũng thấy nút Khóa', async () => {
     mockApi()
     setup('ceo')
-    expect((await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa' })).toBeVisible()
+    expect(
+      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
+    ).toBeVisible()
   })
 
   it('xác nhận khóa → gọi POST /lock và hiện toast', async () => {
     const user = userEvent.setup()
     const calls = mockApi()
     setup()
-    await user.click((await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa' }))
+    await user.click(
+      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
+    )
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Khóa tài khoản Nguyễn Văn An?')).toBeVisible()
     await user.click(within(dialog).getByRole('button', { name: 'Khóa' }))
@@ -103,7 +111,9 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     const user = userEvent.setup()
     const calls = mockApi()
     setup()
-    await user.click((await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa' }))
+    await user.click(
+      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
+    )
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Hủy' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(calls).toEqual([])
@@ -113,7 +123,9 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     const user = userEvent.setup()
     const calls = mockApi()
     setup()
-    await user.click((await rowOf('Lê Thị Cúc')).getByRole('button', { name: 'Mở khóa' }))
+    await user.click(
+      (await rowOf('Lê Thị Cúc')).getByRole('button', { name: 'Mở khóa Lê Thị Cúc' }),
+    )
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Mở khóa' }))
     expect(await screen.findByText('Đã mở khóa tài khoản')).toBeInTheDocument()
@@ -131,7 +143,9 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     const user = userEvent.setup()
     mockApi({ code, status, message: 'server message' })
     setup()
-    await user.click((await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa' }))
+    await user.click(
+      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
+    )
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Khóa' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(text)

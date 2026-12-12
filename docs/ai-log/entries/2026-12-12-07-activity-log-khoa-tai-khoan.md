@@ -86,6 +86,12 @@ Entry này viết dựa trên `git diff --stat` và tên test, không đọc l�
   - `TestUsersLockEndpoints_AdminAndCEO_CF01_B2`, `TestMe_AccountDisabledAfterLogin_Returns401_CF01`.
 - Frontend: `LockUserDialog.test.tsx`.
 
+**Sửa giao diện theo ui-reviewer (gate lại 12/12)**
+- `LockUserDialog`: có icon mức độ (`Lock` màu `text-bad` khi khóa, `LockOpen` khi mở khóa).
+- `messages.ts`: thêm `lockErrors.FORBIDDEN` (khóa vai trò không thấp hơn mình). Cập nhật `noLabels`: Manager phụ trách tạo nhãn ở tab Nhãn của dự án.
+- `UsersPanel`: các nút Sửa / Kỹ năng / Gửi lại / Khóa / Mở khóa có `aria-label` kèm họ tên. Test RTL tìm nút theo tên mới.
+- `TaskFormDialog`: tiêu đề nhóm dùng `text-sm` (token) thay `text-xs`.
+
 ## Phần tôi đã sửa / hoàn thiện
 **Các lần tự sửa (tự ghi từ commit Human-Edit):**
 <!-- human-edits:start -->

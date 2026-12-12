@@ -1,3 +1,4 @@
+import { Lock, LockOpen } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
@@ -40,6 +41,13 @@ export function LockUserDialog({ user, onClose }: { user: AdminUser; onClose: ()
       onClose={onClose}
       title={lock ? t.lockTitle(user.fullName) : t.unlockTitle(user.fullName)}
       description={lock ? t.lockHint : t.unlockHint}
+      icon={
+        lock ? (
+          <Lock size={16} strokeWidth={2} aria-hidden className="text-bad" />
+        ) : (
+          <LockOpen size={16} strokeWidth={2} aria-hidden className="text-ink-muted" />
+        )
+      }
       body={error ? <FormAlert message={error} /> : undefined}
     >
       <Button variant="secondary" onClick={onClose}>

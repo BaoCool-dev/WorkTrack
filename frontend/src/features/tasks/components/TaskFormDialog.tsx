@@ -200,7 +200,7 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
                   if (items.length === 0) return null
                   return (
                     <div key={scope} role="group" aria-label={title}>
-                      <p className="text-xs font-semibold text-ink-faint">{title}</p>
+                      <p className="text-sm font-semibold text-ink-faint">{title}</p>
                       <div className="flex flex-wrap gap-x-4 gap-y-2">
                         {items.map((l) => (
                           <label

@@ -237,6 +237,8 @@ export const messages = {
         USER_CANNOT_LOCK_SELF: 'Bạn không thể tự khóa tài khoản của chính mình.',
         USER_LAST_ACTIVE_ADMIN:
           'Không thể khóa Admin cuối cùng đang hoạt động. Hãy kích hoạt thêm một Admin khác trước.',
+        FORBIDDEN:
+          'Bạn chỉ khóa hoặc mở khóa được tài khoản có vai trò thấp hơn mình. Tải lại danh sách để xem vai trò mới nhất.',
       } as Record<string, string>,
       loadError: 'Không tải được danh sách nhân sự',
       emptyTitle: 'Chưa có nhân sự nào',
@@ -530,7 +532,8 @@ export const messages = {
       dueDate: 'Hạn chót',
       labels: 'Nhãn',
       labelsHint: 'Chọn tối đa 10 nhãn.',
-      noLabels: 'Chưa có nhãn nào. Admin tạo nhãn ở trang Nhân sự & phòng ban › tab Nhãn.',
+      noLabels:
+        'Chưa có nhãn nào. Quản lý dự án phụ trách tạo nhãn riêng ở tab Nhãn của dự án; Admin tạo nhãn chung ở trang Nhân sự & phòng ban › tab Nhãn.',
       labelsLoading: 'Đang tải danh mục nhãn…',
       labelsError: 'Không tải được danh mục nhãn. Đóng hộp thoại và mở lại để thử lại.',
       membersLoading: 'Đang tải danh sách thành viên…',

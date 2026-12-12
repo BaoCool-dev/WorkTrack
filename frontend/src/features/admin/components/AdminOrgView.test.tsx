@@ -331,7 +331,7 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     const cap = mockAdminApi()
     setup('/admin/users')
     const an = await rowOf('Nguyễn Văn An')
-    await user.click(an.getByRole('button', { name: 'Sửa' }))
+    await user.click(an.getByRole('button', { name: 'Sửa Nguyễn Văn An' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Sửa thông tin nhân sự' }))
     expect(dialog.getByLabelText('Email')).toBeDisabled()
     expect(dialog.getByLabelText('Phòng ban')).toHaveValue('d-2')
@@ -353,7 +353,7 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     mockAdminApi()
     setup('/admin/users', 'admin')
     const ceo = await rowOf('Phạm Quốc Hùng')
-    expect(ceo.queryByRole('button', { name: 'Sửa' })).not.toBeInTheDocument()
+    expect(ceo.queryByRole('button', { name: /^Sửa/ })).not.toBeInTheDocument()
   })
 
   it('gửi lại email kích hoạt cho tài khoản chờ kích hoạt', async () => {
@@ -362,9 +362,9 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     setup('/admin/users')
     const binh = await rowOf('Trần Bình')
     expect(
-      (await rowOf('Nguyễn Văn An')).queryByRole('button', { name: 'Gửi lại email kích hoạt' }),
+      (await rowOf('Nguyễn Văn An')).queryByRole('button', { name: /^Gửi lại email kích hoạt/ }),
     ).toBeNull()
-    await user.click(binh.getByRole('button', { name: 'Gửi lại email kích hoạt' }))
+    await user.click(binh.getByRole('button', { name: 'Gửi lại email kích hoạt Trần Bình' }))
     expect(await screen.findByText('Đã gửi lại email kích hoạt')).toBeInTheDocument()
     expect(cap.bodies[0]?.path).toBe('/users/u-2/activation-email')
   })
@@ -387,7 +387,7 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     )
     setup('/admin/users')
     const binh = await rowOf('Trần Bình')
-    await user.click(binh.getByRole('button', { name: 'Gửi lại email kích hoạt' }))
+    await user.click(binh.getByRole('button', { name: 'Gửi lại email kích hoạt Trần Bình' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Không gửi được email')
   })
 })
@@ -398,7 +398,7 @@ describe('Hồ sơ kỹ năng [CF-02]', () => {
     const cap = mockAdminApi()
     setup('/admin/users')
     const an = await rowOf('Nguyễn Văn An')
-    await user.click(an.getByRole('button', { name: 'Kỹ năng' }))
+    await user.click(an.getByRole('button', { name: 'Kỹ năng Nguyễn Văn An' }))
     const dialog = within(
       await screen.findByRole('dialog', { name: 'Hồ sơ kỹ năng — Nguyễn Văn An' }),
     )

@@ -211,6 +211,7 @@ export function UsersPanel() {
                       <>
                         <Button
                           variant="ghost"
+                          aria-label={`${t.edit} ${u.fullName}`}
                           onClick={() => {
                             open({ kind: 'edit', user: u })
                           }}
@@ -219,6 +220,7 @@ export function UsersPanel() {
                         </Button>
                         <Button
                           variant="ghost"
+                          aria-label={`${t.editSkills} ${u.fullName}`}
                           onClick={() => {
                             open({ kind: 'skills', user: u })
                           }}
@@ -228,13 +230,18 @@ export function UsersPanel() {
                       </>
                     )}
                     {u.status === 'pending' && canEdit(u) && (
-                      <Button variant="ghost" onClick={() => void onResend(u)}>
+                      <Button
+                        variant="ghost"
+                        aria-label={`${t.resend} ${u.fullName}`}
+                        onClick={() => void onResend(u)}
+                      >
                         {t.resend}
                       </Button>
                     )}
                     {canToggleLock(u) && (
                       <Button
                         variant="ghost"
+                        aria-label={`${u.status === 'disabled' ? t.unlock : t.lock} ${u.fullName}`}
                         onClick={() => {
                           open({ kind: 'lock', user: u })
                         }}
