@@ -59,8 +59,8 @@ func (h *wsHandler) serve(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, domain.ErrUnauthenticated)
 		return
 	}
-	if err := checkAccountActive(r.Context(), h.users, actor.UserID); err != nil {
-		writeError(w, r, err) // tài khoản bị khóa không mở được kênh realtime bằng token cũ
+	if actor, err = refreshPrincipal(r.Context(), h.users, actor); err != nil {
+		writeError(w, r, err) // tài khoản bị khóa không mở được kênh realtime bằng token cũ; vai trò lấy từ CSDL
 		return
 	}
 	pid, err := pathUUID(r, "projectID", errProjectIDInvalid)

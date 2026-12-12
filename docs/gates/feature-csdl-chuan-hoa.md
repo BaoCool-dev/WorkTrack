@@ -53,8 +53,8 @@ Ghi chú: thư mục `docs/design/artboards/` không có trong repo và lần ch
 
 ## Còn lại (không chặn PR)
 **go-reviewer — Nên sửa**
-- **N1. Đổi vai trò chưa có hiệu lực ngay.** Middleware chỉ đọc `status` từ CSDL, còn `role` vẫn lấy từ JWT (sống tới 15 phút). Vì vậy Admin bị hạ vẫn giữ quyền Admin tới khi access token hết hạn. Cách sửa: `GetUserStatus` trả cả `role.code`, middleware và ws_handler ghi đè `p.Role`, thêm test "token admin nhưng CSDL member → 403". **Nên làm trước khi gộp**, vì cùng lý do với quyết định "khóa có hiệu lực ngay".
-- **N2.** Thiếu integration test: refresh sau khi khóa bị từ chối, đăng nhập tài khoản disabled trên Postgres thật.
+- ~~**N1. Đổi vai trò chưa có hiệu lực ngay.**~~ **Đã xử lý:** `GetUserStatus` trả cả `role_code` trong một truy vấn; middleware và ws_handler ghi đè `p.Role` bằng vai trò trong CSDL. Có test `TestRequireAuth_RoleFromDBOverridesJWT_CF01` (API) và `TestRoleChange_OldTokenLosesAdmin_CF01` (integration: hạ Admin xuống Member, token cũ → 403).
+- ~~**N2.** Thiếu integration test cho refresh/đăng nhập sau khi khóa.~~ **Đã xử lý:** `TestAccountLock_RefreshAndLoginRejected_CF01` chạy trên Postgres thật: refresh → 401, đăng nhập → 403 `AUTH_ACCOUNT_DISABLED`.
 
 **go-reviewer — Gợi ý**
 - G1: đổi `FOR UPDATE` → `FOR NO KEY UPDATE` trong `CountActiveAdminsForUpdate`/`GetUserByIDForUpdate`, để không chặn insert có FK (activity_log, refresh_token). `UpdateUser` hiện khóa cả khi chỉ đổi họ tên.

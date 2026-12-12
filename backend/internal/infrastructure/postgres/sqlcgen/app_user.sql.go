@@ -361,16 +361,24 @@ func (q *Queries) GetUserDetail(ctx context.Context, id uuid.UUID) (GetUserDetai
 }
 
 const getUserStatus = `-- name: GetUserStatus :one
-SELECT status FROM app_user WHERE id = $1
+SELECT u.status, r.code AS role_code
+FROM app_user u
+JOIN role r ON r.id = u.role_id
+WHERE u.id = $1
 `
 
-// Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không,
-// để khóa tài khoản có hiệu lực ngay chứ không chờ access token hết hạn.
-func (q *Queries) GetUserStatus(ctx context.Context, id uuid.UUID) (string, error) {
+type GetUserStatusRow struct {
+	Status   string `json:"status"`
+	RoleCode string `json:"roleCode"`
+}
+
+// Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không và
+// vai trò hiện tại, để khóa tài khoản / đổi vai trò có hiệu lực ngay chứ không chờ access token hết hạn.
+func (q *Queries) GetUserStatus(ctx context.Context, id uuid.UUID) (GetUserStatusRow, error) {
 	row := q.db.QueryRow(ctx, getUserStatus, id)
-	var status string
-	err := row.Scan(&status)
-	return status, err
+	var i GetUserStatusRow
+	err := row.Scan(&i.Status, &i.RoleCode)
+	return i, err
 }
 
 const listUsers = `-- name: ListUsers :many

@@ -57,13 +57,17 @@ func (r *UserRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.User, erro
 	return toUser(row), nil
 }
 
-// GetStatus chỉ đọc trạng thái tài khoản (middleware xác thực gọi mỗi request).
-func (r *UserRepo) GetStatus(ctx context.Context, id uuid.UUID) (domain.UserStatus, error) {
-	st, err := r.q.GetUserStatus(ctx, id)
+// GetAuthState đọc trạng thái và vai trò hiện tại trong một truy vấn (middleware xác thực gọi mỗi request).
+func (r *UserRepo) GetAuthState(ctx context.Context, id uuid.UUID) (domain.UserStatus, domain.Role, error) {
+	row, err := r.q.GetUserStatus(ctx, id)
 	if err != nil {
-		return "", notFound(err)
+		return "", "", notFound(err)
 	}
-	return domain.UserStatus(st), nil
+	role, err := domain.ParseRole(row.RoleCode)
+	if err != nil {
+		return "", "", err // mã vai trò lạ trong CSDL → 500, không đoán quyền
+	}
+	return domain.UserStatus(row.Status), role, nil
 }
 
 // GetByIDForUpdate đọc và khóa hàng tài khoản; chỉ có nghĩa khi gọi trong transaction.

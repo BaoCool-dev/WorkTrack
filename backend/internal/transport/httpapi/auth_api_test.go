@@ -145,14 +145,27 @@ func (fakeVerifier) Verify(token string, _ time.Time) (authz.Principal, error) {
 	return authz.Principal{UserID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(token)), Role: r}, nil
 }
 
-// fakeStatuses: mặc định mọi tài khoản active; id trong disabled coi như đã bị khóa.
-type fakeStatuses struct{ disabled map[uuid.UUID]bool }
+// fakeStatuses: mặc định mọi tài khoản active và giữ đúng vai trò ghi trong token;
+// id trong disabled coi như đã bị khóa, id trong roles coi như đã bị đổi vai trò trong CSDL.
+type fakeStatuses struct {
+	disabled map[uuid.UUID]bool
+	roles    map[uuid.UUID]domain.Role
+}
 
-func (f fakeStatuses) GetStatus(_ context.Context, id uuid.UUID) (domain.UserStatus, error) {
+func (f fakeStatuses) GetAuthState(_ context.Context, id uuid.UUID) (domain.UserStatus, domain.Role, error) {
+	st := domain.UserStatusActive
 	if f.disabled[id] {
-		return domain.UserStatusDisabled, nil
+		st = domain.UserStatusDisabled
 	}
-	return domain.UserStatusActive, nil
+	if r, ok := f.roles[id]; ok {
+		return st, r, nil
+	}
+	for _, r := range []domain.Role{domain.RoleAdmin, domain.RoleManager, domain.RoleMember, domain.RoleCEO} {
+		if tokenUserID("valid-"+string(r)) == id {
+			return st, r, nil
+		}
+	}
+	return "", "", domain.ErrUserNotFound
 }
 
 // tokenUserID trả về UserID mà fakeVerifier gán cho token.
@@ -604,5 +617,20 @@ func TestRequireAuth_DisabledAccountRejectedImmediately_CF01(t *testing.T) {
 	rec = a.do(t, http.MethodGet, "/api/v1/auth/me", "", withToken("valid-manager"))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("người khác: status=%d body=%s; muốn 200", rec.Code, rec.Body)
+	}
+}
+
+// CF-01: đổi vai trò có hiệu lực ngay — Admin bị hạ xuống Member trong CSDL, dùng access token
+// cũ (JWT vẫn ghi admin) vào API chỉ Admin → 403.
+func TestRequireAuth_RoleFromDBOverridesJWT_CF01(t *testing.T) {
+	a := newTestAPI(t, func(d *Deps) {
+		d.UserStatus = fakeStatuses{roles: map[uuid.UUID]domain.Role{tokenUserID("valid-admin"): domain.RoleMember}}
+	})
+	rec := a.do(t, http.MethodGet, "/api/v1/users", "", withToken("valid-admin"))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("admin bị hạ: status=%d body=%s; muốn 403", rec.Code, rec.Body)
+	}
+	if a.acc.calls != 0 {
+		t.Fatalf("use case không được gọi khi bị chặn, calls=%d", a.acc.calls)
 	}
 }

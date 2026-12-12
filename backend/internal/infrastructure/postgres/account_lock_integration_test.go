@@ -136,7 +136,7 @@ func TestAccountLock_ConcurrentLastAdmins_CF01(t *testing.T) {
 	}
 }
 
-// Khóa có hiệu lực ngay trên Postgres thật: GetStatus (middleware dùng) thấy disabled ngay sau
+// Khóa có hiệu lực ngay trên Postgres thật: GetAuthState (middleware dùng) thấy disabled ngay sau
 // LockUser, kết nối realtime của người bị khóa bị đóng, của người khác vẫn mở.
 func TestAccountLock_TakesEffectImmediately_CF01(t *testing.T) {
 	pool := newTestPool(t)
@@ -158,11 +158,11 @@ func TestAccountLock_TakesEffectImmediately_CF01(t *testing.T) {
 	if err := svc.LockUser(ctx, admin, mem); err != nil {
 		t.Fatalf("LockUser: %v", err)
 	}
-	if st, err := users.GetStatus(ctx, mem); err != nil || st != domain.UserStatusDisabled {
-		t.Fatalf("GetStatus(mem) = %q, %v; muốn disabled", st, err)
+	if st, role, err := users.GetAuthState(ctx, mem); err != nil || st != domain.UserStatusDisabled || role != domain.RoleMember {
+		t.Fatalf("GetAuthState(mem) = %q, %q, %v; muốn disabled, member", st, role, err)
 	}
-	if st, err := users.GetStatus(ctx, other); err != nil || st != domain.UserStatusActive {
-		t.Fatalf("GetStatus(other) = %q, %v; muốn active", st, err)
+	if st, _, err := users.GetAuthState(ctx, other); err != nil || st != domain.UserStatusActive {
+		t.Fatalf("GetAuthState(other) = %q, %v; muốn active", st, err)
 	}
 	if !drainedClosed(memMsgs) {
 		t.Error("kênh realtime của người bị khóa chưa bị đóng")

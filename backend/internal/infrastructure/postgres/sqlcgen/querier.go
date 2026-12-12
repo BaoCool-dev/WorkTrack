@@ -91,9 +91,9 @@ type Querier interface {
 	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (GetUserByIDForUpdateRow, error)
 	// CF-02: một tài khoản kèm phòng ban/chức danh (cùng tập cột với ListUsers).
 	GetUserDetail(ctx context.Context, id uuid.UUID) (GetUserDetailRow, error)
-	// Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không,
-	// để khóa tài khoản có hiệu lực ngay chứ không chờ access token hết hạn.
-	GetUserStatus(ctx context.Context, id uuid.UUID) (string, error)
+	// Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không và
+	// vai trò hiện tại, để khóa tài khoản / đổi vai trò có hiệu lực ngay chứ không chờ access token hết hạn.
+	GetUserStatus(ctx context.Context, id uuid.UUID) (GetUserStatusRow, error)
 	// CF-12: mỗi lần gọi Trợ lý AI ghi một dòng, kể cả khi lỗi/timeout (CLAUDE.md §5.9).
 	InsertAIUsageLog(ctx context.Context, arg InsertAIUsageLogParams) error
 	// Nhật ký thao tác (YCPCN-15): chỉ INSERT và đọc; trigger ở CSDL chặn UPDATE/DELETE.

@@ -18,25 +18,28 @@ type TokenVerifier interface {
 	Verify(token string, now time.Time) (authz.Principal, error)
 }
 
-// UserStatusReader đọc trạng thái tài khoản theo id (cài đặt: postgres.UserRepo).
+// UserStatusReader đọc trạng thái và vai trò hiện tại của tài khoản theo id (cài đặt: postgres.UserRepo).
 type UserStatusReader interface {
-	GetStatus(ctx context.Context, id uuid.UUID) (domain.UserStatus, error)
+	GetAuthState(ctx context.Context, id uuid.UUID) (domain.UserStatus, domain.Role, error)
 }
 
-// checkAccountActive: JWT hợp lệ chưa đủ — tài khoản có thể bị khóa sau khi token được cấp.
-// Vì sao kiểm mỗi request: khóa tài khoản phải có hiệu lực NGAY, không chờ access token hết hạn.
-// Giá: một truy vấn theo khóa chính, rất rẻ so với phần còn lại của request.
-func checkAccountActive(ctx context.Context, users UserStatusReader, id uuid.UUID) error {
-	st, err := users.GetStatus(ctx, id)
+// refreshPrincipal: JWT hợp lệ chưa đủ — sau khi token được cấp, tài khoản có thể bị khóa
+// hoặc bị đổi vai trò. Vì vậy mỗi request đọc lại cả hai từ CSDL (một truy vấn theo khóa chính):
+//   - bị khóa → từ chối ngay, không chờ access token hết hạn;
+//   - vai trò trong CSDL thay cho vai trò ghi trong JWT, để Admin bị hạ xuống Member
+//     mất quyền Admin ngay với cả token cũ.
+func refreshPrincipal(ctx context.Context, users UserStatusReader, p authz.Principal) (authz.Principal, error) {
+	st, role, err := users.GetAuthState(ctx, p.UserID)
 	switch {
 	case errors.Is(err, domain.ErrUserNotFound):
-		return domain.ErrUnauthenticated
+		return authz.Principal{}, domain.ErrUnauthenticated
 	case err != nil:
-		return err // lỗi CSDL → 500, không coi là đăng nhập hợp lệ
+		return authz.Principal{}, err // lỗi CSDL → 500, không coi là đăng nhập hợp lệ
 	case st != domain.UserStatusActive:
-		return domain.ErrSessionAccountDisabled
+		return authz.Principal{}, domain.ErrSessionAccountDisabled
 	}
-	return nil
+	p.Role = role
+	return p, nil
 }
 
 type principalKey struct{}
@@ -62,7 +65,7 @@ func requireAuth(v TokenVerifier, users UserStatusReader, now func() time.Time) 
 				writeError(w, r, domain.ErrUnauthenticated)
 				return
 			}
-			if err := checkAccountActive(r.Context(), users, p.UserID); err != nil {
+			if p, err = refreshPrincipal(r.Context(), users, p); err != nil {
 				writeError(w, r, err)
 				return
 			}

@@ -92,6 +92,12 @@ Entry này viết dựa trên `git diff --stat` và tên test, không đọc l�
 - `UsersPanel`: các nút Sửa / Kỹ năng / Gửi lại / Khóa / Mở khóa có `aria-label` kèm họ tên. Test RTL tìm nút theo tên mới.
 - `TaskFormDialog`: tiêu đề nhóm dùng `text-sm` (token) thay `text-xs`.
 
+**Sửa N1/N2 theo go-reviewer (gate 12/12)**
+- Prompt: "Sửa N1 và N2 … N1: truy vấn GetUserStatus trong middleware lấy thêm role_code (cùng 1 truy vấn); authz dùng vai trò đọc từ CSDL thay cho vai trò trong JWT … N2: integration test: sau khi khóa, refresh token bị từ chối và đăng nhập bị 403 AUTH_ACCOUNT_DISABLED." [rút gọn]
+- N1: `GetUserStatus` JOIN `role`, trả `status` và `role_code` trong một truy vấn (`make sqlc`). `UserRepo.GetAuthState` thay `GetStatus`. Middleware và `ws_handler` dùng `refreshPrincipal`: ghi đè `p.Role` bằng vai trò trong CSDL, nên Admin bị hạ vai trò mất quyền ngay, không phải chờ access token hết hạn.
+- Test: `TestRequireAuth_RoleFromDBOverridesJWT_CF01` (API), `TestRoleChange_OldTokenLosesAdmin_CF01` (integration: hạ Admin xuống Member, token cũ gọi `GET /users` → 403).
+- N2: `auth_session_integration_test.go` dựng router thật trên Postgres thật. `TestAccountLock_RefreshAndLoginRejected_CF01`: sau khi khóa, refresh trả 401, đăng nhập trả 403 `AUTH_ACCOUNT_DISABLED`.
+
 ## Phần tôi đã sửa / hoàn thiện
 **Các lần tự sửa (tự ghi từ commit Human-Edit):**
 <!-- human-edits:start -->
@@ -119,3 +125,4 @@ Entry này viết dựa trên `git diff --stat` và tên test, không đọc l�
 - `make lint`: golangci-lint `0 issues`; eslint, `tsc -b --noEmit` và prettier `--check` không báo lỗi.
 - `make test`: mọi gói Go `ok`, không có FAIL; Vitest 38 file, 408/408 test đạt.
 - `make test-integration` (`go test -tags=integration ./...`): mọi gói `ok`, gồm `infrastructure/postgres` (có `TestActivityLog_AppendOnly`).
+- Sau khi sửa N1/N2 (12/12): `make lint` 0 issues; `make test` Go `ok`, Vitest 39 file, 412/412 test đạt; `make test-integration` mọi gói `ok`. Đã chạy riêng (`-count=1 -v`) 3 test `TestAccountLock_RefreshAndLoginRejected_CF01`, `TestRoleChange_OldTokenLosesAdmin_CF01`, `TestAccountLock_TakesEffectImmediately_CF01`: đều PASS.
