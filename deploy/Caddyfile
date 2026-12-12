@@ -1,0 +1,25 @@
+# Caddy tự xin và gia hạn chứng chỉ HTTPS (Let's Encrypt) cho {$DOMAIN}.
+# Cùng một tên miền: /api/* và /healthz đi vào api, còn lại là frontend → không cần CORS, cookie refresh dùng được.
+{$DOMAIN} {
+	encode gzip
+	@api path /api/* /healthz
+	handle @api {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy web:80
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# Chống XSS lớp 2: trình duyệt chỉ chạy script/kết nối tới chính tên miền này.
+		# style 'unsafe-inline' vì thư viện kéo thả đặt style trực tiếp lên phần tử.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' wss://{$DOMAIN}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		# Chống clickjacking (trang giả nhúng WorkTrack trong iframe để lừa bấm) — bản cũ của frame-ancestors.
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+	}
+}

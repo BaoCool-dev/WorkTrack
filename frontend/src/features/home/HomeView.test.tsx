@@ -1,0 +1,89 @@
+import { screen, within } from '@testing-library/react'
+import { http as mock, HttpResponse } from 'msw'
+
+import type { Session } from '@/features/auth'
+import { makeProject } from '@/features/projects/test-data'
+import { makeCompanyReport } from '@/features/reports/test-data'
+import { makeTask } from '@/features/tasks/test-data'
+import { messages } from '@/shared/lib/messages'
+import { renderApp } from '@/test/render'
+import { API, server } from '@/test/server'
+
+const t = messages.home
+const page = <T,>(items: T[], total = items.length) => ({ items, page: 1, pageSize: 5, total })
+
+let current: Session | undefined
+afterEach(() => {
+  current?.dispose()
+  current = undefined
+})
+
+function myTasks() {
+  server.use(
+    mock.get(`${API}/api/v1/me/tasks`, ({ request }) => {
+      const group = new URL(request.url).searchParams.get('statusGroup')
+      if (group === 'in_progress') {
+        return HttpResponse.json(
+          page([
+            makeTask({ id: 't-1', title: 'Viết API đăng nhập', dueDate: '2020-01-01' }),
+            makeTask({ id: 't-2', title: 'Vẽ màn hồ sơ', dueDate: '2999-12-31' }),
+          ]),
+        )
+      }
+      return HttpResponse.json(page([], group === 'todo' ? 4 : 7))
+    }),
+  )
+}
+
+describe('Trang của tôi (S03)', () => {
+  it('Member: số việc theo nhóm, giờ tuần, danh sách việc đang làm có đánh dấu quá hạn', async () => {
+    myTasks()
+    current = renderApp('/', 'member').session
+    const doingPanel = (await screen.findByRole('heading', { name: t.doingTitle })).closest(
+      'section',
+    )
+    if (!doingPanel) throw new Error('không thấy khối việc đang làm')
+    expect(await within(doingPanel).findByText('Viết API đăng nhập')).toBeInTheDocument()
+    expect(within(doingPanel).getByText(t.overdue)).toBeInTheDocument()
+    expect(within(doingPanel).getByText('Vẽ màn hồ sơ')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: new RegExp(`^${t.todo}\\s*4`) })).toBeInTheDocument()
+    expect(screen.getByText(t.weekHours)).toBeInTheDocument()
+    // Member không thấy khối của CEO/Admin.
+    expect(screen.queryByText(t.company)).not.toBeInTheDocument()
+    expect(screen.queryByText(t.pendingAccounts)).not.toBeInTheDocument()
+  })
+
+  it('CEO: tổng quan công ty, nhân sự chờ kích hoạt, danh sách dự án; không có khối việc cá nhân', async () => {
+    server.use(
+      mock.get(`${API}/api/v1/reports/company`, () => HttpResponse.json(makeCompanyReport())),
+      mock.get(`${API}/api/v1/users`, ({ request }) => {
+        const pending = new URL(request.url).searchParams.get('status') === 'pending'
+        return HttpResponse.json(page([], pending ? 2 : 12))
+      }),
+      mock.get(`${API}/api/v1/projects`, () => HttpResponse.json(page([makeProject()]))),
+    )
+    current = renderApp('/', 'ceo').session
+    expect(
+      await screen.findByRole('link', { name: new RegExp(`^${t.compliance}\\s*50%`) }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByRole('link', { name: new RegExp(`^${t.pendingAccounts}\\s*2`) }),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('Cổng thông tin khách hàng')).toBeInTheDocument()
+    // Ô "Việc đang làm" của CEO là số toàn công ty; khối danh sách việc cá nhân (tiêu đề h2) không có.
+    expect(screen.queryByRole('heading', { name: t.doingTitle })).not.toBeInTheDocument()
+  })
+
+  it('Admin: dải chào có mẹo hôm nay, số nhân sự và lối tắt quản trị', async () => {
+    current = renderApp('/', 'admin').session
+    expect(await screen.findByText(`${t.tipLabel}:`, { exact: false })).toBeInTheDocument()
+    const quick = screen.getByRole('region', { name: t.quickTitle })
+    expect(
+      within(quick).getByRole('link', { name: new RegExp(t.quick.addUser.title) }),
+    ).toHaveAttribute('href', '/admin/users')
+    expect(
+      within(quick).getByRole('link', { name: new RegExp(t.quick.settings.title) }),
+    ).toHaveAttribute('href', '/admin/settings')
+    expect(screen.queryByRole('heading', { name: t.doingTitle })).not.toBeInTheDocument()
+  })
+})

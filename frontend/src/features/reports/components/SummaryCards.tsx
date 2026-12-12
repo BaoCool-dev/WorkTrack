@@ -1,0 +1,65 @@
+import { formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
+import { messages } from '@/shared/lib/messages'
+import { HoursLevelMark } from '@/shared/ui'
+import { formatDeviation, formatPercent } from '../model/format'
+import type { ReportSummary } from '../model/types'
+import { ProgressBar, StatCard } from './StatCard'
+
+const t = messages.reports.cards
+
+/** Năm thẻ số liệu dùng chung cho báo cáo dự án và Dashboard công ty. */
+export function SummaryCards({ summary }: { summary: ReportSummary }) {
+  const { compliance, hours, counts, storyPoints, rework } = summary
+  const donePct = counts.total === 0 ? 0 : (counts.done * 100) / counts.total
+  return (
+    <div className="grid grid-cols-5 gap-3">
+      <StatCard
+        title={t.compliance}
+        value={formatPercent(compliance.percent)}
+        note={
+          <span className="num">
+            {t.complianceNote(
+              formatNumber(compliance.onTime),
+              formatNumber(compliance.late),
+              formatNumber(compliance.noDue),
+            )}
+          </span>
+        }
+      />
+      <StatCard
+        title={t.hours}
+        value={`${formatMinutesAsHours(hours.actualMinutes)} / ${formatMinutesAsHours(hours.estimatedMinutes)}`}
+        note={
+          <span className="inline-flex items-center gap-1.5">
+            <HoursLevelMark level={hours.level} labelled />
+            <span className="num">{t.hoursNote(formatDeviation(hours.deviationMinutes))}</span>
+          </span>
+        }
+      />
+      <StatCard
+        title={t.progress}
+        value={`${formatNumber(counts.done)}/${formatNumber(counts.total)}`}
+        note={t.progressNote(storyPoints.done, storyPoints.total)}
+      >
+        <ProgressBar
+          percent={donePct}
+          label={`${t.progress} ${formatNumber(Math.round(donePct))}%`}
+        />
+      </StatCard>
+      <StatCard
+        title={t.rework}
+        value={formatPercent(rework.percent)}
+        note={t.reworkNote(rework.rejected, rework.reviewed)}
+      />
+      <StatCard
+        title={t.overdue}
+        value={
+          <span className={summary.overdue > 0 ? 'text-bad' : undefined}>
+            {formatNumber(summary.overdue)}
+          </span>
+        }
+        note={t.overdueNote}
+      />
+    </div>
+  )
+}

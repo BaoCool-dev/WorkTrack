@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Git post-commit hook — sau mỗi commit có trailer "Human-Edit: yes", tự ghi commit đó vào mục
+# "Phần tôi đã sửa / hoàn thiện" của entry AI Usage Log liên quan, rồi tạo một commit nhỏ docs(ai-log).
+# Entry lấy từ trailer AI-Log của commit; không có thì đoán theo commit AI gần nhất từng sửa các file đó.
+# Tắt tạm: WT_AILOG_AUTO=0 git commit ...
+[ "${WT_AILOG_AUTO:-}" = "0" ] && exit 0
+[ "${WT_AILOG_AUTO:-}" = "running" ] && exit 0
+gitdir="$(git rev-parse --git-dir)"
+[ -d "$gitdir/rebase-merge" ] || [ -d "$gitdir/rebase-apply" ] || [ -f "$gitdir/MERGE_HEAD" ] && exit 0
+human="$(git log -1 --format='%(trailers:key=Human-Edit,valueonly)' | tr -d '[:space:]')"
+[ -z "$human" ] && exit 0
+root="$(git rev-parse --show-toplevel)"
+before="$(git status --porcelain -- docs/ai-log/entries)"
+out="$(python3 "$root/scripts/ai-log/ai_log.py" human-note HEAD 2>&1)"; code=$?
+echo "[ai-log] $out"
+[ $code -ne 0 ] && { echo "[ai-log] Chưa ghi được nhật ký cho commit này — xem hướng dẫn ở dòng trên." >&2; exit 0; }
+changed="$(git status --porcelain -- docs/ai-log/entries | grep -vxF "$before" | awk '{print $2}')"
+[ -z "$changed" ] && exit 0
+short="$(git rev-parse --short HEAD)"
+git add -- $changed
+WT_AILOG_AUTO=running git commit -q -m "docs(ai-log): ghi phần tự sửa của $short" -- $changed \
+  && echo "[ai-log] Đã tạo commit nhật ký cho $short"
+exit 0
