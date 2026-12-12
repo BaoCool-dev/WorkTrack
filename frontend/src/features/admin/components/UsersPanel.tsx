@@ -29,6 +29,7 @@ import {
 } from '../model/types'
 import { cellClass, DataTable, TableSkeleton } from '@/shared/ui'
 import { LockUserDialog } from './LockUserDialog'
+import { canLockRole } from '../model/lockRules'
 import { SkillsDialog } from './SkillsDialog'
 import { UserFormDialog } from './UserFormDialog'
 
@@ -103,9 +104,11 @@ export function UsersPanel() {
   )
   const filtered = hasFilters(filters)
   const canEdit = (u: AdminUser) => canManage && (u.role !== 'ceo' || canAssignCeo)
-  // Không tự khóa mình; tài khoản pending chưa kích hoạt thì chưa có gì để khóa.
-  // Backend vẫn kiểm tra lại (USER_CANNOT_LOCK_SELF, USER_LAST_ACTIVE_ADMIN).
-  const canToggleLock = (u: AdminUser) => canLock && u.id !== me?.id && u.status !== 'pending'
+  // Không tự khóa mình; tài khoản pending chưa kích hoạt thì chưa có gì để khóa;
+  // chỉ khóa vai trò thấp hơn mình (canLockRole). Backend vẫn kiểm tra lại
+  // (USER_CANNOT_LOCK_SELF, USER_LAST_ACTIVE_ADMIN, 403 khi vai trò đích không hợp lệ).
+  const canToggleLock = (u: AdminUser) =>
+    canLock && u.id !== me?.id && u.status !== 'pending' && canLockRole(me?.role, u.role)
 
   const onResend = async (u: AdminUser) => {
     setResendError(null)

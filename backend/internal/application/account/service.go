@@ -316,7 +316,8 @@ func logUser(ctx context.Context, st UserStore, actor authz.Principal, action ac
 	})
 }
 
-// LockUser khóa tài khoản đang active (CF-01). Chỉ Admin; không tự khóa mình; luôn giữ ít nhất
+// LockUser khóa tài khoản đang active (CF-01). Admin/CEO, chỉ khóa vai trò thấp hơn mình
+// (requireLockableRole); không tự khóa mình; luôn giữ ít nhất
 // một Admin active (nếu không sẽ không ai mở khóa được). Khóa xong thu hồi mọi refresh token để
 // người bị khóa bị đăng xuất ngay — đăng nhập mới đã bị chặn ở auth vì status = disabled.
 func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error {
@@ -329,6 +330,9 @@ func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.U
 	return s.tx.InTx(ctx, func(st UserStore) error {
 		u, err := st.GetByID(ctx, id)
 		if err != nil {
+			return err
+		}
+		if err := requireLockableRole(actor, u.Role); err != nil {
 			return err
 		}
 		if u.Status != domain.UserStatusActive {
@@ -354,14 +358,34 @@ func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.U
 	})
 }
 
-// UnlockUser mở khóa tài khoản đang disabled về active (CF-01). Chỉ Admin.
+// requireLockableRole: chỉ khóa/mở được tài khoản có vai trò thấp hơn mình
+// (quyết định người dùng 2026-12-12). CEO khóa/mở được mọi vai trò, kể cả CEO
+// khác; Admin chỉ khóa/mở được Manager và Member. Vì sao: khóa thì thu hồi
+// token ngay, nếu Admin khóa được CEO hay Admin khác thì một Admin có thể
+// đẩy người ngang hoặc cao hơn ra khỏi hệ thống.
+func requireLockableRole(actor authz.Principal, target domain.Role) error {
+	if actor.Role == domain.RoleCEO {
+		return nil
+	}
+	if target == domain.RoleCEO || target == domain.RoleAdmin {
+		return domain.ErrForbidden
+	}
+	return nil
+}
+
+// UnlockUser mở khóa tài khoản đang disabled về active (CF-01). Admin và CEO,
+// theo luật vai trò ở requireLockableRole.
 func (s *Service) UnlockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error {
 	if err := authz.Require(actor, authz.LockUsers); err != nil {
 		return err
 	}
 	return s.tx.InTx(ctx, func(st UserStore) error {
 		// SetStatus chỉ đổi khi đang disabled; pending/active -> ErrUserStatusTransition.
-		if _, err := st.GetByID(ctx, id); err != nil {
+		u, err := st.GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := requireLockableRole(actor, u.Role); err != nil {
 			return err
 		}
 		if err := st.SetStatus(ctx, id, domain.UserStatusDisabled, domain.UserStatusActive); err != nil {

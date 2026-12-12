@@ -63,8 +63,8 @@ func TestLockUser_Rules_CF01(t *testing.T) {
 	t.Run("khóa Admin active cuối cùng bị chặn", func(t *testing.T) {
 		svc, st, _ := newSvc()
 		last := seedUser(st, domain.RoleAdmin)
-		// Người gọi là Admin không còn trong danh sách active (ví dụ dữ liệu cũ) → chỉ còn 1 Admin active.
-		if err := svc.LockUser(context.Background(), actor(domain.RoleAdmin), last); !errors.Is(err, domain.ErrLastActiveAdmin) {
+		// Chỉ CEO khóa được Admin; khi chỉ còn 1 Admin active thì vẫn bị chặn.
+		if err := svc.LockUser(context.Background(), actor(domain.RoleCEO), last); !errors.Is(err, domain.ErrLastActiveAdmin) {
 			t.Fatalf("err = %v, muốn ErrLastActiveAdmin", err)
 		}
 		if st.users[last].Status != domain.UserStatusActive || len(st.logs) != 0 {
@@ -105,6 +105,61 @@ func TestLockUser_Rules_CF01(t *testing.T) {
 			}
 			if err := svc.UnlockUser(context.Background(), actor(r), id); !errors.Is(err, domain.ErrForbidden) {
 				t.Errorf("unlock: err = %v, muốn ErrForbidden", err)
+			}
+		})
+	}
+}
+
+// Chỉ khóa/mở được tài khoản có vai trò thấp hơn mình (quyết định 2026-12-12).
+func TestLockUser_TargetRole_CF01(t *testing.T) {
+	for _, target := range []domain.Role{domain.RoleCEO, domain.RoleAdmin} {
+		t.Run("Admin khóa/mở "+string(target)+" bị 403", func(t *testing.T) {
+			svc, st, _ := newSvc()
+			seedUser(st, domain.RoleAdmin) // đủ Admin để không dính luật Admin cuối cùng
+			id := seedUser(st, target)
+			if err := svc.LockUser(context.Background(), actor(domain.RoleAdmin), id); !errors.Is(err, domain.ErrForbidden) {
+				t.Errorf("lock: err = %v, muốn ErrForbidden", err)
+			}
+			if st.users[id].Status != domain.UserStatusActive || len(st.logs) != 0 || len(st.revoked) != 0 {
+				t.Error("bị chặn thì không được đổi status, thu hồi token hay ghi log")
+			}
+			u := st.users[id]
+			u.Status = domain.UserStatusDisabled
+			st.users[id] = u
+			if err := svc.UnlockUser(context.Background(), actor(domain.RoleAdmin), id); !errors.Is(err, domain.ErrForbidden) {
+				t.Errorf("unlock: err = %v, muốn ErrForbidden", err)
+			}
+		})
+	}
+	t.Run("CEO khóa/mở được Admin", func(t *testing.T) {
+		svc, st, _ := newSvc()
+		seedUser(st, domain.RoleAdmin)
+		id := seedUser(st, domain.RoleAdmin)
+		ceo := actor(domain.RoleCEO)
+		if err := svc.LockUser(context.Background(), ceo, id); err != nil {
+			t.Fatalf("lock: %v", err)
+		}
+		if err := svc.UnlockUser(context.Background(), ceo, id); err != nil {
+			t.Fatalf("unlock: %v", err)
+		}
+	})
+	t.Run("CEO khóa được CEO khác", func(t *testing.T) {
+		svc, st, _ := newSvc()
+		id := seedUser(st, domain.RoleCEO)
+		if err := svc.LockUser(context.Background(), actor(domain.RoleCEO), id); err != nil {
+			t.Fatalf("lock: %v", err)
+		}
+	})
+	for _, target := range []domain.Role{domain.RoleManager, domain.RoleMember} {
+		t.Run("Admin khóa/mở được "+string(target), func(t *testing.T) {
+			svc, st, _ := newSvc()
+			id := seedUser(st, target)
+			a := actor(domain.RoleAdmin)
+			if err := svc.LockUser(context.Background(), a, id); err != nil {
+				t.Fatalf("lock: %v", err)
+			}
+			if err := svc.UnlockUser(context.Background(), a, id); err != nil {
+				t.Fatalf("unlock: %v", err)
 			}
 		})
 	}
