@@ -153,7 +153,7 @@ describe('ProjectLabelsPanel — nhãn riêng của dự án', () => {
   })
 
   it('nhãn chưa dùng thì xóa được, gửi DELETE đúng nhãn', async () => {
-    const free: Label = { ...PROJECT_LABELS[2], id: 'l-4', name: 'Momo', taskCount: 0 }
+    const free: Label = { ...(PROJECT_LABELS[2] as Label), id: 'l-4', name: 'Momo', taskCount: 0 }
     mockProject([...PROJECT_LABELS, free])
     let deleted = false
     server.use(
