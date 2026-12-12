@@ -47,6 +47,8 @@ Thêm nhãn riêng theo dự án theo quyết định chốt ngày 2026-12-12 tr
 ## Phần tôi đã sửa / hoàn thiện
 **Các lần tự sửa (tự ghi từ commit Human-Edit):**
 <!-- human-edits:start -->
+- 12/12/2026 `5ef86ab` — **docs(ai-log): duyệt nhãn riêng theo dự án**
+  File: (không đổi mã)
 <!-- human-edits:end -->
 
 (Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-12 trong docs/decisions.md; tôi đã đọc và duyệt.) Tôi quyết định thêm nhãn riêng theo dự án dù AI đề xuất chỉ ghi khác biệt vào quyển, vì thiết kế được phép điều chỉnh khi xây dựng.
