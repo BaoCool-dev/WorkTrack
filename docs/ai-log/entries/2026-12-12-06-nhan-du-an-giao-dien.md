@@ -37,7 +37,7 @@ Làm giao diện cho nhãn riêng theo dự án (backend đã có ở commit deb
 - Test: `ProjectLabelsPanel.test.tsx` (mới, 9 test), gồm hiện tab theo vai trò, rỗng, lỗi, POST có cắt khoảng trắng, tên trống, PATCH, chặn xóa và DELETE. `ProjectTasksPanel.test.tsx` thêm 3 test: ô chọn 2 nhóm, không có nhãn dự án thì không có nhóm, lọc theo nhãn riêng. `test-data.ts` thêm `OWN_LABELS`, `PROJECT_LABELS`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-12 trong docs/decisions.md; tôi đã đọc và duyệt.) Tôi quyết định nhãn riêng chỉ do Manager phụ trách dự án quản lý, và khi chọn nhãn phải thấy rõ đâu là nhãn chung, đâu là nhãn của dự án.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
