@@ -17,6 +17,9 @@ type Querier interface {
 	// Bỏ qua nếu đã là thành viên (thêm lại là thao tác idempotent).
 	AddProjectMember(ctx context.Context, arg AddProjectMemberParams) (int64, error)
 	AddTaskLabels(ctx context.Context, arg AddTaskLabelsParams) error
+	// Khóa hàng các Admin đang active để hai Admin không khóa nhau cùng lúc rồi còn 0 Admin.
+	CountActiveAdminsForUpdate(ctx context.Context) (int64, error)
+	CountActivityLogByProject(ctx context.Context, projectID uuid.NullUUID) (int64, error)
 	CountMyTasks(ctx context.Context, arg CountMyTasksParams) (int64, error)
 	CountNotifications(ctx context.Context, arg CountNotificationsParams) (int64, error)
 	CountProjectTasks(ctx context.Context, arg CountProjectTasksParams) (int64, error)
@@ -64,6 +67,8 @@ type Querier interface {
 	GetAssignableMember(ctx context.Context, arg GetAssignableMemberParams) (GetAssignableMemberRow, error)
 	// Nhóm trạng thái của một cột trong dự án (cột khác dự án → không có dòng).
 	GetColumnGroup(ctx context.Context, arg GetColumnGroupParams) (string, error)
+	// Tên cột để ghi nhật ký chuyển cột dễ đọc (cột khác dự án → không có dòng).
+	GetColumnName(ctx context.Context, arg GetColumnNameParams) (string, error)
 	// B1: tham số hệ thống dạng số nguyên (vd. story_point_hours).
 	GetIntSetting(ctx context.Context, key string) (GetIntSettingRow, error)
 	// Kiểm tra một người cụ thể trước khi thêm vào dự án.
@@ -84,6 +89,8 @@ type Querier interface {
 	GetUserDetail(ctx context.Context, id uuid.UUID) (GetUserDetailRow, error)
 	// CF-12: mỗi lần gọi Trợ lý AI ghi một dòng, kể cả khi lỗi/timeout (CLAUDE.md §5.9).
 	InsertAIUsageLog(ctx context.Context, arg InsertAIUsageLogParams) error
+	// Nhật ký thao tác (YCPCN-15): chỉ INSERT và đọc; trigger ở CSDL chặn UPDATE/DELETE.
+	InsertActivityLog(ctx context.Context, arg InsertActivityLogParams) (uuid.UUID, error)
 	// CF-07 — thông báo trong hệ thống (chuông).
 	// Một thông báo cho mỗi người trong @user_ids (đã bỏ trùng, bỏ người gây ra ở tầng domain).
 	InsertNotifications(ctx context.Context, arg InsertNotificationsParams) error
@@ -98,6 +105,9 @@ type Querier interface {
 	// Cột nguồn không còn tồn tại (đã xóa) coi như ngoài nhóm done.
 	// NULL khi chưa có lịch sử (dữ liệu cũ) → tầng trên dùng updated_at.
 	LastDoneAt(ctx context.Context, taskID uuid.UUID) (pgtype.Timestamptz, error)
+	ListActivityLogByEntity(ctx context.Context, arg ListActivityLogByEntityParams) ([]ActivityLog, error)
+	// Mới nhất trước; kèm tên người thao tác để hiển thị.
+	ListActivityLogByProject(ctx context.Context, arg ListActivityLogByProjectParams) ([]ListActivityLogByProjectRow, error)
 	// CF-12: ứng viên nhận việc cho gợi ý nhân sự — thành viên dự án là Manager/Member chưa bị khóa.
 	// Kèm tải hiện tại: số công việc CHA đang ở nhóm in_progress (cách đếm WIP, CLAUDE.md §5.6)
 	// và tổng phút đã ghi trong khoảng ngày [from_date, to_date] (tuần hiện tại).
@@ -188,6 +198,8 @@ type Querier interface {
 	RevokeRefreshTokenFamily(ctx context.Context, arg RevokeRefreshTokenFamilyParams) error
 	// Thu hồi nguyên tử: 0 dòng nghĩa là token đã bị dùng (xoay vòng B4).
 	RevokeRefreshTokenIfActive(ctx context.Context, arg RevokeRefreshTokenIfActiveParams) (int64, error)
+	// Khóa tài khoản: thu hồi mọi phiên còn hiệu lực để người đó bị đăng xuất ngay.
+	RevokeUserRefreshTokens(ctx context.Context, arg RevokeUserRefreshTokensParams) error
 	SetActivationToken(ctx context.Context, arg SetActivationTokenParams) (int64, error)
 	// Ràng buộc vị trí là DEFERRABLE nên đổi chỗ trong cùng transaction không vướng trùng tạm thời.
 	SetBoardColumnPosition(ctx context.Context, arg SetBoardColumnPositionParams) (int64, error)
@@ -197,6 +209,8 @@ type Querier interface {
 	SetTaskAssignee(ctx context.Context, arg SetTaskAssigneeParams) (int64, error)
 	// Đánh lại vị trí 0..n-1 theo thứ tự mảng @ids (một câu lệnh, không vòng lặp).
 	SetTaskPositions(ctx context.Context, ids []uuid.UUID) error
+	// CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
+	SetUserStatus(ctx context.Context, arg SetUserStatusParams) (int64, error)
 	// Tổng phút người dùng đã ghi trong khoảng ngày làm việc [from, to] — khối "Giờ của tôi tuần này".
 	SumUserMinutesBetween(ctx context.Context, arg SumUserMinutesBetweenParams) (int32, error)
 	// Lỗi A8: việc đã có giờ log thì không được xóa (giữ dữ liệu bảng công).

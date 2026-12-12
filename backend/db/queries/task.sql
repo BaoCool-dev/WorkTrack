@@ -156,6 +156,10 @@ VALUES (@task_id, @from_column_id, @to_column_id, @moved_by);
 -- Nhóm trạng thái của một cột trong dự án (cột khác dự án → không có dòng).
 SELECT status_group FROM board_column WHERE project_id = @project_id AND id = @id;
 
+-- name: GetColumnName :one
+-- Tên cột để ghi nhật ký chuyển cột dễ đọc (cột khác dự án → không có dòng).
+SELECT name FROM board_column WHERE project_id = @project_id AND id = @id;
+
 -- name: TransitionAllowed :one
 SELECT EXISTS (
     SELECT 1 FROM workflow_transition

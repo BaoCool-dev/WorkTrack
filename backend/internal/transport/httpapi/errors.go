@@ -149,6 +149,9 @@ var domainErrors = []struct {
 	{domain.ErrAIUnavailable, httpError{http.StatusServiceUnavailable, "AI_UNAVAILABLE", "Trợ lý AI tạm thời không khả dụng, vui lòng thử lại sau"}},
 	{domain.ErrAIBadOutput, httpError{http.StatusBadGateway, "AI_BAD_OUTPUT", "Trợ lý AI trả kết quả không hợp lệ, vui lòng thử lại"}},
 	{domain.ErrCannotChangeOwnRole, httpError{http.StatusUnprocessableEntity, "USER_CANNOT_CHANGE_OWN_ROLE", "Bạn không thể tự đổi vai trò của chính mình"}},
+	{domain.ErrCannotLockSelf, httpError{http.StatusUnprocessableEntity, "USER_CANNOT_LOCK_SELF", "Bạn không thể tự khóa tài khoản của chính mình"}},
+	{domain.ErrLastActiveAdmin, httpError{http.StatusConflict, "USER_LAST_ACTIVE_ADMIN", "Không thể khóa Admin cuối cùng đang hoạt động"}},
+	{domain.ErrUserStatusTransition, httpError{http.StatusConflict, "USER_STATUS_TRANSITION", "Chỉ khóa được tài khoản đang hoạt động và mở được tài khoản đang bị khóa"}},
 }
 
 // statusClientClosedRequest: client đóng kết nối trước khi có phản hồi (không có trong net/http).

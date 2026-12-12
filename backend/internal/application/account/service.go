@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/securetoken"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -22,6 +23,7 @@ const FullNameMaxRunes = 100
 // Service cài đặt các use case quản lý tài khoản.
 type Service struct {
 	users   UserStore
+	tx      Transactor
 	mailer  Mailer
 	baseURL string
 	now     func() time.Time
@@ -29,8 +31,9 @@ type Service struct {
 }
 
 // NewService tạo Service. baseURL là địa chỉ frontend (vd. http://localhost:5173).
-func NewService(users UserStore, mailer Mailer, baseURL string, now func() time.Time, log *slog.Logger) *Service {
-	return &Service{users: users, mailer: mailer, baseURL: strings.TrimRight(baseURL, "/"), now: now, log: log}
+// tx bọc các thao tác ghi cùng activity log trong một transaction (YCPCN-15).
+func NewService(users UserStore, tx Transactor, mailer Mailer, baseURL string, now func() time.Time, log *slog.Logger) *Service {
+	return &Service{users: users, tx: tx, mailer: mailer, baseURL: strings.TrimRight(baseURL, "/"), now: now, log: log}
 }
 
 // CreateUserInput là dữ liệu Admin nhập.
@@ -79,10 +82,18 @@ func (s *Service) CreateUser(ctx context.Context, actor authz.Principal, in Crea
 	}
 	now := s.now()
 	exp := now.Add(domain.ActivationTokenTTL)
-	id, err := s.users.Create(ctx, NewUser{
-		Email: email, FullName: name, Role: role,
-		ActivationTokenHash: hash, ActivationExpiresAt: exp, CreatedBy: actor.UserID,
-		DepartmentID: in.DepartmentID, JobTitleID: in.JobTitleID,
+	var id uuid.UUID
+	err = s.tx.InTx(ctx, func(st UserStore) error {
+		var err error
+		id, err = st.Create(ctx, NewUser{
+			Email: email, FullName: name, Role: role,
+			ActivationTokenHash: hash, ActivationExpiresAt: exp, CreatedBy: actor.UserID,
+			DepartmentID: in.DepartmentID, JobTitleID: in.JobTitleID,
+		})
+		if err != nil {
+			return err
+		}
+		return logUser(ctx, st, actor, activity.ActionCreate, id, email+" ("+string(role)+")")
 	})
 	if err != nil {
 		return CreateUserResult{}, fmt.Errorf("create user: %w", err)
@@ -173,9 +184,19 @@ func (s *Service) UpdateUser(ctx context.Context, actor authz.Principal, id uuid
 	if id == actor.UserID && role != cur.Role {
 		return domain.User{}, domain.ErrCannotChangeOwnRole
 	}
-	if err := s.users.UpdateProfile(ctx, ProfileUpdate{
-		ID: id, FullName: name, Role: role, DepartmentID: in.DepartmentID, JobTitleID: in.JobTitleID,
-	}); err != nil {
+	err = s.tx.InTx(ctx, func(st UserStore) error {
+		if err := st.UpdateProfile(ctx, ProfileUpdate{
+			ID: id, FullName: name, Role: role, DepartmentID: in.DepartmentID, JobTitleID: in.JobTitleID,
+		}); err != nil {
+			return err
+		}
+		detail := "sửa hồ sơ"
+		if role != cur.Role {
+			detail = "đổi vai trò " + string(cur.Role) + " → " + string(role)
+		}
+		return logUser(ctx, st, actor, activity.ActionUpdate, id, detail)
+	})
+	if err != nil {
 		return domain.User{}, fmt.Errorf("update user: %w", err)
 	}
 	return s.GetUser(ctx, actor, id)
@@ -283,5 +304,69 @@ func (s *Service) send(ctx context.Context, u domain.User, raw string, exp time.
 	return s.mailer.SendActivation(ctx, ActivationEmail{
 		To: u.Email, FullName: u.FullName, ExpiresAt: exp,
 		Link: s.baseURL + "/activate?token=" + url.QueryEscape(raw),
+	})
+}
+
+// logUser ghi nhật ký quản lý tài khoản (YCPCN-15); không thuộc dự án nên ProjectID nil.
+// Gọi BÊN TRONG InTx nên rollback thì không còn dòng log.
+func logUser(ctx context.Context, st UserStore, actor authz.Principal, action activity.Action, userID uuid.UUID, detail string) error {
+	return st.Log(ctx, activity.Entry{
+		ActorID: actor.UserID, Action: action, EntityType: activity.EntityUser,
+		EntityID: userID, Detail: detail,
+	})
+}
+
+// LockUser khóa tài khoản đang active (CF-01). Chỉ Admin; không tự khóa mình; luôn giữ ít nhất
+// một Admin active (nếu không sẽ không ai mở khóa được). Khóa xong thu hồi mọi refresh token để
+// người bị khóa bị đăng xuất ngay — đăng nhập mới đã bị chặn ở auth vì status = disabled.
+func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error {
+	if err := authz.Require(actor, authz.LockUsers); err != nil {
+		return err
+	}
+	if id == actor.UserID {
+		return domain.ErrCannotLockSelf
+	}
+	return s.tx.InTx(ctx, func(st UserStore) error {
+		u, err := st.GetByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if u.Status != domain.UserStatusActive {
+			return domain.ErrUserStatusTransition
+		}
+		if u.Role == domain.RoleAdmin {
+			// Đếm có khóa hàng (FOR UPDATE): hai Admin khóa nhau cùng lúc thì một bên phải chờ.
+			n, err := st.CountActiveAdminsForUpdate(ctx)
+			if err != nil {
+				return err
+			}
+			if n <= 1 {
+				return domain.ErrLastActiveAdmin
+			}
+		}
+		if err := st.SetStatus(ctx, id, domain.UserStatusActive, domain.UserStatusDisabled); err != nil {
+			return err
+		}
+		if err := st.RevokeAllRefreshTokens(ctx, id, s.now()); err != nil {
+			return err
+		}
+		return logUser(ctx, st, actor, activity.ActionLock, id, "khóa tài khoản")
+	})
+}
+
+// UnlockUser mở khóa tài khoản đang disabled về active (CF-01). Chỉ Admin.
+func (s *Service) UnlockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error {
+	if err := authz.Require(actor, authz.LockUsers); err != nil {
+		return err
+	}
+	return s.tx.InTx(ctx, func(st UserStore) error {
+		// SetStatus chỉ đổi khi đang disabled; pending/active -> ErrUserStatusTransition.
+		if _, err := st.GetByID(ctx, id); err != nil {
+			return err
+		}
+		if err := st.SetStatus(ctx, id, domain.UserStatusDisabled, domain.UserStatusActive); err != nil {
+			return err
+		}
+		return logUser(ctx, st, actor, activity.ActionUnlock, id, "mở khóa tài khoản")
 	})
 }

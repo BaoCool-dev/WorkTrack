@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
@@ -42,8 +43,15 @@ type ProfileUpdate struct {
 	JobTitleID   *uuid.UUID
 }
 
+// Transactor chạy fn trong một transaction; ghi tài khoản và activity log cùng commit/rollback.
+type Transactor interface {
+	InTx(ctx context.Context, fn func(UserStore) error) error
+}
+
 // UserStore là port lưu tài khoản.
 type UserStore interface {
+	// Logger ghi activity_log trong cùng transaction với thao tác ghi.
+	activity.Logger
 	// Create trả domain.ErrEmailTaken khi email đã tồn tại (không phân biệt hoa thường),
 	// domain.ErrDepartmentNotFound / domain.ErrJobTitleNotFound khi tham chiếu không tồn tại.
 	Create(ctx context.Context, u NewUser) (uuid.UUID, error)
@@ -60,6 +68,13 @@ type UserStore interface {
 	GetByID(ctx context.Context, id uuid.UUID) (domain.User, error)
 	// SetActivationToken trả domain.ErrUserAlreadyActive khi tài khoản không còn ở trạng thái pending.
 	SetActivationToken(ctx context.Context, id uuid.UUID, hash []byte, expiresAt time.Time) error
+	// SetStatus chuyển from -> to (chỉ active <-> disabled); trả domain.ErrUserStatusTransition
+	// khi trạng thái hiện tại không phải from.
+	SetStatus(ctx context.Context, id uuid.UUID, from, to domain.UserStatus) error
+	// CountActiveAdminsForUpdate đếm Admin đang active và khóa các hàng đó tới hết transaction.
+	CountActiveAdminsForUpdate(ctx context.Context) (int, error)
+	// RevokeAllRefreshTokens thu hồi mọi refresh token còn hiệu lực của người dùng.
+	RevokeAllRefreshTokens(ctx context.Context, userID uuid.UUID, at time.Time) error
 }
 
 // ActivationEmail là nội dung email kích hoạt.

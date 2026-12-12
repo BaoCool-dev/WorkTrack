@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -74,6 +75,8 @@ type Store interface {
 	CountProjectWIP(ctx context.Context, projectID, userID uuid.UUID) (int, error)
 	// AddNotification ghi thông báo cho n.UserIDs (CF-07); danh sách rỗng thì không làm gì.
 	AddNotification(ctx context.Context, n domain.NewNotification) error
+	// Logger ghi nhật ký thao tác trong cùng transaction (YCPCN-15).
+	activity.Logger
 }
 
 // Transactor chạy fn trong một transaction; fn lỗi → rollback toàn bộ.

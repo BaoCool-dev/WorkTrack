@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/task"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -53,6 +54,7 @@ type fakeStore struct {
 	lastFilter task.Filter
 	lastMine   task.MyFilter
 	notes      []domain.NewNotification
+	logs       []activity.Entry
 }
 
 func (f *fakeStore) InTx(_ context.Context, fn func(task.Store) error) error {
@@ -60,9 +62,9 @@ func (f *fakeStore) InTx(_ context.Context, fn func(task.Store) error) error {
 	for k, v := range f.tasks {
 		snap[k] = v
 	}
-	nn := len(f.notes)
+	nn, nl := len(f.notes), len(f.logs)
 	if err := fn(f); err != nil {
-		f.tasks, f.notes = snap, f.notes[:nn]
+		f.tasks, f.notes, f.logs = snap, f.notes[:nn], f.logs[:nl]
 		return err
 	}
 	return nil
@@ -190,6 +192,11 @@ func (f *fakeStore) CountProjectWIP(_ context.Context, pid, uid uuid.UUID) (int,
 		}
 	}
 	return n, nil
+}
+
+func (f *fakeStore) Log(_ context.Context, e activity.Entry) error {
+	f.logs = append(f.logs, e)
+	return nil
 }
 
 func (f *fakeStore) AddNotification(_ context.Context, n domain.NewNotification) error {

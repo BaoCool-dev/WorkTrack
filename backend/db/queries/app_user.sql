@@ -158,3 +158,23 @@ WHERE app_user.id = @id;
 UPDATE app_user
 SET department_id = sqlc.narg(department_id), job_title_id = sqlc.narg(job_title_id), updated_at = now()
 WHERE id = @id;
+
+-- name: SetUserStatus :execrows
+-- CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
+UPDATE app_user
+SET status = @to_status::text, updated_at = now()
+WHERE id = @id
+  AND status = @from_status::text
+  AND @from_status::text IN ('active', 'disabled')
+  AND @to_status::text IN ('active', 'disabled');
+
+-- name: CountActiveAdminsForUpdate :one
+-- Khóa hàng các Admin đang active để hai Admin không khóa nhau cùng lúc rồi còn 0 Admin.
+SELECT count(*)
+FROM (
+    SELECT u.id
+    FROM app_user u
+    JOIN role r ON r.id = u.role_id
+    WHERE r.code = 'admin' AND u.status = 'active'
+    FOR UPDATE OF u
+) a;

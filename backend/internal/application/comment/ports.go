@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -20,6 +21,8 @@ type Store interface {
 	Create(ctx context.Context, taskID, authorID uuid.UUID, body string) (domain.Comment, error)
 	// AddNotification ghi thông báo cho n.UserIDs; danh sách rỗng thì không làm gì.
 	AddNotification(ctx context.Context, n domain.NewNotification) error
+	// Logger ghi nhật ký thao tác trong cùng transaction (YCPCN-15).
+	activity.Logger
 }
 
 // Transactor chạy fn trong một transaction: bình luận và thông báo cùng thành công hoặc cùng hủy.

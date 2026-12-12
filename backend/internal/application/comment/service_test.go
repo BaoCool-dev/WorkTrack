@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/comment"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -31,12 +32,13 @@ type fakeStore struct {
 	comments  []domain.Comment
 	notes     []domain.NewNotification
 	failNotes bool
+	acts      []activity.Entry
 }
 
 func (f *fakeStore) InTx(_ context.Context, fn func(comment.Store) error) error {
-	c, n := len(f.comments), len(f.notes)
+	c, n, a := len(f.comments), len(f.notes), len(f.acts)
 	if err := fn(f); err != nil {
-		f.comments, f.notes = f.comments[:c], f.notes[:n]
+		f.comments, f.notes, f.acts = f.comments[:c], f.notes[:n], f.acts[:a]
 		return err
 	}
 	return nil
@@ -54,6 +56,11 @@ func (f *fakeStore) GetTask(_ context.Context, id uuid.UUID) (domain.Task, error
 
 func (f *fakeStore) List(_ context.Context, _ uuid.UUID, _ domain.PageRequest) ([]domain.Comment, int, error) {
 	return f.comments, len(f.comments), nil
+}
+
+func (f *fakeStore) Log(_ context.Context, e activity.Entry) error {
+	f.acts = append(f.acts, e)
+	return nil
 }
 
 func (f *fakeStore) Create(_ context.Context, tid, aid uuid.UUID, body string) (domain.Comment, error) {

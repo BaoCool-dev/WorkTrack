@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -34,6 +35,14 @@ type Store interface {
 	UpdateProject(ctx context.Context, projectID, id uuid.UUID, name string) error
 	// DeleteProject trả ErrLabelNotFound hoặc ErrLabelInUse.
 	DeleteProject(ctx context.Context, projectID, id uuid.UUID) error
+
+	// Logger ghi nhật ký thao tác trong cùng transaction (YCPCN-15).
+	activity.Logger
+}
+
+// Transactor chạy fn trong một transaction: thao tác nhãn và dòng log cùng commit/rollback.
+type Transactor interface {
+	InTx(ctx context.Context, fn func(Store) error) error
 }
 
 // Projects là port đọc dự án kèm kiểm tra quyền xem (do project.Service cài đặt).
@@ -45,12 +54,22 @@ type Projects interface {
 // Service xử lý use case danh mục nhãn.
 type Service struct {
 	store    Store
+	tx       Transactor
 	projects Projects
 }
 
 // NewService tạo Service.
-func NewService(store Store, projects Projects) *Service {
-	return &Service{store: store, projects: projects}
+func NewService(store Store, tx Transactor, projects Projects) *Service {
+	return &Service{store: store, tx: tx, projects: projects}
+}
+
+// logLabel tạo dòng nhật ký cho nhãn; projectID nil với nhãn chung.
+func logLabel(st Store, ctx context.Context, actor authz.Principal, action activity.Action,
+	id uuid.UUID, projectID *uuid.UUID, detail string) error {
+	return st.Log(ctx, activity.Entry{
+		ActorID: actor.UserID, Action: action, EntityType: activity.EntityLabel,
+		EntityID: id, ProjectID: projectID, Detail: detail,
+	})
 }
 
 // List trả danh mục nhãn cho mọi vai trò hợp lệ (cần để gắn/lọc công việc).
@@ -81,7 +100,14 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, raw string)
 	if err != nil {
 		return domain.Label{}, err
 	}
-	id, err := s.store.Create(ctx, name)
+	var id uuid.UUID
+	err = s.tx.InTx(ctx, func(st Store) error {
+		var err error
+		if id, err = st.Create(ctx, name); err != nil {
+			return err
+		}
+		return logLabel(st, ctx, actor, activity.ActionCreate, id, nil, name)
+	})
 	if err != nil {
 		return domain.Label{}, fmt.Errorf("create label: %w", err)
 	}
@@ -94,7 +120,13 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 	if err != nil {
 		return domain.Label{}, err
 	}
-	if err := s.store.Update(ctx, id, name); err != nil {
+	err = s.tx.InTx(ctx, func(st Store) error {
+		if err := st.Update(ctx, id, name); err != nil {
+			return err
+		}
+		return logLabel(st, ctx, actor, activity.ActionUpdate, id, nil, "tên -> "+name)
+	})
+	if err != nil {
 		return domain.Label{}, fmt.Errorf("update label: %w", err)
 	}
 	return domain.Label{ID: id, Name: name}, nil
@@ -105,7 +137,13 @@ func (s *Service) Delete(ctx context.Context, actor authz.Principal, id uuid.UUI
 	if err := authz.Require(actor, authz.ManageOrg); err != nil {
 		return err
 	}
-	if err := s.store.Delete(ctx, id); err != nil {
+	err := s.tx.InTx(ctx, func(st Store) error {
+		if err := st.Delete(ctx, id); err != nil {
+			return err
+		}
+		return logLabel(st, ctx, actor, activity.ActionDelete, id, nil, "")
+	})
+	if err != nil {
 		return fmt.Errorf("delete label: %w", err)
 	}
 	return nil
@@ -146,7 +184,14 @@ func (s *Service) CreateForProject(ctx context.Context, actor authz.Principal, p
 	if err != nil {
 		return domain.Label{}, err
 	}
-	id, err := s.store.CreateProject(ctx, projectID, name)
+	var id uuid.UUID
+	err = s.tx.InTx(ctx, func(st Store) error {
+		var err error
+		if id, err = st.CreateProject(ctx, projectID, name); err != nil {
+			return err
+		}
+		return logLabel(st, ctx, actor, activity.ActionCreate, id, &projectID, name)
+	})
 	if err != nil {
 		return domain.Label{}, fmt.Errorf("create project label: %w", err)
 	}
@@ -162,7 +207,13 @@ func (s *Service) UpdateForProject(ctx context.Context, actor authz.Principal, p
 	if err != nil {
 		return domain.Label{}, err
 	}
-	if err := s.store.UpdateProject(ctx, projectID, id, name); err != nil {
+	err = s.tx.InTx(ctx, func(st Store) error {
+		if err := st.UpdateProject(ctx, projectID, id, name); err != nil {
+			return err
+		}
+		return logLabel(st, ctx, actor, activity.ActionUpdate, id, &projectID, "tên -> "+name)
+	})
+	if err != nil {
 		return domain.Label{}, fmt.Errorf("update project label: %w", err)
 	}
 	return domain.Label{ID: id, Name: name, ProjectID: &projectID}, nil
@@ -173,7 +224,13 @@ func (s *Service) DeleteForProject(ctx context.Context, actor authz.Principal, p
 	if err := s.requireProjectManager(ctx, actor, projectID); err != nil {
 		return err
 	}
-	if err := s.store.DeleteProject(ctx, projectID, id); err != nil {
+	err := s.tx.InTx(ctx, func(st Store) error {
+		if err := st.DeleteProject(ctx, projectID, id); err != nil {
+			return err
+		}
+		return logLabel(st, ctx, actor, activity.ActionDelete, id, &projectID, "")
+	})
+	if err != nil {
 		return fmt.Errorf("delete project label: %w", err)
 	}
 	return nil

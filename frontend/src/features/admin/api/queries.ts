@@ -71,6 +71,16 @@ export function useResendActivation() {
   return useMutation({ mutationFn: adminApi.resendActivation })
 }
 
+/** Khóa (`lock: true`) hoặc mở khóa tài khoản; xong thì làm mới danh sách để badge trạng thái đổi. */
+export function useSetUserLocked() {
+  const invalidate = useInvalidateAdmin()
+  return useMutation({
+    mutationFn: ({ id, lock }: { id: string; lock: boolean }) =>
+      lock ? adminApi.lockUser(id) : adminApi.unlockUser(id),
+    onSuccess: invalidate,
+  })
+}
+
 export interface DepartmentInput {
   id?: string
   name: string

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/auth"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/infrastructure/postgres/sqlcgen"
@@ -248,6 +249,24 @@ func (r *UserRepo) SkillsOf(ctx context.Context, userIDs []uuid.UUID) (map[uuid.
 	return out, nil
 }
 
+// Log ghi activity_log bằng cùng DBTX (trong transaction khi repo tạo từ UserTx).
+func (r *UserRepo) Log(ctx context.Context, e activity.Entry) error {
+	return (&ActivityLogRepo{q: r.q}).Log(ctx, e)
+}
+
+// UserTx cài đặt account.Transactor.
+type UserTx struct{ db txBeginner }
+
+// NewUserTx tạo UserTx từ pool.
+func NewUserTx(db txBeginner) *UserTx { return &UserTx{db: db} }
+
+func (t *UserTx) InTx(ctx context.Context, fn func(account.UserStore) error) error {
+	if err := pgx.BeginFunc(ctx, t.db, func(tx pgx.Tx) error { return fn(NewUserRepo(tx)) }); err != nil {
+		return fmt.Errorf("user tx: %w", err)
+	}
+	return nil
+}
+
 func (r *UserRepo) SetActivationToken(ctx context.Context, id uuid.UUID, h []byte, exp time.Time) error {
 	n, err := r.q.SetActivationToken(ctx, sqlcgen.SetActivationTokenParams{ID: id, TokenHash: h, ExpiresAt: ts(exp)})
 	if err != nil {
@@ -255,6 +274,32 @@ func (r *UserRepo) SetActivationToken(ctx context.Context, id uuid.UUID, h []byt
 	}
 	if n == 0 {
 		return domain.ErrUserAlreadyActive
+	}
+	return nil
+}
+
+func (r *UserRepo) SetStatus(ctx context.Context, id uuid.UUID, from, to domain.UserStatus) error {
+	n, err := r.q.SetUserStatus(ctx, sqlcgen.SetUserStatusParams{ID: id, FromStatus: string(from), ToStatus: string(to)})
+	if err != nil {
+		return fmt.Errorf("postgres.UserRepo.SetStatus: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrUserStatusTransition
+	}
+	return nil
+}
+
+func (r *UserRepo) CountActiveAdminsForUpdate(ctx context.Context) (int, error) {
+	n, err := r.q.CountActiveAdminsForUpdate(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("postgres.UserRepo.CountActiveAdminsForUpdate: %w", err)
+	}
+	return int(n), nil
+}
+
+func (r *UserRepo) RevokeAllRefreshTokens(ctx context.Context, userID uuid.UUID, at time.Time) error {
+	if err := r.q.RevokeUserRefreshTokens(ctx, sqlcgen.RevokeUserRefreshTokensParams{UserID: userID, RevokedAt: ts(at)}); err != nil {
+		return fmt.Errorf("postgres.UserRepo.RevokeAllRefreshTokens: %w", err)
 	}
 	return nil
 }

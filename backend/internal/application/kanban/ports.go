@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -34,6 +35,8 @@ type Store interface {
 	Lock(ctx context.Context, id uuid.UUID) error
 	// ColumnGroup trả nhóm trạng thái của cột; cột không thuộc dự án → ErrColumnNotFound.
 	ColumnGroup(ctx context.Context, projectID, columnID uuid.UUID) (domain.StatusGroup, error)
+	// ColumnName trả tên cột (dùng cho nhật ký); cột không thuộc dự án → ErrColumnNotFound.
+	ColumnName(ctx context.Context, projectID, columnID uuid.UUID) (string, error)
 	// TransitionAllowed cho biết bảng workflow_transition có luật from → to cho role không.
 	TransitionAllowed(ctx context.Context, projectID, from, to uuid.UUID, role domain.TransitionRole) (bool, error)
 	// CountProjectWIP đếm công việc cha nhóm in_progress của userID trong dự án.
@@ -45,6 +48,8 @@ type Store interface {
 	// SetPositions đặt position = chỉ số trong ids (0, 1, 2…).
 	SetPositions(ctx context.Context, ids []uuid.UUID) error
 	InsertMoveHistory(ctx context.Context, r MoveRecord) error
+	// Logger ghi nhật ký thao tác trong cùng transaction (YCPCN-15).
+	activity.Logger
 }
 
 // Transactor chạy fn trong một transaction; fn lỗi → rollback toàn bộ.

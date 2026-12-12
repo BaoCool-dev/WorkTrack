@@ -38,6 +38,8 @@ type Deps struct {
 	Reports ReportService
 	// CF-12: Trợ lý AI — chỉ trả bản xem trước
 	AI AIService
+	// YCPCN-15: xem nhật ký thao tác theo dự án (chỉ đọc)
+	Activity ActivityService
 
 	// Now mặc định time.Now; test truyền đồng hồ giả.
 	Now func() time.Time
@@ -106,6 +108,7 @@ func mountHTTP(r chi.Router, d Deps) {
 	rh := &reviewHandler{svc: d.Reviews, validate: v}
 	rph := &reportHandler{svc: d.Reports}
 	aih := &aiHandler{svc: d.AI, validate: v}
+	ach := &activityHandler{svc: d.Activity}
 	loginRL := newRateLimiter(d.LoginLimit, d.Now)
 	refreshRL := newRateLimiter(d.RefreshLimit, d.Now)
 	aiRL := newRateLimiter(d.AILimit, d.Now)
@@ -133,6 +136,9 @@ func mountHTTP(r chi.Router, d Deps) {
 				r.Put("/{userID}", uh.update)
 				r.Put("/{userID}/skills", uh.setSkills)
 				r.Post("/{userID}/activation-email", uh.resendActivation)
+				// Khóa/mở chỉ Admin (CEO có ManageUsers nhưng không có LockUsers); service kiểm tra lại.
+				r.With(requirePermission(authz.LockUsers)).Post("/{userID}/lock", uh.lock)
+				r.With(requirePermission(authz.LockUsers)).Post("/{userID}/unlock", uh.unlock)
 			})
 
 			// CF-02: cơ cấu tổ chức (Admin, CEO).
@@ -181,6 +187,7 @@ func mountHTTP(r chi.Router, d Deps) {
 					r.Delete("/labels/{labelID}", th.deleteProjectLabel)
 					// CF-10: Dashboard dự án (Manager phụ trách, CEO) — chỉ GET.
 					r.Get("/reports", rph.project)
+					r.Get("/activity", ach.listProject) // YCPCN-15, chỉ đọc
 					// CF-12: AI phân rã yêu cầu → công việc cha nháp (Manager phụ trách; không ghi CSDL).
 					r.With(aiRL.userMiddleware).Post("/ai/decompose", aih.decompose)
 				})

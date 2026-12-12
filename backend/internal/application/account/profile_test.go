@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
@@ -198,5 +199,32 @@ func TestSetUserSkills_CF02(t *testing.T) {
 	ceoID := seedUser(st, domain.RoleCEO)
 	if _, err := svc.SetUserSkills(ctx, actor(domain.RoleAdmin), ceoID, nil); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("admin sửa hồ sơ CEO: %v", err)
+	}
+}
+
+// YCPCN-15: tạo tài khoản và đổi vai trò đều ghi activity_log (entity user, không thuộc dự án).
+func TestAccountWrites_LogActivity_YCPCN15(t *testing.T) {
+	svc, st, _ := newSvc()
+	admin := actor(domain.RoleAdmin)
+	res, err := svc.CreateUser(context.Background(), admin, validInput(domain.RoleMember))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := seedUser(st, domain.RoleMember)
+	if _, err := svc.UpdateUser(context.Background(), admin, id, account.UpdateUserInput{
+		FullName: "Nguyễn Văn Bình", Role: domain.RoleManager,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.logs) != 2 {
+		t.Fatalf("logs = %+v", st.logs)
+	}
+	c, u := st.logs[0], st.logs[1]
+	if c.Action != activity.ActionCreate || c.EntityID != res.User.ID || c.ActorID != admin.UserID ||
+		c.EntityType != activity.EntityUser || c.ProjectID != nil {
+		t.Fatalf("log tạo sai: %+v", c)
+	}
+	if u.Action != activity.ActionUpdate || u.EntityID != id || !strings.Contains(u.Detail, "đổi vai trò") {
+		t.Fatalf("log đổi vai trò sai: %+v", u)
 	}
 }

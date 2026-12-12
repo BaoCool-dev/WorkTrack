@@ -100,3 +100,20 @@ func (q *Queries) RevokeRefreshTokenIfActive(ctx context.Context, arg RevokeRefr
 	}
 	return result.RowsAffected(), nil
 }
+
+const revokeUserRefreshTokens = `-- name: RevokeUserRefreshTokens :exec
+UPDATE refresh_token
+SET revoked_at = $1
+WHERE user_id = $2 AND revoked_at IS NULL
+`
+
+type RevokeUserRefreshTokensParams struct {
+	RevokedAt pgtype.Timestamptz `json:"revokedAt"`
+	UserID    uuid.UUID          `json:"userId"`
+}
+
+// Khóa tài khoản: thu hồi mọi phiên còn hiệu lực để người đó bị đăng xuất ngay.
+func (q *Queries) RevokeUserRefreshTokens(ctx context.Context, arg RevokeUserRefreshTokensParams) error {
+	_, err := q.db.Exec(ctx, revokeUserRefreshTokens, arg.RevokedAt, arg.UserID)
+	return err
+}

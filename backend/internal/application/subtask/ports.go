@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -36,6 +37,8 @@ type Store interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	// RecordMove ghi một dòng task_move_history (cùng giao dịch với Move).
 	RecordMove(ctx context.Context, r MoveRecord) error
+	// Logger ghi nhật ký thao tác trong cùng transaction (YCPCN-15).
+	activity.Logger
 }
 
 // Transactor chạy fn trong một transaction; fn lỗi → rollback toàn bộ.

@@ -47,6 +47,10 @@ export const adminApi = {
     }),
   resendActivation: (userId: string) =>
     http<undefined>(`${BASE}/users/${id(userId)}/activation-email`, { method: 'POST' }),
+  lockUser: (userId: string) =>
+    http<undefined>(`${BASE}/users/${id(userId)}/lock`, { method: 'POST' }),
+  unlockUser: (userId: string) =>
+    http<undefined>(`${BASE}/users/${id(userId)}/unlock`, { method: 'POST' }),
 
   listDepartments: () => http<{ items: Department[] }>(`${BASE}/departments`),
   createDepartment: (body: { name: string; parentId: string | null }) =>

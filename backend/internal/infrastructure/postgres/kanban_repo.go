@@ -67,6 +67,18 @@ func (r *TaskRepo) ColumnGroup(ctx context.Context, projectID, columnID uuid.UUI
 	return domain.StatusGroup(g), nil
 }
 
+// ColumnName trả tên cột; cột không thuộc dự án → ErrColumnNotFound.
+func (r *TaskRepo) ColumnName(ctx context.Context, projectID, columnID uuid.UUID) (string, error) {
+	n, err := r.q.GetColumnName(ctx, sqlcgen.GetColumnNameParams{ProjectID: projectID, ID: columnID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", domain.ErrColumnNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("postgres.TaskRepo column name: %w", err)
+	}
+	return n, nil
+}
+
 // TransitionAllowed: có dòng (from, to, role) trong workflow_transition của dự án không.
 func (r *TaskRepo) TransitionAllowed(ctx context.Context, projectID, from, to uuid.UUID, role domain.TransitionRole) (bool, error) {
 	ok, err := r.q.TransitionAllowed(ctx, sqlcgen.TransitionAllowedParams{

@@ -32,7 +32,7 @@ func TestTaskRepo_ServiceFlow_CF06(t *testing.T) {
 	projects := project.NewService(NewProjectRepo(pool), NewProjectTx(pool))
 	settings := setting.NewService(NewSettingRepo(pool))
 	tasks := task.NewService(NewTaskRepo(pool), NewTaskTx(pool), projects, settings, realtime.NewHub())
-	labels := label.NewService(NewLabelRepo(pool), projects)
+	labels := label.NewService(NewLabelRepo(pool), NewLabelTx(pool), projects)
 	mgr := authz.Principal{UserID: mgrID, Role: domain.RoleManager}
 	mem := authz.Principal{UserID: memID, Role: domain.RoleMember}
 	out := authz.Principal{UserID: outID, Role: domain.RoleMember}

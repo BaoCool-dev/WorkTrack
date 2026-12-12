@@ -22,6 +22,8 @@ type AccountService interface {
 	UpdateUser(ctx context.Context, actor authz.Principal, id uuid.UUID, in account.UpdateUserInput) (domain.User, error)
 	SetUserSkills(ctx context.Context, actor authz.Principal, id uuid.UUID, in []domain.UserSkillInput) ([]domain.UserSkill, error)
 	ResendActivation(ctx context.Context, actor authz.Principal, id uuid.UUID) error
+	LockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error
+	UnlockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error
 }
 
 type userHandler struct {
@@ -212,6 +214,31 @@ func (h *userHandler) resendActivation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.ResendActivation(r.Context(), actor, id); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// lock: POST /users/{userID}/lock — chỉ Admin (CF-01). 204 khi thành công.
+func (h *userHandler) lock(w http.ResponseWriter, r *http.Request) {
+	h.setLocked(w, r, h.svc.LockUser)
+}
+
+// unlock: POST /users/{userID}/unlock — chỉ Admin (CF-01). 204 khi thành công.
+func (h *userHandler) unlock(w http.ResponseWriter, r *http.Request) {
+	h.setLocked(w, r, h.svc.UnlockUser)
+}
+
+func (h *userHandler) setLocked(w http.ResponseWriter, r *http.Request,
+	op func(context.Context, authz.Principal, uuid.UUID) error) {
+	actor, _ := principalFrom(r.Context())
+	id, err := uuid.Parse(chi.URLParam(r, "userID"))
+	if err != nil {
+		writeError(w, r, errUserIDInvalid)
+		return
+	}
+	if err := op(r.Context(), actor, id); err != nil {
 		writeError(w, r, err)
 		return
 	}

@@ -1,0 +1,83 @@
+package task_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/task"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
+)
+
+// actions trả chuỗi "action:entity" của các dòng log, để so sánh gọn.
+func actions(xs []activity.Entry) string {
+	var out []string
+	for _, e := range xs {
+		out = append(out, string(e.Action)+":"+string(e.EntityType))
+	}
+	return strings.Join(out, ",")
+}
+
+func TestActivityLog_Tasks_YCPCN15(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	created := e.create(t, task.Input{
+		Title: "Thiết kế API", StoryPoint: ptr(3), AssigneeID: &e.member.UserID, LabelIDs: []uuid.UUID{e.label},
+	})
+	if got := actions(e.st.logs); got != "create:task,assign:task,attach:label" {
+		t.Fatalf("log khi tạo: %s", got)
+	}
+	first := e.st.logs[0]
+	if first.ActorID != e.mgr.UserID || first.EntityID != created.ID || *first.ProjectID != e.project.ID || first.Detail != "Thiết kế API" {
+		t.Fatalf("dòng create sai: %+v", first)
+	}
+
+	e.st.logs = nil
+	_, err := e.svc.Update(ctx, e.mgr, created.ID, task.Input{Title: "API v2", StoryPoint: ptr(5)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := actions(e.st.logs); got != "update:task,assign:task,detach:label" {
+		t.Fatalf("log khi sửa: %s", got)
+	}
+	if d := e.st.logs[0].Detail; d != "tiêu đề: Thiết kế API -> API v2; SP: 3 -> 5" {
+		t.Fatalf("detail sửa: %q", d)
+	}
+	if d := e.st.logs[1].Detail; !strings.HasSuffix(d, "-> chưa có") {
+		t.Fatalf("detail đổi người nhận: %q", d)
+	}
+
+	e.st.logs = nil
+	if _, err := e.svc.Claim(ctx, e.member, created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := actions(e.st.logs); got != "assign:task" {
+		t.Fatalf("log khi nhận việc: %s", got)
+	}
+}
+
+func TestActivityLog_TaskErrorWritesNothing_YCPCN15(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	created := e.create(t, task.Input{Title: "x", AssigneeID: &e.mgr.UserID})
+	e.st.logs = nil
+
+	// Member không sửa được; nhận việc đã có người nhận bị chặn trong transaction.
+	if _, err := e.svc.Update(ctx, e.member, created.ID, task.Input{Title: "y"}); err == nil {
+		t.Fatal("Member không được sửa công việc")
+	}
+	if _, err := e.svc.Claim(ctx, e.member, created.ID); err == nil {
+		t.Fatal("không được nhận việc đã có người nhận")
+	}
+	other := authz.Principal{UserID: uuid.New(), Role: domain.RoleManager}
+	if _, err := e.svc.Create(ctx, other, e.project.ID, task.Input{Title: "z"}); err == nil {
+		t.Fatal("Manager ngoài dự án không được tạo")
+	}
+	if len(e.st.logs) != 0 {
+		t.Fatalf("thao tác lỗi không được để lại log: %s", actions(e.st.logs))
+	}
+}

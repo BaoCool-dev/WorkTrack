@@ -119,6 +119,16 @@ func (f *fakeAccounts) ResendActivation(_ context.Context, _ authz.Principal, _ 
 	return nil
 }
 
+func (f *fakeAccounts) LockUser(_ context.Context, _ authz.Principal, _ uuid.UUID) error {
+	f.calls++
+	return nil
+}
+
+func (f *fakeAccounts) UnlockUser(_ context.Context, _ authz.Principal, _ uuid.UUID) error {
+	f.calls++
+	return nil
+}
+
 // fakeVerifier chấp nhận token dạng "valid-<role>".
 type fakeVerifier struct{}
 
@@ -539,5 +549,31 @@ func TestResendActivation_BadUUID_Returns400_CF01(t *testing.T) {
 	rec := a.do(t, http.MethodPost, "/api/v1/users/not-a-uuid/activation-email", "", withToken("valid-admin"))
 	if rec.Code != http.StatusBadRequest || errCode(t, rec) != "USER_ID_INVALID" {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body)
+	}
+}
+
+// Khóa/mở tài khoản: Admin và CEO (B2 — CEO kế thừa quyền Admin).
+func TestUsersLockEndpoints_AdminAndCEO_CF01_B2(t *testing.T) {
+	roles := map[string]int{
+		"":              http.StatusUnauthorized,
+		"valid-admin":   http.StatusNoContent,
+		"valid-ceo":     http.StatusNoContent,
+		"valid-manager": http.StatusForbidden,
+		"valid-member":  http.StatusForbidden,
+	}
+	for _, action := range []string{"lock", "unlock"} {
+		for token, want := range roles {
+			t.Run(action+" as "+token, func(t *testing.T) {
+				a := newTestAPI(t)
+				var opts []reqOpt
+				if token != "" {
+					opts = append(opts, withToken(token))
+				}
+				rec := a.do(t, http.MethodPost, "/api/v1/users/"+uuid.NewString()+"/"+action, "", opts...)
+				if rec.Code != want {
+					t.Fatalf("code = %d, muốn %d; body=%s", rec.Code, want, rec.Body.String())
+				}
+			})
+		}
 	}
 }

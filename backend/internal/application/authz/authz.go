@@ -35,9 +35,11 @@ const (
 	// ClaimTask: tự nhận công việc chưa có người nhận ở nhóm todo (CF-06). Chỉ Member;
 	// Manager giao việc (kể cả cho chính mình) qua chức năng sửa công việc.
 	ClaimTask Permission = "tasks.claim"
+	// LockUsers: khóa/mở tài khoản (CF-01). Admin và CEO (CEO kế thừa quyền Admin theo B2).
+	LockUsers Permission = "users.lock"
 )
 
-var adminPerms = []Permission{ManageUsers, ManageOrg, ManageSettings}
+var adminPerms = []Permission{ManageUsers, ManageOrg, ManageSettings, LockUsers}
 
 // B2: CEO có toàn bộ quyền Admin + xem mọi dự án + Dashboard toàn công ty (chỉ xem).
 // Admin không tạo dự án; chỉ Manager tạo dự án (CLAUDE.md §5.3).

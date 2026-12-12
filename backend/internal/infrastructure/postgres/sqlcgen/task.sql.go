@@ -233,6 +233,23 @@ func (q *Queries) GetColumnGroup(ctx context.Context, arg GetColumnGroupParams) 
 	return status_group, err
 }
 
+const getColumnName = `-- name: GetColumnName :one
+SELECT name FROM board_column WHERE project_id = $1 AND id = $2
+`
+
+type GetColumnNameParams struct {
+	ProjectID uuid.UUID `json:"projectId"`
+	ID        uuid.UUID `json:"id"`
+}
+
+// Tên cột để ghi nhật ký chuyển cột dễ đọc (cột khác dự án → không có dòng).
+func (q *Queries) GetColumnName(ctx context.Context, arg GetColumnNameParams) (string, error) {
+	row := q.db.QueryRow(ctx, getColumnName, arg.ProjectID, arg.ID)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const getSeedTaskIDByTitle = `-- name: GetSeedTaskIDByTitle :one
 SELECT id FROM task WHERE project_id = $1 AND title = $2 AND parent_task_id IS NULL LIMIT 1
 `

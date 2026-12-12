@@ -17,3 +17,9 @@ WHERE id = @id AND revoked_at IS NULL;
 UPDATE refresh_token
 SET revoked_at = @revoked_at
 WHERE family_id = @family_id AND revoked_at IS NULL;
+
+-- name: RevokeUserRefreshTokens :exec
+-- Khóa tài khoản: thu hồi mọi phiên còn hiệu lực để người đó bị đăng xuất ngay.
+UPDATE refresh_token
+SET revoked_at = @revoked_at
+WHERE user_id = @user_id AND revoked_at IS NULL;

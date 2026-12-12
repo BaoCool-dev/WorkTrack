@@ -46,6 +46,25 @@ func (q *Queries) ActivateUser(ctx context.Context, arg ActivateUserParams) (int
 	return result.RowsAffected(), nil
 }
 
+const countActiveAdminsForUpdate = `-- name: CountActiveAdminsForUpdate :one
+SELECT count(*)
+FROM (
+    SELECT u.id
+    FROM app_user u
+    JOIN role r ON r.id = u.role_id
+    WHERE r.code = 'admin' AND u.status = 'active'
+    FOR UPDATE OF u
+) a
+`
+
+// Khóa hàng các Admin đang active để hai Admin không khóa nhau cùng lúc rồi còn 0 Admin.
+func (q *Queries) CountActiveAdminsForUpdate(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveAdminsForUpdate)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsers = `-- name: CountUsers :one
 WITH RECURSIVE dept_scope AS (
     SELECT d.id FROM department d WHERE d.id = $5::uuid
@@ -478,6 +497,30 @@ type SetSeedUserOrgParams struct {
 func (q *Queries) SetSeedUserOrg(ctx context.Context, arg SetSeedUserOrgParams) error {
 	_, err := q.db.Exec(ctx, setSeedUserOrg, arg.DepartmentID, arg.JobTitleID, arg.ID)
 	return err
+}
+
+const setUserStatus = `-- name: SetUserStatus :execrows
+UPDATE app_user
+SET status = $1::text, updated_at = now()
+WHERE id = $2
+  AND status = $3::text
+  AND $3::text IN ('active', 'disabled')
+  AND $1::text IN ('active', 'disabled')
+`
+
+type SetUserStatusParams struct {
+	ToStatus   string    `json:"toStatus"`
+	ID         uuid.UUID `json:"id"`
+	FromStatus string    `json:"fromStatus"`
+}
+
+// CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
+func (q *Queries) SetUserStatus(ctx context.Context, arg SetUserStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserStatus, arg.ToStatus, arg.ID, arg.FromStatus)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateUserProfile = `-- name: UpdateUserProfile :execrows

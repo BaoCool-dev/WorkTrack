@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -126,8 +127,33 @@ func (s *Service) moveLocked(ctx context.Context, st Store, actor authz.Principa
 		if err != nil {
 			return uuid.Nil, fmt.Errorf("insert move history: %w", err)
 		}
+		// Chỉ log khi đổi cột; đổi thứ tự trong cùng cột không phải thao tác nghiệp vụ cần truy vết.
+		if err := logMove(ctx, st, actor, p.ID, id, task.ColumnID, in.ColumnID); err != nil {
+			return uuid.Nil, err
+		}
 	}
 	return task.ColumnID, nil
+}
+
+// logMove ghi nhật ký chuyển cột bằng TÊN cột (không phải id): người đọc nhật ký cần hiểu ngay
+// "Đang làm -> Chờ nghiệm thu". Tên chụp tại thời điểm chuyển nên đổi tên cột về sau không làm sai lịch sử.
+func logMove(ctx context.Context, st Store, actor authz.Principal, projectID, id, from, to uuid.UUID) error {
+	fromName, err := st.ColumnName(ctx, projectID, from)
+	if err != nil {
+		return fmt.Errorf("column name: %w", err)
+	}
+	toName, err := st.ColumnName(ctx, projectID, to)
+	if err != nil {
+		return fmt.Errorf("column name: %w", err)
+	}
+	err = st.Log(ctx, activity.Entry{
+		ActorID: actor.UserID, Action: activity.ActionMove, EntityType: activity.EntityTask,
+		EntityID: id, ProjectID: &projectID, Detail: "cột " + fromName + " -> " + toName,
+	})
+	if err != nil {
+		return fmt.Errorf("log move: %w", err)
+	}
+	return nil
 }
 
 // lockTask khóa project rồi task (thứ tự cố định) và đọc lại bản mới nhất của cả hai sau khi khóa.

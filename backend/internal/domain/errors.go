@@ -41,6 +41,10 @@ var (
 	ErrInvalidSearch         = errors.New("search keyword too long")
 	ErrInvalidUserStatus     = errors.New("invalid user status")
 	ErrCannotChangeOwnRole   = errors.New("cannot change own role")
+	// Khóa/mở tài khoản (CF-01): chỉ active <-> disabled, không tự khóa, giữ ít nhất 1 Admin active.
+	ErrCannotLockSelf       = errors.New("cannot lock own account")
+	ErrLastActiveAdmin      = errors.New("cannot lock the last active admin")
+	ErrUserStatusTransition = errors.New("user status does not allow this lock/unlock")
 
 	// CF-03 — dự án và cấu hình Kanban.
 	ErrProjectNotFound            = errors.New("project not found")

@@ -29,7 +29,7 @@ func TestLabelProjectScope_Integration_CF06(t *testing.T) {
 
 	projects := project.NewService(NewProjectRepo(pool), NewProjectTx(pool))
 	tasks := task.NewService(NewTaskRepo(pool), NewTaskTx(pool), projects, setting.NewService(NewSettingRepo(pool)), realtime.NewHub())
-	labels := label.NewService(NewLabelRepo(pool), projects)
+	labels := label.NewService(NewLabelRepo(pool), NewLabelTx(pool), projects)
 
 	pA, err := projects.Create(ctx, mgr, project.Input{Name: "Dự án nhãn A"})
 	if err != nil {

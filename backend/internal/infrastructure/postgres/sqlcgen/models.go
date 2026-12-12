@@ -9,6 +9,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ActivityLog struct {
+	ID         uuid.UUID          `json:"id"`
+	ActorID    uuid.UUID          `json:"actorId"`
+	Action     string             `json:"action"`
+	EntityType string             `json:"entityType"`
+	EntityID   uuid.UUID          `json:"entityId"`
+	ProjectID  uuid.NullUUID      `json:"projectId"`
+	Detail     string             `json:"detail"`
+	CreatedAt  pgtype.Timestamptz `json:"createdAt"`
+}
+
 type AiUsageLog struct {
 	ID         uuid.UUID          `json:"id"`
 	UserID     uuid.UUID          `json:"userId"`
