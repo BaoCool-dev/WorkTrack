@@ -1,6 +1,7 @@
 export { ProjectTasksPanel } from './components/ProjectTasksPanel'
 export { MyTasksView } from './components/MyTasksView'
 export { LabelsPanel } from './components/LabelsPanel'
+export { ProjectLabelsPanel } from './components/ProjectLabelsPanel'
 export { SettingsPanel } from './components/SettingsPanel'
 export { taskKeys, afterTaskWrite } from './api/queries'
 export type { Task, Ref } from './model/types'

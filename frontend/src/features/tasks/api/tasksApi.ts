@@ -59,6 +59,20 @@ export const tasksApi = {
     http<Label>(`/api/v1/labels/${id(labelId)}`, { method: 'PUT', json: { name } }),
   deleteLabel: (labelId: string) =>
     http<undefined>(`/api/v1/labels/${id(labelId)}`, { method: 'DELETE' }),
+  // Nhãn theo dự án: GET trả cả nhãn chung lẫn nhãn riêng; ghi chỉ cho Manager phụ trách.
+  projectLabels: (projectId: string) =>
+    http<{ items: Label[] }>(`/api/v1/projects/${id(projectId)}/labels`),
+  createProjectLabel: (projectId: string, name: string) =>
+    http<Label>(`/api/v1/projects/${id(projectId)}/labels`, { method: 'POST', json: { name } }),
+  renameProjectLabel: (projectId: string, labelId: string, name: string) =>
+    http<Label>(`/api/v1/projects/${id(projectId)}/labels/${id(labelId)}`, {
+      method: 'PATCH',
+      json: { name },
+    }),
+  deleteProjectLabel: (projectId: string, labelId: string) =>
+    http<undefined>(`/api/v1/projects/${id(projectId)}/labels/${id(labelId)}`, {
+      method: 'DELETE',
+    }),
   // CF-07 — công việc con và bình luận.
   subtasks: (taskId: string) => http<{ items: Task[] }>(`/api/v1/tasks/${id(taskId)}/subtasks`),
   createSubtask: (taskId: string, body: SubtaskInput) =>

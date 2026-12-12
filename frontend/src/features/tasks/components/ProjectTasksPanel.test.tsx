@@ -7,7 +7,7 @@ import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 import { makeBoard, makeProject, MEMBERS } from '../../projects/test-data'
 import type { Task, TaskInput } from '../model/types'
-import { LABELS, makeTask, page } from '../test-data'
+import { LABELS, makeTask, page, PROJECT_LABELS } from '../test-data'
 
 const t = messages.tasks
 const PATH = '/projects/p-1?tab=tasks'
@@ -32,7 +32,9 @@ function mockProject(tasks: Task[], queries: URLSearchParams[] = []) {
       queries.push(new URL(request.url).searchParams)
       return HttpResponse.json(page(tasks))
     }),
-    mock.get(`${API}/api/v1/labels`, () => HttpResponse.json({ items: LABELS })),
+    mock.get(`${API}/api/v1/projects/p-1/labels`, () =>
+      HttpResponse.json({ items: PROJECT_LABELS }),
+    ),
     mock.get(`${API}/api/v1/settings`, () =>
       HttpResponse.json({ storyPointHours: 4, updatedAt: '2026-11-20T02:00:00Z' }),
     ),
@@ -99,7 +101,7 @@ describe('Tab Công việc của dự án (CF-06)', () => {
   it('form tạo việc: danh mục nhãn lỗi tải thì báo rõ, vẫn gửi được form', async () => {
     mockProject([])
     server.use(
-      mock.get(`${API}/api/v1/labels`, () =>
+      mock.get(`${API}/api/v1/projects/p-1/labels`, () =>
         HttpResponse.json({ error: { code: 'INTERNAL', message: 'x' } }, { status: 500 }),
       ),
     )
@@ -109,6 +111,49 @@ describe('Tab Công việc của dự án (CF-06)', () => {
     const dialog = await screen.findByRole('dialog', { name: t.form.createTitle })
     expect(await within(dialog).findByText(t.form.labelsError)).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: t.form.create })).toBeEnabled()
+  })
+
+  it('form tạo việc: ô chọn nhãn chia 2 nhóm — nhãn chung và nhãn dự án', async () => {
+    mockProject([])
+    setup('manager')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: t.list.add }))
+    const dialog = await screen.findByRole('dialog', { name: t.form.createTitle })
+    const company = await within(dialog).findByRole('group', { name: t.labels.groupCompany })
+    const own = within(dialog).getByRole('group', { name: t.labels.groupProject })
+    expect(within(company).getByRole('checkbox', { name: 'Backend' })).toBeInTheDocument()
+    expect(within(company).getByRole('checkbox', { name: 'Frontend' })).toBeInTheDocument()
+    expect(within(company).queryByRole('checkbox', { name: 'VNPay' })).not.toBeInTheDocument()
+    expect(within(own).getByRole('checkbox', { name: 'VNPay' })).toBeInTheDocument()
+    expect(within(own).queryByRole('checkbox', { name: 'Backend' })).not.toBeInTheDocument()
+  })
+
+  it('form tạo việc: dự án chưa có nhãn riêng thì không hiện nhóm Nhãn dự án', async () => {
+    mockProject([])
+    server.use(
+      mock.get(`${API}/api/v1/projects/p-1/labels`, () => HttpResponse.json({ items: LABELS })),
+    )
+    setup('manager')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: t.list.add }))
+    const dialog = await screen.findByRole('dialog', { name: t.form.createTitle })
+    expect(
+      await within(dialog).findByRole('group', { name: t.labels.groupCompany }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByRole('group', { name: t.labels.groupProject }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('lọc theo nhãn riêng của dự án gửi đúng labelId', async () => {
+    const queries = mockProject([makeTask()])
+    setup('manager')
+    await screen.findByRole('table', { name: t.list.tableLabel })
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByLabelText(t.list.filterLabel), 'l-3')
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('labelId')).toBe('l-3')
+    })
   })
 
   it('lỗi tải hiện mã lỗi và nút Thử lại', async () => {

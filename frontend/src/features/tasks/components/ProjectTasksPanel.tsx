@@ -8,7 +8,7 @@ import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { Button, EmptyState, ErrorState, Pagination, Select, TableSkeleton } from '@/shared/ui'
-import { useCreateTask, useLabels, useProjectTasks } from '../api/queries'
+import { useCreateTask, useProjectLabels, useProjectTasks } from '../api/queries'
 import type { Task, TaskFilters } from '../model/types'
 import { TaskDetailDialog } from './TaskDetailDialog'
 import { TaskFormDialog } from './TaskFormDialog'
@@ -35,7 +35,8 @@ export function ProjectTasksPanel({ project, canManage }: ProjectTasksPanelProps
   const [open, setOpen] = useState<Task | null>(null)
   const tasks = useProjectTasks(project.id, { ...filters, page, pageSize: PAGE_SIZE })
   const members = useProjectMembers(project.id)
-  const labels = useLabels()
+  // Lọc được theo cả nhãn chung lẫn nhãn riêng của dự án.
+  const labels = useProjectLabels(project.id)
   const create = useCreateTask(project.id)
 
   const patch = useCallback((next: Partial<TaskFilters>) => {

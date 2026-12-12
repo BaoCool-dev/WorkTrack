@@ -379,6 +379,7 @@ export const messages = {
         columns: 'Cột Kanban',
         transitions: 'Luật chuyển',
         tasks: 'Công việc',
+        labels: 'Nhãn',
       },
       edit: 'Sửa thông tin',
       readOnly: 'Chỉ Quản lý dự án phụ trách được thay đổi cấu hình này.',
@@ -670,6 +671,14 @@ export const messages = {
       loadError: 'Không tải được danh mục nhãn',
       emptyTitle: 'Chưa có nhãn nào',
       emptyHint: 'Thêm nhãn như Backend, Frontend, Bug để phân loại công việc.',
+      // Nhãn riêng theo dự án (quyết định 2026-12-12).
+      groupCompany: 'Nhãn chung',
+      groupProject: 'Nhãn dự án',
+      projectIntro:
+        'Nhãn riêng chỉ dùng trong dự án này. Nhãn chung do Quản trị viên quản lý ở trang Quản trị.',
+      projectTableLabel: 'Danh sách nhãn riêng của dự án',
+      projectEmptyTitle: 'Dự án chưa có nhãn riêng',
+      projectEmptyHint: 'Thêm nhãn như VNPay, Báo cáo để phân loại công việc riêng của dự án.',
     },
     review: {
       title: 'Nghiệm thu',
