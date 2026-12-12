@@ -22,18 +22,25 @@ const FullNameMaxRunes = 100
 
 // Service cài đặt các use case quản lý tài khoản.
 type Service struct {
-	users   UserStore
-	tx      Transactor
-	mailer  Mailer
-	baseURL string
-	now     func() time.Time
-	log     *slog.Logger
+	users    UserStore
+	tx       Transactor
+	mailer   Mailer
+	sessions SessionCloser
+	baseURL  string
+	now      func() time.Time
+	log      *slog.Logger
+}
+
+// SessionCloser ngắt các phiên realtime đang mở của một người (cài đặt: realtime.Hub).
+type SessionCloser interface {
+	DisconnectUser(userID uuid.UUID) int
 }
 
 // NewService tạo Service. baseURL là địa chỉ frontend (vd. http://localhost:5173).
 // tx bọc các thao tác ghi cùng activity log trong một transaction (YCPCN-15).
-func NewService(users UserStore, tx Transactor, mailer Mailer, baseURL string, now func() time.Time, log *slog.Logger) *Service {
-	return &Service{users: users, tx: tx, mailer: mailer, baseURL: strings.TrimRight(baseURL, "/"), now: now, log: log}
+// sessions ngắt WebSocket của người vừa bị khóa.
+func NewService(users UserStore, tx Transactor, mailer Mailer, sessions SessionCloser, baseURL string, now func() time.Time, log *slog.Logger) *Service {
+	return &Service{users: users, tx: tx, mailer: mailer, sessions: sessions, baseURL: strings.TrimRight(baseURL, "/"), now: now, log: log}
 }
 
 // CreateUserInput là dữ liệu Admin nhập.
@@ -363,7 +370,7 @@ func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.U
 	if id == actor.UserID {
 		return domain.ErrCannotLockSelf
 	}
-	return s.tx.InTx(ctx, func(st UserStore) error {
+	err := s.tx.InTx(ctx, func(st UserStore) error {
 		u, activeAdmins, err := lockTarget(ctx, st, id)
 		if err != nil {
 			return err
@@ -385,6 +392,13 @@ func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.U
 		}
 		return logUser(ctx, st, actor, activity.ActionLock, id, "khóa tài khoản")
 	})
+	if err != nil {
+		return err
+	}
+	// Chỉ ngắt SAU khi commit: nếu transaction lỗi thì tài khoản chưa bị khóa, không được đá người ta ra.
+	// Ngắt xong, client kết nối lại sẽ bị ws handler chặn vì status đã là disabled.
+	s.sessions.DisconnectUser(id)
+	return nil
 }
 
 // lockTarget khóa tập Admin active rồi mới khóa hàng tài khoản đích, trả kèm số Admin active.

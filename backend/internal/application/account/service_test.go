@@ -152,10 +152,23 @@ func (m *fakeMailer) SendActivation(_ context.Context, e account.ActivationEmail
 	return nil
 }
 
+// fakeSessions ghi lại người bị ngắt WebSocket.
+type fakeSessions struct{ disconnected []uuid.UUID }
+
+func (f *fakeSessions) DisconnectUser(id uuid.UUID) int {
+	f.disconnected = append(f.disconnected, id)
+	return 1
+}
+
 func newSvc() (*account.Service, *fakeStore, *fakeMailer) {
-	st, m := newStore(), &fakeMailer{}
+	svc, st, m, _ := newSvcWithSessions()
+	return svc, st, m
+}
+
+func newSvcWithSessions() (*account.Service, *fakeStore, *fakeMailer, *fakeSessions) {
+	st, m, ss := newStore(), &fakeMailer{}, &fakeSessions{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return account.NewService(st, fakeTx{st}, m, "http://localhost:5173/", func() time.Time { return t0 }, log), st, m
+	return account.NewService(st, fakeTx{st}, m, ss, "http://localhost:5173/", func() time.Time { return t0 }, log), st, m, ss
 }
 
 func actor(r domain.Role) authz.Principal { return authz.Principal{UserID: uuid.New(), Role: r} }

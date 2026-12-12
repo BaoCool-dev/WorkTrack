@@ -20,6 +20,11 @@ FROM app_user u
 JOIN role r ON r.id = u.role_id
 WHERE u.id = @id;
 
+-- name: GetUserStatus :one
+-- Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không,
+-- để khóa tài khoản có hiệu lực ngay chứ không chờ access token hết hạn.
+SELECT status FROM app_user WHERE id = @id;
+
 -- name: GetUserByIDForUpdate :one
 -- Đọc tài khoản đích và khóa hàng tới hết transaction: khóa/mở/đổi vai trò cùng lúc
 -- trên một người thì bên sau phải chờ và đọc lại trạng thái mới nhất.

@@ -57,6 +57,15 @@ func (r *UserRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.User, erro
 	return toUser(row), nil
 }
 
+// GetStatus chỉ đọc trạng thái tài khoản (middleware xác thực gọi mỗi request).
+func (r *UserRepo) GetStatus(ctx context.Context, id uuid.UUID) (domain.UserStatus, error) {
+	st, err := r.q.GetUserStatus(ctx, id)
+	if err != nil {
+		return "", notFound(err)
+	}
+	return domain.UserStatus(st), nil
+}
+
 // GetByIDForUpdate đọc và khóa hàng tài khoản; chỉ có nghĩa khi gọi trong transaction.
 func (r *UserRepo) GetByIDForUpdate(ctx context.Context, id uuid.UUID) (domain.User, error) {
 	row, err := r.q.GetUserByIDForUpdate(ctx, id)

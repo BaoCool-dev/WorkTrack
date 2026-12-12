@@ -144,7 +144,7 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		DB:         pool,
 		CORSOrigin: cfg.CORSOrigin,
 		Auth:       auth.NewService(users, postgres.NewRefreshTokenRepo(pool), security.NewBcryptHasher(bcrypt.DefaultCost), jwt, now),
-		Accounts:   account.NewService(users, postgres.NewUserTx(pool), mailer, cfg.AppBaseURL, now, slog.Default()),
+		Accounts:   account.NewService(users, postgres.NewUserTx(pool), mailer, hub, cfg.AppBaseURL, now, slog.Default()),
 		Org:        org.NewService(postgres.NewOrgRepo(pool)),
 		Projects:   projects,
 		Tasks:      tasks,
@@ -167,7 +167,9 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		// YCPCN-15: xem nhật ký thao tác theo dự án, chỉ đọc.
 		Activity: activity.NewService(postgres.NewActivityReadRepo(pool)),
 		Tokens:   jwt,
-		Now:      now,
+		// Khóa tài khoản có hiệu lực ngay: middleware kiểm lại status mỗi request.
+		UserStatus: users,
+		Now:        now,
 	}, nil
 }
 

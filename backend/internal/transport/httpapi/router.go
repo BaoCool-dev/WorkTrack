@@ -30,6 +30,8 @@ type Deps struct {
 	Notifications NotificationService
 	Hub           BoardHub
 	Tokens        TokenVerifier
+	// UserStatus: kiểm lại tài khoản còn active ở mỗi request/kết nối WebSocket (khóa có hiệu lực ngay).
+	UserStatus UserStatusReader
 	// CF-08
 	TimeLogs TimeLogService
 	// CF-09
@@ -80,7 +82,7 @@ func NewRouter(d Deps) http.Handler {
 
 	// WebSocket sống lâu (hàng giờ) nên KHÔNG nằm dưới middleware.Timeout — mọi route còn lại có Timeout 30s.
 	// Tự xác thực bằng access_token trên query (trình duyệt không gửi được header khi mở WebSocket).
-	wsh := &wsHandler{hub: d.Hub, projects: d.Projects, tokens: d.Tokens, now: d.Now, origins: wsOriginPatterns(d.CORSOrigin)}
+	wsh := &wsHandler{hub: d.Hub, projects: d.Projects, tokens: d.Tokens, users: d.UserStatus, now: d.Now, origins: wsOriginPatterns(d.CORSOrigin)}
 	r.Get("/api/v1/projects/{projectID}/ws", wsh.serve)
 
 	r.Group(func(r chi.Router) {
@@ -125,7 +127,7 @@ func mountHTTP(r chi.Router, d Deps) {
 
 		// Cần đăng nhập.
 		r.Group(func(r chi.Router) {
-			r.Use(requireAuth(d.Tokens, d.Now))
+			r.Use(requireAuth(d.Tokens, d.UserStatus, d.Now))
 			r.Get("/auth/me", ah.me)
 
 			r.Route("/users", func(r chi.Router) {

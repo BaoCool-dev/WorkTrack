@@ -17,6 +17,7 @@ import (
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/infrastructure/realtime"
 )
 
 type noopMailer struct{}
@@ -40,7 +41,7 @@ func TestAccountLock_Integration_CF01(t *testing.T) {
 	pool := newTestPool(t)
 	ctx := t.Context()
 	users := NewUserRepo(pool)
-	svc := account.NewService(users, NewUserTx(pool), noopMailer{}, "http://x", time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	svc := account.NewService(users, NewUserTx(pool), noopMailer{}, realtime.NewHub(), "http://x", time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	ceo := authz.Principal{UserID: activeUser(t, pool, users, "ceo@it.local", domain.RoleCEO), Role: domain.RoleCEO}
 	a1 := activeUser(t, pool, users, "a1@it.local", domain.RoleAdmin)
@@ -77,7 +78,7 @@ func TestAccountLock_ConcurrentLastAdmins_CF01(t *testing.T) {
 	pool := newTestPool(t)
 	ctx := t.Context()
 	users := NewUserRepo(pool)
-	svc := account.NewService(users, NewUserTx(pool), noopMailer{}, "http://x", time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	svc := account.NewService(users, NewUserTx(pool), noopMailer{}, realtime.NewHub(), "http://x", time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	var nAdmins int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM app_user u JOIN role r ON r.id = u.role_id
@@ -131,6 +132,56 @@ func TestAccountLock_ConcurrentLastAdmins_CF01(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+		}
+	}
+}
+
+// Khóa có hiệu lực ngay trên Postgres thật: GetStatus (middleware dùng) thấy disabled ngay sau
+// LockUser, kết nối realtime của người bị khóa bị đóng, của người khác vẫn mở.
+func TestAccountLock_TakesEffectImmediately_CF01(t *testing.T) {
+	pool := newTestPool(t)
+	ctx := t.Context()
+	users := NewUserRepo(pool)
+	hub := realtime.NewHub()
+	svc := account.NewService(users, NewUserTx(pool), noopMailer{}, hub, "http://x", time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	admin := authz.Principal{UserID: activeUser(t, pool, users, "imm-a@it.local", domain.RoleAdmin), Role: domain.RoleAdmin}
+	mem := activeUser(t, pool, users, "imm-m@it.local", domain.RoleMember)
+	other := activeUser(t, pool, users, "imm-o@it.local", domain.RoleMember)
+
+	pid := uuid.New()
+	memMsgs, leaveMem := hub.Join(pid, mem)
+	defer leaveMem()
+	otherMsgs, leaveOther := hub.Join(pid, other)
+	defer leaveOther()
+
+	if err := svc.LockUser(ctx, admin, mem); err != nil {
+		t.Fatalf("LockUser: %v", err)
+	}
+	if st, err := users.GetStatus(ctx, mem); err != nil || st != domain.UserStatusDisabled {
+		t.Fatalf("GetStatus(mem) = %q, %v; muốn disabled", st, err)
+	}
+	if st, err := users.GetStatus(ctx, other); err != nil || st != domain.UserStatusActive {
+		t.Fatalf("GetStatus(other) = %q, %v; muốn active", st, err)
+	}
+	if !drainedClosed(memMsgs) {
+		t.Error("kênh realtime của người bị khóa chưa bị đóng")
+	}
+	if drainedClosed(otherMsgs) {
+		t.Error("kênh realtime của người khác bị đóng nhầm")
+	}
+}
+
+// drainedClosed đọc hết tin đang chờ; true nếu kênh đã đóng.
+func drainedClosed(ch <-chan []byte) bool {
+	for {
+		select {
+		case _, ok := <-ch:
+			if !ok {
+				return true
+			}
+		default:
+			return false
 		}
 	}
 }

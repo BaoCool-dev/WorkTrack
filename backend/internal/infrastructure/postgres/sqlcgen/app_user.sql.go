@@ -360,6 +360,19 @@ func (q *Queries) GetUserDetail(ctx context.Context, id uuid.UUID) (GetUserDetai
 	return i, err
 }
 
+const getUserStatus = `-- name: GetUserStatus :one
+SELECT status FROM app_user WHERE id = $1
+`
+
+// Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không,
+// để khóa tài khoản có hiệu lực ngay chứ không chờ access token hết hạn.
+func (q *Queries) GetUserStatus(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getUserStatus, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const listUsers = `-- name: ListUsers :many
 WITH RECURSIVE dept_scope AS (
     SELECT d.id FROM department d WHERE d.id = $5::uuid

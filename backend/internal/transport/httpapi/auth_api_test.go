@@ -145,6 +145,19 @@ func (fakeVerifier) Verify(token string, _ time.Time) (authz.Principal, error) {
 	return authz.Principal{UserID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(token)), Role: r}, nil
 }
 
+// fakeStatuses: mặc định mọi tài khoản active; id trong disabled coi như đã bị khóa.
+type fakeStatuses struct{ disabled map[uuid.UUID]bool }
+
+func (f fakeStatuses) GetStatus(_ context.Context, id uuid.UUID) (domain.UserStatus, error) {
+	if f.disabled[id] {
+		return domain.UserStatusDisabled, nil
+	}
+	return domain.UserStatusActive, nil
+}
+
+// tokenUserID trả về UserID mà fakeVerifier gán cho token.
+func tokenUserID(token string) uuid.UUID { return uuid.NewSHA1(uuid.NameSpaceOID, []byte(token)) }
+
 type testAPI struct {
 	h    http.Handler
 	auth *fakeAuth
@@ -156,7 +169,7 @@ func newTestAPI(t *testing.T, mutate ...func(*Deps)) testAPI {
 	fa, fc := &fakeAuth{}, &fakeAccounts{}
 	d := Deps{
 		DB: fakePinger{}, Auth: fa, Accounts: fc, Org: &fakeOrg{}, Projects: &fakeProjects{}, Tokens: fakeVerifier{},
-		Now: func() time.Time { return testNow },
+		UserStatus: fakeStatuses{}, Now: func() time.Time { return testNow },
 	}
 	for _, m := range mutate {
 		m(&d)
@@ -575,5 +588,21 @@ func TestUsersLockEndpoints_AdminAndCEO_CF01_B2(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// CF-01: khóa có hiệu lực ngay — access token cũ (chưa hết hạn) của người bị khóa bị từ chối,
+// người khác vẫn dùng bình thường.
+func TestRequireAuth_DisabledAccountRejectedImmediately_CF01(t *testing.T) {
+	a := newTestAPI(t, func(d *Deps) {
+		d.UserStatus = fakeStatuses{disabled: map[uuid.UUID]bool{tokenUserID("valid-member"): true}}
+	})
+	rec := a.do(t, http.MethodGet, "/api/v1/auth/me", "", withToken("valid-member"))
+	if rec.Code != http.StatusUnauthorized || errCode(t, rec) != "ACCOUNT_DISABLED" {
+		t.Fatalf("bị khóa: status=%d body=%s; muốn 401 ACCOUNT_DISABLED", rec.Code, rec.Body)
+	}
+	rec = a.do(t, http.MethodGet, "/api/v1/auth/me", "", withToken("valid-manager"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("người khác: status=%d body=%s; muốn 200", rec.Code, rec.Body)
 	}
 }

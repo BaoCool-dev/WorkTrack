@@ -30,6 +30,35 @@ func TestLockUser_RevokesTokensAndLogs_CF01(t *testing.T) {
 	}
 }
 
+// Khóa có hiệu lực ngay: sau khi commit, WebSocket của người bị khóa phải bị ngắt.
+func TestLockUser_DisconnectsSessionsAfterCommit_CF01(t *testing.T) {
+	svc, st, _, ss := newSvcWithSessions()
+	target := seedUser(st, domain.RoleMember)
+
+	if err := svc.LockUser(context.Background(), actor(domain.RoleAdmin), target); err != nil {
+		t.Fatalf("LockUser: %v", err)
+	}
+	if len(ss.disconnected) != 1 || ss.disconnected[0] != target {
+		t.Errorf("disconnected = %v, muốn đúng %v", ss.disconnected, target)
+	}
+}
+
+// Khóa thất bại (tài khoản đã bị khóa) → không được ngắt kết nối của ai.
+func TestLockUser_FailedLockKeepsSessions_CF01(t *testing.T) {
+	svc, st, _, ss := newSvcWithSessions()
+	target := seedUser(st, domain.RoleMember)
+	u := st.users[target]
+	u.Status = domain.UserStatusDisabled
+	st.users[target] = u
+
+	if err := svc.LockUser(context.Background(), actor(domain.RoleAdmin), target); err == nil {
+		t.Fatal("muốn lỗi khi khóa tài khoản đã khóa")
+	}
+	if len(ss.disconnected) != 0 {
+		t.Errorf("khóa lỗi vẫn ngắt kết nối: %v", ss.disconnected)
+	}
+}
+
 func TestUnlockUser_ActivatesAndLogs_CF01(t *testing.T) {
 	svc, st, _ := newSvc()
 	target := seedUser(st, domain.RoleMember)

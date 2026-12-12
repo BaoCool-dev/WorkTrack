@@ -2,9 +2,12 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -13,6 +16,27 @@ import (
 // TokenVerifier kiểm tra access token và trả Principal (cài đặt: security.JWT).
 type TokenVerifier interface {
 	Verify(token string, now time.Time) (authz.Principal, error)
+}
+
+// UserStatusReader đọc trạng thái tài khoản theo id (cài đặt: postgres.UserRepo).
+type UserStatusReader interface {
+	GetStatus(ctx context.Context, id uuid.UUID) (domain.UserStatus, error)
+}
+
+// checkAccountActive: JWT hợp lệ chưa đủ — tài khoản có thể bị khóa sau khi token được cấp.
+// Vì sao kiểm mỗi request: khóa tài khoản phải có hiệu lực NGAY, không chờ access token hết hạn.
+// Giá: một truy vấn theo khóa chính, rất rẻ so với phần còn lại của request.
+func checkAccountActive(ctx context.Context, users UserStatusReader, id uuid.UUID) error {
+	st, err := users.GetStatus(ctx, id)
+	switch {
+	case errors.Is(err, domain.ErrUserNotFound):
+		return domain.ErrUnauthenticated
+	case err != nil:
+		return err // lỗi CSDL → 500, không coi là đăng nhập hợp lệ
+	case st != domain.UserStatusActive:
+		return domain.ErrSessionAccountDisabled
+	}
+	return nil
 }
 
 type principalKey struct{}
@@ -24,7 +48,8 @@ func principalFrom(ctx context.Context) (authz.Principal, bool) {
 }
 
 // requireAuth đọc "Authorization: Bearer <token>"; thiếu/sai/hết hạn → 401.
-func requireAuth(v TokenVerifier, now func() time.Time) func(http.Handler) http.Handler {
+// Tài khoản không còn active (bị khóa) → 401 ACCOUNT_DISABLED.
+func requireAuth(v TokenVerifier, users UserStatusReader, now func() time.Time) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			scheme, token, ok := strings.Cut(r.Header.Get("Authorization"), " ")
@@ -35,6 +60,10 @@ func requireAuth(v TokenVerifier, now func() time.Time) func(http.Handler) http.
 			p, err := v.Verify(token, now())
 			if err != nil {
 				writeError(w, r, domain.ErrUnauthenticated)
+				return
+			}
+			if err := checkAccountActive(r.Context(), users, p.UserID); err != nil {
+				writeError(w, r, err)
 				return
 			}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, p)))

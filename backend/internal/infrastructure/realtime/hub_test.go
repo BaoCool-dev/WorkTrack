@@ -93,3 +93,44 @@ func TestHub_SlowSubscriberIsDropped(t *testing.T) {
 		t.Fatalf("want %d buffered then closed, got %d", SendBuffer, n)
 	}
 }
+
+// CF-01: DisconnectUser đóng mọi kết nối (ở mọi phòng) của người bị khóa; người khác vẫn mở
+// và nhận presence cập nhật.
+func TestHub_DisconnectUser_ClosesOnlyThatUser_CF01(t *testing.T) {
+	h := NewHub()
+	p1, p2, locked, other := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	a1, leaveA1 := h.Join(p1, locked)
+	defer leaveA1()
+	a2, leaveA2 := h.Join(p2, locked)
+	defer leaveA2()
+	o, leaveO := h.Join(p1, other)
+	defer leaveO()
+	drain(a1)
+	drain(a2)
+	drain(o)
+
+	if n := h.DisconnectUser(locked); n != 2 {
+		t.Fatalf("DisconnectUser = %d, muốn 2", n)
+	}
+	for i, ch := range []<-chan []byte{a1, a2} {
+		if _, ok := <-ch; ok {
+			t.Errorf("kênh %d của người bị khóa chưa đóng", i)
+		}
+	}
+	if got := recv(t, o); got.Type != domain.EventPresence || len(got.UserIDs) != 1 {
+		t.Errorf("người khác nhận %+v, muốn presence chỉ còn 1 người", got)
+	}
+	if h.DisconnectUser(locked) != 0 {
+		t.Error("gọi lại phải không ngắt thêm gì")
+	}
+}
+
+func drain(ch <-chan []byte) {
+	for {
+		select {
+		case <-ch:
+		default:
+			return
+		}
+	}
+}
