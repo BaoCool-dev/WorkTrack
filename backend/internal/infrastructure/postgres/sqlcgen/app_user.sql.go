@@ -53,11 +53,13 @@ FROM (
     FROM app_user u
     JOIN role r ON r.id = u.role_id
     WHERE r.code = 'admin' AND u.status = 'active'
+    ORDER BY u.id
     FOR UPDATE OF u
 ) a
 `
 
-// Khóa hàng các Admin đang active để hai Admin không khóa nhau cùng lúc rồi còn 0 Admin.
+// Khóa hàng các Admin đang active để hai người khóa/hạ vai trò hai Admin cùng lúc không làm còn 0 Admin.
+// ORDER BY id: mọi transaction khóa theo cùng một thứ tự nên không deadlock.
 func (q *Queries) CountActiveAdminsForUpdate(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, countActiveAdminsForUpdate)
 	var count int64
@@ -254,6 +256,50 @@ type GetUserByIDRow struct {
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
 	var i GetUserByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.FullName,
+		&i.RoleCode,
+		&i.Status,
+		&i.PasswordHash,
+		&i.FailedLoginCount,
+		&i.LockedUntil,
+		&i.ActivationExpiresAt,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getUserByIDForUpdate = `-- name: GetUserByIDForUpdate :one
+SELECT u.id, u.email, u.full_name, r.code AS role_code, u.status, u.password_hash,
+       u.failed_login_count, u.locked_until, u.activation_expires_at, u.last_login_at, u.created_at
+FROM app_user u
+JOIN role r ON r.id = u.role_id
+WHERE u.id = $1
+FOR UPDATE OF u
+`
+
+type GetUserByIDForUpdateRow struct {
+	ID                  uuid.UUID          `json:"id"`
+	Email               string             `json:"email"`
+	FullName            string             `json:"fullName"`
+	RoleCode            string             `json:"roleCode"`
+	Status              string             `json:"status"`
+	PasswordHash        pgtype.Text        `json:"passwordHash"`
+	FailedLoginCount    int32              `json:"failedLoginCount"`
+	LockedUntil         pgtype.Timestamptz `json:"lockedUntil"`
+	ActivationExpiresAt pgtype.Timestamptz `json:"activationExpiresAt"`
+	LastLoginAt         pgtype.Timestamptz `json:"lastLoginAt"`
+	CreatedAt           pgtype.Timestamptz `json:"createdAt"`
+}
+
+// Đọc tài khoản đích và khóa hàng tới hết transaction: khóa/mở/đổi vai trò cùng lúc
+// trên một người thì bên sau phải chờ và đọc lại trạng thái mới nhất.
+func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (GetUserByIDForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getUserByIDForUpdate, id)
+	var i GetUserByIDForUpdateRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,

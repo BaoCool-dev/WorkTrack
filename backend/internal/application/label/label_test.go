@@ -18,7 +18,9 @@ type fakeStore struct {
 	items map[uuid.UUID]domain.Label
 	inUse map[uuid.UUID]bool
 	calls int
-	err   error
+	// lastVisibleTo: phạm vi đếm mà service truyền xuống ở lần List gần nhất.
+	lastVisibleTo *uuid.UUID
+	err           error
 	// logs: dòng nhật ký đã "commit"; pending: dòng trong transaction đang chạy.
 	logs, pending []activity.Entry
 }
@@ -56,8 +58,9 @@ func (f *fakeStore) taken(scope *uuid.UUID, id uuid.UUID, name string) bool {
 	return false
 }
 
-func (f *fakeStore) List(context.Context) ([]domain.Label, error) {
+func (f *fakeStore) List(_ context.Context, visibleTo *uuid.UUID) ([]domain.Label, error) {
 	f.calls++
+	f.lastVisibleTo = visibleTo
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -191,6 +194,21 @@ func TestList_AnyRole_EmptyNotNil_CF06(t *testing.T) {
 	}
 	if _, err := newSvc(newStore(), fakeProjects{}).List(context.Background(), authz.Principal{}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("principal rỗng: %v", err)
+	}
+}
+
+// Số công việc của nhãn chung chỉ đếm trong dự án người xem được xem: CEO đếm mọi dự án
+// (nil), vai trò khác chỉ dự án mình tham gia (truyền đúng UserID của người xem).
+func TestList_TaskCountScopedToViewer_CF06(t *testing.T) {
+	st := newStore()
+	if _, err := newSvc(st, fakeProjects{}).List(context.Background(), ceo); err != nil || st.lastVisibleTo != nil {
+		t.Fatalf("CEO phải đếm mọi dự án: %v %v", st.lastVisibleTo, err)
+	}
+	for _, p := range []authz.Principal{admin, manager, member} {
+		if _, err := newSvc(st, fakeProjects{}).List(context.Background(), p); err != nil ||
+			st.lastVisibleTo == nil || *st.lastVisibleTo != p.UserID {
+			t.Fatalf("%s phải đếm theo phạm vi của mình: %v %v", p.Role, st.lastVisibleTo, err)
+		}
 	}
 }
 

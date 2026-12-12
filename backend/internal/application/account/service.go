@@ -160,6 +160,9 @@ type UpdateUserInput struct {
 
 // UpdateUser sửa họ tên, vai trò, phòng ban, chức danh.
 // Chỉ CEO được đụng tới tài khoản CEO hoặc gán vai trò CEO; không ai tự đổi vai trò của mình.
+// Đổi vai trò theo luật "chỉ tác động được người có vai trò thấp hơn mình" (requireLockableRole):
+// Admin không đổi được vai trò của Admin hay CEO khác. Hạ vai trò một Admin đang active thì
+// phải còn ít nhất một Admin active khác — kiểm trong cùng transaction với khóa hàng.
 func (s *Service) UpdateUser(ctx context.Context, actor authz.Principal, id uuid.UUID, in UpdateUserInput) (domain.User, error) {
 	if err := authz.Require(actor, authz.ManageUsers); err != nil {
 		return domain.User{}, err
@@ -172,19 +175,26 @@ func (s *Service) UpdateUser(ctx context.Context, actor authz.Principal, id uuid
 	if err != nil {
 		return domain.User{}, err
 	}
-	cur, err := s.targetUser(ctx, actor, id)
-	if err != nil {
-		return domain.User{}, err
-	}
 	if role == domain.RoleCEO {
 		if err := authz.Require(actor, authz.AssignCEORole); err != nil {
 			return domain.User{}, err
 		}
 	}
-	if id == actor.UserID && role != cur.Role {
-		return domain.User{}, domain.ErrCannotChangeOwnRole
-	}
 	err = s.tx.InTx(ctx, func(st UserStore) error {
+		// Đọc có khóa hàng: vai trò/trạng thái không đổi dưới chân ta cho tới khi commit,
+		// nên không lọt trường hợp "hạ vai trò rồi khóa" chen giữa hai bước.
+		cur, activeAdmins, err := lockTarget(ctx, st, id)
+		if err != nil {
+			return err
+		}
+		if err := requireEditable(actor, cur.Role); err != nil {
+			return err
+		}
+		if role != cur.Role {
+			if err := checkRoleChange(actor, cur, role, activeAdmins); err != nil {
+				return err
+			}
+		}
 		if err := st.UpdateProfile(ctx, ProfileUpdate{
 			ID: id, FullName: name, Role: role, DepartmentID: in.DepartmentID, JobTitleID: in.JobTitleID,
 		}); err != nil {
@@ -200,6 +210,25 @@ func (s *Service) UpdateUser(ctx context.Context, actor authz.Principal, id uuid
 		return domain.User{}, fmt.Errorf("update user: %w", err)
 	}
 	return s.GetUser(ctx, actor, id)
+}
+
+// checkRoleChange kiểm việc đổi vai trò cur.Role → role (đã biết hai vai trò khác nhau).
+// activeAdmins là số Admin active đếm có khóa hàng trong cùng transaction (lockTarget).
+func checkRoleChange(actor authz.Principal, cur domain.User, role domain.Role, activeAdmins int) error {
+	if cur.ID == actor.UserID {
+		return domain.ErrCannotChangeOwnRole
+	}
+	// Admin chỉ đổi vai trò người thấp hơn mình: không đụng Admin/CEO khác.
+	if err := requireLockableRole(actor, cur.Role); err != nil {
+		return err
+	}
+	if cur.Role == domain.RoleAdmin && cur.Status == domain.UserStatusActive {
+		// Hạ Admin active cuối cùng thì không còn ai quản trị tài khoản thường ngày.
+		if activeAdmins <= 1 {
+			return domain.ErrLastActiveAdmin
+		}
+	}
+	return nil
 }
 
 // SetUserSkills thay toàn bộ hồ sơ kỹ năng của một người (Beginner/Intermediate/Senior).
@@ -230,12 +259,18 @@ func (s *Service) targetUser(ctx context.Context, actor authz.Principal, id uuid
 	if err != nil {
 		return domain.User{}, fmt.Errorf("get user: %w", err)
 	}
-	if u.Role == domain.RoleCEO {
-		if err := authz.Require(actor, authz.AssignCEORole); err != nil {
-			return domain.User{}, err
-		}
+	if err := requireEditable(actor, u.Role); err != nil {
+		return domain.User{}, err
 	}
 	return u, nil
+}
+
+// requireEditable: tài khoản CEO chỉ CEO được sửa.
+func requireEditable(actor authz.Principal, target domain.Role) error {
+	if target == domain.RoleCEO {
+		return authz.Require(actor, authz.AssignCEORole)
+	}
+	return nil
 }
 
 func (s *Service) attachSkills(ctx context.Context, users []domain.User) error {
@@ -318,7 +353,8 @@ func logUser(ctx context.Context, st UserStore, actor authz.Principal, action ac
 
 // LockUser khóa tài khoản đang active (CF-01). Admin/CEO, chỉ khóa vai trò thấp hơn mình
 // (requireLockableRole); không tự khóa mình; luôn giữ ít nhất
-// một Admin active (nếu không sẽ không ai mở khóa được). Khóa xong thu hồi mọi refresh token để
+// một Admin active (CEO vẫn mở khóa được, nhưng việc quản trị tài khoản thường ngày
+// thuộc Admin nên không để hệ thống rơi về 0 Admin). Khóa xong thu hồi mọi refresh token để
 // người bị khóa bị đăng xuất ngay — đăng nhập mới đã bị chặn ở auth vì status = disabled.
 func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error {
 	if err := authz.Require(actor, authz.LockUsers); err != nil {
@@ -328,7 +364,7 @@ func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.U
 		return domain.ErrCannotLockSelf
 	}
 	return s.tx.InTx(ctx, func(st UserStore) error {
-		u, err := st.GetByID(ctx, id)
+		u, activeAdmins, err := lockTarget(ctx, st, id)
 		if err != nil {
 			return err
 		}
@@ -338,15 +374,8 @@ func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.U
 		if u.Status != domain.UserStatusActive {
 			return domain.ErrUserStatusTransition
 		}
-		if u.Role == domain.RoleAdmin {
-			// Đếm có khóa hàng (FOR UPDATE): hai Admin khóa nhau cùng lúc thì một bên phải chờ.
-			n, err := st.CountActiveAdminsForUpdate(ctx)
-			if err != nil {
-				return err
-			}
-			if n <= 1 {
-				return domain.ErrLastActiveAdmin
-			}
+		if u.Role == domain.RoleAdmin && activeAdmins <= 1 {
+			return domain.ErrLastActiveAdmin
 		}
 		if err := st.SetStatus(ctx, id, domain.UserStatusActive, domain.UserStatusDisabled); err != nil {
 			return err
@@ -356,6 +385,25 @@ func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.U
 		}
 		return logUser(ctx, st, actor, activity.ActionLock, id, "khóa tài khoản")
 	})
+}
+
+// lockTarget khóa tập Admin active rồi mới khóa hàng tài khoản đích, trả kèm số Admin active.
+//
+// Vì sao thứ tự này: nếu khóa hàng đích trước rồi mới đếm FOR UPDATE, hai người khóa hai
+// Admin cùng lúc sẽ mỗi bên giữ một hàng và chờ hàng của bên kia → Postgres báo deadlock
+// (test tích hợp TestAccountLock_ConcurrentLastAdmins_CF01 đã bắt được). Khóa tập Admin
+// trước (theo id, cùng thứ tự ở mọi transaction) thì bên sau chỉ phải chờ, rồi đếm lại
+// thấy còn 1 Admin và bị chặn đúng luật.
+func lockTarget(ctx context.Context, st UserStore, id uuid.UUID) (domain.User, int, error) {
+	n, err := st.CountActiveAdminsForUpdate(ctx)
+	if err != nil {
+		return domain.User{}, 0, err
+	}
+	u, err := st.GetByIDForUpdate(ctx, id)
+	if err != nil {
+		return domain.User{}, 0, err
+	}
+	return u, n, nil
 }
 
 // requireLockableRole: chỉ khóa/mở được tài khoản có vai trò thấp hơn mình
@@ -381,7 +429,7 @@ func (s *Service) UnlockUser(ctx context.Context, actor authz.Principal, id uuid
 	}
 	return s.tx.InTx(ctx, func(st UserStore) error {
 		// SetStatus chỉ đổi khi đang disabled; pending/active -> ErrUserStatusTransition.
-		u, err := st.GetByID(ctx, id)
+		u, err := st.GetByIDForUpdate(ctx, id)
 		if err != nil {
 			return err
 		}

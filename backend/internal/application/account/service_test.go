@@ -119,6 +119,10 @@ func (f *fakeStore) SkillsOf(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	return out, nil
 }
 
+func (f *fakeStore) GetByIDForUpdate(ctx context.Context, id uuid.UUID) (domain.User, error) {
+	return f.GetByID(ctx, id)
+}
+
 func (f *fakeStore) GetByID(_ context.Context, id uuid.UUID) (domain.User, error) {
 	if f.err != nil {
 		return domain.User{}, f.err

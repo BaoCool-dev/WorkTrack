@@ -57,6 +57,15 @@ func (r *UserRepo) GetByID(ctx context.Context, id uuid.UUID) (domain.User, erro
 	return toUser(row), nil
 }
 
+// GetByIDForUpdate đọc và khóa hàng tài khoản; chỉ có nghĩa khi gọi trong transaction.
+func (r *UserRepo) GetByIDForUpdate(ctx context.Context, id uuid.UUID) (domain.User, error) {
+	row, err := r.q.GetUserByIDForUpdate(ctx, id)
+	if err != nil {
+		return domain.User{}, notFound(err)
+	}
+	return toUser(sqlcgen.GetUserByIDRow(row)), nil
+}
+
 func (r *UserRepo) GetByEmail(ctx context.Context, email string) (domain.User, error) {
 	row, err := r.q.GetUserByEmail(ctx, email)
 	if err != nil {

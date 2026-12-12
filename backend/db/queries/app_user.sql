@@ -20,6 +20,16 @@ FROM app_user u
 JOIN role r ON r.id = u.role_id
 WHERE u.id = @id;
 
+-- name: GetUserByIDForUpdate :one
+-- Đọc tài khoản đích và khóa hàng tới hết transaction: khóa/mở/đổi vai trò cùng lúc
+-- trên một người thì bên sau phải chờ và đọc lại trạng thái mới nhất.
+SELECT u.id, u.email, u.full_name, r.code AS role_code, u.status, u.password_hash,
+       u.failed_login_count, u.locked_until, u.activation_expires_at, u.last_login_at, u.created_at
+FROM app_user u
+JOIN role r ON r.id = u.role_id
+WHERE u.id = @id
+FOR UPDATE OF u;
+
 -- name: GetUserByEmail :one
 SELECT u.id, u.email, u.full_name, r.code AS role_code, u.status, u.password_hash,
        u.failed_login_count, u.locked_until, u.activation_expires_at, u.last_login_at, u.created_at
@@ -169,12 +179,14 @@ WHERE id = @id
   AND @to_status::text IN ('active', 'disabled');
 
 -- name: CountActiveAdminsForUpdate :one
--- Khóa hàng các Admin đang active để hai Admin không khóa nhau cùng lúc rồi còn 0 Admin.
+-- Khóa hàng các Admin đang active để hai người khóa/hạ vai trò hai Admin cùng lúc không làm còn 0 Admin.
+-- ORDER BY id: mọi transaction khóa theo cùng một thứ tự nên không deadlock.
 SELECT count(*)
 FROM (
     SELECT u.id
     FROM app_user u
     JOIN role r ON r.id = u.role_id
     WHERE r.code = 'admin' AND u.status = 'active'
+    ORDER BY u.id
     FOR UPDATE OF u
 ) a;

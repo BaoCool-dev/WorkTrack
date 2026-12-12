@@ -17,7 +17,8 @@ type Querier interface {
 	// Bỏ qua nếu đã là thành viên (thêm lại là thao tác idempotent).
 	AddProjectMember(ctx context.Context, arg AddProjectMemberParams) (int64, error)
 	AddTaskLabels(ctx context.Context, arg AddTaskLabelsParams) error
-	// Khóa hàng các Admin đang active để hai Admin không khóa nhau cùng lúc rồi còn 0 Admin.
+	// Khóa hàng các Admin đang active để hai người khóa/hạ vai trò hai Admin cùng lúc không làm còn 0 Admin.
+	// ORDER BY id: mọi transaction khóa theo cùng một thứ tự nên không deadlock.
 	CountActiveAdminsForUpdate(ctx context.Context) (int64, error)
 	CountActivityLogByProject(ctx context.Context, projectID uuid.NullUUID) (int64, error)
 	CountMyTasks(ctx context.Context, arg CountMyTasksParams) (int64, error)
@@ -85,6 +86,9 @@ type Querier interface {
 	GetUserByActivationTokenHash(ctx context.Context, tokenHash []byte) (GetUserByActivationTokenHashRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
+	// Đọc tài khoản đích và khóa hàng tới hết transaction: khóa/mở/đổi vai trò cùng lúc
+	// trên một người thì bên sau phải chờ và đọc lại trạng thái mới nhất.
+	GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (GetUserByIDForUpdateRow, error)
 	// CF-02: một tài khoản kèm phòng ban/chức danh (cùng tập cột với ListUsers).
 	GetUserDetail(ctx context.Context, id uuid.UUID) (GetUserDetailRow, error)
 	// CF-12: mỗi lần gọi Trợ lý AI ghi một dòng, kể cả khi lỗi/timeout (CLAUDE.md §5.9).
@@ -126,7 +130,10 @@ type Querier interface {
 	ListJobTitles(ctx context.Context) ([]ListJobTitlesRow, error)
 	// Nhãn dùng chung toàn công ty: project_id IS NULL (Admin/CEO quản lý qua /labels).
 	// Nhãn riêng dự án: project_id = dự án (Manager phụ trách quản lý qua /projects/{id}/labels).
-	ListLabels(ctx context.Context) ([]ListLabelsRow, error)
+	// task_count chỉ đếm công việc trong dự án người xem được phép xem:
+	// @visible_to NULL = xem tất cả (CEO); có giá trị = dự án người đó là thành viên hoặc phụ trách.
+	// Vì sao: đếm toàn công ty sẽ lộ quy mô công việc của dự án người xem không được vào.
+	ListLabels(ctx context.Context, visibleTo uuid.NullUUID) ([]ListLabelsRow, error)
 	// Nhân sự có thể thêm vào dự án: Manager/Member chưa bị khóa, chưa là thành viên.
 	ListMemberCandidates(ctx context.Context, arg ListMemberCandidatesParams) ([]ListMemberCandidatesRow, error)
 	// "Công việc của tôi": việc cha giao cho @user_id ở các dự án người đó còn là thành viên.
@@ -135,6 +142,8 @@ type Querier interface {
 	// Thông báo của chính @user_id, mới nhất trước; @unread_only chỉ lấy chưa đọc.
 	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error)
 	// Nhãn khả dụng cho một dự án: nhãn chung + nhãn riêng của chính dự án đó.
+	// task_count chỉ đếm công việc của dự án này (nhãn chung dùng ở nhiều dự án; người xem
+	// dự án này không được biết số công việc ở dự án khác).
 	ListProjectLabels(ctx context.Context, projectID uuid.UUID) ([]ListProjectLabelsRow, error)
 	ListProjectMembers(ctx context.Context, projectID uuid.UUID) ([]ListProjectMembersRow, error)
 	// CF-10, CF-11 — dữ liệu thô cho báo cáo. Công thức tính nằm ở domain/report.go (test KPI 3),

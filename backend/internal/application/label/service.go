@@ -18,8 +18,9 @@ import (
 
 // Store là port lưu nhãn. Tên đã chuẩn hóa trước khi gọi.
 type Store interface {
-	// List trả toàn bộ nhãn kèm số công việc đang gắn, sắp theo tên.
-	List(ctx context.Context) ([]domain.Label, error)
+	// List trả toàn bộ nhãn chung kèm số công việc đang gắn, sắp theo tên. visibleTo nil =
+	// đếm mọi dự án; có giá trị = chỉ đếm công việc trong dự án người đó tham gia/phụ trách.
+	List(ctx context.Context, visibleTo *uuid.UUID) ([]domain.Label, error)
 	// Create trả ErrLabelNameTaken khi trùng tên (không phân biệt hoa thường).
 	Create(ctx context.Context, name string) (uuid.UUID, error)
 	// Update trả ErrLabelNotFound hoặc ErrLabelNameTaken.
@@ -77,7 +78,14 @@ func (s *Service) List(ctx context.Context, actor authz.Principal) ([]domain.Lab
 	if !slices.Contains(domain.Roles, actor.Role) {
 		return nil, domain.ErrForbidden
 	}
-	xs, err := s.store.List(ctx)
+	// Số công việc chỉ đếm trong phạm vi người xem được phép xem: CEO xem mọi dự án,
+	// còn lại chỉ dự án mình tham gia (Admin không vào dự án nên thấy 0).
+	var visibleTo *uuid.UUID
+	if !authz.Can(actor.Role, authz.ViewAllProjects) {
+		uid := actor.UserID
+		visibleTo = &uid
+	}
+	xs, err := s.store.List(ctx, visibleTo)
 	if err != nil {
 		return nil, fmt.Errorf("list labels: %w", err)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -162,5 +163,64 @@ func TestLockUser_TargetRole_CF01(t *testing.T) {
 				t.Fatalf("unlock: %v", err)
 			}
 		})
+	}
+}
+
+// Đường vòng "hạ vai trò rồi khóa": Admin không hạ được Admin khác xuống Member, nên cũng
+// không khóa được Admin đó sau bước hạ (luật chỉ tác động vai trò thấp hơn mình).
+func TestUpdateUser_DemoteThenLockBlocked_CF01(t *testing.T) {
+	ctx := context.Background()
+	svc, st, _ := newSvc()
+	seedUser(st, domain.RoleAdmin) // còn Admin khác để không vướng luật Admin cuối
+	peer := seedUser(st, domain.RoleAdmin)
+	admin := actor(domain.RoleAdmin)
+
+	_, err := svc.UpdateUser(ctx, admin, peer, account.UpdateUserInput{FullName: "Phạm Văn Hùng", Role: domain.RoleMember})
+	if !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("hạ vai trò Admin khác: err = %v, muốn ErrForbidden", err)
+	}
+	if err := svc.LockUser(ctx, admin, peer); !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("khóa sau khi hạ: err = %v, muốn ErrForbidden", err)
+	}
+	if u := st.users[peer]; u.Role != domain.RoleAdmin || u.Status != domain.UserStatusActive {
+		t.Fatalf("Admin bị đụng tới: %+v", u)
+	}
+	if len(st.updates) != 0 || len(st.revoked) != 0 {
+		t.Fatal("không được ghi gì")
+	}
+}
+
+// Admin cũng không đổi vai trò CEO khác dù đích là vai trò thấp hơn.
+func TestUpdateUser_AdminCannotChangeRoleOfCEO_CF01(t *testing.T) {
+	svc, st, _ := newSvc()
+	ceo := seedUser(st, domain.RoleCEO)
+	_, err := svc.UpdateUser(context.Background(), actor(domain.RoleAdmin), ceo,
+		account.UpdateUserInput{FullName: "Ngô Thị Lan", Role: domain.RoleMember})
+	if !errors.Is(err, domain.ErrForbidden) {
+		t.Fatalf("err = %v, muốn ErrForbidden", err)
+	}
+}
+
+// Hạ vai trò Admin active cuối cùng bị chặn; còn Admin khác thì được.
+func TestUpdateUser_DemoteLastActiveAdmin_CF01(t *testing.T) {
+	ctx := context.Background()
+	ceo := actor(domain.RoleCEO)
+	in := account.UpdateUserInput{FullName: "Võ Minh Tâm", Role: domain.RoleManager}
+
+	svc, st, _ := newSvc()
+	only := seedUser(st, domain.RoleAdmin)
+	if _, err := svc.UpdateUser(ctx, ceo, only, in); !errors.Is(err, domain.ErrLastActiveAdmin) {
+		t.Fatalf("Admin cuối: err = %v, muốn ErrLastActiveAdmin", err)
+	}
+	if st.users[only].Role != domain.RoleAdmin || len(st.updates) != 0 {
+		t.Fatal("Admin cuối không được bị hạ")
+	}
+
+	seedUser(st, domain.RoleAdmin)
+	if _, err := svc.UpdateUser(ctx, ceo, only, in); err != nil {
+		t.Fatalf("còn Admin khác: %v", err)
+	}
+	if st.users[only].Role != domain.RoleManager {
+		t.Fatalf("role = %q, muốn manager", st.users[only].Role)
 	}
 }

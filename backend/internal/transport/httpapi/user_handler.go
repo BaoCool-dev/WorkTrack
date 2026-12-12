@@ -220,12 +220,12 @@ func (h *userHandler) resendActivation(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// lock: POST /users/{userID}/lock — chỉ Admin (CF-01). 204 khi thành công.
+// lock: POST /users/{userID}/lock — Admin/CEO, chỉ vai trò thấp hơn mình (CF-01). 204 khi thành công.
 func (h *userHandler) lock(w http.ResponseWriter, r *http.Request) {
 	h.setLocked(w, r, h.svc.LockUser)
 }
 
-// unlock: POST /users/{userID}/unlock — chỉ Admin (CF-01). 204 khi thành công.
+// unlock: POST /users/{userID}/unlock — Admin/CEO, chỉ vai trò thấp hơn mình (CF-01). 204 khi thành công.
 func (h *userHandler) unlock(w http.ResponseWriter, r *http.Request) {
 	h.setLocked(w, r, h.svc.UnlockUser)
 }

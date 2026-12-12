@@ -315,9 +315,9 @@ var _ label.Store = (*LabelRepo)(nil)
 // NewLabelRepo tạo LabelRepo.
 func NewLabelRepo(db sqlcgen.DBTX) *LabelRepo { return &LabelRepo{q: sqlcgen.New(db)} }
 
-// List trả danh mục nhãn kèm số công việc.
-func (r *LabelRepo) List(ctx context.Context) ([]domain.Label, error) {
-	rows, err := r.q.ListLabels(ctx)
+// List trả danh mục nhãn chung kèm số công việc trong phạm vi visibleTo (nil = mọi dự án).
+func (r *LabelRepo) List(ctx context.Context, visibleTo *uuid.UUID) ([]domain.Label, error) {
+	rows, err := r.q.ListLabels(ctx, nullUUID(visibleTo))
 	if err != nil {
 		return nil, fmt.Errorf("postgres.LabelRepo list: %w", err)
 	}

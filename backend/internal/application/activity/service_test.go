@@ -41,7 +41,8 @@ func TestListProject_Authz_YCPCN15(t *testing.T) {
 	}{
 		{"Manager phụ trách", authz.Principal{UserID: mgr, Role: domain.RoleManager}, nil},
 		{"CEO", authz.Principal{UserID: uuid.New(), Role: domain.RoleCEO}, nil},
-		{"Manager khác", authz.Principal{UserID: uuid.New(), Role: domain.RoleManager}, domain.ErrForbidden},
+		// Manager khác nhận 404 giống dự án không tồn tại, không lộ dự án có thật.
+		{"Manager khác", authz.Principal{UserID: uuid.New(), Role: domain.RoleManager}, domain.ErrProjectNotFound},
 		{"Admin", authz.Principal{UserID: uuid.New(), Role: domain.RoleAdmin}, domain.ErrForbidden},
 		{"Member", authz.Principal{UserID: uuid.New(), Role: domain.RoleMember}, domain.ErrForbidden},
 	}

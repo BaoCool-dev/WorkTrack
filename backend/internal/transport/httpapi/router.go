@@ -136,7 +136,7 @@ func mountHTTP(r chi.Router, d Deps) {
 				r.Put("/{userID}", uh.update)
 				r.Put("/{userID}/skills", uh.setSkills)
 				r.Post("/{userID}/activation-email", uh.resendActivation)
-				// Khóa/mở chỉ Admin (CEO có ManageUsers nhưng không có LockUsers); service kiểm tra lại.
+				// Khóa/mở: Admin và CEO (LockUsers); service kiểm thêm luật chỉ khóa vai trò thấp hơn mình.
 				r.With(requirePermission(authz.LockUsers)).Post("/{userID}/lock", uh.lock)
 				r.With(requirePermission(authz.LockUsers)).Post("/{userID}/unlock", uh.unlock)
 			})

@@ -66,6 +66,8 @@ type UserStore interface {
 	SkillsOf(ctx context.Context, userIDs []uuid.UUID) (map[uuid.UUID][]domain.UserSkill, error)
 	// GetByID trả domain.ErrUserNotFound khi không có.
 	GetByID(ctx context.Context, id uuid.UUID) (domain.User, error)
+	// GetByIDForUpdate đọc tài khoản đích và khóa hàng tới hết transaction.
+	GetByIDForUpdate(ctx context.Context, id uuid.UUID) (domain.User, error)
 	// SetActivationToken trả domain.ErrUserAlreadyActive khi tài khoản không còn ở trạng thái pending.
 	SetActivationToken(ctx context.Context, id uuid.UUID, hash []byte, expiresAt time.Time) error
 	// SetStatus chuyển from -> to (chỉ active <-> disabled); trả domain.ErrUserStatusTransition

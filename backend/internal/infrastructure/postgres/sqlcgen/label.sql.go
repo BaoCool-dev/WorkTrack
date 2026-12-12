@@ -70,7 +70,16 @@ func (q *Queries) DeleteProjectLabel(ctx context.Context, arg DeleteProjectLabel
 const listLabels = `-- name: ListLabels :many
 
 SELECT l.id, l.name,
-       (SELECT count(*) FROM task_label tl WHERE tl.label_id = l.id) AS task_count
+       (SELECT count(*)
+        FROM task_label tl
+        JOIN task t ON t.id = tl.task_id
+        JOIN project p ON p.id = t.project_id
+        WHERE tl.label_id = l.id
+          AND ($1::uuid IS NULL
+               OR p.manager_id = $1::uuid
+               OR EXISTS (SELECT 1 FROM project_member pm
+                          WHERE pm.project_id = p.id AND pm.user_id = $1::uuid))
+       ) AS task_count
 FROM label l
 WHERE l.project_id IS NULL
 ORDER BY lower(l.name), l.id
@@ -84,8 +93,11 @@ type ListLabelsRow struct {
 
 // Nhãn dùng chung toàn công ty: project_id IS NULL (Admin/CEO quản lý qua /labels).
 // Nhãn riêng dự án: project_id = dự án (Manager phụ trách quản lý qua /projects/{id}/labels).
-func (q *Queries) ListLabels(ctx context.Context) ([]ListLabelsRow, error) {
-	rows, err := q.db.Query(ctx, listLabels)
+// task_count chỉ đếm công việc trong dự án người xem được phép xem:
+// @visible_to NULL = xem tất cả (CEO); có giá trị = dự án người đó là thành viên hoặc phụ trách.
+// Vì sao: đếm toàn công ty sẽ lộ quy mô công việc của dự án người xem không được vào.
+func (q *Queries) ListLabels(ctx context.Context, visibleTo uuid.NullUUID) ([]ListLabelsRow, error) {
+	rows, err := q.db.Query(ctx, listLabels, visibleTo)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +118,8 @@ func (q *Queries) ListLabels(ctx context.Context) ([]ListLabelsRow, error) {
 
 const listProjectLabels = `-- name: ListProjectLabels :many
 SELECT l.id, l.name, l.project_id,
-       (SELECT count(*) FROM task_label tl WHERE tl.label_id = l.id) AS task_count
+       (SELECT count(*) FROM task_label tl JOIN task t ON t.id = tl.task_id
+        WHERE tl.label_id = l.id AND t.project_id = $1::uuid) AS task_count
 FROM label l
 WHERE l.project_id IS NULL OR l.project_id = $1::uuid
 ORDER BY (l.project_id IS NULL), lower(l.name), l.id
@@ -120,6 +133,8 @@ type ListProjectLabelsRow struct {
 }
 
 // Nhãn khả dụng cho một dự án: nhãn chung + nhãn riêng của chính dự án đó.
+// task_count chỉ đếm công việc của dự án này (nhãn chung dùng ở nhiều dự án; người xem
+// dự án này không được biết số công việc ở dự án khác).
 func (q *Queries) ListProjectLabels(ctx context.Context, projectID uuid.UUID) ([]ListProjectLabelsRow, error) {
 	rows, err := q.db.Query(ctx, listProjectLabels, projectID)
 	if err != nil {
