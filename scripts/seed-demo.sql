@@ -206,6 +206,14 @@ END $$;
 
 CREATE TEMP TABLE old_p AS SELECT id FROM project WHERE description LIKE '[Demo]%';
 CREATE TEMP TABLE old_u AS SELECT id FROM app_user WHERE email LIKE '%@demo.worktrack.local';
+-- CHỈ DÙNG CHO DỮ LIỆU DEMO: activity_log là bảng chỉ-thêm (trigger chặn UPDATE/DELETE), nhưng
+-- actor_id có FK RESTRICT nên không xóa được app_user demo cũ nếu còn nhật ký. Tạm tắt trigger
+-- ngay trong transaction của seed (rollback thì trigger tự bật lại), xóa nhật ký của người dùng/
+-- dự án demo cũ, rồi bật lại. Đặt trước DELETE FROM project vì FK project_id là ON DELETE SET NULL —
+-- xóa dự án trước sẽ làm mất dấu project_id. Không bao giờ dùng cách này với dữ liệu thật.
+ALTER TABLE activity_log DISABLE TRIGGER trg_activity_log_append_only;
+DELETE FROM activity_log WHERE actor_id IN (SELECT id FROM old_u) OR project_id IN (SELECT id FROM old_p);
+ALTER TABLE activity_log ENABLE TRIGGER trg_activity_log_append_only;
 DELETE FROM notification WHERE task_id IN (SELECT id FROM task WHERE project_id IN (SELECT id FROM old_p)) OR user_id IN (SELECT id FROM old_u)
                             OR actor_id IN (SELECT id FROM old_u);
 DELETE FROM ai_usage_log WHERE project_id IN (SELECT id FROM old_p) OR user_id IN (SELECT id FROM old_u);
@@ -327,9 +335,10 @@ BEGIN
 
   -- Giữ tổng giờ mỗi người mỗi ngày ≤ 10 giờ (R03 theo ngày) để dữ liệu demo hợp lý.
   UPDATE time_log tl SET minutes = greatest(15, floor(tl.minutes * 600.0 / d.total)::int)
-  FROM (SELECT user_id, work_date, sum(minutes) AS total FROM time_log
-        WHERE project_id = ANY(pids) GROUP BY user_id, work_date HAVING sum(minutes) > 600) d
-  WHERE tl.user_id = d.user_id AND tl.work_date = d.work_date AND tl.project_id = ANY(pids);
+  FROM (SELECT l.user_id, l.work_date, sum(l.minutes) AS total FROM time_log l JOIN task t ON t.id = l.task_id
+        WHERE t.project_id = ANY(pids) GROUP BY l.user_id, l.work_date HAVING sum(l.minutes) > 600) d
+  WHERE tl.user_id = d.user_id AND tl.work_date = d.work_date
+    AND tl.task_id IN (SELECT id FROM task WHERE project_id = ANY(pids));
 
   RAISE NOTICE 'Demo: % nhân sự, % dự án, % công việc cha.', array_length(names, 1), array_length(pids, 1), total;
 END $$;
