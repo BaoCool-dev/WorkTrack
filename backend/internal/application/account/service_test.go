@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/securetoken"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -35,7 +36,20 @@ type fakeStore struct {
 	updates  []account.ProfileUpdate
 	// skillCalls đếm số lần đọc kỹ năng (kiểm tra không N+1).
 	skillCalls int
+	logs       []activity.Entry
+	// revoked: userID đã bị thu hồi toàn bộ refresh token (khóa tài khoản).
+	revoked []uuid.UUID
 }
+
+func (f *fakeStore) Log(_ context.Context, e activity.Entry) error {
+	f.logs = append(f.logs, e)
+	return nil
+}
+
+// fakeTx chạy fn trên chính fakeStore (không có rollback thật).
+type fakeTx struct{ st *fakeStore }
+
+func (t fakeTx) InTx(_ context.Context, fn func(account.UserStore) error) error { return fn(t.st) }
 
 func newStore() *fakeStore {
 	return &fakeStore{
@@ -105,6 +119,10 @@ func (f *fakeStore) SkillsOf(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	return out, nil
 }
 
+func (f *fakeStore) GetByIDForUpdate(ctx context.Context, id uuid.UUID) (domain.User, error) {
+	return f.GetByID(ctx, id)
+}
+
 func (f *fakeStore) GetByID(_ context.Context, id uuid.UUID) (domain.User, error) {
 	if f.err != nil {
 		return domain.User{}, f.err
@@ -134,10 +152,23 @@ func (m *fakeMailer) SendActivation(_ context.Context, e account.ActivationEmail
 	return nil
 }
 
+// fakeSessions ghi lại người bị ngắt WebSocket.
+type fakeSessions struct{ disconnected []uuid.UUID }
+
+func (f *fakeSessions) DisconnectUser(id uuid.UUID) int {
+	f.disconnected = append(f.disconnected, id)
+	return 1
+}
+
 func newSvc() (*account.Service, *fakeStore, *fakeMailer) {
-	st, m := newStore(), &fakeMailer{}
+	svc, st, m, _ := newSvcWithSessions()
+	return svc, st, m
+}
+
+func newSvcWithSessions() (*account.Service, *fakeStore, *fakeMailer, *fakeSessions) {
+	st, m, ss := newStore(), &fakeMailer{}, &fakeSessions{}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	return account.NewService(st, m, "http://localhost:5173/", func() time.Time { return t0 }, log), st, m
+	return account.NewService(st, fakeTx{st}, m, ss, "http://localhost:5173/", func() time.Time { return t0 }, log), st, m, ss
 }
 
 func actor(r domain.Role) authz.Principal { return authz.Principal{UserID: uuid.New(), Role: r} }
@@ -296,4 +327,29 @@ func TestResendActivation_Errors_CF01(t *testing.T) {
 	if err := svc.ResendActivation(ctx, a, pendingID); !errors.Is(err, domain.ErrEmailDeliveryFailed) {
 		t.Fatalf("mail: %v", err)
 	}
+}
+
+func (f *fakeStore) SetStatus(_ context.Context, id uuid.UUID, from, to domain.UserStatus) error {
+	u, ok := f.users[id]
+	if !ok || u.Status != from {
+		return domain.ErrUserStatusTransition
+	}
+	u.Status = to
+	f.users[id] = u
+	return nil
+}
+
+func (f *fakeStore) CountActiveAdminsForUpdate(_ context.Context) (int, error) {
+	n := 0
+	for _, u := range f.users {
+		if u.Role == domain.RoleAdmin && u.Status == domain.UserStatusActive {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (f *fakeStore) RevokeAllRefreshTokens(_ context.Context, userID uuid.UUID, _ time.Time) error {
+	f.revoked = append(f.revoked, userID)
+	return nil
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -93,7 +94,7 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, in Input) (
 		if err := st.ReplaceTransitions(ctx, id, domain.DefaultTransitions(cols)); err != nil {
 			return fmt.Errorf("default transitions: %w", err)
 		}
-		return nil
+		return logProject(ctx, st, actor, activity.ActionCreate, activity.EntityProject, id, id, f.Name)
 	})
 	if err != nil {
 		return domain.Project{}, err
@@ -201,8 +202,15 @@ func (s *Service) SetWIPLimit(ctx context.Context, actor authz.Principal, id uui
 	if err := domain.ValidateWIPLimit(limit); err != nil {
 		return domain.Project{}, err
 	}
-	if err := s.store.UpdateWIPLimit(ctx, id, limit); err != nil {
-		return domain.Project{}, fmt.Errorf("update wip limit: %w", err)
+	err := s.tx.InTx(ctx, func(st Store) error {
+		if err := st.UpdateWIPLimit(ctx, id, limit); err != nil {
+			return fmt.Errorf("update wip limit: %w", err)
+		}
+		return logProject(ctx, st, actor, activity.ActionUpdate, activity.EntityProject, id, id,
+			fmt.Sprintf("giới hạn WIP: %d", limit))
+	})
+	if err != nil {
+		return domain.Project{}, err
 	}
 	return s.get(ctx, id)
 }
@@ -222,8 +230,15 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 	if err != nil {
 		return domain.Project{}, err
 	}
-	if err := s.store.Update(ctx, id, f); err != nil {
-		return domain.Project{}, fmt.Errorf("update project: %w", err)
+	err = s.tx.InTx(ctx, func(st Store) error {
+		if err := st.Update(ctx, id, f); err != nil {
+			return fmt.Errorf("update project: %w", err)
+		}
+		return logProject(ctx, st, actor, activity.ActionUpdate, activity.EntityProject, id, id,
+			"cập nhật thông tin dự án: "+f.Name)
+	})
+	if err != nil {
+		return domain.Project{}, err
 	}
 	return s.get(ctx, id)
 }
@@ -277,10 +292,12 @@ func (s *Service) AddMember(ctx context.Context, actor authz.Principal, id, user
 	if (c.Role != domain.RoleManager && c.Role != domain.RoleMember) || c.Status == domain.UserStatusDisabled {
 		return domain.ErrInvalidProjectMember
 	}
-	if err := s.store.AddMember(ctx, id, userID); err != nil {
-		return fmt.Errorf("add member: %w", err)
-	}
-	return nil
+	return s.tx.InTx(ctx, func(st Store) error {
+		if err := st.AddMember(ctx, id, userID); err != nil {
+			return fmt.Errorf("add member: %w", err)
+		}
+		return logProject(ctx, st, actor, activity.ActionAddMember, activity.EntityProjectMember, id, userID, "thêm thành viên")
+	})
 }
 
 // RemoveMember: không bỏ được Manager phụ trách.
@@ -292,10 +309,12 @@ func (s *Service) RemoveMember(ctx context.Context, actor authz.Principal, id, u
 	if userID == p.ManagerID {
 		return domain.ErrCannotRemoveProjectManager
 	}
-	if err := s.store.RemoveMember(ctx, id, userID); err != nil {
-		return fmt.Errorf("remove member: %w", err)
-	}
-	return nil
+	return s.tx.InTx(ctx, func(st Store) error {
+		if err := st.RemoveMember(ctx, id, userID); err != nil {
+			return fmt.Errorf("remove member: %w", err)
+		}
+		return logProject(ctx, st, actor, activity.ActionRemoveMember, activity.EntityProjectMember, id, userID, "bỏ thành viên")
+	})
 }
 
 // Board là cấu hình Kanban của dự án: cột theo thứ tự + luật chuyển.
@@ -373,6 +392,9 @@ func (s *Service) AddColumn(ctx context.Context, actor authz.Principal, id uuid.
 		if err := st.ReplaceTransitions(ctx, id, ts); err != nil {
 			return fmt.Errorf("replace transitions: %w", err)
 		}
+		if err := logProject(ctx, st, actor, activity.ActionCreate, activity.EntityBoardColumn, id, newID, spec.Name); err != nil {
+			return err
+		}
 		out, err = s.board(ctx, st, id)
 		return err
 	})
@@ -414,6 +436,9 @@ func (s *Service) UpdateColumn(ctx context.Context, actor authz.Principal, id, c
 		if err := st.ReplaceTransitions(ctx, id, domain.PruneTransitions(cols, ts)); err != nil {
 			return fmt.Errorf("replace transitions: %w", err)
 		}
+		if err := logProject(ctx, st, actor, activity.ActionUpdate, activity.EntityBoardColumn, id, columnID, spec.Name); err != nil {
+			return err
+		}
 		out, err = s.board(ctx, st, id)
 		return err
 	})
@@ -446,6 +471,9 @@ func (s *Service) DeleteColumn(ctx context.Context, actor authz.Principal, id, c
 			}
 			pos++
 		}
+		if err := logProject(ctx, st, actor, activity.ActionDelete, activity.EntityBoardColumn, id, columnID, "xóa cột"); err != nil {
+			return err
+		}
 		out, err = s.board(ctx, st, id)
 		return err
 	})
@@ -468,6 +496,9 @@ func (s *Service) ReorderColumns(ctx context.Context, actor authz.Principal, id 
 				return fmt.Errorf("set column position: %w", err)
 			}
 		}
+		if err := logProject(ctx, st, actor, activity.ActionReorder, activity.EntityBoardColumn, id, id, fmt.Sprintf("%d cột", len(ids))); err != nil {
+			return err
+		}
 		out, err = s.board(ctx, st, id)
 		return err
 	})
@@ -488,8 +519,20 @@ func (s *Service) ReplaceTransitions(ctx context.Context, actor authz.Principal,
 		if err := st.ReplaceTransitions(ctx, id, ts); err != nil {
 			return fmt.Errorf("replace transitions: %w", err)
 		}
+		if err := logProject(ctx, st, actor, activity.ActionUpdate, activity.EntityWorkflowTransition, id, id, fmt.Sprintf("%d luật chuyển", len(ts))); err != nil {
+			return err
+		}
 		out, err = s.board(ctx, st, id)
 		return err
 	})
 	return out, err
+}
+
+// logProject ghi nhật ký cấu hình dự án (YCPCN-15). Gọi BÊN TRONG InTx nên rollback thì không còn dòng log.
+func logProject(ctx context.Context, st Store, actor authz.Principal, action activity.Action,
+	entity activity.EntityType, projectID, entityID uuid.UUID, detail string) error {
+	return st.Log(ctx, activity.Entry{
+		ActorID: actor.UserID, Action: action, EntityType: entity,
+		EntityID: entityID, ProjectID: &projectID, Detail: detail,
+	})
 }

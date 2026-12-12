@@ -28,25 +28,23 @@ func (q *Queries) CountTaskTimeLogs(ctx context.Context, taskID uuid.UUID) (int6
 
 const createTimeLog = `-- name: CreateTimeLog :one
 
-INSERT INTO time_log (task_id, project_id, user_id, minutes, note, work_date)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO time_log (task_id, user_id, minutes, note, work_date)
+VALUES ($1, $2, $3, $4, $5)
 RETURNING id
 `
 
 type CreateTimeLogParams struct {
-	TaskID    uuid.UUID   `json:"taskId"`
-	ProjectID uuid.UUID   `json:"projectId"`
-	UserID    uuid.UUID   `json:"userId"`
-	Minutes   int32       `json:"minutes"`
-	Note      string      `json:"note"`
-	WorkDate  pgtype.Date `json:"workDate"`
+	TaskID   uuid.UUID   `json:"taskId"`
+	UserID   uuid.UUID   `json:"userId"`
+	Minutes  int32       `json:"minutes"`
+	Note     string      `json:"note"`
+	WorkDate pgtype.Date `json:"workDate"`
 }
 
 // CF-08 — Log time trên công việc cha và con.
 func (q *Queries) CreateTimeLog(ctx context.Context, arg CreateTimeLogParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, createTimeLog,
 		arg.TaskID,
-		arg.ProjectID,
 		arg.UserID,
 		arg.Minutes,
 		arg.Note,
@@ -70,7 +68,7 @@ func (q *Queries) DeleteTimeLog(ctx context.Context, id uuid.UUID) (int64, error
 }
 
 const getTimeLog = `-- name: GetTimeLog :one
-SELECT l.id, l.task_id, t.title AS task_title, t.parent_task_id, l.project_id,
+SELECT l.id, l.task_id, t.title AS task_title, t.parent_task_id, t.project_id,
        l.user_id, u.full_name AS user_name, l.minutes, l.note, l.work_date, l.created_at
 FROM time_log l
 JOIN task t ON t.id = l.task_id
@@ -132,7 +130,7 @@ func (q *Queries) LastDoneAt(ctx context.Context, taskID uuid.UUID) (pgtype.Time
 }
 
 const listTaskTimeLogs = `-- name: ListTaskTimeLogs :many
-SELECT l.id, l.task_id, t.title AS task_title, t.parent_task_id, l.project_id,
+SELECT l.id, l.task_id, t.title AS task_title, t.parent_task_id, t.project_id,
        l.user_id, u.full_name AS user_name, l.minutes, l.note, l.work_date, l.created_at
 FROM time_log l
 JOIN task t ON t.id = l.task_id

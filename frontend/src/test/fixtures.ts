@@ -1,11 +1,12 @@
 import type { CurrentUser, Role, SessionResponse } from '@/features/auth/model/types'
 
 const PERMS: Record<Role, CurrentUser['permissions']> = {
-  admin: ['users.manage', 'org.manage', 'settings.manage'],
+  admin: ['users.manage', 'org.manage', 'settings.manage', 'users.lock'],
   ceo: [
     'users.manage',
     'org.manage',
     'users.assign_ceo',
+    'users.lock',
     'projects.view_all',
     'dashboard.company.view',
     'settings.manage',

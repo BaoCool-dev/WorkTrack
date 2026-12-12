@@ -169,11 +169,15 @@ func TestKanbanAPI_RequiresLogin_CF04(t *testing.T) {
 
 // ---- WebSocket ----
 
-func newWSServer(t *testing.T, p *fakeProjects, h *fakeHub) *httptest.Server {
+func newWSServer(t *testing.T, p *fakeProjects, h *fakeHub, statuses ...fakeStatuses) *httptest.Server {
 	t.Helper()
+	st := fakeStatuses{}
+	if len(statuses) > 0 {
+		st = statuses[0]
+	}
 	srv := httptest.NewServer(NewRouter(Deps{
 		DB: fakePinger{}, Auth: &fakeAuth{}, Accounts: &fakeAccounts{}, Org: &fakeOrg{}, Projects: p,
-		Kanban: &fakeKanban{}, Hub: h, Tokens: fakeVerifier{}, Now: func() time.Time { return testNow },
+		Kanban: &fakeKanban{}, Hub: h, Tokens: fakeVerifier{}, UserStatus: st, Now: func() time.Time { return testNow },
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -313,5 +317,25 @@ func TestKanbanAPI_SetWIPLimit_ForbiddenMapping_CF05(t *testing.T) {
 	rec := a.do(t, http.MethodPut, "/api/v1/projects/"+uuid.NewString()+"/wip-limit", `{"wipLimit":5}`, withToken("valid-member"))
 	if rec.Code != http.StatusForbidden || errCode(t, rec) != "FORBIDDEN" {
 		t.Errorf("status = %d; body=%s", rec.Code, rec.Body)
+	}
+}
+
+// CF-01: người đã bị khóa không mở lại được WebSocket bằng token cũ (bị từ chối trước khi upgrade).
+func TestWS_DisabledAccountRejected_CF01(t *testing.T) {
+	h := newFakeHub()
+	srv := newWSServer(t, &fakeProjects{}, h, fakeStatuses{disabled: map[uuid.UUID]bool{tokenUserID("valid-member"): true}})
+	conn, resp, err := websocket.Dial(t.Context(), wsURL(srv, uuid.New(), "valid-member"), nil)
+	if resp != nil && resp.Body != nil {
+		defer func() { _ = resp.Body.Close() }()
+	}
+	if err == nil {
+		_ = conn.CloseNow()
+		t.Fatal("kết nối của tài khoản bị khóa phải bị từ chối")
+	}
+	if resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("resp = %v, want 401", resp)
+	}
+	if len(h.joined) != 0 {
+		t.Error("không được vào phòng khi bị từ chối")
 	}
 }

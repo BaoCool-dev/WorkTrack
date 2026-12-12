@@ -52,6 +52,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidCredentials, httpError{http.StatusUnauthorized, "AUTH_INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng"}},
 	{domain.ErrAccountLocked, httpError{http.StatusLocked, "AUTH_ACCOUNT_LOCKED", "Tài khoản tạm khóa 15 phút do nhập sai mật khẩu nhiều lần"}},
 	{domain.ErrAccountNotActive, httpError{http.StatusForbidden, "AUTH_ACCOUNT_NOT_ACTIVE", "Tài khoản chưa được kích hoạt, vui lòng kiểm tra email"}},
+	{domain.ErrSessionAccountDisabled, httpError{http.StatusUnauthorized, "ACCOUNT_DISABLED", "Tài khoản đã bị khóa, vui lòng liên hệ quản trị viên"}},
 	{domain.ErrAccountDisabled, httpError{http.StatusForbidden, "AUTH_ACCOUNT_DISABLED", "Tài khoản đã bị vô hiệu hóa, vui lòng liên hệ quản trị viên"}},
 	{domain.ErrActivationTokenInvalid, httpError{http.StatusBadRequest, "ACTIVATION_TOKEN_INVALID", "Liên kết kích hoạt không hợp lệ hoặc đã hết hạn"}},
 	{domain.ErrPasswordTooWeak, httpError{http.StatusUnprocessableEntity, "PASSWORD_TOO_WEAK", "Mật khẩu cần tối thiểu 8 ký tự, có cả chữ và số"}},
@@ -90,6 +91,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidProjectMember, httpError{http.StatusUnprocessableEntity, "PROJECT_MEMBER_INVALID", "Chỉ thêm được Manager hoặc Member chưa bị vô hiệu hóa"}},
 	{domain.ErrProjectMemberNotFound, httpError{http.StatusNotFound, "PROJECT_MEMBER_NOT_FOUND", "Người này không phải thành viên dự án"}},
 	{domain.ErrCannotRemoveProjectManager, httpError{http.StatusUnprocessableEntity, "PROJECT_CANNOT_REMOVE_MANAGER", "Không thể bỏ Manager phụ trách khỏi dự án"}},
+	{domain.ErrProjectMemberHasTasks, httpError{http.StatusConflict, "PROJECT_MEMBER_HAS_TASKS", "Thành viên đang được giao công việc trong dự án, hãy chuyển công việc cho người khác trước khi gỡ"}},
 	{domain.ErrInvalidStatusGroup, httpError{http.StatusUnprocessableEntity, "COLUMN_STATUS_GROUP_INVALID", "Nhóm trạng thái phải là Cần làm, Đang làm hoặc Hoàn thành"}},
 	{domain.ErrInvalidColumnName, httpError{http.StatusUnprocessableEntity, "COLUMN_NAME_INVALID", "Tên cột không được để trống và tối đa 50 ký tự"}},
 	{domain.ErrColumnNameTaken, httpError{http.StatusConflict, "COLUMN_NAME_TAKEN", "Bảng đã có cột cùng tên"}},
@@ -112,6 +114,7 @@ var domainErrors = []struct {
 	{domain.ErrLabelNotFound, httpError{http.StatusNotFound, "LABEL_NOT_FOUND", "Không tìm thấy nhãn"}},
 	{domain.ErrLabelNameTaken, httpError{http.StatusConflict, "LABEL_NAME_TAKEN", "Nhãn này đã có trong danh mục"}},
 	{domain.ErrLabelInUse, httpError{http.StatusConflict, "LABEL_IN_USE", "Nhãn đang được gắn vào công việc, không thể xóa"}},
+	{domain.ErrLabelOtherProject, httpError{http.StatusUnprocessableEntity, "LABEL_OTHER_PROJECT", "Nhãn thuộc dự án khác, không gắn được vào công việc này"}},
 	{domain.ErrInvalidAssignee, httpError{http.StatusUnprocessableEntity, "TASK_ASSIGNEE_INVALID", "Người nhận việc phải là thành viên đang hoạt động của dự án"}},
 	{domain.ErrTaskAlreadyAssigned, httpError{http.StatusConflict, "TASK_ALREADY_ASSIGNED", "Công việc đã có người nhận"}},
 	{domain.ErrTaskNotClaimable, httpError{http.StatusConflict, "TASK_NOT_CLAIMABLE", "Chỉ nhận được công việc chưa giao đang ở nhóm Cần làm"}},
@@ -128,6 +131,7 @@ var domainErrors = []struct {
 	{domain.ErrSubtaskParentNotRoot, httpError{http.StatusUnprocessableEntity, "SUBTASK_PARENT_NOT_ROOT", "Việc con chỉ có 1 cấp, không tạo việc con cho một việc con"}},
 	{domain.ErrInvalidComment, httpError{http.StatusUnprocessableEntity, "COMMENT_INVALID", "Bình luận không được để trống và tối đa 2000 ký tự"}},
 	{domain.ErrNotificationNotFound, httpError{http.StatusNotFound, "NOTIFICATION_NOT_FOUND", "Không tìm thấy thông báo"}},
+	{domain.ErrTaskHasTimeLogs, httpError{http.StatusConflict, "TASK_HAS_TIME_LOGS", "Việc này đã có giờ log nên không thể xóa, để giữ dữ liệu bảng công"}},
 	// CF-08: Log time.
 	{domain.ErrInvalidLogMinutes, httpError{http.StatusUnprocessableEntity, "TIME_LOG_MINUTES_INVALID", "Số phút phải từ 1 đến 1440"}},
 	{domain.ErrInvalidLogNote, httpError{http.StatusUnprocessableEntity, "TIME_LOG_NOTE_INVALID", "Mô tả công việc đã làm là bắt buộc, tối đa 500 ký tự"}},
@@ -146,6 +150,9 @@ var domainErrors = []struct {
 	{domain.ErrAIUnavailable, httpError{http.StatusServiceUnavailable, "AI_UNAVAILABLE", "Trợ lý AI tạm thời không khả dụng, vui lòng thử lại sau"}},
 	{domain.ErrAIBadOutput, httpError{http.StatusBadGateway, "AI_BAD_OUTPUT", "Trợ lý AI trả kết quả không hợp lệ, vui lòng thử lại"}},
 	{domain.ErrCannotChangeOwnRole, httpError{http.StatusUnprocessableEntity, "USER_CANNOT_CHANGE_OWN_ROLE", "Bạn không thể tự đổi vai trò của chính mình"}},
+	{domain.ErrCannotLockSelf, httpError{http.StatusUnprocessableEntity, "USER_CANNOT_LOCK_SELF", "Bạn không thể tự khóa tài khoản của chính mình"}},
+	{domain.ErrLastActiveAdmin, httpError{http.StatusConflict, "USER_LAST_ACTIVE_ADMIN", "Không thể khóa hoặc hạ vai trò Admin cuối cùng đang hoạt động"}},
+	{domain.ErrUserStatusTransition, httpError{http.StatusConflict, "USER_STATUS_TRANSITION", "Chỉ khóa được tài khoản đang hoạt động và mở được tài khoản đang bị khóa"}},
 }
 
 // statusClientClosedRequest: client đóng kết nối trước khi có phản hồi (không có trong net/http).

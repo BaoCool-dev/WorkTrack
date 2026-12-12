@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/securetoken"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -21,16 +22,25 @@ const FullNameMaxRunes = 100
 
 // Service cài đặt các use case quản lý tài khoản.
 type Service struct {
-	users   UserStore
-	mailer  Mailer
-	baseURL string
-	now     func() time.Time
-	log     *slog.Logger
+	users    UserStore
+	tx       Transactor
+	mailer   Mailer
+	sessions SessionCloser
+	baseURL  string
+	now      func() time.Time
+	log      *slog.Logger
+}
+
+// SessionCloser ngắt các phiên realtime đang mở của một người (cài đặt: realtime.Hub).
+type SessionCloser interface {
+	DisconnectUser(userID uuid.UUID) int
 }
 
 // NewService tạo Service. baseURL là địa chỉ frontend (vd. http://localhost:5173).
-func NewService(users UserStore, mailer Mailer, baseURL string, now func() time.Time, log *slog.Logger) *Service {
-	return &Service{users: users, mailer: mailer, baseURL: strings.TrimRight(baseURL, "/"), now: now, log: log}
+// tx bọc các thao tác ghi cùng activity log trong một transaction (YCPCN-15).
+// sessions ngắt WebSocket của người vừa bị khóa.
+func NewService(users UserStore, tx Transactor, mailer Mailer, sessions SessionCloser, baseURL string, now func() time.Time, log *slog.Logger) *Service {
+	return &Service{users: users, tx: tx, mailer: mailer, sessions: sessions, baseURL: strings.TrimRight(baseURL, "/"), now: now, log: log}
 }
 
 // CreateUserInput là dữ liệu Admin nhập.
@@ -79,10 +89,18 @@ func (s *Service) CreateUser(ctx context.Context, actor authz.Principal, in Crea
 	}
 	now := s.now()
 	exp := now.Add(domain.ActivationTokenTTL)
-	id, err := s.users.Create(ctx, NewUser{
-		Email: email, FullName: name, Role: role,
-		ActivationTokenHash: hash, ActivationExpiresAt: exp, CreatedBy: actor.UserID,
-		DepartmentID: in.DepartmentID, JobTitleID: in.JobTitleID,
+	var id uuid.UUID
+	err = s.tx.InTx(ctx, func(st UserStore) error {
+		var err error
+		id, err = st.Create(ctx, NewUser{
+			Email: email, FullName: name, Role: role,
+			ActivationTokenHash: hash, ActivationExpiresAt: exp, CreatedBy: actor.UserID,
+			DepartmentID: in.DepartmentID, JobTitleID: in.JobTitleID,
+		})
+		if err != nil {
+			return err
+		}
+		return logUser(ctx, st, actor, activity.ActionCreate, id, email+" ("+string(role)+")")
 	})
 	if err != nil {
 		return CreateUserResult{}, fmt.Errorf("create user: %w", err)
@@ -149,6 +167,9 @@ type UpdateUserInput struct {
 
 // UpdateUser sửa họ tên, vai trò, phòng ban, chức danh.
 // Chỉ CEO được đụng tới tài khoản CEO hoặc gán vai trò CEO; không ai tự đổi vai trò của mình.
+// Đổi vai trò theo luật "chỉ tác động được người có vai trò thấp hơn mình" (requireLockableRole):
+// Admin không đổi được vai trò của Admin hay CEO khác. Hạ vai trò một Admin đang active thì
+// phải còn ít nhất một Admin active khác — kiểm trong cùng transaction với khóa hàng.
 func (s *Service) UpdateUser(ctx context.Context, actor authz.Principal, id uuid.UUID, in UpdateUserInput) (domain.User, error) {
 	if err := authz.Require(actor, authz.ManageUsers); err != nil {
 		return domain.User{}, err
@@ -161,24 +182,60 @@ func (s *Service) UpdateUser(ctx context.Context, actor authz.Principal, id uuid
 	if err != nil {
 		return domain.User{}, err
 	}
-	cur, err := s.targetUser(ctx, actor, id)
-	if err != nil {
-		return domain.User{}, err
-	}
 	if role == domain.RoleCEO {
 		if err := authz.Require(actor, authz.AssignCEORole); err != nil {
 			return domain.User{}, err
 		}
 	}
-	if id == actor.UserID && role != cur.Role {
-		return domain.User{}, domain.ErrCannotChangeOwnRole
-	}
-	if err := s.users.UpdateProfile(ctx, ProfileUpdate{
-		ID: id, FullName: name, Role: role, DepartmentID: in.DepartmentID, JobTitleID: in.JobTitleID,
-	}); err != nil {
+	err = s.tx.InTx(ctx, func(st UserStore) error {
+		// Đọc có khóa hàng: vai trò/trạng thái không đổi dưới chân ta cho tới khi commit,
+		// nên không lọt trường hợp "hạ vai trò rồi khóa" chen giữa hai bước.
+		cur, activeAdmins, err := lockTarget(ctx, st, id)
+		if err != nil {
+			return err
+		}
+		if err := requireEditable(actor, cur.Role); err != nil {
+			return err
+		}
+		if role != cur.Role {
+			if err := checkRoleChange(actor, cur, role, activeAdmins); err != nil {
+				return err
+			}
+		}
+		if err := st.UpdateProfile(ctx, ProfileUpdate{
+			ID: id, FullName: name, Role: role, DepartmentID: in.DepartmentID, JobTitleID: in.JobTitleID,
+		}); err != nil {
+			return err
+		}
+		detail := "sửa hồ sơ"
+		if role != cur.Role {
+			detail = "đổi vai trò " + string(cur.Role) + " → " + string(role)
+		}
+		return logUser(ctx, st, actor, activity.ActionUpdate, id, detail)
+	})
+	if err != nil {
 		return domain.User{}, fmt.Errorf("update user: %w", err)
 	}
 	return s.GetUser(ctx, actor, id)
+}
+
+// checkRoleChange kiểm việc đổi vai trò cur.Role → role (đã biết hai vai trò khác nhau).
+// activeAdmins là số Admin active đếm có khóa hàng trong cùng transaction (lockTarget).
+func checkRoleChange(actor authz.Principal, cur domain.User, role domain.Role, activeAdmins int) error {
+	if cur.ID == actor.UserID {
+		return domain.ErrCannotChangeOwnRole
+	}
+	// Admin chỉ đổi vai trò người thấp hơn mình: không đụng Admin/CEO khác.
+	if err := requireLockableRole(actor, cur.Role); err != nil {
+		return err
+	}
+	if cur.Role == domain.RoleAdmin && cur.Status == domain.UserStatusActive {
+		// Hạ Admin active cuối cùng thì không còn ai quản trị tài khoản thường ngày.
+		if activeAdmins <= 1 {
+			return domain.ErrLastActiveAdmin
+		}
+	}
+	return nil
 }
 
 // SetUserSkills thay toàn bộ hồ sơ kỹ năng của một người (Beginner/Intermediate/Senior).
@@ -209,12 +266,18 @@ func (s *Service) targetUser(ctx context.Context, actor authz.Principal, id uuid
 	if err != nil {
 		return domain.User{}, fmt.Errorf("get user: %w", err)
 	}
-	if u.Role == domain.RoleCEO {
-		if err := authz.Require(actor, authz.AssignCEORole); err != nil {
-			return domain.User{}, err
-		}
+	if err := requireEditable(actor, u.Role); err != nil {
+		return domain.User{}, err
 	}
 	return u, nil
+}
+
+// requireEditable: tài khoản CEO chỉ CEO được sửa.
+func requireEditable(actor authz.Principal, target domain.Role) error {
+	if target == domain.RoleCEO {
+		return authz.Require(actor, authz.AssignCEORole)
+	}
+	return nil
 }
 
 func (s *Service) attachSkills(ctx context.Context, users []domain.User) error {
@@ -283,5 +346,113 @@ func (s *Service) send(ctx context.Context, u domain.User, raw string, exp time.
 	return s.mailer.SendActivation(ctx, ActivationEmail{
 		To: u.Email, FullName: u.FullName, ExpiresAt: exp,
 		Link: s.baseURL + "/activate?token=" + url.QueryEscape(raw),
+	})
+}
+
+// logUser ghi nhật ký quản lý tài khoản (YCPCN-15); không thuộc dự án nên ProjectID nil.
+// Gọi BÊN TRONG InTx nên rollback thì không còn dòng log.
+func logUser(ctx context.Context, st UserStore, actor authz.Principal, action activity.Action, userID uuid.UUID, detail string) error {
+	return st.Log(ctx, activity.Entry{
+		ActorID: actor.UserID, Action: action, EntityType: activity.EntityUser,
+		EntityID: userID, Detail: detail,
+	})
+}
+
+// LockUser khóa tài khoản đang active (CF-01). Admin/CEO, chỉ khóa vai trò thấp hơn mình
+// (requireLockableRole); không tự khóa mình; luôn giữ ít nhất
+// một Admin active (CEO vẫn mở khóa được, nhưng việc quản trị tài khoản thường ngày
+// thuộc Admin nên không để hệ thống rơi về 0 Admin). Khóa xong thu hồi mọi refresh token để
+// người bị khóa bị đăng xuất ngay — đăng nhập mới đã bị chặn ở auth vì status = disabled.
+func (s *Service) LockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error {
+	if err := authz.Require(actor, authz.LockUsers); err != nil {
+		return err
+	}
+	if id == actor.UserID {
+		return domain.ErrCannotLockSelf
+	}
+	err := s.tx.InTx(ctx, func(st UserStore) error {
+		u, activeAdmins, err := lockTarget(ctx, st, id)
+		if err != nil {
+			return err
+		}
+		if err := requireLockableRole(actor, u.Role); err != nil {
+			return err
+		}
+		if u.Status != domain.UserStatusActive {
+			return domain.ErrUserStatusTransition
+		}
+		if u.Role == domain.RoleAdmin && activeAdmins <= 1 {
+			return domain.ErrLastActiveAdmin
+		}
+		if err := st.SetStatus(ctx, id, domain.UserStatusActive, domain.UserStatusDisabled); err != nil {
+			return err
+		}
+		if err := st.RevokeAllRefreshTokens(ctx, id, s.now()); err != nil {
+			return err
+		}
+		return logUser(ctx, st, actor, activity.ActionLock, id, "khóa tài khoản")
+	})
+	if err != nil {
+		return err
+	}
+	// Chỉ ngắt SAU khi commit: nếu transaction lỗi thì tài khoản chưa bị khóa, không được đá người ta ra.
+	// Ngắt xong, client kết nối lại sẽ bị ws handler chặn vì status đã là disabled.
+	s.sessions.DisconnectUser(id)
+	return nil
+}
+
+// lockTarget khóa tập Admin active rồi mới khóa hàng tài khoản đích, trả kèm số Admin active.
+//
+// Vì sao thứ tự này: nếu khóa hàng đích trước rồi mới đếm FOR UPDATE, hai người khóa hai
+// Admin cùng lúc sẽ mỗi bên giữ một hàng và chờ hàng của bên kia → Postgres báo deadlock
+// (test tích hợp TestAccountLock_ConcurrentLastAdmins_CF01 đã bắt được). Khóa tập Admin
+// trước (theo id, cùng thứ tự ở mọi transaction) thì bên sau chỉ phải chờ, rồi đếm lại
+// thấy còn 1 Admin và bị chặn đúng luật.
+func lockTarget(ctx context.Context, st UserStore, id uuid.UUID) (domain.User, int, error) {
+	n, err := st.CountActiveAdminsForUpdate(ctx)
+	if err != nil {
+		return domain.User{}, 0, err
+	}
+	u, err := st.GetByIDForUpdate(ctx, id)
+	if err != nil {
+		return domain.User{}, 0, err
+	}
+	return u, n, nil
+}
+
+// requireLockableRole: chỉ khóa/mở được tài khoản có vai trò thấp hơn mình
+// (quyết định người dùng 2026-12-12). CEO khóa/mở được mọi vai trò, kể cả CEO
+// khác; Admin chỉ khóa/mở được Manager và Member. Vì sao: khóa thì thu hồi
+// token ngay, nếu Admin khóa được CEO hay Admin khác thì một Admin có thể
+// đẩy người ngang hoặc cao hơn ra khỏi hệ thống.
+func requireLockableRole(actor authz.Principal, target domain.Role) error {
+	if actor.Role == domain.RoleCEO {
+		return nil
+	}
+	if target == domain.RoleCEO || target == domain.RoleAdmin {
+		return domain.ErrForbidden
+	}
+	return nil
+}
+
+// UnlockUser mở khóa tài khoản đang disabled về active (CF-01). Admin và CEO,
+// theo luật vai trò ở requireLockableRole.
+func (s *Service) UnlockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error {
+	if err := authz.Require(actor, authz.LockUsers); err != nil {
+		return err
+	}
+	return s.tx.InTx(ctx, func(st UserStore) error {
+		// SetStatus chỉ đổi khi đang disabled; pending/active -> ErrUserStatusTransition.
+		u, err := st.GetByIDForUpdate(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := requireLockableRole(actor, u.Role); err != nil {
+			return err
+		}
+		if err := st.SetStatus(ctx, id, domain.UserStatusDisabled, domain.UserStatusActive); err != nil {
+			return err
+		}
+		return logUser(ctx, st, actor, activity.ActionUnlock, id, "mở khóa tài khoản")
 	})
 }

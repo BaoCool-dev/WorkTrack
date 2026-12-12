@@ -216,6 +216,10 @@ func (r *ProjectRepo) AddMember(ctx context.Context, projectID, userID uuid.UUID
 func (r *ProjectRepo) RemoveMember(ctx context.Context, projectID, userID uuid.UUID) error {
 	n, err := r.q.RemoveProjectMember(ctx, sqlcgen.RemoveProjectMemberParams{ProjectID: projectID, UserID: userID})
 	if err != nil {
+		// Vì sao: FK ghép RESTRICT chặn gỡ người còn nhận việc; trả lỗi nghiệp vụ (409) thay vì 500.
+		if fkViolation(err) == fkTaskAssigneeMember {
+			return domain.ErrProjectMemberHasTasks
+		}
 		return fmt.Errorf("postgres.ProjectRepo remove member: %w", err)
 	}
 	return affected(n, domain.ErrProjectMemberNotFound)

@@ -22,6 +22,10 @@ func isUniqueViolation(err error) bool {
 const pgFKViolation = "23503"
 
 // fkViolation trả tên ràng buộc khóa ngoại bị vi phạm, hoặc "" nếu err không phải lỗi đó.
+// fkTaskAssigneeMember là FK ghép task(project_id, assignee_id) -> project_member
+// (migration 20261211201219): người nhận việc phải là thành viên dự án.
+const fkTaskAssigneeMember = "fk_task_assignee_member"
+
 func fkViolation(err error) string {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == pgFKViolation {

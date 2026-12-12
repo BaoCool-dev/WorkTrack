@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -30,10 +31,14 @@ type Store interface {
 	Create(ctx context.Context, parent domain.Task, columnID, createdBy uuid.UUID, title, description string) (uuid.UUID, error)
 	// Move đổi cột của con; trả ErrTaskNotFound.
 	Move(ctx context.Context, id, columnID uuid.UUID) error
+	// HasTimeLogs cho biết việc đã có giờ log chưa; có thì không được xóa (lỗi A8).
+	HasTimeLogs(ctx context.Context, id uuid.UUID) (bool, error)
 	// Delete xóa con; trả ErrTaskNotFound.
 	Delete(ctx context.Context, id uuid.UUID) error
 	// RecordMove ghi một dòng task_move_history (cùng giao dịch với Move).
 	RecordMove(ctx context.Context, r MoveRecord) error
+	// Logger ghi nhật ký thao tác trong cùng transaction (YCPCN-15).
+	activity.Logger
 }
 
 // Transactor chạy fn trong một transaction; fn lỗi → rollback toàn bộ.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -111,7 +112,7 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, parentID uu
 		if err != nil {
 			return fmt.Errorf("create subtask: %w", err)
 		}
-		return nil
+		return logSubtask(ctx, st, actor, activity.ActionCreate, id, locked.ProjectID, title)
 	})
 	if err != nil {
 		return domain.Task{}, err
@@ -146,7 +147,8 @@ func (s *Service) Move(ctx context.Context, actor authz.Principal, id, columnID 
 		if err := st.RecordMove(ctx, rec); err != nil {
 			return fmt.Errorf("record move: %w", err)
 		}
-		return nil
+		detail := "cột " + locked.ColumnID.String() + " -> " + columnID.String()
+		return logSubtask(ctx, st, actor, activity.ActionMove, id, locked.ProjectID, detail)
 	})
 	if err != nil {
 		return domain.Task{}, err
@@ -164,11 +166,35 @@ func (s *Service) Delete(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if _, err := lockChildAndCheck(ctx, st, actor, p.ManagerID, cur.ProjectID, id); err != nil {
 			return err
 		}
+		// Lỗi A8: giờ đã log là dữ liệu bảng công, không được mất khi xóa việc.
+		// Kiểm tra sau khi khóa việc (FOR UPDATE) nên không ai chen log time
+		// vào giữa lúc kiểm tra và lúc xóa.
+		has, err := st.HasTimeLogs(ctx, id)
+		if err != nil {
+			return fmt.Errorf("check subtask time logs: %w", err)
+		}
+		if has {
+			return domain.ErrTaskHasTimeLogs
+		}
 		if err := st.Delete(ctx, id); err != nil {
 			return fmt.Errorf("delete subtask: %w", err)
 		}
-		return nil
+		return logSubtask(ctx, st, actor, activity.ActionDelete, id, cur.ProjectID, cur.Title)
 	})
+}
+
+// logSubtask ghi nhật ký cho việc con (entity task) — gọi bên trong InTx để
+// thao tác lỗi/rollback thì không còn dòng log.
+func logSubtask(ctx context.Context, st Store, actor authz.Principal, action activity.Action,
+	id, projectID uuid.UUID, detail string) error {
+	err := st.Log(ctx, activity.Entry{
+		ActorID: actor.UserID, Action: action, EntityType: activity.EntityTask,
+		EntityID: id, ProjectID: &projectID, Detail: detail,
+	})
+	if err != nil {
+		return fmt.Errorf("log subtask: %w", err)
+	}
+	return nil
 }
 
 // lockChildAndCheck khóa dự án → con, đọc việc cha rồi kiểm tra quyền theo người nhận của cha.

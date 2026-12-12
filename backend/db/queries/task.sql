@@ -149,12 +149,16 @@ UPDATE task SET column_id = @column_id, version = version + 1, updated_at = now(
 WHERE id = @id AND version = @version;
 
 -- name: InsertTaskMoveHistory :exec
-INSERT INTO task_move_history (task_id, project_id, from_column_id, to_column_id, moved_by)
-VALUES (@task_id, @project_id, @from_column_id, @to_column_id, @moved_by);
+INSERT INTO task_move_history (task_id, from_column_id, to_column_id, moved_by)
+VALUES (@task_id, @from_column_id, @to_column_id, @moved_by);
 
 -- name: GetColumnGroup :one
 -- Nhóm trạng thái của một cột trong dự án (cột khác dự án → không có dòng).
 SELECT status_group FROM board_column WHERE project_id = @project_id AND id = @id;
+
+-- name: GetColumnName :one
+-- Tên cột để ghi nhật ký chuyển cột dễ đọc (cột khác dự án → không có dòng).
+SELECT name FROM board_column WHERE project_id = @project_id AND id = @id;
 
 -- name: TransitionAllowed :one
 SELECT EXISTS (

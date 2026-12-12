@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -271,6 +272,15 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, projectID u
 		if id, err = st.Create(ctx, projectID, col, actor.UserID, f); err != nil {
 			return fmt.Errorf("create task: %w", err)
 		}
+		if err := logTask(ctx, st, actor, activity.ActionCreate, projectID, id, f.Title); err != nil {
+			return err
+		}
+		if err := logAssign(ctx, st, actor, projectID, id, nil, f.AssigneeID); err != nil {
+			return err
+		}
+		if err := logLabels(ctx, st, actor, projectID, id, nil, f.LabelIDs); err != nil {
+			return err
+		}
 		return notifyAssigned(ctx, st, actor, projectID, id, nil, f.AssigneeID)
 	})
 	if err != nil {
@@ -330,6 +340,9 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		}
 		if err := st.Update(ctx, id, f); err != nil {
 			return fmt.Errorf("update task: %w", err)
+		}
+		if err := logUpdate(ctx, st, actor, locked, f); err != nil {
+			return err
 		}
 		return notifyAssigned(ctx, st, actor, locked.ProjectID, id, locked.AssigneeID, f.AssigneeID)
 	})
@@ -396,7 +409,7 @@ func (s *Service) Claim(ctx context.Context, actor authz.Principal, id uuid.UUID
 		if err := st.SetAssignee(ctx, id, &uid); err != nil {
 			return fmt.Errorf("set assignee: %w", err)
 		}
-		return nil
+		return logAssign(ctx, st, actor, t.ProjectID, id, nil, &uid)
 	})
 	if err != nil {
 		return domain.Task{}, err

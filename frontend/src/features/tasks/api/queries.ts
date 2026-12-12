@@ -34,6 +34,8 @@ export const taskKeys = {
   mineList: (p: MyTaskListParams) => [...taskKeys.mine(), 'list', p] as const,
   wip: () => [...taskKeys.mine(), 'wip'] as const,
   labels: ['labels'] as const,
+  /** Nhãn chung + nhãn riêng của một dự án — nằm dưới labels để sửa nhãn chung cũng làm mới. */
+  projectLabels: (projectId: string) => [...taskKeys.labels, 'project', projectId] as const,
   settings: ['settings'] as const,
 }
 
@@ -127,6 +129,37 @@ export function useDeleteLabel() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => tasksApi.deleteLabel(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.labels }),
+  })
+}
+
+export function useProjectLabels(projectId: string) {
+  return useQuery({
+    queryKey: taskKeys.projectLabels(projectId),
+    queryFn: async () => (await tasksApi.projectLabels(projectId)).items,
+  })
+}
+
+/** Tạo (không có id) hoặc đổi tên (có id) một nhãn riêng của dự án. */
+export function useSaveProjectLabel(projectId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, name }: { id?: string; name: string }) =>
+      id
+        ? tasksApi.renameProjectLabel(projectId, id, name)
+        : tasksApi.createProjectLabel(projectId, name),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: taskKeys.labels })
+      // Tên nhãn hiển thị trong công việc.
+      void qc.invalidateQueries({ queryKey: taskKeys.all })
+    },
+  })
+}
+
+export function useDeleteProjectLabel(projectId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => tasksApi.deleteProjectLabel(projectId, id),
     onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.labels }),
   })
 }

@@ -1,6 +1,6 @@
 import { Plus, Search, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useCan } from '@/features/auth'
+import { useAuth, useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
@@ -28,6 +28,8 @@ import {
   type UserStatus,
 } from '../model/types'
 import { cellClass, DataTable, TableSkeleton } from '@/shared/ui'
+import { LockUserDialog } from './LockUserDialog'
+import { canLockRole } from '../model/lockRules'
 import { SkillsDialog } from './SkillsDialog'
 import { UserFormDialog } from './UserFormDialog'
 
@@ -42,7 +44,10 @@ const statusTone: Record<UserStatus, BadgeTone> = {
 }
 
 type Dialog =
-  { kind: 'create' } | { kind: 'edit'; user: AdminUser } | { kind: 'skills'; user: AdminUser }
+  | { kind: 'create' }
+  | { kind: 'edit'; user: AdminUser }
+  | { kind: 'skills'; user: AdminUser }
+  | { kind: 'lock'; user: AdminUser }
 
 function hasFilters(f: UserFilters): boolean {
   return Object.values(f).some((v) => v !== '')
@@ -52,6 +57,8 @@ function hasFilters(f: UserFilters): boolean {
 export function UsersPanel() {
   const canManage = useCan('users.manage')
   const canAssignCeo = useCan('users.assign_ceo')
+  const canLock = useCan('users.lock')
+  const me = useAuth().user
   const toast = useToast()
   const [filters, setFilters] = useState<UserFilters>(emptyFilters)
   const [searchInput, setSearchInput] = useState('')
@@ -97,6 +104,11 @@ export function UsersPanel() {
   )
   const filtered = hasFilters(filters)
   const canEdit = (u: AdminUser) => canManage && (u.role !== 'ceo' || canAssignCeo)
+  // Không tự khóa mình; tài khoản pending chưa kích hoạt thì chưa có gì để khóa;
+  // chỉ khóa vai trò thấp hơn mình (canLockRole). Backend vẫn kiểm tra lại
+  // (USER_CANNOT_LOCK_SELF, USER_LAST_ACTIVE_ADMIN, 403 khi vai trò đích không hợp lệ).
+  const canToggleLock = (u: AdminUser) =>
+    canLock && u.id !== me?.id && u.status !== 'pending' && canLockRole(me?.role, u.role)
 
   const onResend = async (u: AdminUser) => {
     setResendError(null)
@@ -199,6 +211,7 @@ export function UsersPanel() {
                       <>
                         <Button
                           variant="ghost"
+                          aria-label={`${t.edit} ${u.fullName}`}
                           onClick={() => {
                             open({ kind: 'edit', user: u })
                           }}
@@ -207,6 +220,7 @@ export function UsersPanel() {
                         </Button>
                         <Button
                           variant="ghost"
+                          aria-label={`${t.editSkills} ${u.fullName}`}
                           onClick={() => {
                             open({ kind: 'skills', user: u })
                           }}
@@ -216,8 +230,23 @@ export function UsersPanel() {
                       </>
                     )}
                     {u.status === 'pending' && canEdit(u) && (
-                      <Button variant="ghost" onClick={() => void onResend(u)}>
+                      <Button
+                        variant="ghost"
+                        aria-label={`${t.resend} ${u.fullName}`}
+                        onClick={() => void onResend(u)}
+                      >
                         {t.resend}
+                      </Button>
+                    )}
+                    {canToggleLock(u) && (
+                      <Button
+                        variant="ghost"
+                        aria-label={`${u.status === 'disabled' ? t.unlock : t.lock} ${u.fullName}`}
+                        onClick={() => {
+                          open({ kind: 'lock', user: u })
+                        }}
+                      >
+                        {u.status === 'disabled' ? t.unlock : t.lock}
                       </Button>
                     )}
                   </div>
@@ -333,6 +362,15 @@ export function UsersPanel() {
       )}
       {dialog?.kind === 'edit' && (
         <UserFormDialog
+          key={dialogKey}
+          user={dialog.user}
+          onClose={() => {
+            setDialog(null)
+          }}
+        />
+      )}
+      {dialog?.kind === 'lock' && (
+        <LockUserDialog
           key={dialogKey}
           user={dialog.user}
           onClose={() => {

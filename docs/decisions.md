@@ -37,6 +37,22 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 - Thứ tự nhánh, quy tắc nhánh Kanban: `CLAUDE.md` §7b.
 - Đặt tên: `CONTRIBUTING.md` §10.
 
+### Chỉnh CSDL sau rà soát (người dùng chốt 2026-12-12)
+
+| Ngày | Quyết định | Phương án AI đề xuất | Lý do người dùng chọn |
+|---|---|---|---|
+| 2026-12-12 | Bỏ cột project_id khỏi time_log, task_review, task_move_history, notification; lọc theo dự án bằng JOIN task (đạt 3NF) | Giữ cột, thêm FK ghép (project_id, task_id) | Sửa truy vấn là việc bình thường; ưu tiên đúng chuẩn 3NF |
+| 2026-12-12 | Người nhận việc phải là thành viên dự án, chặn bằng FK ghép ở CSDL | Chỉ chặn ở tầng ứng dụng | Toàn vẹn dữ liệu do CSDL tự giữ |
+| 2026-12-12 | time_log.task_id đổi CASCADE sang RESTRICT (lỗi A8) | Như vậy | Không mất giờ đã log khi xóa việc |
+| 2026-12-12 | Thêm nhãn riêng theo dự án (label.project_id NULL = nhãn chung) | Giữ nhãn chung, ghi khác biệt vào quyển | Thiết kế được phép điều chỉnh khi xây dựng |
+| 2026-12-12 | Nhiều người cùng làm một việc (người chính, người hỗ trợ): đưa vào Hướng phát triển, chưa cài | Như vậy | Phạm vi lớn (WIP, log time, AI, báo cáo), sát ngày bảo vệ |
+| 2026-12-12 | Manager phụ trách phải là thành viên dự án, chặn bằng FK ghép DEFERRABLE ở CSDL | Giữ nguyên, chỉ chuẩn bị câu trả lời | Dự án mới tạo luôn có thành viên đầu tiên là Manager |
+| 2026-12-12 | workflow_transition.role tham chiếu bảng role bằng FK tới role(code), không tự liệt kê vai trò | Giữ chuỗi chữ có CHECK riêng | Danh sách vai trò chỉ nằm ở một nơi |
+| 2026-12-12 | Giữ task.project_id: phi chuẩn hóa có kiểm soát | (AI đề xuất giữ) | Là điểm neo cho 3 FK ghép cùng dự án (cột, việc cha, người nhận); FK ghép chặn mọi giá trị lệch nên không có dị thường cập nhật. Khác 4 bảng đã bỏ project_id vì chúng không có gì giữ khớp |
+| 2026-12-12 | Thêm activity_log (YCPCN-15): ghi mọi thao tác chính trong cùng transaction, chỉ thêm không sửa/xóa | Ghi vào Hướng phát triển | Mọi việc đều phải có log để truy vết khi có vấn đề. Không log đổi thứ tự trong cùng cột và xóa việc cha (chưa có chức năng). Thêm khóa/mở tài khoản, CEO được khóa/mở như Admin (B2). |
+| 2026-12-12 | Khóa/mở tài khoản chỉ được với vai trò thấp hơn mình: CEO khóa được mọi vai trò, Admin chỉ khóa Manager và Member; không tự khóa mình, không khóa Admin cuối cùng | Code: account.requireLockableRole, frontend canLockRole | Giữ đúng phân cấp, Admin không được vô hiệu hóa CEO |
+| 2026-12-12 | Khóa tài khoản có hiệu lực ngay: mỗi request kiểm lại trạng thái, đóng WebSocket của người bị khóa | Middleware auth, hub WebSocket | Khóa mà vẫn thao tác được thì chức năng khóa mất ý nghĩa |
+
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 | # | Chủ đề | Mặc định | Ảnh hưởng nhánh |
 |---|---|---|---|

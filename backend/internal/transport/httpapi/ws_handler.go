@@ -31,6 +31,7 @@ type wsHandler struct {
 	hub      BoardHub
 	projects ProjectService
 	tokens   TokenVerifier
+	users    UserStatusReader
 	now      func() time.Time
 	origins  []string
 }
@@ -56,6 +57,10 @@ func (h *wsHandler) serve(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.tokens.Verify(r.URL.Query().Get("access_token"), h.now())
 	if err != nil {
 		writeError(w, r, domain.ErrUnauthenticated)
+		return
+	}
+	if actor, err = refreshPrincipal(r.Context(), h.users, actor); err != nil {
+		writeError(w, r, err) // tài khoản bị khóa không mở được kênh realtime bằng token cũ; vai trò lấy từ CSDL
 		return
 	}
 	pid, err := pathUUID(r, "projectID", errProjectIDInvalid)

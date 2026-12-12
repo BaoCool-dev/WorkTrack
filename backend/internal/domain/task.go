@@ -29,11 +29,16 @@ type TaskLabel struct {
 }
 
 // Label là một mục trong danh mục nhãn, kèm số công việc đang gắn.
+// ProjectID nil = nhãn dùng chung toàn công ty; khác nil = nhãn riêng của dự án đó.
 type Label struct {
 	ID        uuid.UUID
 	Name      string
+	ProjectID *uuid.UUID
 	TaskCount int
 }
+
+// IsShared cho biết nhãn dùng chung toàn công ty (không thuộc dự án nào).
+func (l Label) IsShared() bool { return l.ProjectID == nil }
 
 // Task là công việc (CF-06 chỉ dùng công việc cha: ParentID == nil).
 type Task struct {

@@ -9,13 +9,15 @@ var (
 	ErrInvalidRole     = errors.New("invalid role")
 
 	// CF-01 — tài khoản và đăng nhập.
-	ErrUserNotFound           = errors.New("user not found")
-	ErrEmailTaken             = errors.New("email already taken")
-	ErrPasswordTooWeak        = errors.New("password does not meet policy")
-	ErrInvalidCredentials     = errors.New("invalid email or password")
-	ErrAccountLocked          = errors.New("account temporarily locked")
-	ErrAccountNotActive       = errors.New("account not activated")
-	ErrAccountDisabled        = errors.New("account disabled")
+	ErrUserNotFound       = errors.New("user not found")
+	ErrEmailTaken         = errors.New("email already taken")
+	ErrPasswordTooWeak    = errors.New("password does not meet policy")
+	ErrInvalidCredentials = errors.New("invalid email or password")
+	ErrAccountLocked      = errors.New("account temporarily locked")
+	ErrAccountNotActive   = errors.New("account not activated")
+	ErrAccountDisabled    = errors.New("account disabled")
+	// ErrSessionAccountDisabled: token còn hạn nhưng tài khoản đã bị khóa → phiên mất hiệu lực ngay.
+	ErrSessionAccountDisabled = errors.New("session account disabled")
 	ErrActivationTokenInvalid = errors.New("activation token invalid or expired")
 	ErrUserAlreadyActive      = errors.New("user already active")
 	ErrRefreshTokenNotFound   = errors.New("refresh token not found")
@@ -41,6 +43,10 @@ var (
 	ErrInvalidSearch         = errors.New("search keyword too long")
 	ErrInvalidUserStatus     = errors.New("invalid user status")
 	ErrCannotChangeOwnRole   = errors.New("cannot change own role")
+	// Khóa/mở tài khoản (CF-01): chỉ active <-> disabled, không tự khóa, giữ ít nhất 1 Admin active.
+	ErrCannotLockSelf       = errors.New("cannot lock own account")
+	ErrLastActiveAdmin      = errors.New("cannot lock or demote the last active admin")
+	ErrUserStatusTransition = errors.New("user status does not allow this lock/unlock")
 
 	// CF-03 — dự án và cấu hình Kanban.
 	ErrProjectNotFound            = errors.New("project not found")
@@ -53,19 +59,21 @@ var (
 	ErrInvalidProjectMember       = errors.New("user cannot be added to project")
 	ErrProjectMemberNotFound      = errors.New("project member not found")
 	ErrCannotRemoveProjectManager = errors.New("cannot remove project manager")
-	ErrInvalidStatusGroup         = errors.New("invalid status group")
-	ErrInvalidColumnName          = errors.New("column name is empty or too long")
-	ErrColumnNameTaken            = errors.New("column name already used in board")
-	ErrColumnCount                = errors.New("board must have 2 to 8 columns")
-	ErrBoardNeedsDoneColumn       = errors.New("board needs at least one done column")
-	ErrColumnNotFound             = errors.New("column not found")
-	ErrColumnHasTasks             = errors.New("column still has tasks")
-	ErrColumnHasReviews           = errors.New("column is referenced by review history")
-	ErrInvalidColumnOrder         = errors.New("column order must list every column once")
-	ErrInvalidTransition          = errors.New("transition must connect two different columns")
-	ErrInvalidTransitionRole      = errors.New("invalid transition role")
-	ErrMemberTransitionToDone     = errors.New("member cannot move tasks into done group")
-	ErrDuplicateTransition        = errors.New("duplicate transition")
+	// ErrProjectMemberHasTasks: còn công việc giao cho thành viên này (FK fk_task_assignee_member, RESTRICT).
+	ErrProjectMemberHasTasks  = errors.New("project member still assigned to tasks")
+	ErrInvalidStatusGroup     = errors.New("invalid status group")
+	ErrInvalidColumnName      = errors.New("column name is empty or too long")
+	ErrColumnNameTaken        = errors.New("column name already used in board")
+	ErrColumnCount            = errors.New("board must have 2 to 8 columns")
+	ErrBoardNeedsDoneColumn   = errors.New("board needs at least one done column")
+	ErrColumnNotFound         = errors.New("column not found")
+	ErrColumnHasTasks         = errors.New("column still has tasks")
+	ErrColumnHasReviews       = errors.New("column is referenced by review history")
+	ErrInvalidColumnOrder     = errors.New("column order must list every column once")
+	ErrInvalidTransition      = errors.New("transition must connect two different columns")
+	ErrInvalidTransitionRole  = errors.New("invalid transition role")
+	ErrMemberTransitionToDone = errors.New("member cannot move tasks into done group")
+	ErrDuplicateTransition    = errors.New("duplicate transition")
 
 	// CF-06 — công việc cha, nhãn, tham số hệ thống.
 	ErrTaskNotFound           = errors.New("task not found")
@@ -76,6 +84,7 @@ var (
 	ErrLabelNotFound          = errors.New("label not found")
 	ErrLabelNameTaken         = errors.New("label name already used")
 	ErrLabelInUse             = errors.New("label is attached to tasks")
+	ErrLabelOtherProject      = errors.New("label belongs to another project")
 	ErrInvalidAssignee        = errors.New("assignee must be an active manager or member of the project")
 	ErrTaskAlreadyAssigned    = errors.New("task already has an assignee")
 	ErrTaskNotClaimable       = errors.New("only unassigned tasks in a todo column can be claimed")
@@ -94,6 +103,8 @@ var (
 	ErrSubtaskParentNotRoot = errors.New("subtask parent must be a root task")
 	ErrInvalidComment       = errors.New("comment is empty or too long")
 	ErrNotificationNotFound = errors.New("notification not found")
+	// Lỗi A8: xóa việc đã có giờ log làm mất dữ liệu bảng công nên bị chặn.
+	ErrTaskHasTimeLogs = errors.New("task has logged time and cannot be deleted")
 
 	// CF-08 — Log time.
 	ErrInvalidLogMinutes = errors.New("logged minutes must be between 1 and 1440")

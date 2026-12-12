@@ -24,14 +24,17 @@ const TABS = [
   { value: 'members', label: t.detail.tabs.members },
   { value: 'columns', label: t.detail.tabs.columns },
   { value: 'transitions', label: t.detail.tabs.transitions },
+  { value: 'labels', label: t.detail.tabs.labels },
 ] as const
 type Tab = (typeof TABS)[number]['value']
 
-/** Tab do trang ghép vào (board, tasks) chỉ hợp lệ khi trang có truyền nội dung. */
-function parseTab(v: string | null, slots: Partial<Record<Tab, unknown>>): Tab {
+type SlotTab = 'tasks' | 'board' | 'labels'
+const isSlot = (v: Tab): v is SlotTab => v === 'tasks' || v === 'board' || v === 'labels'
+
+/** Tab do trang ghép vào (board, tasks, labels) chỉ hợp lệ khi có nội dung truyền vào. */
+function parseTab(v: string | null, slots: Partial<Record<SlotTab, unknown>>): Tab {
   const found = TABS.find((x) => x.value === v)?.value ?? 'info'
-  const injected = found === 'tasks' || found === 'board'
-  return injected && !slots[found] ? 'info' : found
+  return isSlot(found) && !slots[found] ? 'info' : found
 }
 
 /** Chỉ Manager phụ trách được sửa — chỉ để ẩn nút; server kiểm lại (R: server là nguồn sự thật). */
@@ -47,14 +50,26 @@ export interface ProjectDetailProps {
   renderTasks?: (project: Project, canManage: boolean) => ReactNode
   /** Tab Kanban do trang ghép vào (features/kanban) — cùng lý do như renderTasks. */
   renderBoard?: (project: Project, canManage: boolean) => ReactNode
+  /** Tab Nhãn riêng của dự án (features/tasks) — chỉ hiện với Manager phụ trách. */
+  renderLabels?: (project: Project) => ReactNode
 }
 
-export function ProjectDetail({ projectId, renderTasks, renderBoard }: ProjectDetailProps) {
+export function ProjectDetail({
+  projectId,
+  renderTasks,
+  renderBoard,
+  renderLabels,
+}: ProjectDetailProps) {
   const project = useProject(projectId)
   const update = useUpdateProject(projectId)
   const canManage = useCanManage(project.data)
   const [params, setParams] = useSearchParams()
-  const slots = { tasks: renderTasks, board: renderBoard }
+  // Nhãn riêng chỉ Manager phụ trách quản lý: người khác không thấy tab (server vẫn chặn 403).
+  const slots = {
+    tasks: renderTasks,
+    board: renderBoard,
+    labels: canManage ? renderLabels : undefined,
+  }
   const tab = parseTab(params.get('tab'), slots)
   const baseId = useId()
   const [editing, setEditing] = useState(false)
@@ -140,32 +155,30 @@ export function ProjectDetail({ projectId, renderTasks, renderBoard }: ProjectDe
         aria-label={t.detail.tabsLabel}
         className="flex gap-1 border-b border-line"
       >
-        {TABS.filter((x) => (x.value !== 'tasks' && x.value !== 'board') || slots[x.value]).map(
-          (x) => {
-            const selected = x.value === tab
-            return (
-              <button
-                key={x.value}
-                type="button"
-                role="tab"
-                id={`${baseId}-${x.value}-tab`}
-                aria-selected={selected}
-                aria-controls={`${baseId}-panel`}
-                onClick={() => {
-                  select(x.value)
-                }}
-                className={cn(
-                  '-mb-px border-b-2 px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-accent',
-                  selected
-                    ? 'border-accent font-semibold text-accent'
-                    : 'border-transparent text-ink-muted hover:text-ink',
-                )}
-              >
-                {x.label}
-              </button>
-            )
-          },
-        )}
+        {TABS.filter((x) => !isSlot(x.value) || slots[x.value]).map((x) => {
+          const selected = x.value === tab
+          return (
+            <button
+              key={x.value}
+              type="button"
+              role="tab"
+              id={`${baseId}-${x.value}-tab`}
+              aria-selected={selected}
+              aria-controls={`${baseId}-panel`}
+              onClick={() => {
+                select(x.value)
+              }}
+              className={cn(
+                '-mb-px border-b-2 px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-accent',
+                selected
+                  ? 'border-accent font-semibold text-accent'
+                  : 'border-transparent text-ink-muted hover:text-ink',
+              )}
+            >
+              {x.label}
+            </button>
+          )
+        })}
       </div>
       <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-${tab}-tab`}>
         {tab === 'info' && <InfoPanel project={p} />}
@@ -174,6 +187,7 @@ export function ProjectDetail({ projectId, renderTasks, renderBoard }: ProjectDe
         {tab === 'members' && <MembersPanel project={p} canManage={canManage} />}
         {tab === 'columns' && <ColumnsPanel projectId={p.id} canManage={canManage} />}
         {tab === 'transitions' && <TransitionsPanel projectId={p.id} canManage={canManage} />}
+        {tab === 'labels' && slots.labels?.(p)}
       </div>
       {editing && (
         <ProjectFormDialog

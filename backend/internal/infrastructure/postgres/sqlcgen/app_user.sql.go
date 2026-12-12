@@ -46,6 +46,27 @@ func (q *Queries) ActivateUser(ctx context.Context, arg ActivateUserParams) (int
 	return result.RowsAffected(), nil
 }
 
+const countActiveAdminsForUpdate = `-- name: CountActiveAdminsForUpdate :one
+SELECT count(*)
+FROM (
+    SELECT u.id
+    FROM app_user u
+    JOIN role r ON r.id = u.role_id
+    WHERE r.code = 'admin' AND u.status = 'active'
+    ORDER BY u.id
+    FOR UPDATE OF u
+) a
+`
+
+// Khóa hàng các Admin đang active để hai người khóa/hạ vai trò hai Admin cùng lúc không làm còn 0 Admin.
+// ORDER BY id: mọi transaction khóa theo cùng một thứ tự nên không deadlock.
+func (q *Queries) CountActiveAdminsForUpdate(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveAdminsForUpdate)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsers = `-- name: CountUsers :one
 WITH RECURSIVE dept_scope AS (
     SELECT d.id FROM department d WHERE d.id = $5::uuid
@@ -251,6 +272,50 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 	return i, err
 }
 
+const getUserByIDForUpdate = `-- name: GetUserByIDForUpdate :one
+SELECT u.id, u.email, u.full_name, r.code AS role_code, u.status, u.password_hash,
+       u.failed_login_count, u.locked_until, u.activation_expires_at, u.last_login_at, u.created_at
+FROM app_user u
+JOIN role r ON r.id = u.role_id
+WHERE u.id = $1
+FOR UPDATE OF u
+`
+
+type GetUserByIDForUpdateRow struct {
+	ID                  uuid.UUID          `json:"id"`
+	Email               string             `json:"email"`
+	FullName            string             `json:"fullName"`
+	RoleCode            string             `json:"roleCode"`
+	Status              string             `json:"status"`
+	PasswordHash        pgtype.Text        `json:"passwordHash"`
+	FailedLoginCount    int32              `json:"failedLoginCount"`
+	LockedUntil         pgtype.Timestamptz `json:"lockedUntil"`
+	ActivationExpiresAt pgtype.Timestamptz `json:"activationExpiresAt"`
+	LastLoginAt         pgtype.Timestamptz `json:"lastLoginAt"`
+	CreatedAt           pgtype.Timestamptz `json:"createdAt"`
+}
+
+// Đọc tài khoản đích và khóa hàng tới hết transaction: khóa/mở/đổi vai trò cùng lúc
+// trên một người thì bên sau phải chờ và đọc lại trạng thái mới nhất.
+func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (GetUserByIDForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getUserByIDForUpdate, id)
+	var i GetUserByIDForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.FullName,
+		&i.RoleCode,
+		&i.Status,
+		&i.PasswordHash,
+		&i.FailedLoginCount,
+		&i.LockedUntil,
+		&i.ActivationExpiresAt,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getUserDetail = `-- name: GetUserDetail :one
 SELECT u.id, u.email, u.full_name, r.code AS role_code, u.status, u.last_login_at, u.created_at,
        u.department_id, d.name AS department_name, u.job_title_id, j.name AS job_title_name
@@ -292,6 +357,27 @@ func (q *Queries) GetUserDetail(ctx context.Context, id uuid.UUID) (GetUserDetai
 		&i.JobTitleID,
 		&i.JobTitleName,
 	)
+	return i, err
+}
+
+const getUserStatus = `-- name: GetUserStatus :one
+SELECT u.status, r.code AS role_code
+FROM app_user u
+JOIN role r ON r.id = u.role_id
+WHERE u.id = $1
+`
+
+type GetUserStatusRow struct {
+	Status   string `json:"status"`
+	RoleCode string `json:"roleCode"`
+}
+
+// Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không và
+// vai trò hiện tại, để khóa tài khoản / đổi vai trò có hiệu lực ngay chứ không chờ access token hết hạn.
+func (q *Queries) GetUserStatus(ctx context.Context, id uuid.UUID) (GetUserStatusRow, error) {
+	row := q.db.QueryRow(ctx, getUserStatus, id)
+	var i GetUserStatusRow
+	err := row.Scan(&i.Status, &i.RoleCode)
 	return i, err
 }
 
@@ -478,6 +564,30 @@ type SetSeedUserOrgParams struct {
 func (q *Queries) SetSeedUserOrg(ctx context.Context, arg SetSeedUserOrgParams) error {
 	_, err := q.db.Exec(ctx, setSeedUserOrg, arg.DepartmentID, arg.JobTitleID, arg.ID)
 	return err
+}
+
+const setUserStatus = `-- name: SetUserStatus :execrows
+UPDATE app_user
+SET status = $1::text, updated_at = now()
+WHERE id = $2
+  AND status = $3::text
+  AND $3::text IN ('active', 'disabled')
+  AND $1::text IN ('active', 'disabled')
+`
+
+type SetUserStatusParams struct {
+	ToStatus   string    `json:"toStatus"`
+	ID         uuid.UUID `json:"id"`
+	FromStatus string    `json:"fromStatus"`
+}
+
+// CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
+func (q *Queries) SetUserStatus(ctx context.Context, arg SetUserStatusParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUserStatus, arg.ToStatus, arg.ID, arg.FromStatus)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateUserProfile = `-- name: UpdateUserProfile :execrows

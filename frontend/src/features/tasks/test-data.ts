@@ -28,9 +28,17 @@ export function makeTask(over: Partial<Task> = {}): Task {
 }
 
 export const LABELS: Label[] = [
-  { id: 'l-1', name: 'Backend', taskCount: 2 },
-  { id: 'l-2', name: 'Frontend', taskCount: 0 },
+  { id: 'l-1', name: 'Backend', scope: 'company', projectId: null, taskCount: 2 },
+  { id: 'l-2', name: 'Frontend', scope: 'company', projectId: null, taskCount: 0 },
 ]
+
+/** Nhãn riêng của dự án p-1. */
+export const OWN_LABELS: Label[] = [
+  { id: 'l-3', name: 'VNPay', scope: 'project', projectId: 'p-1', taskCount: 1 },
+]
+
+/** GET /projects/p-1/labels trả cả nhãn chung lẫn nhãn riêng. */
+export const PROJECT_LABELS: Label[] = [...LABELS, ...OWN_LABELS]
 
 export function page<T>(items: T[], total = items.length) {
   return { items, page: 1, pageSize: 20, total }

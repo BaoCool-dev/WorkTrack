@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -164,12 +165,36 @@ func (s *ReviewService) decideLocked(ctx context.Context, st ReviewStore, actor 
 	if err != nil {
 		return uuid.Nil, uuid.Nil, fmt.Errorf("insert review: %w", err)
 	}
+	if err := logReview(ctx, st, actor, p.ID, task.ID, d, reason); err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
 	if d == domain.ReviewRejected {
 		if err := notifyRejected(ctx, st, actor, p.ID, locked, *reason); err != nil {
 			return uuid.Nil, uuid.Nil, err
 		}
 	}
 	return from, to, nil
+}
+
+// logReview ghi Duyệt/Từ chối thành một dòng riêng (ngoài dòng "move" do moveLocked ghi):
+// người đọc nhật ký cần thấy quyết định nghiệm thu và lý do, không chỉ việc thẻ đổi cột.
+func logReview(ctx context.Context, st ReviewStore, actor authz.Principal, projectID, taskID uuid.UUID,
+	d domain.ReviewDecision, reason *string) error {
+	action, detail := activity.ActionApprove, ""
+	if d == domain.ReviewRejected {
+		action = activity.ActionReject
+		if reason != nil {
+			detail = "lý do: " + *reason
+		}
+	}
+	err := st.Log(ctx, activity.Entry{
+		ActorID: actor.UserID, Action: action, EntityType: activity.EntityTask,
+		EntityID: taskID, ProjectID: &projectID, Detail: detail,
+	})
+	if err != nil {
+		return fmt.Errorf("log review: %w", err)
+	}
+	return nil
 }
 
 // notifyRejected báo người nhận việc và người tạo (trừ chính Manager) — họ cần biết phải làm lại gì.

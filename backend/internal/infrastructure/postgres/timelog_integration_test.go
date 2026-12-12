@@ -92,9 +92,9 @@ func TestTimeLog_ServiceFlow_CF08(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = pool.Exec(ctx, `
-		INSERT INTO task_move_history (task_id, project_id, from_column_id, to_column_id, moved_by, moved_at)
-		SELECT $1, $2, gen_random_uuid(), t.column_id, $3, now() - interval '25 hours' FROM task t WHERE t.id = $1`,
-		parent.ID, p.ID, mgrID)
+		INSERT INTO task_move_history (task_id, from_column_id, to_column_id, moved_by, moved_at)
+		SELECT $1, gen_random_uuid(), t.column_id, $2, now() - interval '25 hours' FROM task t WHERE t.id = $1`,
+		parent.ID, mgrID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,8 +115,8 @@ func TestTimeLog_ServiceFlow_CF08(t *testing.T) {
 	}
 	_, err = pool.Exec(ctx, `
 		WITH closed AS (SELECT id FROM board_column WHERE project_id = $2 AND name = 'Đã đóng')
-		INSERT INTO task_move_history (task_id, project_id, from_column_id, to_column_id, moved_by, moved_at)
-		SELECT $1, $2, t.column_id, (SELECT id FROM closed), $3, now() - interval '1 hour' FROM task t WHERE t.id = $1`,
+		INSERT INTO task_move_history (task_id, from_column_id, to_column_id, moved_by, moved_at)
+		SELECT $1, t.column_id, (SELECT id FROM closed), $3, now() - interval '1 hour' FROM task t WHERE t.id = $1`,
 		parent.ID, p.ID, mgrID)
 	if err != nil {
 		t.Fatal(err)

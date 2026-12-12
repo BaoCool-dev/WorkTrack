@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/subtask"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -32,6 +33,13 @@ type fakeStore struct {
 	projLocks int
 	locks     int
 	moves     []subtask.MoveRecord
+	logged    map[uuid.UUID]bool // việc đã có giờ log (lỗi A8)
+	logs      []activity.Entry   // nhật ký thao tác (YCPCN-15)
+}
+
+func (f *fakeStore) Log(_ context.Context, e activity.Entry) error {
+	f.logs = append(f.logs, e)
+	return nil
 }
 
 func (f *fakeStore) RecordMove(_ context.Context, r subtask.MoveRecord) error {
@@ -44,8 +52,9 @@ func (f *fakeStore) InTx(_ context.Context, fn func(subtask.Store) error) error 
 	for k, v := range f.tasks {
 		snap[k] = v
 	}
+	nl := len(f.logs)
 	if err := fn(f); err != nil {
-		f.tasks = snap
+		f.tasks, f.logs = snap, f.logs[:nl] // rollback: log cũng mất
 		return err
 	}
 	return nil
@@ -116,6 +125,10 @@ func (f *fakeStore) Move(_ context.Context, id, cid uuid.UUID) error {
 	t.ColumnID, t.StatusGroup = cid, f.columns[cid]
 	f.tasks[id] = t
 	return nil
+}
+
+func (f *fakeStore) HasTimeLogs(_ context.Context, id uuid.UUID) (bool, error) {
+	return f.logged[id], nil
 }
 
 func (f *fakeStore) Delete(_ context.Context, id uuid.UUID) error {
@@ -412,5 +425,72 @@ func TestMoveHistory_CF07(t *testing.T) {
 	}
 	if len(f.st.moves) != 1 {
 		t.Fatalf("cùng cột không ghi lịch sử, có %d", len(f.st.moves))
+	}
+}
+
+// Lỗi A8: việc con đã có giờ log thì không xóa được, giờ vẫn còn.
+func TestDelete_BlockedWhenHasTimeLogs(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	c, err := f.svc.Create(ctx, f.member, f.parent.ID, subtask.Input{Title: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.st.logged = map[uuid.UUID]bool{c.ID: true}
+	if err := f.svc.Delete(ctx, f.member, c.ID); !errors.Is(err, domain.ErrTaskHasTimeLogs) {
+		t.Fatalf("want ErrTaskHasTimeLogs, got %v", err)
+	}
+	if _, ok := f.st.tasks[c.ID]; !ok {
+		t.Fatal("việc con có giờ log không được bị xóa")
+	}
+}
+
+// YCPCN-15: tạo, chuyển cột, xóa việc con đều ghi đúng một dòng log trong transaction.
+func TestActivityLog_Subtask_YCPCN15(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	c, err := f.svc.Create(ctx, f.member, f.parent.ID, subtask.Input{Title: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Move(ctx, f.member, c.ID, f.prog); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Delete(ctx, f.member, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	want := []activity.Action{activity.ActionCreate, activity.ActionMove, activity.ActionDelete}
+	if len(f.st.logs) != len(want) {
+		t.Fatalf("want %d logs, got %+v", len(want), f.st.logs)
+	}
+	for i, e := range f.st.logs {
+		if e.Action != want[i] || e.EntityType != activity.EntityTask || e.EntityID != c.ID ||
+			e.ActorID != f.member.UserID || e.ProjectID == nil || *e.ProjectID != f.parent.ProjectID {
+			t.Fatalf("log %d sai: %+v", i, e)
+		}
+	}
+	if f.st.logs[0].Detail != "A" || f.st.logs[1].Detail != "cột "+f.todo.String()+" -> "+f.prog.String() {
+		t.Fatalf("detail sai: %+v", f.st.logs)
+	}
+}
+
+// YCPCN-15: thao tác lỗi (xóa việc con đã có giờ log) không để lại dòng log nào.
+func TestActivityLog_SubtaskErrorWritesNothing_YCPCN15(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	c, err := f.svc.Create(ctx, f.member, f.parent.ID, subtask.Input{Title: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.st.logs = nil
+	f.st.logged = map[uuid.UUID]bool{c.ID: true}
+	if err := f.svc.Delete(ctx, f.member, c.ID); !errors.Is(err, domain.ErrTaskHasTimeLogs) {
+		t.Fatalf("want ErrTaskHasTimeLogs, got %v", err)
+	}
+	if _, err := f.svc.Create(ctx, f.outside, f.parent.ID, subtask.Input{Title: "B"}); err == nil {
+		t.Fatal("người ngoài dự án phải bị chặn")
+	}
+	if len(f.st.logs) != 0 {
+		t.Fatalf("thao tác lỗi không được ghi log, got %+v", f.st.logs)
 	}
 }

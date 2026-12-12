@@ -9,6 +9,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ActivityLog struct {
+	ID         uuid.UUID          `json:"id"`
+	ActorID    uuid.UUID          `json:"actorId"`
+	Action     string             `json:"action"`
+	EntityType string             `json:"entityType"`
+	EntityID   uuid.UUID          `json:"entityId"`
+	ProjectID  uuid.NullUUID      `json:"projectId"`
+	Detail     string             `json:"detail"`
+	CreatedAt  pgtype.Timestamptz `json:"createdAt"`
+}
+
 type AiUsageLog struct {
 	ID         uuid.UUID          `json:"id"`
 	UserID     uuid.UUID          `json:"userId"`
@@ -68,6 +79,7 @@ type Label struct {
 	ID        uuid.UUID          `json:"id"`
 	Name      string             `json:"name"`
 	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+	ProjectID uuid.NullUUID      `json:"projectId"`
 }
 
 type Notification struct {
@@ -75,7 +87,6 @@ type Notification struct {
 	UserID    uuid.UUID          `json:"userId"`
 	Type      string             `json:"type"`
 	TaskID    uuid.UUID          `json:"taskId"`
-	ProjectID uuid.UUID          `json:"projectId"`
 	ActorID   uuid.NullUUID      `json:"actorId"`
 	Message   string             `json:"message"`
 	ReadAt    pgtype.Timestamptz `json:"readAt"`
@@ -165,7 +176,6 @@ type TaskLabel struct {
 type TaskMoveHistory struct {
 	ID           uuid.UUID          `json:"id"`
 	TaskID       uuid.UUID          `json:"taskId"`
-	ProjectID    uuid.UUID          `json:"projectId"`
 	FromColumnID uuid.UUID          `json:"fromColumnId"`
 	ToColumnID   uuid.UUID          `json:"toColumnId"`
 	MovedBy      uuid.UUID          `json:"movedBy"`
@@ -175,7 +185,6 @@ type TaskMoveHistory struct {
 type TaskReview struct {
 	ID           uuid.UUID          `json:"id"`
 	TaskID       uuid.UUID          `json:"taskId"`
-	ProjectID    uuid.UUID          `json:"projectId"`
 	ReviewerID   uuid.UUID          `json:"reviewerId"`
 	Decision     string             `json:"decision"`
 	Reason       pgtype.Text        `json:"reason"`
@@ -215,7 +224,6 @@ type TaskView struct {
 type TimeLog struct {
 	ID        uuid.UUID          `json:"id"`
 	TaskID    uuid.UUID          `json:"taskId"`
-	ProjectID uuid.UUID          `json:"projectId"`
 	UserID    uuid.UUID          `json:"userId"`
 	Minutes   int32              `json:"minutes"`
 	Note      string             `json:"note"`

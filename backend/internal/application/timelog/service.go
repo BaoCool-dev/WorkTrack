@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -99,7 +100,8 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, taskID uuid
 		if err != nil {
 			return fmt.Errorf("create time log: %w", err)
 		}
-		return nil
+		return logTimeLog(ctx, st, actor, activity.ActionCreate, locked.ProjectID, id,
+			fmt.Sprintf("%d phút trên công việc %s", in.Minutes, taskID))
 	})
 	if err != nil {
 		return domain.TimeLog{}, err
@@ -144,7 +146,8 @@ func (s *Service) Delete(ctx context.Context, actor authz.Principal, logID uuid.
 		if err := st.DeleteLog(ctx, logID); err != nil {
 			return fmt.Errorf("delete time log: %w", err)
 		}
-		return nil
+		return logTimeLog(ctx, st, actor, activity.ActionDelete, l.ProjectID, logID,
+			fmt.Sprintf("%d phút trên công việc %s", l.Minutes, l.TaskID))
 	})
 	if err != nil {
 		return err
@@ -226,5 +229,14 @@ func (s *Service) publishRoot(ctx context.Context, actor authz.Principal, rootID
 	s.pub.Publish(ctx, domain.BoardEvent{
 		Type: domain.EventTaskUpdated, ProjectID: t.ProjectID, TaskID: t.ID, ActorID: actor.UserID,
 		ToColumnID: t.ColumnID, Position: t.Position, Version: t.Version,
+	})
+}
+
+// logTimeLog ghi nhật ký Log time (YCPCN-15). Gọi BÊN TRONG InTx nên rollback thì không còn dòng log.
+func logTimeLog(ctx context.Context, st Store, actor authz.Principal, action activity.Action,
+	projectID, logID uuid.UUID, detail string) error {
+	return st.Log(ctx, activity.Entry{
+		ActorID: actor.UserID, Action: action, EntityType: activity.EntityTimeLog,
+		EntityID: logID, ProjectID: &projectID, Detail: detail,
 	})
 }

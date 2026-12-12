@@ -97,6 +97,32 @@ func (h *Hub) Join(projectID, userID uuid.UUID) (msgs <-chan []byte, leave func(
 	}
 }
 
+// DisconnectUser ngắt mọi kết nối của một người ở mọi phòng (dùng khi tài khoản bị khóa).
+// Cơ chế giống ngắt client chậm: đóng kênh send → ws handler thấy kênh đóng và đóng kết nối.
+// Trả về số kết nối đã ngắt. Các phòng bị ảnh hưởng được báo presence mới.
+func (h *Hub) DisconnectUser(userID uuid.UUID) int {
+	h.mu.Lock()
+	var affected []uuid.UUID
+	n := 0
+	for pid, room := range h.rooms {
+		before := n
+		for s := range room {
+			if s.userID == userID && h.removeLocked(pid, s) {
+				n++
+			}
+		}
+		if n > before {
+			affected = append(affected, pid)
+		}
+	}
+	h.mu.Unlock()
+	// Presence gửi ngoài khóa: broadcastPresence tự lấy h.mu.
+	for _, pid := range affected {
+		h.broadcastPresence(pid)
+	}
+	return n
+}
+
 // remove bỏ subscriber khỏi phòng và đóng kênh; trả false nếu đã bị bỏ trước đó.
 // Gọi khi đang KHÔNG giữ h.mu.
 func (h *Hub) remove(projectID uuid.UUID, s *subscriber) bool {

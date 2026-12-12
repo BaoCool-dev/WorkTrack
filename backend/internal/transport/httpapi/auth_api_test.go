@@ -119,6 +119,16 @@ func (f *fakeAccounts) ResendActivation(_ context.Context, _ authz.Principal, _ 
 	return nil
 }
 
+func (f *fakeAccounts) LockUser(_ context.Context, _ authz.Principal, _ uuid.UUID) error {
+	f.calls++
+	return nil
+}
+
+func (f *fakeAccounts) UnlockUser(_ context.Context, _ authz.Principal, _ uuid.UUID) error {
+	f.calls++
+	return nil
+}
+
 // fakeVerifier chấp nhận token dạng "valid-<role>".
 type fakeVerifier struct{}
 
@@ -135,6 +145,32 @@ func (fakeVerifier) Verify(token string, _ time.Time) (authz.Principal, error) {
 	return authz.Principal{UserID: uuid.NewSHA1(uuid.NameSpaceOID, []byte(token)), Role: r}, nil
 }
 
+// fakeStatuses: mặc định mọi tài khoản active và giữ đúng vai trò ghi trong token;
+// id trong disabled coi như đã bị khóa, id trong roles coi như đã bị đổi vai trò trong CSDL.
+type fakeStatuses struct {
+	disabled map[uuid.UUID]bool
+	roles    map[uuid.UUID]domain.Role
+}
+
+func (f fakeStatuses) GetAuthState(_ context.Context, id uuid.UUID) (domain.UserStatus, domain.Role, error) {
+	st := domain.UserStatusActive
+	if f.disabled[id] {
+		st = domain.UserStatusDisabled
+	}
+	if r, ok := f.roles[id]; ok {
+		return st, r, nil
+	}
+	for _, r := range []domain.Role{domain.RoleAdmin, domain.RoleManager, domain.RoleMember, domain.RoleCEO} {
+		if tokenUserID("valid-"+string(r)) == id {
+			return st, r, nil
+		}
+	}
+	return "", "", domain.ErrUserNotFound
+}
+
+// tokenUserID trả về UserID mà fakeVerifier gán cho token.
+func tokenUserID(token string) uuid.UUID { return uuid.NewSHA1(uuid.NameSpaceOID, []byte(token)) }
+
 type testAPI struct {
 	h    http.Handler
 	auth *fakeAuth
@@ -146,7 +182,7 @@ func newTestAPI(t *testing.T, mutate ...func(*Deps)) testAPI {
 	fa, fc := &fakeAuth{}, &fakeAccounts{}
 	d := Deps{
 		DB: fakePinger{}, Auth: fa, Accounts: fc, Org: &fakeOrg{}, Projects: &fakeProjects{}, Tokens: fakeVerifier{},
-		Now: func() time.Time { return testNow },
+		UserStatus: fakeStatuses{}, Now: func() time.Time { return testNow },
 	}
 	for _, m := range mutate {
 		m(&d)
@@ -539,5 +575,62 @@ func TestResendActivation_BadUUID_Returns400_CF01(t *testing.T) {
 	rec := a.do(t, http.MethodPost, "/api/v1/users/not-a-uuid/activation-email", "", withToken("valid-admin"))
 	if rec.Code != http.StatusBadRequest || errCode(t, rec) != "USER_ID_INVALID" {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body)
+	}
+}
+
+// Khóa/mở tài khoản: Admin và CEO (B2 — CEO kế thừa quyền Admin).
+func TestUsersLockEndpoints_AdminAndCEO_CF01_B2(t *testing.T) {
+	roles := map[string]int{
+		"":              http.StatusUnauthorized,
+		"valid-admin":   http.StatusNoContent,
+		"valid-ceo":     http.StatusNoContent,
+		"valid-manager": http.StatusForbidden,
+		"valid-member":  http.StatusForbidden,
+	}
+	for _, action := range []string{"lock", "unlock"} {
+		for token, want := range roles {
+			t.Run(action+" as "+token, func(t *testing.T) {
+				a := newTestAPI(t)
+				var opts []reqOpt
+				if token != "" {
+					opts = append(opts, withToken(token))
+				}
+				rec := a.do(t, http.MethodPost, "/api/v1/users/"+uuid.NewString()+"/"+action, "", opts...)
+				if rec.Code != want {
+					t.Fatalf("code = %d, muốn %d; body=%s", rec.Code, want, rec.Body.String())
+				}
+			})
+		}
+	}
+}
+
+// CF-01: khóa có hiệu lực ngay — access token cũ (chưa hết hạn) của người bị khóa bị từ chối,
+// người khác vẫn dùng bình thường.
+func TestRequireAuth_DisabledAccountRejectedImmediately_CF01(t *testing.T) {
+	a := newTestAPI(t, func(d *Deps) {
+		d.UserStatus = fakeStatuses{disabled: map[uuid.UUID]bool{tokenUserID("valid-member"): true}}
+	})
+	rec := a.do(t, http.MethodGet, "/api/v1/auth/me", "", withToken("valid-member"))
+	if rec.Code != http.StatusUnauthorized || errCode(t, rec) != "ACCOUNT_DISABLED" {
+		t.Fatalf("bị khóa: status=%d body=%s; muốn 401 ACCOUNT_DISABLED", rec.Code, rec.Body)
+	}
+	rec = a.do(t, http.MethodGet, "/api/v1/auth/me", "", withToken("valid-manager"))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("người khác: status=%d body=%s; muốn 200", rec.Code, rec.Body)
+	}
+}
+
+// CF-01: đổi vai trò có hiệu lực ngay — Admin bị hạ xuống Member trong CSDL, dùng access token
+// cũ (JWT vẫn ghi admin) vào API chỉ Admin → 403.
+func TestRequireAuth_RoleFromDBOverridesJWT_CF01(t *testing.T) {
+	a := newTestAPI(t, func(d *Deps) {
+		d.UserStatus = fakeStatuses{roles: map[uuid.UUID]domain.Role{tokenUserID("valid-admin"): domain.RoleMember}}
+	})
+	rec := a.do(t, http.MethodGet, "/api/v1/users", "", withToken("valid-admin"))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("admin bị hạ: status=%d body=%s; muốn 403", rec.Code, rec.Body)
+	}
+	if a.acc.calls != 0 {
+		t.Fatalf("use case không được gọi khi bị chặn, calls=%d", a.acc.calls)
 	}
 }

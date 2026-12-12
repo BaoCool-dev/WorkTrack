@@ -16,6 +16,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/ai"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/auth"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/comment"
@@ -143,7 +144,7 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		DB:         pool,
 		CORSOrigin: cfg.CORSOrigin,
 		Auth:       auth.NewService(users, postgres.NewRefreshTokenRepo(pool), security.NewBcryptHasher(bcrypt.DefaultCost), jwt, now),
-		Accounts:   account.NewService(users, mailer, cfg.AppBaseURL, now, slog.Default()),
+		Accounts:   account.NewService(users, postgres.NewUserTx(pool), mailer, hub, cfg.AppBaseURL, now, slog.Default()),
 		Org:        org.NewService(postgres.NewOrgRepo(pool)),
 		Projects:   projects,
 		Tasks:      tasks,
@@ -161,10 +162,14 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		Reports: report.NewService(postgres.NewReportRepo(pool), projects, now),
 		// CF-12: kết quả AI chỉ là bản xem trước, use case không ghi task.
 		AI:       ai.NewService(assistant, postgres.NewAIRepo(pool), projects, tasks, cfg.AITimeout, now),
-		Labels:   label.NewService(postgres.NewLabelRepo(pool)),
+		Labels:   label.NewService(postgres.NewLabelRepo(pool), postgres.NewLabelTx(pool), projects),
 		Settings: settings,
+		// YCPCN-15: xem nhật ký thao tác theo dự án, chỉ đọc.
+		Activity: activity.NewService(postgres.NewActivityReadRepo(pool)),
 		Tokens:   jwt,
-		Now:      now,
+		// Khóa tài khoản có hiệu lực ngay: middleware kiểm lại status mỗi request.
+		UserStatus: users,
+		Now:        now,
 	}, nil
 }
 

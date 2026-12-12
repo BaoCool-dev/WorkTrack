@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/kanban"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -466,5 +467,31 @@ func TestReject_PermissionCheckedBeforeReason_CF09(t *testing.T) {
 			_, err := e.reject(c.actor, tk, "   ")
 			expectErr(t, err, c.want)
 		})
+	}
+}
+
+// YCPCN-15: nghiệm thu ghi 2 dòng nhật ký — dòng chuyển cột (tên cột) rồi dòng quyết định (kèm lý do khi Từ chối).
+func TestActivityLog_Review_YCPCN15(t *testing.T) {
+	e := setupReview(t)
+	tk := e.addReview()
+	if _, err := e.approve(e.mgr, tk); err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	logs := e.st.logs
+	if len(logs) != 2 || logs[0].Action != activity.ActionMove || logs[0].Detail != "cột Chờ nghiệm thu -> Hoàn thành" {
+		t.Fatalf("approve logs = %+v", logs)
+	}
+	if logs[1].Action != activity.ActionApprove || logs[1].EntityType != activity.EntityTask ||
+		logs[1].EntityID != tk.ID || logs[1].ActorID != e.mgr.UserID || *logs[1].ProjectID != e.project.ID {
+		t.Fatalf("approve entry = %+v", logs[1])
+	}
+
+	tk2 := e.addReview()
+	if _, err := e.reject(e.mgr, tk2, "Thiếu test"); err != nil {
+		t.Fatalf("reject: %v", err)
+	}
+	last := e.st.logs[len(e.st.logs)-1]
+	if len(e.st.logs) != 4 || last.Action != activity.ActionReject || last.Detail != "lý do: Thiếu test" {
+		t.Fatalf("reject logs = %+v", e.st.logs)
 	}
 }

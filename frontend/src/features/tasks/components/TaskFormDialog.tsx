@@ -7,11 +7,12 @@ import { cn } from '@/shared/lib/cn'
 import { formatHours } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { Button, Dialog, FormAlert, Input, Select, useToast, type SelectOption } from '@/shared/ui'
-import { useLabels, useSettings } from '../api/queries'
+import { useProjectLabels, useSettings } from '../api/queries'
 import { taskFormSchema, type TaskFormInput, type TaskFormOutput } from '../model/schemas'
 import { STORY_POINTS, type Task, type TaskInput } from '../model/types'
 
 const t = messages.tasks.form
+const tl = messages.tasks.labels
 
 type FieldName = keyof TaskFormInput
 
@@ -42,7 +43,8 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
   const isEdit = task !== undefined
   const [serverError, setServerError] = useState<string | null>(null)
   const members = useProjectMembers(projectId)
-  const labels = useLabels()
+  // Nhãn khả dụng của dự án = nhãn chung + nhãn riêng của dự án này.
+  const labels = useProjectLabels(projectId)
   const settings = useSettings()
   const {
     register,
@@ -187,20 +189,39 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
             ) : labels.data.length === 0 ? (
               <p className="text-sm text-ink-faint">{t.noLabels}</p>
             ) : (
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {labels.data.map((l) => (
-                  <label key={l.id} className="flex min-h-10 items-center gap-2 text-base text-ink">
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-accent"
-                      checked={selected.includes(l.id)}
-                      onChange={(e) => {
-                        toggleLabel(l.id, e.target.checked)
-                      }}
-                    />
-                    {l.name}
-                  </label>
-                ))}
+              <div className="flex flex-col gap-2">
+                {(
+                  [
+                    ['company', tl.groupCompany],
+                    ['project', tl.groupProject],
+                  ] as const
+                ).map(([scope, title]) => {
+                  const items = labels.data.filter((l) => l.scope === scope)
+                  if (items.length === 0) return null
+                  return (
+                    <div key={scope} role="group" aria-label={title}>
+                      <p className="text-sm font-semibold text-ink-faint">{title}</p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-2">
+                        {items.map((l) => (
+                          <label
+                            key={l.id}
+                            className="flex min-h-10 items-center gap-2 text-base text-ink"
+                          >
+                            <input
+                              type="checkbox"
+                              className="size-4 accent-accent"
+                              checked={selected.includes(l.id)}
+                              onChange={(e) => {
+                                toggleLabel(l.id, e.target.checked)
+                              }}
+                            />
+                            {l.name}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             )}
             <p

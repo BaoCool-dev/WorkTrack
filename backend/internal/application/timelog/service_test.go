@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/timelog"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -38,12 +39,16 @@ type fakeStore struct {
 	// onLock chạy khi khóa công việc: giả lập thay đổi đồng thời (giao lại việc, kéo sang Done)
 	// xảy ra giữa lần kiểm tra trước giao dịch và lần kiểm lại trong giao dịch.
 	onLock func()
+	// acts là nhật ký thao tác đã ghi (YCPCN-15); rollback cùng logs.
+	acts []activity.Entry
 }
 
 func (f *fakeStore) InTx(_ context.Context, fn func(timelog.Store) error) error {
 	saved := append([]domain.TimeLog(nil), f.logs...)
+	savedActs := append([]activity.Entry(nil), f.acts...)
 	if err := fn(f); err != nil {
 		f.logs = saved
+		f.acts = savedActs
 		return err
 	}
 	return nil
@@ -119,6 +124,11 @@ func (f *fakeStore) DeleteLog(_ context.Context, id uuid.UUID) error {
 		}
 	}
 	return domain.ErrTimeLogNotFound
+}
+
+func (f *fakeStore) Log(_ context.Context, e activity.Entry) error {
+	f.acts = append(f.acts, e)
+	return nil
 }
 
 type fakePub struct{ events []domain.BoardEvent }

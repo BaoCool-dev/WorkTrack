@@ -67,6 +67,18 @@ func (r *TaskRepo) ColumnGroup(ctx context.Context, projectID, columnID uuid.UUI
 	return domain.StatusGroup(g), nil
 }
 
+// ColumnName trả tên cột; cột không thuộc dự án → ErrColumnNotFound.
+func (r *TaskRepo) ColumnName(ctx context.Context, projectID, columnID uuid.UUID) (string, error) {
+	n, err := r.q.GetColumnName(ctx, sqlcgen.GetColumnNameParams{ProjectID: projectID, ID: columnID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", domain.ErrColumnNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("postgres.TaskRepo column name: %w", err)
+	}
+	return n, nil
+}
+
 // TransitionAllowed: có dòng (from, to, role) trong workflow_transition của dự án không.
 func (r *TaskRepo) TransitionAllowed(ctx context.Context, projectID, from, to uuid.UUID, role domain.TransitionRole) (bool, error) {
 	ok, err := r.q.TransitionAllowed(ctx, sqlcgen.TransitionAllowedParams{
@@ -118,7 +130,7 @@ func (r *TaskRepo) SetPositions(ctx context.Context, ids []uuid.UUID) error {
 // InsertMoveHistory ghi một dòng lịch sử chuyển cột.
 func (r *TaskRepo) InsertMoveHistory(ctx context.Context, m kanban.MoveRecord) error {
 	err := r.q.InsertTaskMoveHistory(ctx, sqlcgen.InsertTaskMoveHistoryParams{
-		TaskID: m.TaskID, ProjectID: m.ProjectID, FromColumnID: m.FromColumnID, ToColumnID: m.ToColumnID, MovedBy: m.MovedBy,
+		TaskID: m.TaskID, FromColumnID: m.FromColumnID, ToColumnID: m.ToColumnID, MovedBy: m.MovedBy,
 	})
 	if err != nil {
 		return fmt.Errorf("postgres.TaskRepo move history: %w", err)

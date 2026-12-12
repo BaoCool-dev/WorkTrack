@@ -21,3 +21,7 @@ WHERE id = @id AND parent_task_id IS NOT NULL;
 
 -- name: DeleteSubtask :execrows
 DELETE FROM task WHERE id = @id AND parent_task_id IS NOT NULL;
+
+-- name: TaskHasTimeLogs :one
+-- Lỗi A8: việc đã có giờ log thì không được xóa (giữ dữ liệu bảng công).
+SELECT EXISTS (SELECT 1 FROM time_log WHERE task_id = @task_id)::boolean AS has_logs;

@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
@@ -74,6 +75,14 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, taskID uuid
 			return fmt.Errorf("create comment: %w", err)
 		}
 		out = c
+		// Nhật ký ghi trong cùng transaction: thông báo lỗi → rollback cả bình luận lẫn log.
+		// Không chép nội dung bình luận vào detail (có thể dài/nhạy cảm).
+		if err := st.Log(ctx, activity.Entry{
+			ActorID: actor.UserID, Action: activity.ActionCreate, EntityType: activity.EntityTaskComment,
+			EntityID: c.ID, ProjectID: &t.ProjectID, Detail: "công việc " + t.ID.String(),
+		}); err != nil {
+			return err
+		}
 		createdBy := t.CreatedBy
 		assignee, err := s.currentAssignee(ctx, st, t)
 		if err != nil {

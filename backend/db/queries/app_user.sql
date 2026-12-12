@@ -20,6 +20,24 @@ FROM app_user u
 JOIN role r ON r.id = u.role_id
 WHERE u.id = @id;
 
+-- name: GetUserStatus :one
+-- Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không và
+-- vai trò hiện tại, để khóa tài khoản / đổi vai trò có hiệu lực ngay chứ không chờ access token hết hạn.
+SELECT u.status, r.code AS role_code
+FROM app_user u
+JOIN role r ON r.id = u.role_id
+WHERE u.id = @id;
+
+-- name: GetUserByIDForUpdate :one
+-- Đọc tài khoản đích và khóa hàng tới hết transaction: khóa/mở/đổi vai trò cùng lúc
+-- trên một người thì bên sau phải chờ và đọc lại trạng thái mới nhất.
+SELECT u.id, u.email, u.full_name, r.code AS role_code, u.status, u.password_hash,
+       u.failed_login_count, u.locked_until, u.activation_expires_at, u.last_login_at, u.created_at
+FROM app_user u
+JOIN role r ON r.id = u.role_id
+WHERE u.id = @id
+FOR UPDATE OF u;
+
 -- name: GetUserByEmail :one
 SELECT u.id, u.email, u.full_name, r.code AS role_code, u.status, u.password_hash,
        u.failed_login_count, u.locked_until, u.activation_expires_at, u.last_login_at, u.created_at
@@ -158,3 +176,25 @@ WHERE app_user.id = @id;
 UPDATE app_user
 SET department_id = sqlc.narg(department_id), job_title_id = sqlc.narg(job_title_id), updated_at = now()
 WHERE id = @id;
+
+-- name: SetUserStatus :execrows
+-- CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
+UPDATE app_user
+SET status = @to_status::text, updated_at = now()
+WHERE id = @id
+  AND status = @from_status::text
+  AND @from_status::text IN ('active', 'disabled')
+  AND @to_status::text IN ('active', 'disabled');
+
+-- name: CountActiveAdminsForUpdate :one
+-- Khóa hàng các Admin đang active để hai người khóa/hạ vai trò hai Admin cùng lúc không làm còn 0 Admin.
+-- ORDER BY id: mọi transaction khóa theo cùng một thứ tự nên không deadlock.
+SELECT count(*)
+FROM (
+    SELECT u.id
+    FROM app_user u
+    JOIN role r ON r.id = u.role_id
+    WHERE r.code = 'admin' AND u.status = 'active'
+    ORDER BY u.id
+    FOR UPDATE OF u
+) a;

@@ -74,9 +74,15 @@ export interface MyTaskFilters {
   statusGroup: StatusGroup | ''
 }
 
+export type LabelScope = 'company' | 'project'
+
 export interface Label {
   id: string
   name: string
+  /** 'company' = nhãn chung (Admin quản lý); 'project' = nhãn riêng của một dự án. */
+  scope: LabelScope
+  /** Khác null khi scope = 'project'. */
+  projectId: string | null
   taskCount: number
 }
 

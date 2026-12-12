@@ -3,6 +3,7 @@ export type Role = 'admin' | 'manager' | 'member' | 'ceo'
 export type Permission =
   | 'users.manage'
   | 'users.assign_ceo'
+  | 'users.lock'
   | 'org.manage'
   | 'projects.create'
   | 'projects.view_all'

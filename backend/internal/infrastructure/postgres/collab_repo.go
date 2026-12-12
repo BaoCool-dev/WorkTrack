@@ -23,7 +23,7 @@ func insertNotifications(ctx context.Context, q sqlcgen.Querier, n domain.NewNot
 	}
 	actor := n.ActorID
 	err := q.InsertNotifications(ctx, sqlcgen.InsertNotificationsParams{
-		UserIds: n.UserIDs, Type: string(n.Type), TaskID: n.TaskID, ProjectID: n.ProjectID,
+		UserIds: n.UserIDs, Type: string(n.Type), TaskID: n.TaskID,
 		ActorID: nullUUID(&actor), Message: n.Message,
 	})
 	if err != nil {
@@ -90,6 +90,8 @@ func (r SubtaskRepo) Create(ctx context.Context, parent domain.Task, columnID, c
 		return uuid.Nil, domain.ErrColumnNotFound
 	case "fk_task_parent":
 		return uuid.Nil, domain.ErrTaskNotFound
+	case fkTaskAssigneeMember:
+		return uuid.Nil, domain.ErrInvalidAssignee
 	}
 	return uuid.Nil, fmt.Errorf("postgres.SubtaskRepo create: %w", err)
 }
@@ -106,10 +108,24 @@ func (r SubtaskRepo) Move(ctx context.Context, id, columnID uuid.UUID) error {
 	return affected(n, domain.ErrTaskNotFound)
 }
 
+// HasTimeLogs cho biết việc đã có giờ log chưa (lỗi A8).
+func (r SubtaskRepo) HasTimeLogs(ctx context.Context, id uuid.UUID) (bool, error) {
+	ok, err := r.q.TaskHasTimeLogs(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("postgres.SubtaskRepo has time logs: %w", err)
+	}
+	return ok, nil
+}
+
 // Delete xóa việc con.
 func (r SubtaskRepo) Delete(ctx context.Context, id uuid.UUID) error {
 	n, err := r.q.DeleteSubtask(ctx, id)
 	if err != nil {
+		// Lưới an toàn: FK RESTRICT chặn xóa việc còn giờ log (lỗi A8).
+		// Service đã kiểm tra trước; nhánh này chỉ xảy ra khi bị gọi thẳng.
+		if fkViolation(err) == "fk_time_log_task" {
+			return domain.ErrTaskHasTimeLogs
+		}
 		return fmt.Errorf("postgres.SubtaskRepo delete: %w", err)
 	}
 	return affected(n, domain.ErrTaskNotFound)
@@ -259,7 +275,7 @@ func (r *NotificationRepo) MarkAllRead(ctx context.Context, userID uuid.UUID) (i
 // RecordMove ghi lịch sử chuyển cột của việc con (cùng bảng với Kanban).
 func (r SubtaskRepo) RecordMove(ctx context.Context, m subtask.MoveRecord) error {
 	err := r.q.InsertTaskMoveHistory(ctx, sqlcgen.InsertTaskMoveHistoryParams{
-		TaskID: m.TaskID, ProjectID: m.ProjectID, FromColumnID: m.FromColumnID, ToColumnID: m.ToColumnID, MovedBy: m.MovedBy,
+		TaskID: m.TaskID, FromColumnID: m.FromColumnID, ToColumnID: m.ToColumnID, MovedBy: m.MovedBy,
 	})
 	if err != nil {
 		return fmt.Errorf("postgres.SubtaskRepo move history: %w", err)

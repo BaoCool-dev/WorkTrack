@@ -42,17 +42,16 @@ func (q *Queries) CountUnreadNotifications(ctx context.Context, userID uuid.UUID
 
 const insertNotifications = `-- name: InsertNotifications :exec
 
-INSERT INTO notification (user_id, type, task_id, project_id, actor_id, message)
-SELECT unnest($1::uuid[]), $2, $3, $4, $5, $6
+INSERT INTO notification (user_id, type, task_id, actor_id, message)
+SELECT unnest($1::uuid[]), $2, $3, $4, $5
 `
 
 type InsertNotificationsParams struct {
-	UserIds   []uuid.UUID   `json:"userIds"`
-	Type      string        `json:"type"`
-	TaskID    uuid.UUID     `json:"taskId"`
-	ProjectID uuid.UUID     `json:"projectId"`
-	ActorID   uuid.NullUUID `json:"actorId"`
-	Message   string        `json:"message"`
+	UserIds []uuid.UUID   `json:"userIds"`
+	Type    string        `json:"type"`
+	TaskID  uuid.UUID     `json:"taskId"`
+	ActorID uuid.NullUUID `json:"actorId"`
+	Message string        `json:"message"`
 }
 
 // CF-07 — thông báo trong hệ thống (chuông).
@@ -62,7 +61,6 @@ func (q *Queries) InsertNotifications(ctx context.Context, arg InsertNotificatio
 		arg.UserIds,
 		arg.Type,
 		arg.TaskID,
-		arg.ProjectID,
 		arg.ActorID,
 		arg.Message,
 	)
@@ -70,11 +68,11 @@ func (q *Queries) InsertNotifications(ctx context.Context, arg InsertNotificatio
 }
 
 const listNotifications = `-- name: ListNotifications :many
-SELECT n.id, n.type, n.task_id, t.title AS task_title, n.project_id, p.name AS project_name,
+SELECT n.id, n.type, n.task_id, t.title AS task_title, t.project_id, p.name AS project_name,
        n.actor_id, COALESCE(a.full_name, '') AS actor_name, n.message, n.read_at, n.created_at
 FROM notification n
 JOIN task t ON t.id = n.task_id
-JOIN project p ON p.id = n.project_id
+JOIN project p ON p.id = t.project_id
 LEFT JOIN app_user a ON a.id = n.actor_id
 WHERE n.user_id = $1 AND (NOT $2::boolean OR n.read_at IS NULL)
 ORDER BY n.created_at DESC, n.id DESC

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/kanban"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -43,6 +44,8 @@ type fakeStore struct {
 	history     []kanban.MoveRecord
 	projectLock int
 	projects    map[uuid.UUID]domain.Project // dùng chung map với fakeProjects
+	logs        []activity.Entry
+	names       map[uuid.UUID]string // column → tên, dùng cho nhật ký chuyển cột
 }
 
 func (f *fakeStore) InTx(_ context.Context, fn func(kanban.Store) error) error {
@@ -50,9 +53,9 @@ func (f *fakeStore) InTx(_ context.Context, fn func(kanban.Store) error) error {
 	for k, v := range f.tasks {
 		snap[k] = v
 	}
-	hist := len(f.history)
+	hist, nl := len(f.history), len(f.logs)
 	if err := fn(f); err != nil {
-		f.tasks, f.history = snap, f.history[:hist]
+		f.tasks, f.history, f.logs = snap, f.history[:hist], f.logs[:nl]
 		return err
 	}
 	return nil
@@ -90,6 +93,13 @@ func (f *fakeStore) Lock(_ context.Context, id uuid.UUID) error {
 		return domain.ErrTaskNotFound
 	}
 	return nil
+}
+
+func (f *fakeStore) ColumnName(_ context.Context, pid, cid uuid.UUID) (string, error) {
+	if _, ok := f.groups[pid][cid]; !ok {
+		return "", domain.ErrColumnNotFound
+	}
+	return f.names[cid], nil
 }
 
 func (f *fakeStore) ColumnGroup(_ context.Context, pid, cid uuid.UUID) (domain.StatusGroup, error) {
@@ -154,6 +164,11 @@ func (f *fakeStore) InsertMoveHistory(_ context.Context, r kanban.MoveRecord) er
 	return nil
 }
 
+func (f *fakeStore) Log(_ context.Context, e activity.Entry) error {
+	f.logs = append(f.logs, e)
+	return nil
+}
+
 type fakePublisher struct{ events []domain.BoardEvent }
 
 func (f *fakePublisher) Publish(_ context.Context, e domain.BoardEvent) {
@@ -204,6 +219,9 @@ func setup(t *testing.T) *env {
 		},
 	}
 	e.st.projects = pr.projects
+	e.st.names = map[uuid.UUID]string{
+		e.backlog: "Backlog", e.doing: "Đang làm", e.review: "Chờ nghiệm thu", e.done: "Hoàn thành",
+	}
 	e.pub = &fakePublisher{}
 	e.svc = kanban.NewService(e.st, e.st, pr, e.pub)
 	return e
@@ -470,5 +488,43 @@ func TestMove_UsesProjectStateReadUnderLock_CF04_CF05(t *testing.T) {
 	expectErr(t, err, domain.ErrTaskNotAssignee)
 	if e.st.tasks[tk.ID].ColumnID != e.backlog {
 		t.Fatalf("task moved on stale project state")
+	}
+}
+
+// ---- nhật ký thao tác (YCPCN-15) ----
+
+func TestActivityLog_Move_YCPCN15(t *testing.T) {
+	e := setup(t)
+	tk := e.add(e.backlog, &e.member)
+	if _, err := e.move(e.mgr, tk, e.doing, 0); err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	want := activity.Entry{
+		ActorID: e.mgr.UserID, Action: activity.ActionMove, EntityType: activity.EntityTask,
+		EntityID: tk.ID, ProjectID: &e.project.ID,
+		Detail: "cột Backlog -> Đang làm",
+	}
+	if len(e.st.logs) != 1 {
+		t.Fatalf("logs = %+v", e.st.logs)
+	}
+	got := e.st.logs[0]
+	if got.ActorID != want.ActorID || got.Action != want.Action || got.EntityType != want.EntityType ||
+		got.EntityID != want.EntityID || got.ProjectID == nil || *got.ProjectID != *want.ProjectID ||
+		got.Detail != want.Detail {
+		t.Fatalf("log = %+v, want %+v", got, want)
+	}
+}
+
+func TestActivityLog_MoveErrorWritesNothing_YCPCN15(t *testing.T) {
+	e := setup(t)
+	tk := e.add(e.backlog, &e.member)
+	if _, err := e.move(e.mgr, tk, e.doing, 0); err != nil {
+		t.Fatalf("first move: %v", err)
+	}
+	// Version cũ → xung đột: không được để lại dòng log nào mới.
+	_, err := e.move(e.member, tk, e.review, 0)
+	expectErr(t, err, domain.ErrTaskVersionConflict)
+	if len(e.st.logs) != 1 {
+		t.Fatalf("logs after failed move = %+v", e.st.logs)
 	}
 }

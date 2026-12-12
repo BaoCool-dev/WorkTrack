@@ -113,6 +113,33 @@ func (l fakeLabels) Delete(_ context.Context, a authz.Principal, id uuid.UUID) e
 	return l.f.labelErr
 }
 
+func (l fakeLabels) ListForProject(_ context.Context, a authz.Principal, projectID uuid.UUID) ([]domain.Label, error) {
+	l.f.hit(a)
+	l.f.gotID = projectID
+	return []domain.Label{
+		{ID: uuid.New(), Name: "backend"},
+		{ID: uuid.New(), Name: "thanh-toan", ProjectID: &projectID},
+	}, l.f.labelErr
+}
+
+func (l fakeLabels) CreateForProject(_ context.Context, a authz.Principal, projectID uuid.UUID, name string) (domain.Label, error) {
+	l.f.hit(a)
+	l.f.gotID, l.f.gotLabel = projectID, name
+	return domain.Label{ID: uuid.New(), Name: name, ProjectID: &projectID}, l.f.labelErr
+}
+
+func (l fakeLabels) UpdateForProject(_ context.Context, a authz.Principal, projectID, id uuid.UUID, name string) (domain.Label, error) {
+	l.f.hit(a)
+	l.f.gotID, l.f.gotLabel = id, name
+	return domain.Label{ID: id, Name: name, ProjectID: &projectID}, l.f.labelErr
+}
+
+func (l fakeLabels) DeleteForProject(_ context.Context, a authz.Principal, _, id uuid.UUID) error {
+	l.f.hit(a)
+	l.f.gotID = id
+	return l.f.labelErr
+}
+
 type fakeSettings struct{ f *fakeTasks }
 
 func (s fakeSettings) Get(_ context.Context, a authz.Principal) (setting.Settings, error) {

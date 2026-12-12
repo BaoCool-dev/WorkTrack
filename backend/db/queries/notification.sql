@@ -2,16 +2,16 @@
 
 -- name: InsertNotifications :exec
 -- Một thông báo cho mỗi người trong @user_ids (đã bỏ trùng, bỏ người gây ra ở tầng domain).
-INSERT INTO notification (user_id, type, task_id, project_id, actor_id, message)
-SELECT unnest(@user_ids::uuid[]), @type, @task_id, @project_id, sqlc.narg(actor_id), @message;
+INSERT INTO notification (user_id, type, task_id, actor_id, message)
+SELECT unnest(@user_ids::uuid[]), @type, @task_id, sqlc.narg(actor_id), @message;
 
 -- name: ListNotifications :many
 -- Thông báo của chính @user_id, mới nhất trước; @unread_only chỉ lấy chưa đọc.
-SELECT n.id, n.type, n.task_id, t.title AS task_title, n.project_id, p.name AS project_name,
+SELECT n.id, n.type, n.task_id, t.title AS task_title, t.project_id, p.name AS project_name,
        n.actor_id, COALESCE(a.full_name, '') AS actor_name, n.message, n.read_at, n.created_at
 FROM notification n
 JOIN task t ON t.id = n.task_id
-JOIN project p ON p.id = n.project_id
+JOIN project p ON p.id = t.project_id
 LEFT JOIN app_user a ON a.id = n.actor_id
 WHERE n.user_id = @user_id AND (NOT @unread_only::boolean OR n.read_at IS NULL)
 ORDER BY n.created_at DESC, n.id DESC

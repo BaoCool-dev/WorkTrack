@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/project"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -24,6 +25,7 @@ type fakeStore struct {
 	users       map[uuid.UUID]domain.MemberCandidate
 	locks       int
 	lastFilter  project.Filter
+	acts        []activity.Entry
 }
 
 func newFake() *fakeStore {
@@ -59,11 +61,17 @@ func (f *fakeStore) snapshot() *fakeStore {
 }
 
 func (f *fakeStore) InTx(_ context.Context, fn func(project.Store) error) error {
-	snap := f.snapshot()
+	snap, n := f.snapshot(), len(f.acts)
 	if err := fn(f); err != nil {
 		f.projects, f.members, f.columns, f.transitions = snap.projects, snap.members, snap.columns, snap.transitions
+		f.acts = f.acts[:n]
 		return err
 	}
+	return nil
+}
+
+func (f *fakeStore) Log(_ context.Context, e activity.Entry) error {
+	f.acts = append(f.acts, e)
 	return nil
 }
 

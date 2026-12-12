@@ -225,6 +225,21 @@ export const messages = {
       editSkills: 'Kỹ năng',
       resend: 'Gửi lại email kích hoạt',
       resent: 'Đã gửi lại email kích hoạt',
+      lock: 'Khóa',
+      unlock: 'Mở khóa',
+      lockTitle: (name: string) => `Khóa tài khoản ${name}?`,
+      unlockTitle: (name: string) => `Mở khóa tài khoản ${name}?`,
+      lockHint: 'Người này sẽ không đăng nhập được cho tới khi được mở khóa.',
+      unlockHint: 'Người này sẽ đăng nhập và làm việc lại bình thường.',
+      locked: 'Đã khóa tài khoản',
+      unlocked: 'Đã mở khóa tài khoản',
+      lockErrors: {
+        USER_CANNOT_LOCK_SELF: 'Bạn không thể tự khóa tài khoản của chính mình.',
+        USER_LAST_ACTIVE_ADMIN:
+          'Không thể khóa Admin cuối cùng đang hoạt động. Hãy kích hoạt thêm một Admin khác trước.',
+        FORBIDDEN:
+          'Bạn chỉ khóa hoặc mở khóa được tài khoản có vai trò thấp hơn mình. Tải lại danh sách để xem vai trò mới nhất.',
+      } as Record<string, string>,
       loadError: 'Không tải được danh sách nhân sự',
       emptyTitle: 'Chưa có nhân sự nào',
       emptyHint: 'Thêm nhân sự đầu tiên để giao việc và ghi giờ.',
@@ -379,6 +394,7 @@ export const messages = {
         columns: 'Cột Kanban',
         transitions: 'Luật chuyển',
         tasks: 'Công việc',
+        labels: 'Nhãn',
       },
       edit: 'Sửa thông tin',
       readOnly: 'Chỉ Quản lý dự án phụ trách được thay đổi cấu hình này.',
@@ -516,7 +532,8 @@ export const messages = {
       dueDate: 'Hạn chót',
       labels: 'Nhãn',
       labelsHint: 'Chọn tối đa 10 nhãn.',
-      noLabels: 'Chưa có nhãn nào. Admin tạo nhãn ở trang Nhân sự & phòng ban › tab Nhãn.',
+      noLabels:
+        'Chưa có nhãn nào. Quản lý dự án phụ trách tạo nhãn riêng ở tab Nhãn của dự án; Admin tạo nhãn chung ở trang Nhân sự & phòng ban › tab Nhãn.',
       labelsLoading: 'Đang tải danh mục nhãn…',
       labelsError: 'Không tải được danh mục nhãn. Đóng hộp thoại và mở lại để thử lại.',
       membersLoading: 'Đang tải danh sách thành viên…',
@@ -670,6 +687,14 @@ export const messages = {
       loadError: 'Không tải được danh mục nhãn',
       emptyTitle: 'Chưa có nhãn nào',
       emptyHint: 'Thêm nhãn như Backend, Frontend, Bug để phân loại công việc.',
+      // Nhãn riêng theo dự án (quyết định 2026-12-12).
+      groupCompany: 'Nhãn chung',
+      groupProject: 'Nhãn dự án',
+      projectIntro:
+        'Nhãn riêng chỉ dùng trong dự án này. Nhãn chung do Quản trị viên quản lý ở trang Quản trị.',
+      projectTableLabel: 'Danh sách nhãn riêng của dự án',
+      projectEmptyTitle: 'Dự án chưa có nhãn riêng',
+      projectEmptyHint: 'Thêm nhãn như VNPay, Báo cáo để phân loại công việc riêng của dự án.',
     },
     review: {
       title: 'Nghiệm thu',

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
@@ -76,6 +77,8 @@ type Store interface {
 	ListTransitions(ctx context.Context, projectID uuid.UUID) ([]domain.Transition, error)
 	// ReplaceTransitions thay toàn bộ luật của dự án (chỉ gọi trong InTx).
 	ReplaceTransitions(ctx context.Context, projectID uuid.UUID, ts []domain.Transition) error
+	// Log ghi nhật ký thao tác (YCPCN-15); gọi trong InTx để rollback cùng thao tác.
+	activity.Logger
 }
 
 // Transactor chạy fn trong một transaction; fn lỗi → rollback toàn bộ.
