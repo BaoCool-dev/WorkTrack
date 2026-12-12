@@ -87,7 +87,7 @@ Entry này viết dựa trên `git diff --stat` và tên test, không đọc l�
 - Frontend: `LockUserDialog.test.tsx`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-12; tôi đã đọc và duyệt.) Tôi quyết định mọi thao tác chính phải có log, ghi cùng giao dịch và không cho sửa/xóa log; tôi yêu cầu bổ sung log nghiệm thu, ghi tên cột khi chuyển cột; tôi phát hiện app thiếu chức năng khóa/mở tài khoản dù CSDL đã có trạng thái disabled nên yêu cầu bổ sung, và chốt CEO được khóa/mở như Admin theo quyết định B2.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
