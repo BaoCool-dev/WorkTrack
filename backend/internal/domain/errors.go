@@ -78,6 +78,7 @@ var (
 	ErrLabelNotFound          = errors.New("label not found")
 	ErrLabelNameTaken         = errors.New("label name already used")
 	ErrLabelInUse             = errors.New("label is attached to tasks")
+	ErrLabelOtherProject      = errors.New("label belongs to another project")
 	ErrInvalidAssignee        = errors.New("assignee must be an active manager or member of the project")
 	ErrTaskAlreadyAssigned    = errors.New("task already has an assignee")
 	ErrTaskNotClaimable       = errors.New("only unassigned tasks in a todo column can be claimed")

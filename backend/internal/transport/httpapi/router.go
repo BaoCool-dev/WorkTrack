@@ -174,6 +174,11 @@ func mountHTTP(r chi.Router, d Deps) {
 					r.Put("/wip-limit", kh.setWIPLimit)
 					r.Get("/tasks", th.listProjectTasks)
 					r.Post("/tasks", th.createTask)
+					// CF-06 (quyết định 2026-12-12): nhãn riêng theo dự án. Đọc: ai xem được dự án; ghi: Manager phụ trách.
+					r.Get("/labels", th.listProjectLabels)
+					r.Post("/labels", th.createProjectLabel)
+					r.Patch("/labels/{labelID}", th.updateProjectLabel)
+					r.Delete("/labels/{labelID}", th.deleteProjectLabel)
 					// CF-10: Dashboard dự án (Manager phụ trách, CEO) — chỉ GET.
 					r.Get("/reports", rph.project)
 					// CF-12: AI phân rã yêu cầu → công việc cha nháp (Manager phụ trách; không ghi CSDL).

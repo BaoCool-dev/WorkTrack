@@ -38,6 +38,7 @@ type Querier interface {
 	CreateJobTitle(ctx context.Context, name string) (uuid.UUID, error)
 	CreateLabel(ctx context.Context, name string) (uuid.UUID, error)
 	CreateProject(ctx context.Context, arg CreateProjectParams) (uuid.UUID, error)
+	CreateProjectLabel(ctx context.Context, arg CreateProjectLabelParams) (uuid.UUID, error)
 	CreateSkill(ctx context.Context, name string) (uuid.UUID, error)
 	// Con kế thừa dự án và người nhận của cha; story_point luôn NULL (ck_task_story_point_parent_only).
 	CreateSubtask(ctx context.Context, arg CreateSubtaskParams) (uuid.UUID, error)
@@ -51,6 +52,7 @@ type Querier interface {
 	DeleteDepartment(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteJobTitle(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteLabel(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteProjectLabel(ctx context.Context, arg DeleteProjectLabelParams) (int64, error)
 	DeleteSkill(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteSubtask(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteTaskLabels(ctx context.Context, taskID uuid.UUID) error
@@ -112,7 +114,8 @@ type Querier interface {
 	// CF-02: toàn bộ cây (dữ liệu nhỏ), kèm số nhân sự trực tiếp của từng phòng ban.
 	ListDepartments(ctx context.Context) ([]ListDepartmentsRow, error)
 	ListJobTitles(ctx context.Context) ([]ListJobTitlesRow, error)
-	// CF-06: danh mục nhãn, kèm số công việc đang gắn nhãn.
+	// Nhãn dùng chung toàn công ty: project_id IS NULL (Admin/CEO quản lý qua /labels).
+	// Nhãn riêng dự án: project_id = dự án (Manager phụ trách quản lý qua /projects/{id}/labels).
 	ListLabels(ctx context.Context) ([]ListLabelsRow, error)
 	// Nhân sự có thể thêm vào dự án: Manager/Member chưa bị khóa, chưa là thành viên.
 	ListMemberCandidates(ctx context.Context, arg ListMemberCandidatesParams) ([]ListMemberCandidatesRow, error)
@@ -121,6 +124,8 @@ type Querier interface {
 	ListMyTasks(ctx context.Context, arg ListMyTasksParams) ([]TaskView, error)
 	// Thông báo của chính @user_id, mới nhất trước; @unread_only chỉ lấy chưa đọc.
 	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]ListNotificationsRow, error)
+	// Nhãn khả dụng cho một dự án: nhãn chung + nhãn riêng của chính dự án đó.
+	ListProjectLabels(ctx context.Context, projectID uuid.UUID) ([]ListProjectLabelsRow, error)
 	ListProjectMembers(ctx context.Context, projectID uuid.UUID) ([]ListProjectMembersRow, error)
 	// CF-10, CF-11 — dữ liệu thô cho báo cáo. Công thức tính nằm ở domain/report.go (test KPI 3),
 	// SQL chỉ lấy dòng: CHỈ công việc gốc (parent_task_id IS NULL, CLAUDE.md §5.8),
@@ -202,6 +207,7 @@ type Querier interface {
 	UpdateJobTitle(ctx context.Context, arg UpdateJobTitleParams) (int64, error)
 	UpdateLabel(ctx context.Context, arg UpdateLabelParams) (int64, error)
 	UpdateProject(ctx context.Context, arg UpdateProjectParams) (int64, error)
+	UpdateProjectLabel(ctx context.Context, arg UpdateProjectLabelParams) (int64, error)
 	// CF-05: giới hạn WIP mỗi người trong dự án (1–20, CHECK ở CSDL).
 	UpdateProjectWIPLimit(ctx context.Context, arg UpdateProjectWIPLimitParams) (int64, error)
 	UpdateSkill(ctx context.Context, arg UpdateSkillParams) (int64, error)
@@ -212,7 +218,7 @@ type Querier interface {
 	UpsertSeedDepartment(ctx context.Context, arg UpsertSeedDepartmentParams) (uuid.UUID, error)
 	// Chỉ dùng cho make seed.
 	UpsertSeedJobTitle(ctx context.Context, name string) (uuid.UUID, error)
-	// Chỉ dùng cho make seed.
+	// Seed chỉ tạo nhãn chung; conflict target khớp index uq_label_scope_name.
 	UpsertSeedLabel(ctx context.Context, name string) (uuid.UUID, error)
 	// Chỉ dùng cho make seed.
 	UpsertSeedSkill(ctx context.Context, name string) (uuid.UUID, error)

@@ -1,4 +1,7 @@
-// Package label: danh mục nhãn công việc dùng chung toàn công ty (CF-06). Admin/CEO quản lý; mọi người dùng đọc được.
+// Package label: danh mục nhãn công việc (CF-06).
+//   - Nhãn chung (project_id NULL): Admin/CEO quản lý; mọi người dùng đọc được.
+//   - Nhãn riêng theo dự án (quyết định 2026-12-12): Manager phụ trách dự án quản lý;
+//     ai xem được dự án thì đọc được nhãn khả dụng (chung + riêng) của dự án đó.
 package label
 
 import (
@@ -22,13 +25,33 @@ type Store interface {
 	Update(ctx context.Context, id uuid.UUID, name string) error
 	// Delete trả ErrLabelNotFound hoặc ErrLabelInUse khi nhãn còn gắn vào công việc.
 	Delete(ctx context.Context, id uuid.UUID) error
+
+	// ListProject trả nhãn khả dụng cho dự án: nhãn riêng của dự án trước, rồi nhãn chung.
+	ListProject(ctx context.Context, projectID uuid.UUID) ([]domain.Label, error)
+	// CreateProject trả ErrLabelNameTaken khi trùng tên trong cùng dự án.
+	CreateProject(ctx context.Context, projectID uuid.UUID, name string) (uuid.UUID, error)
+	// UpdateProject trả ErrLabelNotFound (kể cả nhãn thuộc dự án khác) hoặc ErrLabelNameTaken.
+	UpdateProject(ctx context.Context, projectID, id uuid.UUID, name string) error
+	// DeleteProject trả ErrLabelNotFound hoặc ErrLabelInUse.
+	DeleteProject(ctx context.Context, projectID, id uuid.UUID) error
+}
+
+// Projects là port đọc dự án kèm kiểm tra quyền xem (do project.Service cài đặt).
+// Trả ErrProjectNotFound/ErrForbidden khi actor không xem được dự án.
+type Projects interface {
+	Get(ctx context.Context, actor authz.Principal, id uuid.UUID) (domain.Project, error)
 }
 
 // Service xử lý use case danh mục nhãn.
-type Service struct{ store Store }
+type Service struct {
+	store    Store
+	projects Projects
+}
 
 // NewService tạo Service.
-func NewService(store Store) *Service { return &Service{store: store} }
+func NewService(store Store, projects Projects) *Service {
+	return &Service{store: store, projects: projects}
+}
 
 // List trả danh mục nhãn cho mọi vai trò hợp lệ (cần để gắn/lọc công việc).
 func (s *Service) List(ctx context.Context, actor authz.Principal) ([]domain.Label, error) {
@@ -84,6 +107,74 @@ func (s *Service) Delete(ctx context.Context, actor authz.Principal, id uuid.UUI
 	}
 	if err := s.store.Delete(ctx, id); err != nil {
 		return fmt.Errorf("delete label: %w", err)
+	}
+	return nil
+}
+
+// ListForProject trả nhãn khả dụng (chung + riêng) cho người xem được dự án.
+func (s *Service) ListForProject(ctx context.Context, actor authz.Principal, projectID uuid.UUID) ([]domain.Label, error) {
+	if _, err := s.projects.Get(ctx, actor, projectID); err != nil {
+		return nil, err
+	}
+	xs, err := s.store.ListProject(ctx, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("list project labels: %w", err)
+	}
+	if xs == nil {
+		xs = []domain.Label{}
+	}
+	return xs, nil
+}
+
+// requireProjectManager: chỉ Manager phụ trách dự án quản lý nhãn riêng của dự án.
+// Vì sao không cho Admin/CEO: Admin không can thiệp cấu hình dự án (R: Admin không tạo dự án),
+// CEO chỉ xem; họ quản lý nhãn chung qua /labels.
+func (s *Service) requireProjectManager(ctx context.Context, actor authz.Principal, projectID uuid.UUID) error {
+	p, err := s.projects.Get(ctx, actor, projectID)
+	if err != nil {
+		return err
+	}
+	return authz.RequireProjectManager(actor, p.ManagerID)
+}
+
+// CreateForProject thêm nhãn riêng cho dự án.
+func (s *Service) CreateForProject(ctx context.Context, actor authz.Principal, projectID uuid.UUID, raw string) (domain.Label, error) {
+	if err := s.requireProjectManager(ctx, actor, projectID); err != nil {
+		return domain.Label{}, err
+	}
+	name, err := domain.NormalizeOrgName(raw)
+	if err != nil {
+		return domain.Label{}, err
+	}
+	id, err := s.store.CreateProject(ctx, projectID, name)
+	if err != nil {
+		return domain.Label{}, fmt.Errorf("create project label: %w", err)
+	}
+	return domain.Label{ID: id, Name: name, ProjectID: &projectID}, nil
+}
+
+// UpdateForProject đổi tên nhãn riêng của dự án.
+func (s *Service) UpdateForProject(ctx context.Context, actor authz.Principal, projectID, id uuid.UUID, raw string) (domain.Label, error) {
+	if err := s.requireProjectManager(ctx, actor, projectID); err != nil {
+		return domain.Label{}, err
+	}
+	name, err := domain.NormalizeOrgName(raw)
+	if err != nil {
+		return domain.Label{}, err
+	}
+	if err := s.store.UpdateProject(ctx, projectID, id, name); err != nil {
+		return domain.Label{}, fmt.Errorf("update project label: %w", err)
+	}
+	return domain.Label{ID: id, Name: name, ProjectID: &projectID}, nil
+}
+
+// DeleteForProject xóa nhãn riêng không còn gắn vào công việc nào.
+func (s *Service) DeleteForProject(ctx context.Context, actor authz.Principal, projectID, id uuid.UUID) error {
+	if err := s.requireProjectManager(ctx, actor, projectID); err != nil {
+		return err
+	}
+	if err := s.store.DeleteProject(ctx, projectID, id); err != nil {
+		return fmt.Errorf("delete project label: %w", err)
 	}
 	return nil
 }

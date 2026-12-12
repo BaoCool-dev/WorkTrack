@@ -22,8 +22,24 @@ func (q *Queries) CreateLabel(ctx context.Context, name string) (uuid.UUID, erro
 	return id, err
 }
 
+const createProjectLabel = `-- name: CreateProjectLabel :one
+INSERT INTO label (name, project_id) VALUES ($1, $2::uuid) RETURNING id
+`
+
+type CreateProjectLabelParams struct {
+	Name      string    `json:"name"`
+	ProjectID uuid.UUID `json:"projectId"`
+}
+
+func (q *Queries) CreateProjectLabel(ctx context.Context, arg CreateProjectLabelParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createProjectLabel, arg.Name, arg.ProjectID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const deleteLabel = `-- name: DeleteLabel :execrows
-DELETE FROM label WHERE id = $1
+DELETE FROM label WHERE id = $1 AND project_id IS NULL
 `
 
 func (q *Queries) DeleteLabel(ctx context.Context, id uuid.UUID) (int64, error) {
@@ -34,10 +50,29 @@ func (q *Queries) DeleteLabel(ctx context.Context, id uuid.UUID) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
+const deleteProjectLabel = `-- name: DeleteProjectLabel :execrows
+DELETE FROM label WHERE id = $1 AND project_id = $2::uuid
+`
+
+type DeleteProjectLabelParams struct {
+	ID        uuid.UUID `json:"id"`
+	ProjectID uuid.UUID `json:"projectId"`
+}
+
+func (q *Queries) DeleteProjectLabel(ctx context.Context, arg DeleteProjectLabelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteProjectLabel, arg.ID, arg.ProjectID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const listLabels = `-- name: ListLabels :many
+
 SELECT l.id, l.name,
        (SELECT count(*) FROM task_label tl WHERE tl.label_id = l.id) AS task_count
 FROM label l
+WHERE l.project_id IS NULL
 ORDER BY lower(l.name), l.id
 `
 
@@ -47,7 +82,8 @@ type ListLabelsRow struct {
 	TaskCount int64     `json:"taskCount"`
 }
 
-// CF-06: danh mục nhãn, kèm số công việc đang gắn nhãn.
+// Nhãn dùng chung toàn công ty: project_id IS NULL (Admin/CEO quản lý qua /labels).
+// Nhãn riêng dự án: project_id = dự án (Manager phụ trách quản lý qua /projects/{id}/labels).
 func (q *Queries) ListLabels(ctx context.Context) ([]ListLabelsRow, error) {
 	rows, err := q.db.Query(ctx, listLabels)
 	if err != nil {
@@ -68,8 +104,49 @@ func (q *Queries) ListLabels(ctx context.Context) ([]ListLabelsRow, error) {
 	return items, nil
 }
 
+const listProjectLabels = `-- name: ListProjectLabels :many
+SELECT l.id, l.name, l.project_id,
+       (SELECT count(*) FROM task_label tl WHERE tl.label_id = l.id) AS task_count
+FROM label l
+WHERE l.project_id IS NULL OR l.project_id = $1::uuid
+ORDER BY (l.project_id IS NULL), lower(l.name), l.id
+`
+
+type ListProjectLabelsRow struct {
+	ID        uuid.UUID     `json:"id"`
+	Name      string        `json:"name"`
+	ProjectID uuid.NullUUID `json:"projectId"`
+	TaskCount int64         `json:"taskCount"`
+}
+
+// Nhãn khả dụng cho một dự án: nhãn chung + nhãn riêng của chính dự án đó.
+func (q *Queries) ListProjectLabels(ctx context.Context, projectID uuid.UUID) ([]ListProjectLabelsRow, error) {
+	rows, err := q.db.Query(ctx, listProjectLabels, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListProjectLabelsRow{}
+	for rows.Next() {
+		var i ListProjectLabelsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.ProjectID,
+			&i.TaskCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateLabel = `-- name: UpdateLabel :execrows
-UPDATE label SET name = $1 WHERE id = $2
+UPDATE label SET name = $1 WHERE id = $2 AND project_id IS NULL
 `
 
 type UpdateLabelParams struct {
@@ -85,13 +162,32 @@ func (q *Queries) UpdateLabel(ctx context.Context, arg UpdateLabelParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const updateProjectLabel = `-- name: UpdateProjectLabel :execrows
+UPDATE label SET name = $1 WHERE id = $2 AND project_id = $3::uuid
+`
+
+type UpdateProjectLabelParams struct {
+	Name      string    `json:"name"`
+	ID        uuid.UUID `json:"id"`
+	ProjectID uuid.UUID `json:"projectId"`
+}
+
+func (q *Queries) UpdateProjectLabel(ctx context.Context, arg UpdateProjectLabelParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateProjectLabel, arg.Name, arg.ID, arg.ProjectID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const upsertSeedLabel = `-- name: UpsertSeedLabel :one
 INSERT INTO label (name) VALUES ($1)
-ON CONFLICT (lower(name)) DO UPDATE SET name = EXCLUDED.name
+ON CONFLICT ((COALESCE(project_id, '00000000-0000-0000-0000-000000000000'::uuid)), (lower(name)))
+DO UPDATE SET name = EXCLUDED.name
 RETURNING id
 `
 
-// Chỉ dùng cho make seed.
+// Seed chỉ tạo nhãn chung; conflict target khớp index uq_label_scope_name.
 func (q *Queries) UpsertSeedLabel(ctx context.Context, name string) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, upsertSeedLabel, name)
 	var id uuid.UUID

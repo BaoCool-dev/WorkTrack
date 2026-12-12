@@ -113,6 +113,7 @@ var domainErrors = []struct {
 	{domain.ErrLabelNotFound, httpError{http.StatusNotFound, "LABEL_NOT_FOUND", "Không tìm thấy nhãn"}},
 	{domain.ErrLabelNameTaken, httpError{http.StatusConflict, "LABEL_NAME_TAKEN", "Nhãn này đã có trong danh mục"}},
 	{domain.ErrLabelInUse, httpError{http.StatusConflict, "LABEL_IN_USE", "Nhãn đang được gắn vào công việc, không thể xóa"}},
+	{domain.ErrLabelOtherProject, httpError{http.StatusUnprocessableEntity, "LABEL_OTHER_PROJECT", "Nhãn thuộc dự án khác, không gắn được vào công việc này"}},
 	{domain.ErrInvalidAssignee, httpError{http.StatusUnprocessableEntity, "TASK_ASSIGNEE_INVALID", "Người nhận việc phải là thành viên đang hoạt động của dự án"}},
 	{domain.ErrTaskAlreadyAssigned, httpError{http.StatusConflict, "TASK_ALREADY_ASSIGNED", "Công việc đã có người nhận"}},
 	{domain.ErrTaskNotClaimable, httpError{http.StatusConflict, "TASK_NOT_CLAIMABLE", "Chỉ nhận được công việc chưa giao đang ở nhóm Cần làm"}},

@@ -32,6 +32,11 @@ type LabelService interface {
 	Create(ctx context.Context, actor authz.Principal, name string) (domain.Label, error)
 	Update(ctx context.Context, actor authz.Principal, id uuid.UUID, name string) (domain.Label, error)
 	Delete(ctx context.Context, actor authz.Principal, id uuid.UUID) error
+	// Nhãn theo dự án (quyết định 2026-12-12): đọc = ai xem được dự án; ghi = Manager phụ trách.
+	ListForProject(ctx context.Context, actor authz.Principal, projectID uuid.UUID) ([]domain.Label, error)
+	CreateForProject(ctx context.Context, actor authz.Principal, projectID uuid.UUID, name string) (domain.Label, error)
+	UpdateForProject(ctx context.Context, actor authz.Principal, projectID, id uuid.UUID, name string) (domain.Label, error)
+	DeleteForProject(ctx context.Context, actor authz.Principal, projectID, id uuid.UUID) error
 }
 
 // SettingService là tham số hệ thống B1 (cài đặt: setting.Service).
@@ -101,11 +106,19 @@ type taskResponse struct {
 	UpdatedAt        time.Time `json:"updatedAt"`
 }
 
+// labelResponse: scope "company" = nhãn chung (projectId null), "project" = nhãn riêng của dự án.
 type labelResponse struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	TaskCount int    `json:"taskCount"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Scope     string  `json:"scope"`
+	ProjectID *string `json:"projectId"`
+	TaskCount int     `json:"taskCount"`
 }
+
+const (
+	labelScopeCompany = "company"
+	labelScopeProject = "project"
+)
 
 type settingsResponse struct {
 	StoryPointHours int       `json:"storyPointHours"`
@@ -282,7 +295,20 @@ func (h *taskHandler) myWIP(w http.ResponseWriter, r *http.Request) {
 }
 
 func toLabelResponse(l domain.Label) labelResponse {
-	return labelResponse{ID: l.ID.String(), Name: l.Name, TaskCount: l.TaskCount}
+	out := labelResponse{ID: l.ID.String(), Name: l.Name, Scope: labelScopeCompany, TaskCount: l.TaskCount}
+	if !l.IsShared() {
+		pid := l.ProjectID.String()
+		out.Scope, out.ProjectID = labelScopeProject, &pid
+	}
+	return out
+}
+
+func writeLabels(w http.ResponseWriter, ls []domain.Label) {
+	items := make([]labelResponse, 0, len(ls))
+	for _, l := range ls {
+		items = append(items, toLabelResponse(l))
+	}
+	writeJSON(w, http.StatusOK, itemsResponse[labelResponse]{Items: items})
 }
 
 func (h *taskHandler) listLabels(w http.ResponseWriter, r *http.Request) {
@@ -292,11 +318,7 @@ func (h *taskHandler) listLabels(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	items := make([]labelResponse, 0, len(ls))
-	for _, l := range ls {
-		items = append(items, toLabelResponse(l))
-	}
-	writeJSON(w, http.StatusOK, itemsResponse[labelResponse]{Items: items})
+	writeLabels(w, ls)
 }
 
 func (h *taskHandler) createLabel(w http.ResponseWriter, r *http.Request) {
@@ -371,4 +393,84 @@ func (h *taskHandler) updateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s, err := h.settings.Update(r.Context(), actor, req.StoryPointHours)
 	writeSettings(w, r, s, err)
+}
+
+// listProjectLabels: GET /projects/{projectID}/labels — nhãn khả dụng (riêng + chung).
+func (h *taskHandler) listProjectLabels(w http.ResponseWriter, r *http.Request) {
+	actor, _ := principalFrom(r.Context())
+	pid, err := pathUUID(r, "projectID", errProjectIDInvalid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	ls, err := h.labels.ListForProject(r.Context(), actor, pid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeLabels(w, ls)
+}
+
+func (h *taskHandler) createProjectLabel(w http.ResponseWriter, r *http.Request) {
+	actor, _ := principalFrom(r.Context())
+	pid, err := pathUUID(r, "projectID", errProjectIDInvalid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	var req labelRequest
+	if err := decodeAndValidate(w, r, h.validate, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	l, err := h.labels.CreateForProject(r.Context(), actor, pid, req.Name)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, toLabelResponse(l))
+}
+
+func (h *taskHandler) updateProjectLabel(w http.ResponseWriter, r *http.Request) {
+	actor, _ := principalFrom(r.Context())
+	pid, err := pathUUID(r, "projectID", errProjectIDInvalid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	id, err := pathUUID(r, "labelID", errLabelIDInvalid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	var req labelRequest
+	if err := decodeAndValidate(w, r, h.validate, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	l, err := h.labels.UpdateForProject(r.Context(), actor, pid, id, req.Name)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toLabelResponse(l))
+}
+
+func (h *taskHandler) deleteProjectLabel(w http.ResponseWriter, r *http.Request) {
+	actor, _ := principalFrom(r.Context())
+	pid, err := pathUUID(r, "projectID", errProjectIDInvalid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	id, err := pathUUID(r, "labelID", errLabelIDInvalid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	if err := h.labels.DeleteForProject(r.Context(), actor, pid, id); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

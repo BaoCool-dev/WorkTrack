@@ -68,6 +68,7 @@ type Label struct {
 	ID        uuid.UUID          `json:"id"`
 	Name      string             `json:"name"`
 	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+	ProjectID uuid.NullUUID      `json:"projectId"`
 }
 
 type Notification struct {

@@ -226,6 +226,10 @@ func (r *TaskRepo) setLabels(ctx context.Context, id uuid.UUID, labels []uuid.UU
 	if fkViolation(err) == "fk_task_label_label" {
 		return domain.ErrLabelNotFound
 	}
+	// Trigger trg_task_label_same_project: nhãn riêng của dự án khác.
+	if checkViolation(err) == "ck_task_label_same_project" {
+		return domain.ErrLabelOtherProject
+	}
 	if err != nil {
 		return fmt.Errorf("postgres.TaskRepo add labels: %w", err)
 	}
@@ -356,6 +360,60 @@ func (r *LabelRepo) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	if err != nil {
 		return fmt.Errorf("postgres.LabelRepo delete: %w", err)
+	}
+	return affected(n, domain.ErrLabelNotFound)
+}
+
+// ListProject trả nhãn khả dụng cho dự án (riêng trước, rồi chung).
+func (r *LabelRepo) ListProject(ctx context.Context, projectID uuid.UUID) ([]domain.Label, error) {
+	rows, err := r.q.ListProjectLabels(ctx, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("postgres.LabelRepo list project: %w", err)
+	}
+	out := make([]domain.Label, 0, len(rows))
+	for _, x := range rows {
+		l := domain.Label{ID: x.ID, Name: x.Name, TaskCount: int(x.TaskCount)}
+		if x.ProjectID.Valid {
+			pid := x.ProjectID.UUID
+			l.ProjectID = &pid
+		}
+		out = append(out, l)
+	}
+	return out, nil
+}
+
+// CreateProject thêm nhãn riêng cho dự án.
+func (r *LabelRepo) CreateProject(ctx context.Context, projectID uuid.UUID, name string) (uuid.UUID, error) {
+	id, err := r.q.CreateProjectLabel(ctx, sqlcgen.CreateProjectLabelParams{Name: name, ProjectID: projectID})
+	if isUniqueViolation(err) {
+		return uuid.Nil, domain.ErrLabelNameTaken
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("postgres.LabelRepo create project: %w", err)
+	}
+	return id, nil
+}
+
+// UpdateProject đổi tên nhãn riêng; nhãn của dự án khác/nhãn chung → ErrLabelNotFound.
+func (r *LabelRepo) UpdateProject(ctx context.Context, projectID, id uuid.UUID, name string) error {
+	n, err := r.q.UpdateProjectLabel(ctx, sqlcgen.UpdateProjectLabelParams{Name: name, ID: id, ProjectID: projectID})
+	if isUniqueViolation(err) {
+		return domain.ErrLabelNameTaken
+	}
+	if err != nil {
+		return fmt.Errorf("postgres.LabelRepo update project: %w", err)
+	}
+	return affected(n, domain.ErrLabelNotFound)
+}
+
+// DeleteProject xóa nhãn riêng; còn gắn vào công việc → ErrLabelInUse.
+func (r *LabelRepo) DeleteProject(ctx context.Context, projectID, id uuid.UUID) error {
+	n, err := r.q.DeleteProjectLabel(ctx, sqlcgen.DeleteProjectLabelParams{ID: id, ProjectID: projectID})
+	if fkViolation(err) == "fk_task_label_label" {
+		return domain.ErrLabelInUse
+	}
+	if err != nil {
+		return fmt.Errorf("postgres.LabelRepo delete project: %w", err)
 	}
 	return affected(n, domain.ErrLabelNotFound)
 }

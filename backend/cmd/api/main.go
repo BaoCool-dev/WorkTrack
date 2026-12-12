@@ -161,7 +161,7 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		Reports: report.NewService(postgres.NewReportRepo(pool), projects, now),
 		// CF-12: kết quả AI chỉ là bản xem trước, use case không ghi task.
 		AI:       ai.NewService(assistant, postgres.NewAIRepo(pool), projects, tasks, cfg.AITimeout, now),
-		Labels:   label.NewService(postgres.NewLabelRepo(pool)),
+		Labels:   label.NewService(postgres.NewLabelRepo(pool), projects),
 		Settings: settings,
 		Tokens:   jwt,
 		Now:      now,
