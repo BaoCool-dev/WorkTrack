@@ -4,14 +4,7 @@ import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import {
-  Button,
-  cellClass,
-  DataTable,
-  EmptyState,
-  ErrorState,
-  TableSkeleton,
-} from '@/shared/ui'
+import { Button, cellClass, DataTable, EmptyState, ErrorState, TableSkeleton } from '@/shared/ui'
 import { useDeleteLabel, useLabels, useSaveLabel } from '../api/queries'
 import type { Label } from '../model/types'
 import { DeleteLabelDialog } from './DeleteLabelDialog'
