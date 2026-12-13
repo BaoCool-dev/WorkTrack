@@ -40,6 +40,12 @@ Vá 3 điểm bảo mật tồn đọng trên nhánh `fix/bao-mat-ton-dong` (t�
 - Test: `TestWS_ClosesWhenTokenExpires_CF04`, `TestExpiryTimer_ZeroMeansNoExpiry_CF04`, `TestHub_DisconnectMember_OnlyThatProject_CF04`, `TestRemoveMember_DisconnectsRealtime_CF04`.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `1874267` — **docs(ai-log): duyệt sửa bảo mật tồn đọng**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-13; tôi đã đọc và duyệt.) Tôi rà 11 issue tồn đọng, quyết định ưu tiên 3 mục bảo mật làm trước khi bảo vệ: chặn sắp xếp việc của dự án khác, chống prompt injection và bắt buộc khóa Gemini ở production, đóng WebSocket khi token hết hạn hoặc bị gỡ khỏi dự án. Các mục còn lại tôi xếp vào nhánh nghiệp vụ, giao diện hoặc Hướng phát triển.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
