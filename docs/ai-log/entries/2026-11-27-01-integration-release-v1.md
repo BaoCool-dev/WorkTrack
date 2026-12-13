@@ -107,7 +107,8 @@ Gộp lần lượt các nhánh tính năng vào `release/v1` (không phải `ma
 - `docs/integration/12-review.md`: báo cáo bước 12.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
