@@ -34,6 +34,12 @@ Bảng Kanban kéo thả realtime (CF-04, UC05) và giới hạn WIP theo dự �
 - **Sửa theo ui-reviewer (gate bước 4):** `model/a11y.ts` — câu thông báo kéo thả cho trình đọc màn hình bằng tiếng Việt (dnd-kit mặc định tiếng Anh) + test; nút hành động ở trạng thái rỗng (Manager "Tạo công việc", Member "Xem công việc của tôi"); tiêu đề thẻ 1 dòng + `title`, chỗ trống khi kéo cao đúng bằng thẻ, skeleton đúng kích thước, nền thanh giờ `line` → đo lại ở 1366×768: 6 thẻ trọn vẹn/cột.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `1167bd0` — **docs(ai-log): duyệt phần tự sửa 2026-11-21-02-feature-kanban**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
 Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
