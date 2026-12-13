@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -153,6 +154,32 @@ func TestCheckStoryPointChange_CF06(t *testing.T) {
 	for _, tt := range tests {
 		if got := domain.CheckStoryPointChange(tt.group, tt.old, tt.next); !errors.Is(got, tt.want) {
 			t.Errorf("%s: got %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+func TestCheckDueDateChange_CF06(t *testing.T) {
+	d := func(day int) *time.Time { v := time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC); return &v }
+	long := strings.Repeat("ạ", domain.DueDateReasonMaxLen+1)
+	cases := []struct {
+		name      string
+		old, next *time.Time
+		reason    string
+		want      error
+	}{
+		{"đặt hạn lần đầu", nil, d(20), "", nil},
+		{"kéo hạn sớm lên", d(20), d(15), "", nil},
+		{"giữ nguyên hạn", d(20), d(20), "", nil},
+		{"gia hạn không lý do", d(20), d(25), "", domain.ErrDueDateReasonRequired},
+		{"gia hạn lý do toàn khoảng trắng", d(20), d(25), "   ", domain.ErrDueDateReasonRequired},
+		{"gia hạn lý do quá dài", d(20), d(25), long, domain.ErrDueDateReasonRequired},
+		{"gia hạn có lý do", d(20), d(25), "Khách đổi yêu cầu", nil},
+		{"bỏ hạn không lý do", d(20), nil, "", domain.ErrDueDateReasonRequired},
+		{"lý do đúng 500 ký tự", d(20), d(25), long[:len(long)-len("ạ")], nil},
+	}
+	for _, c := range cases {
+		if err := domain.CheckDueDateChange(c.old, c.next, c.reason); !errors.Is(err, c.want) {
+			t.Errorf("%s: got %v want %v", c.name, err, c.want)
 		}
 	}
 }

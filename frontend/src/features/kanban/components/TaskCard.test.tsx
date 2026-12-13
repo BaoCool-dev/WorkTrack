@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeSubtask, makeTask } from '@/features/tasks/test-data'
 
@@ -63,5 +63,40 @@ describe('Thẻ Kanban — biên mức giờ (QA) [CF-08]', () => {
   ])('thực tế %i/960 phút → %s', (actualMinutes, label) => {
     render(<TaskCardView task={makeTask({ estimatedMinutes: 960, actualMinutes })} />)
     expect(screen.getByRole('img', { name: label })).toBeInTheDocument()
+  })
+})
+
+// Nhận xét giảng viên: thẻ quá hạn hiện "Quá hạn N ngày" màu bad; việc đã xong không cảnh báo [CF-06].
+describe('Thẻ Kanban — quá hạn (CF-06)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 13, 9, 0, 0))
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('hạn 10/12, hôm nay 13/12 → "Quá hạn 3 ngày" màu bad', () => {
+    render(<TaskCardView task={makeTask({ dueDate: '2026-12-10' })} />)
+    expect(screen.getByText('Quá hạn 3 ngày').parentElement).toHaveClass('text-bad')
+  })
+
+  it.each([
+    ['hạn đúng hôm nay', '2026-12-13'],
+    ['hạn trong tương lai', '2026-12-20'],
+    ['không có hạn', null],
+  ])('%s → không hiện quá hạn', (_name, dueDate) => {
+    render(<TaskCardView task={makeTask({ dueDate })} />)
+    expect(screen.queryByText(/Quá hạn/)).not.toBeInTheDocument()
+  })
+
+  it('việc đã ở nhóm hoàn thành thì không hiện quá hạn', () => {
+    render(
+      <TaskCardView
+        task={makeTask({
+          dueDate: '2026-12-01',
+          column: { id: 'c-9', name: 'Hoàn thành', statusGroup: 'done' },
+        })}
+      />,
+    )
+    expect(screen.queryByText(/Quá hạn/)).not.toBeInTheDocument()
   })
 })

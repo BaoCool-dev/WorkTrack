@@ -112,6 +112,31 @@ func CheckStoryPointChange(group StatusGroup, old, next *int) error {
 	return nil
 }
 
+// DueDateReasonMaxLen giới hạn lý do gia hạn (đếm theo ký tự, không theo byte).
+const DueDateReasonMaxLen = 500
+
+// IsDeadlineExtension: hạn mới muộn hơn hạn cũ, hoặc bỏ hạn đang có.
+// Đặt hạn lần đầu hay kéo hạn sớm lên không phải gia hạn nên không cần lý do.
+func IsDeadlineExtension(old, next *time.Time) bool {
+	if old == nil {
+		return false
+	}
+	return next == nil || next.After(*old)
+}
+
+// CheckDueDateChange: gia hạn bắt buộc có lý do 1–DueDateReasonMaxLen ký tự sau khi cắt khoảng trắng.
+// Vì sao: hạn bị lùi làm tỷ lệ tuân thủ đẹp hơn thực tế, nên cần biết lý do trong nhật ký hoạt động.
+func CheckDueDateChange(old, next *time.Time, reason string) error {
+	if !IsDeadlineExtension(old, next) {
+		return nil
+	}
+	r := strings.TrimSpace(reason)
+	if r == "" || utf8.RuneCountInString(r) > DueDateReasonMaxLen {
+		return ErrDueDateReasonRequired
+	}
+	return nil
+}
+
 // EstimateMinutes quy đổi Story Point sang phút ước tính theo hệ số B1 (giờ / SP).
 func EstimateMinutes(storyPoint, hoursPerPoint int) int { return storyPoint * hoursPerPoint * 60 }
 

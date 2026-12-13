@@ -47,3 +47,17 @@ export function formatHoursValue(h: number): string {
 export function formatMinutesAsHours(minutes: number): string {
   return formatHours(minutes / 60)
 }
+
+const DAY_MS = 86_400_000
+
+/**
+ * Số ngày quá hạn của hạn "YYYY-MM-DD" so với hôm nay (theo lịch máy người dùng).
+ * Hạn là ngày cuối cùng còn làm được → đúng ngày hạn chưa quá hạn; trả 0 khi chưa quá hạn hoặc không có hạn.
+ */
+export function overdueDays(day: string | null, now: Date = new Date()): number {
+  const m = day ? DAY_RE.exec(day) : null
+  if (!m) return 0
+  const due = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.max(0, Math.round((today - due) / DAY_MS))
+}

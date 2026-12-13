@@ -23,6 +23,8 @@ type Input struct {
 	AssigneeID  *uuid.UUID
 	DueDate     *time.Time
 	LabelIDs    []uuid.UUID
+	// DueDateReason: bắt buộc khi Update gia hạn (hạn mới muộn hơn hoặc bỏ hạn) — domain.CheckDueDateChange.
+	DueDateReason string
 }
 
 // ListInput là bộ lọc danh sách công việc của dự án. Unassigned = true thì bỏ qua AssigneeID.
@@ -334,6 +336,10 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if err := domain.CheckStoryPointChange(locked.StatusGroup, locked.StoryPoint, f.StoryPoint); err != nil {
 			return err
 		}
+		// So với hạn trên bản đã khóa: hai Manager cùng sửa thì người sau vẫn phải nêu lý do nếu lùi hạn.
+		if err := domain.CheckDueDateChange(locked.DueDate, f.DueDate, in.DueDateReason); err != nil {
+			return err
+		}
 		switch {
 		case f.StoryPoint == nil:
 		case locked.StoryPoint != nil && *locked.StoryPoint == *f.StoryPoint && locked.EstimatedMinutes != nil:
@@ -355,7 +361,7 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if err := st.Update(ctx, id, f); err != nil {
 			return fmt.Errorf("update task: %w", err)
 		}
-		if err := logUpdate(ctx, st, actor, locked, f); err != nil {
+		if err := logUpdate(ctx, st, actor, locked, f, strings.TrimSpace(in.DueDateReason)); err != nil {
 			return err
 		}
 		return notifyAssigned(ctx, st, actor, locked.ProjectID, id, locked.AssigneeID, f.AssigneeID)

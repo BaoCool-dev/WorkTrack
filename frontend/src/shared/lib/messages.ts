@@ -544,6 +544,10 @@ export const messages = {
       descriptionTooLong: 'Mô tả tối đa 5000 ký tự.',
       storyPointInvalid: 'Story Point phải thuộc thang 1, 2, 3, 5, 8, 13, 21.',
       storyPointLocked: 'Công việc đã hoàn thành nên không đổi được Story Point.',
+      dueDateReason: 'Lý do gia hạn',
+      dueDateReasonHint: 'Bắt buộc khi lùi hoặc bỏ hạn chót; ghi vào lịch sử hoạt động.',
+      dueDateReasonRequired: 'Vui lòng nhập lý do gia hạn.',
+      dueDateReasonTooLong: 'Lý do gia hạn tối đa 500 ký tự.',
       tooManyLabels: 'Chỉ gắn tối đa 10 nhãn.',
       save: 'Lưu',
       create: 'Tạo công việc',
@@ -796,6 +800,7 @@ export const messages = {
     sp: (n: number) => `${String(n)} SP`,
     hours: (actual: string, est: string) => `${actual}/${est}h`,
     subtasks: (done: number, total: number) => `${String(done)}/${String(total)} con`,
+    overdue: (days: string) => `Quá hạn ${days} ngày`,
     unassigned: 'Chưa giao',
     hoursLevel: {
       legend: 'Mức giờ',

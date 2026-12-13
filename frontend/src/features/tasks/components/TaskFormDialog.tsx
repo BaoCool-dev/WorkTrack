@@ -25,6 +25,7 @@ const FIELD_ERRORS: Record<string, FieldName> = {
   TASK_TOO_MANY_LABELS: 'labelIds',
   LABEL_NOT_FOUND: 'labelIds',
   TASK_ASSIGNEE_INVALID: 'assigneeId',
+  TASK_DUE_DATE_REASON_REQUIRED: 'dueDateReason',
 }
 
 export interface TaskFormDialogProps {
@@ -39,6 +40,7 @@ export interface TaskFormDialogProps {
 export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialogProps) {
   const formId = useId()
   const descId = useId()
+  const reasonId = useId()
   const labelsId = useId()
   const toast = useToast()
   const isEdit = task !== undefined
@@ -63,13 +65,22 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
       assigneeId: task?.assignee?.id ?? '',
       dueDate: task?.dueDate ?? '',
       labelIds: task?.labels.map((l) => l.id) ?? [],
+      dueDateReason: '',
     },
   })
 
   const onSubmit = handleSubmit(async (v) => {
     setServerError(null)
+    // Gia hạn = có hạn cũ và hạn mới muộn hơn hoặc bỏ hạn (khớp domain.IsDeadlineExtension).
+    // Chuỗi ngày dạng YYYY-MM-DD nên so sánh chuỗi đúng thứ tự thời gian. Server vẫn kiểm lại.
+    const { dueDateReason, ...rest } = v
+    const ext = isDeadlineExtension(task?.dueDate ?? null, v.dueDate)
+    if (ext && dueDateReason === '') {
+      setError('dueDateReason', { message: t.dueDateReasonRequired }, { shouldFocus: true })
+      return
+    }
     try {
-      await save(v)
+      await save(ext ? { ...rest, dueDateReason } : rest)
       toast.show(isEdit ? t.updated : t.created)
       onClose()
     } catch (err) {
@@ -93,6 +104,8 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
     assigneeOptions.push({ value: task.assignee.id, label: task.assignee.name })
 
   const sp = useWatch({ control, name: 'storyPoint' })
+  const newDue = useWatch({ control, name: 'dueDate' })
+  const showReason = isDeadlineExtension(task?.dueDate ?? null, newDue === '' ? null : newDue)
   const perSp = settings.data?.storyPointHours
   let estimateHint: string | undefined
   if (perSp !== undefined)
@@ -173,6 +186,32 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
               {...register('dueDate')}
             />
           </div>
+          {showReason && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor={reasonId} className="text-sm font-semibold text-ink-muted">
+                {t.dueDateReason}
+              </label>
+              <textarea
+                id={reasonId}
+                rows={2}
+                aria-invalid={errors.dueDateReason ? true : undefined}
+                aria-describedby={`${reasonId}-msg`}
+                className={cn(
+                  'rounded-md border bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-faint focus:ring-1 focus:outline-none',
+                  errors.dueDateReason
+                    ? 'border-bad focus:border-bad focus:ring-bad'
+                    : 'border-line-strong focus:border-accent focus:ring-accent',
+                )}
+                {...register('dueDateReason')}
+              />
+              <p
+                id={`${reasonId}-msg`}
+                className={cn('text-sm', errors.dueDateReason ? 'text-bad' : 'text-ink-faint')}
+              >
+                {errors.dueDateReason?.message ?? t.dueDateReasonHint}
+              </p>
+            </div>
+          )}
           <Select
             label={t.assignee}
             options={assigneeOptions}
@@ -248,4 +287,10 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
       </Button>
     </Dialog>
   )
+}
+
+/** Hạn mới muộn hơn hạn cũ, hoặc bỏ hạn đang có (ngày dạng YYYY-MM-DD). */
+function isDeadlineExtension(old: string | null, next: string | null): boolean {
+  if (old === null || old === '') return false
+  return next === null || next === '' || next > old
 }

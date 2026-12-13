@@ -392,4 +392,78 @@ describe('Chi tiết công việc (CF-06)', () => {
       }
     },
   )
+
+  describe('Gia hạn bắt buộc lý do (CF-06)', () => {
+    async function openEdit(onPut: (b: TaskInput) => Response | HttpResponse<unknown>) {
+      const task = makeTask()
+      mockProject([task])
+      mockDetail(task)
+      server.use(
+        mock.put(`${API}/api/v1/tasks/t-1`, async ({ request }) =>
+          onPut((await request.json()) as TaskInput),
+        ),
+      )
+      setup('manager')
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('button', { name: t.list.open('Thiết kế API đăng nhập') }),
+      )
+      const detail = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+      await user.click(await within(detail).findByRole('button', { name: t.detail.edit }))
+      const form = await screen.findByRole('dialog', { name: t.form.editTitle })
+      const due = within(form).getByLabelText(t.form.dueDate)
+      return { user, form, due }
+    }
+
+    it('lùi hạn mà chưa nhập lý do thì chặn, nhập rồi gửi kèm dueDateReason', async () => {
+      let body: TaskInput | undefined
+      const { user, form, due } = await openEdit((b) => {
+        body = b
+        return HttpResponse.json(makeTask())
+      })
+      expect(within(form).queryByLabelText(t.form.dueDateReason)).not.toBeInTheDocument()
+      await user.clear(due)
+      await user.type(due, '2026-12-20')
+      const reason = within(form).getByLabelText(t.form.dueDateReason)
+      await user.click(within(form).getByRole('button', { name: t.form.save }))
+      expect(await within(form).findByText(t.form.dueDateReasonRequired)).toBeInTheDocument()
+      expect(body).toBeUndefined()
+      await user.type(reason, 'Khách hàng đổi yêu cầu')
+      await user.click(within(form).getByRole('button', { name: t.form.save }))
+      await waitFor(() => {
+        expect(body?.dueDate).toBe('2026-12-20')
+        expect(body?.dueDateReason).toBe('Khách hàng đổi yêu cầu')
+      })
+    })
+
+    it('kéo hạn sớm lên thì không cần lý do', async () => {
+      let body: TaskInput | undefined
+      const { user, form, due } = await openEdit((b) => {
+        body = b
+        return HttpResponse.json(makeTask())
+      })
+      await user.clear(due)
+      await user.type(due, '2026-12-10')
+      expect(within(form).queryByLabelText(t.form.dueDateReason)).not.toBeInTheDocument()
+      await user.click(within(form).getByRole('button', { name: t.form.save }))
+      await waitFor(() => {
+        expect(body?.dueDate).toBe('2026-12-10')
+      })
+      expect(body).not.toHaveProperty('dueDateReason')
+    })
+
+    it('lỗi 422 TASK_DUE_DATE_REASON_REQUIRED gắn vào ô lý do', async () => {
+      const { user, form, due } = await openEdit(() =>
+        HttpResponse.json(
+          { error: { code: 'TASK_DUE_DATE_REASON_REQUIRED', message: 'Gia hạn cần lý do.' } },
+          { status: 422 },
+        ),
+      )
+      await user.clear(due)
+      await user.type(due, '2026-12-31')
+      await user.type(within(form).getByLabelText(t.form.dueDateReason), '   x')
+      await user.click(within(form).getByRole('button', { name: t.form.save }))
+      expect(await within(form).findByText('Gia hạn cần lý do.')).toBeInTheDocument()
+    })
+  })
 })

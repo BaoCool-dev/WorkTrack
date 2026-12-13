@@ -83,6 +83,7 @@ var (
 	ErrInvalidTaskDescription = errors.New("task description too long")
 	ErrInvalidStoryPoint      = errors.New("story point must be one of 1, 2, 3, 5, 8, 13, 21")
 	ErrStoryPointLocked       = errors.New("story point cannot change once the task is done")
+	ErrDueDateReasonRequired  = errors.New("due date extension reason required")
 	ErrTooManyLabels          = errors.New("too many labels on task")
 	ErrLabelNotFound          = errors.New("label not found")
 	ErrLabelNameTaken         = errors.New("label name already used")
