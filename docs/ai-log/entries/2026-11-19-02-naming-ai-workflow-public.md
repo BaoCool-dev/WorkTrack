@@ -20,6 +20,12 @@ scope: M15, M18, M25, M26
 - Cập nhật mọi tham chiếu trong CLAUDE.md, skill, agent, hook, script, README; `.gitignore` chỉ còn bỏ qua secret, `.ai-log/`, `dist/`, cấu hình cá nhân.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `10ece92` — **docs(ai-log): duyệt phần tự sửa 2026-11-19-02-naming-ai-workflow-public**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
 Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 
