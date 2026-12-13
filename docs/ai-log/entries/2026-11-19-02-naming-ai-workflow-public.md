@@ -20,7 +20,8 @@ scope: M15, M18, M25, M26
 - Cập nhật mọi tham chiếu trong CLAUDE.md, skill, agent, hook, script, README; `.gitignore` chỉ còn bỏ qua secret, `.ai-log/`, `dist/`, cấu hình cá nhân.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
