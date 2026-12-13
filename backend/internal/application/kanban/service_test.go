@@ -224,7 +224,7 @@ func setup(t *testing.T) *env {
 	}
 	e.st.projects = pr.projects
 	e.st.names = map[uuid.UUID]string{
-		e.backlog: "Backlog", e.doing: "Đang làm", e.review: "Chờ nghiệm thu", e.done: "Hoàn thành",
+		e.backlog: "Tồn đọng", e.doing: "Đang làm", e.review: "Chờ nghiệm thu", e.done: "Hoàn thành",
 	}
 	e.pub = &fakePublisher{}
 	e.svc = kanban.NewService(e.st, e.st, pr, e.pub)
@@ -506,7 +506,7 @@ func TestActivityLog_Move_YCPCN15(t *testing.T) {
 	want := activity.Entry{
 		ActorID: e.mgr.UserID, Action: activity.ActionMove, EntityType: activity.EntityTask,
 		EntityID: tk.ID, ProjectID: &e.project.ID,
-		Detail: "cột Backlog -> Đang làm",
+		Detail: "cột Tồn đọng -> Đang làm",
 	}
 	if len(e.st.logs) != 1 {
 		t.Fatalf("logs = %+v", e.st.logs)
@@ -597,7 +597,7 @@ func TestMove_ReopenStillFollowsRules_CF04(t *testing.T) {
 	if err != nil {
 		t.Fatalf("move: %v", err)
 	}
-	if got := e.st.logs[len(e.st.logs)-1].Detail; got != "cột Backlog -> Đang làm" {
+	if got := e.st.logs[len(e.st.logs)-1].Detail; got != "cột Tồn đọng -> Đang làm" {
 		t.Fatalf("detail = %q", got)
 	}
 }

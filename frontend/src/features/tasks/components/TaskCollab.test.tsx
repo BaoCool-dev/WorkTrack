@@ -297,7 +297,7 @@ describe('Bình luận trong chi tiết công việc (CF-07)', () => {
     expect(await within(dialog).findByText(tc.required)).toBeInTheDocument()
 
     await user.type(box, 'Xong phần API')
-    expect(within(dialog).getByText(tc.counter('13'))).toBeInTheDocument()
+    expect(within(dialog).getByText(tc.counter('13', '2.000'))).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: tc.send }))
     expect(await screen.findByText(tc.sent)).toBeInTheDocument()
     expect(body).toEqual({ body: 'Xong phần API' })

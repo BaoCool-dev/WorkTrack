@@ -6,7 +6,7 @@ import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { Button, Dialog, FormAlert, Input, Select, useToast } from '@/shared/ui'
 import { useCreateTimeLog, useSubtasks } from '../api/queries'
-import type { Task } from '../model/types'
+import { TIME_LOG_NOTE_MAX, type Task } from '../model/types'
 import { todayValue, validateTimeLog, type TimeLogFormErrors } from '../model/timeLogForm'
 
 const t = messages.tasks.timeLog
@@ -145,7 +145,7 @@ export function LogTimeDialog({ task, onClose }: LogTimeDialogProps) {
         <div id={`${noteId}-note`} className="flex items-center gap-2 text-sm">
           {errors.note && <span className="text-bad">{errors.note}</span>}
           <span className="num ml-auto text-ink-faint">
-            {t.counter(formatNumber(Array.from(note).length))}
+            {t.counter(formatNumber(Array.from(note).length), formatNumber(TIME_LOG_NOTE_MAX))}
           </span>
         </div>
       </div>

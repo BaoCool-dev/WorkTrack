@@ -23,6 +23,7 @@
 | Kéo thả | dnd-kit |
 | Icon | lucide-react |
 | Font | `@fontsource/be-vietnam-pro`, chỉ import 400 và 600 |
+| Màu & font giao diện (người dùng chốt 2026-12-13) | Giữ màu nhấn `#1d4ed8`, giữ cam `#ff8a3d`; Be Vietnam Pro cho toàn bộ chữ, Varela Round (`@fontsource/varela-round`, 400) chỉ cho chữ logo "WorkTrack" |
 | Test FE | Vitest, React Testing Library, `@testing-library/jest-dom`, `@testing-library/user-event`, jsdom, MSW; E2E Playwright |
 | Lint FE | ESLint (typescript-eslint, eslint-plugin-react-hooks, eslint-plugin-react-refresh), Prettier |
 | Biểu đồ | Tự dựng bằng SVG/div trong `shared/ui/charts`, không thêm thư viện |

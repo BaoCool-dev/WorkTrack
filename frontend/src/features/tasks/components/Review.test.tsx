@@ -254,7 +254,7 @@ describe('Nghiệm thu — QA bổ sung (CF-09)', () => {
     await user.click(within(form).getByLabelText(tr.reason))
     await user.paste('ạ'.repeat(501))
     await user.click(within(form).getByRole('button', { name: tr.confirmReject }))
-    expect(await within(form).findByText(tr.reasonTooLong)).toBeInTheDocument()
+    expect(await within(form).findByText(tr.reasonTooLong('500'))).toBeInTheDocument()
     expect(posted).toBe(false)
   })
 

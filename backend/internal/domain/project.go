@@ -145,11 +145,11 @@ type ColumnSpec struct {
 // DefaultColumns là 5 cột mặc định khi tạo dự án. "Chờ nghiệm thu" thuộc nhóm in_progress.
 func DefaultColumns() []ColumnSpec {
 	return []ColumnSpec{
-		{Name: "Backlog", StatusGroup: GroupTodo},
-		{Name: "To Do", StatusGroup: GroupTodo},
-		{Name: "In Progress", StatusGroup: GroupInProgress},
+		{Name: "Tồn đọng", StatusGroup: GroupTodo},
+		{Name: "Cần làm", StatusGroup: GroupTodo},
+		{Name: "Đang làm", StatusGroup: GroupInProgress},
 		{Name: "Chờ nghiệm thu", StatusGroup: GroupInProgress},
-		{Name: "Done", StatusGroup: GroupDone},
+		{Name: "Hoàn thành", StatusGroup: GroupDone},
 	}
 }
 

@@ -108,7 +108,7 @@ func TestActivity_BoardConfig(t *testing.T) {
 	}
 
 	n = len(st.acts)
-	backlog, done := colID(t, st, p.ID, "Backlog"), colID(t, st, p.ID, "Done")
+	backlog, done := colID(t, st, p.ID, "Tồn đọng"), colID(t, st, p.ID, "Hoàn thành")
 	if _, err := svc.ReplaceTransitions(ctx, mgrA, p.ID, []domain.Transition{
 		{FromColumnID: backlog, ToColumnID: done, Role: domain.TransitionManager},
 	}); err != nil {
