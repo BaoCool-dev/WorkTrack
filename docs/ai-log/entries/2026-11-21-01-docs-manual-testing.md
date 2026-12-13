@@ -29,7 +29,8 @@ Viết `docs/testing/manual-test-guide.md` — hướng dẫn kiểm thử thủ
 - Công cụ kiểm chứng tạm (ngoài repo, `/tmp`): script tách mọi khối bash/sql trong tài liệu, thay mật khẩu, chạy tuần tự trên máy dev.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
