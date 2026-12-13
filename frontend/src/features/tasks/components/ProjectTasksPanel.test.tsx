@@ -394,7 +394,7 @@ describe('Chi tiết công việc (CF-06)', () => {
   )
 
   describe('Gia hạn bắt buộc lý do (CF-06)', () => {
-    async function openEdit(onPut: (b: TaskInput) => Response | HttpResponse<unknown>) {
+    async function openEdit(onPut: (b: TaskInput) => Response) {
       const task = makeTask()
       mockProject([task])
       mockDetail(task)

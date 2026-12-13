@@ -153,9 +153,9 @@ func TestTaskRepo_ServiceFlow_CF06(t *testing.T) {
 		t.Fatalf("con có SP phải bị CHECK chặn: %v", err)
 	}
 
-	// Sửa: bỏ nhãn, đổi SP → chụp lại theo hệ số hiện tại (8).
+	// Sửa: bỏ nhãn, đổi SP → chụp lại theo hệ số hiện tại (8). Giữ hạn cũ: bỏ hạn là gia hạn, cần lý do (CF-06).
 	sp5 := 5
-	up, err := tasks.Update(ctx, mgr, tk.ID, task.Input{Title: "Thiết kế CSDL v2", StoryPoint: &sp5, AssigneeID: &memID})
+	up, err := tasks.Update(ctx, mgr, tk.ID, task.Input{Title: "Thiết kế CSDL v2", StoryPoint: &sp5, AssigneeID: &memID, DueDate: &due})
 	if err != nil || len(up.Labels) != 0 || *up.EstimatedMinutes != 5*8*60 || up.Title != "Thiết kế CSDL v2" {
 		t.Fatalf("sửa: %+v %v", up, err)
 	}
