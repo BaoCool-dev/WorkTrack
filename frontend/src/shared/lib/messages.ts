@@ -350,6 +350,8 @@ export const messages = {
       filterStatus: 'Trạng thái',
       all: 'Tất cả',
       clearFilters: 'Xóa bộ lọc',
+      archived: 'Đã lưu trữ',
+      archivedHint: 'Dự án hoàn thành hoặc đã hủy — ẩn khỏi danh sách mặc định',
       tableLabel: 'Danh sách dự án',
       colName: 'Tên dự án',
       colManager: 'Quản lý',

@@ -199,8 +199,13 @@ func (h *projectHandler) list(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	archived, err := queryBool(r, "archived")
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
 	q := r.URL.Query()
-	res, err := h.svc.List(r.Context(), actor, project.ListInput{Search: q.Get("search"), Status: q.Get("status")},
+	res, err := h.svc.List(r.Context(), actor, project.ListInput{Search: q.Get("search"), Status: q.Get("status"), Archived: archived},
 		domain.NewPageRequest(page, size))
 	if err != nil {
 		writeError(w, r, err)
@@ -453,4 +458,21 @@ func (h *projectHandler) replaceTransitions(w http.ResponseWriter, r *http.Reque
 	}
 	b, err := h.svc.ReplaceTransitions(r.Context(), actor, id, ts)
 	writeBoard(w, r, http.StatusOK, b, err)
+}
+
+// queryBool: vắng → nil; "true"/"false" → con trỏ tới giá trị; khác → 400.
+// Dùng cho ?archived= của danh sách dự án (ẩn/chỉ hiện dự án hoàn thành hoặc đã hủy).
+func queryBool(r *http.Request, key string) (*bool, error) {
+	switch r.URL.Query().Get(key) {
+	case "":
+		return nil, nil
+	case "true":
+		v := true
+		return &v, nil
+	case "false":
+		v := false
+		return &v, nil
+	default:
+		return nil, errValidation
+	}
 }

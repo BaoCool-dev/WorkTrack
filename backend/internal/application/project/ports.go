@@ -20,6 +20,8 @@ type Filter struct {
 	VisibleTo *uuid.UUID
 	Search    string
 	Status    *domain.ProjectStatus
+	// Archived: true = chỉ dự án đã lưu trữ (hoàn thành/đã hủy); false = ẩn chúng; nil = không lọc.
+	Archived *bool
 }
 
 // Fields là phần thông tin dự án Manager nhập (đã chuẩn hóa trước khi lưu).

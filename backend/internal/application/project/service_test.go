@@ -85,6 +85,9 @@ func (f *fakeStore) List(_ context.Context, flt project.Filter, p domain.PageReq
 		if flt.Status != nil && pr.Status != *flt.Status {
 			continue
 		}
+		if flt.Archived != nil && (pr.Status == domain.ProjectCompleted || pr.Status == domain.ProjectCancelled) != *flt.Archived {
+			continue
+		}
 		if flt.Search != "" && !strings.Contains(strings.ToLower(pr.Name), strings.ToLower(flt.Search)) {
 			continue
 		}
@@ -397,6 +400,39 @@ func TestList_FilterValidation_CF03(t *testing.T) {
 	pg, err := svc.List(ctx, ceo, project.ListInput{Status: "new", Search: " website "}, domain.NewPageRequest(1, 20))
 	if err != nil || pg.Total != 1 {
 		t.Fatalf("pg=%+v err=%v", pg, err)
+	}
+}
+
+// Danh sách mặc định ẩn dự án hoàn thành/đã hủy; bộ lọc "Đã lưu trữ" chỉ hiện các dự án đó (CF-03).
+func TestList_ArchivedFilter_CF03(t *testing.T) {
+	svc, st, _ := setup(t)
+	ctx := context.Background()
+	for _, s := range []string{"completed", "cancelled", "paused"} {
+		if _, err := svc.Create(ctx, mgrA, project.Input{Name: "Dự án " + s, Status: s}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	yes, no := true, false
+	cases := []struct {
+		name     string
+		archived *bool
+		want     int
+	}{
+		{"không lọc", nil, 4},
+		{"chưa lưu trữ", &no, 2},
+		{"đã lưu trữ", &yes, 2},
+	}
+	for _, c := range cases {
+		pg, err := svc.List(ctx, ceo, project.ListInput{Archived: c.archived}, domain.NewPageRequest(1, 20))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if pg.Total != c.want {
+			t.Errorf("%s: total = %d, want %d", c.name, pg.Total, c.want)
+		}
+		if st.lastFilter.Archived != c.archived {
+			t.Errorf("%s: Archived không được chuyển xuống store", c.name)
+		}
 	}
 }
 

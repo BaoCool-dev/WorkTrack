@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
+import { cn } from '@/shared/lib/cn'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import {
@@ -24,7 +25,7 @@ import { ProjectFormDialog } from './ProjectFormDialog'
 
 const t = messages.projects
 const SEARCH_DEBOUNCE_MS = 300
-const emptyFilters: ProjectFilters = { search: '', status: '' }
+const emptyFilters: ProjectFilters = { search: '', status: '', archived: false }
 
 /** Danh sách dự án theo vai trò (CF-03): Manager/Member thấy dự án mình tham gia, CEO thấy tất cả. */
 export function ProjectList() {
@@ -48,7 +49,7 @@ export function ProjectList() {
     }
   }, [searchInput])
 
-  const filtered = filters.search !== '' || filters.status !== ''
+  const filtered = filters.search !== '' || filters.status !== '' || filters.archived
   const clearFilters = () => {
     setSearchInput('')
     setFilters(emptyFilters)
@@ -187,6 +188,25 @@ export function ProjectList() {
             }}
           />
         </div>
+        {/* Chip "Đã lưu trữ": dự án hoàn thành hoặc đã hủy bị ẩn mặc định, bật chip để xem lại (CF-03). */}
+        <button
+          type="button"
+          aria-pressed={filters.archived}
+          title={t.list.archivedHint}
+          onClick={() => {
+            setFilters((f) => ({ ...f, archived: !f.archived }))
+            setPage(1)
+          }}
+          className={cn(
+            'h-10 rounded-sm border px-3 text-sm font-semibold',
+            filters.archived
+              ? 'border-accent-border bg-accent-subtle text-accent-hover'
+              : 'border-line bg-surface text-ink-muted',
+          )}
+        >
+          {t.list.archived}
+          {filters.archived && <span aria-hidden> ×</span>}
+        </button>
         {filtered && (
           <Button variant="ghost" onClick={clearFilters}>
             {t.list.clearFilters}

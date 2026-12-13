@@ -11,6 +11,8 @@ WHERE (sqlc.narg(visible_to)::uuid IS NULL
                   WHERE pm.project_id = p.id AND pm.user_id = sqlc.narg(visible_to)::uuid))
   AND (sqlc.narg(search)::text IS NULL OR p.name ILIKE sqlc.narg(search)::text ESCAPE '\')
   AND (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
+  -- @archived: true = chỉ dự án đã lưu trữ (hoàn thành/đã hủy); false = ẩn chúng; NULL = không lọc.
+  AND (sqlc.narg(archived)::boolean IS NULL OR (p.status IN ('completed', 'cancelled')) = sqlc.narg(archived)::boolean)
 ORDER BY p.created_at DESC, p.id
 LIMIT @page_limit OFFSET @page_offset;
 
@@ -21,7 +23,9 @@ WHERE (sqlc.narg(visible_to)::uuid IS NULL
        OR EXISTS (SELECT 1 FROM project_member pm
                   WHERE pm.project_id = p.id AND pm.user_id = sqlc.narg(visible_to)::uuid))
   AND (sqlc.narg(search)::text IS NULL OR p.name ILIKE sqlc.narg(search)::text ESCAPE '\')
-  AND (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text);
+  AND (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
+  -- @archived: true = chỉ dự án đã lưu trữ (hoàn thành/đã hủy); false = ẩn chúng; NULL = không lọc.
+  AND (sqlc.narg(archived)::boolean IS NULL OR (p.status IN ('completed', 'cancelled')) = sqlc.narg(archived)::boolean);
 
 -- name: GetProject :one
 SELECT p.id, p.name, p.description, p.status, p.start_date, p.end_date, p.manager_id,

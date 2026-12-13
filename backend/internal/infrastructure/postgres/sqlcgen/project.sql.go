@@ -40,16 +40,24 @@ WHERE ($1::uuid IS NULL
                   WHERE pm.project_id = p.id AND pm.user_id = $1::uuid))
   AND ($2::text IS NULL OR p.name ILIKE $2::text ESCAPE '\')
   AND ($3::text IS NULL OR p.status = $3::text)
+  -- @archived: true = chỉ dự án đã lưu trữ (hoàn thành/đã hủy); false = ẩn chúng; NULL = không lọc.
+  AND ($4::boolean IS NULL OR (p.status IN ('completed', 'cancelled')) = $4::boolean)
 `
 
 type CountProjectsParams struct {
 	VisibleTo uuid.NullUUID `json:"visibleTo"`
 	Search    pgtype.Text   `json:"search"`
 	Status    pgtype.Text   `json:"status"`
+	Archived  pgtype.Bool   `json:"archived"`
 }
 
 func (q *Queries) CountProjects(ctx context.Context, arg CountProjectsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countProjects, arg.VisibleTo, arg.Search, arg.Status)
+	row := q.db.QueryRow(ctx, countProjects,
+		arg.VisibleTo,
+		arg.Search,
+		arg.Status,
+		arg.Archived,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -289,14 +297,17 @@ WHERE ($1::uuid IS NULL
                   WHERE pm.project_id = p.id AND pm.user_id = $1::uuid))
   AND ($2::text IS NULL OR p.name ILIKE $2::text ESCAPE '\')
   AND ($3::text IS NULL OR p.status = $3::text)
+  -- @archived: true = chỉ dự án đã lưu trữ (hoàn thành/đã hủy); false = ẩn chúng; NULL = không lọc.
+  AND ($4::boolean IS NULL OR (p.status IN ('completed', 'cancelled')) = $4::boolean)
 ORDER BY p.created_at DESC, p.id
-LIMIT $5 OFFSET $4
+LIMIT $6 OFFSET $5
 `
 
 type ListProjectsParams struct {
 	VisibleTo  uuid.NullUUID `json:"visibleTo"`
 	Search     pgtype.Text   `json:"search"`
 	Status     pgtype.Text   `json:"status"`
+	Archived   pgtype.Bool   `json:"archived"`
 	PageOffset int32         `json:"pageOffset"`
 	PageLimit  int32         `json:"pageLimit"`
 }
@@ -323,6 +334,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]L
 		arg.VisibleTo,
 		arg.Search,
 		arg.Status,
+		arg.Archived,
 		arg.PageOffset,
 		arg.PageLimit,
 	)

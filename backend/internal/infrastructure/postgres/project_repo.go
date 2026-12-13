@@ -89,13 +89,17 @@ func (r *ProjectRepo) List(ctx context.Context, f project.Filter, p domain.PageR
 	if f.Status != nil {
 		status = text(string(*f.Status))
 	}
+	archived := pgtype.Bool{}
+	if f.Archived != nil {
+		archived = pgtype.Bool{Bool: *f.Archived, Valid: true}
+	}
 	vis := nullUUID(f.VisibleTo)
-	total, err := r.q.CountProjects(ctx, sqlcgen.CountProjectsParams{VisibleTo: vis, Search: search, Status: status})
+	total, err := r.q.CountProjects(ctx, sqlcgen.CountProjectsParams{VisibleTo: vis, Search: search, Status: status, Archived: archived})
 	if err != nil {
 		return nil, 0, fmt.Errorf("postgres.ProjectRepo count: %w", err)
 	}
 	rows, err := r.q.ListProjects(ctx, sqlcgen.ListProjectsParams{
-		VisibleTo: vis, Search: search, Status: status,
+		VisibleTo: vis, Search: search, Status: status, Archived: archived,
 		PageOffset: int32(p.Offset()), PageLimit: int32(p.PageSize), //nolint:gosec // PageRequest giới hạn trong int32
 	})
 	if err != nil {

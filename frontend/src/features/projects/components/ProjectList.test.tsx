@@ -78,6 +78,29 @@ describe('Danh sách dự án (CF-03)', () => {
     await waitFor(() => {
       expect(queries.at(-1)?.get('status')).toBe('paused')
     })
+    // Chọn trạng thái cụ thể thì không lọc lưu trữ — vẫn xem được dự án completed/cancelled.
+    expect(queries.at(-1)?.get('archived')).toBeNull()
+  })
+
+  it('mặc định ẩn dự án đã lưu trữ; chip "Đã lưu trữ" gửi archived=true (CF-03)', async () => {
+    const queries = mockList([makeProject()])
+    setup('/projects', 'manager')
+    await screen.findByRole('table', { name: t.list.tableLabel })
+    expect(queries[0]?.get('archived')).toBe('false')
+
+    const chip = screen.getByRole('button', { name: t.list.archived })
+    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(chip)
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('archived')).toBe('true')
+    })
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+
+    // Xóa bộ lọc tắt chip, quay về ẩn dự án đã lưu trữ.
+    await userEvent.click(screen.getByRole('button', { name: t.list.clearFilters }))
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('archived')).toBe('false')
+    })
   })
 
   it('Manager tạo dự án: gửi đúng body rồi mở trang chi tiết', async () => {
