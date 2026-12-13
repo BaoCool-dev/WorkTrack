@@ -52,3 +52,6 @@ Vá 3 điểm bảo mật tồn đọng trên nhánh `fix/bao-mat-ton-dong` (t�
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
 - `go test ./...` (backend): toàn bộ gói `ok` sau mục 3.
+- `make lint`: golangci-lint 0 issues; eslint, tsc, prettier sạch.
+- `make test`: backend toàn bộ gói `ok`; frontend 39 file / 412 test pass.
+- `make test-integration`: toàn bộ gói `ok` (gồm `infrastructure/postgres` với `TestKanbanRepo_SetPositions_IgnoresOtherProject_CF04`).
