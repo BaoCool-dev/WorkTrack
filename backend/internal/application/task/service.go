@@ -70,6 +70,9 @@ func lockForWrite(ctx context.Context, st Store, projectID, id uuid.UUID) (domai
 	if err != nil {
 		return domain.Task{}, domain.LockedProject{}, fmt.Errorf("lock project: %w", err)
 	}
+	if err := lp.EnsureOpen(); err != nil {
+		return domain.Task{}, domain.LockedProject{}, err
+	}
 	if err := st.Lock(ctx, id); err != nil {
 		return domain.Task{}, domain.LockedProject{}, fmt.Errorf("lock task: %w", err)
 	}
@@ -262,6 +265,14 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, projectID u
 	}
 	var id uuid.UUID
 	err = s.tx.InTx(ctx, func(st Store) error {
+		// Khóa dự án để không tạo việc vào dự án vừa bị đóng (#6).
+		lp, err := st.LockProject(ctx, projectID)
+		if err != nil {
+			return fmt.Errorf("lock project: %w", err)
+		}
+		if err := lp.EnsureOpen(); err != nil {
+			return err
+		}
 		if err := checkAssignee(ctx, st, projectID, f.AssigneeID); err != nil {
 			return err
 		}

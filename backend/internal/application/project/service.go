@@ -437,6 +437,9 @@ func (s *Service) UpdateColumn(ctx context.Context, actor authz.Principal, id, c
 		found := false
 		for i := range cols {
 			if cols[i].ID == columnID {
+				if err := domain.CheckColumnGroupChange(cols[i], spec.StatusGroup); err != nil {
+					return err
+				}
 				cols[i].Name, cols[i].StatusGroup = spec.Name, spec.StatusGroup
 				found = true
 			}

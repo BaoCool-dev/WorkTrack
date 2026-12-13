@@ -52,7 +52,7 @@ func (r *TaskRepo) LockProject(ctx context.Context, projectID uuid.UUID) (domain
 	if err != nil {
 		return domain.LockedProject{}, projectErr(err)
 	}
-	return domain.LockedProject{ManagerID: row.ManagerID, WIPLimit: int(row.WipLimit)}, nil
+	return domain.LockedProject{ManagerID: row.ManagerID, WIPLimit: int(row.WipLimit), Status: domain.ProjectStatus(row.Status)}, nil
 }
 
 // ColumnGroup trả nhóm trạng thái của cột; cột không thuộc dự án → ErrColumnNotFound.

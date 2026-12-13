@@ -298,6 +298,20 @@ func TestValidateColumnOrder_CF03(t *testing.T) {
 	}
 }
 
+func TestCheckColumnGroupChange_17(t *testing.T) {
+	c := domain.BoardColumn{ID: uuid.New(), Name: "Đang làm", StatusGroup: domain.GroupInProgress}
+	if err := domain.CheckColumnGroupChange(c, domain.GroupDone); err != nil {
+		t.Fatalf("cột rỗng được đổi nhóm: %v", err)
+	}
+	c.TaskCount = 2
+	if err := domain.CheckColumnGroupChange(c, domain.GroupInProgress); err != nil {
+		t.Fatalf("giữ nguyên nhóm (chỉ đổi tên) phải được: %v", err)
+	}
+	if err := domain.CheckColumnGroupChange(c, domain.GroupDone); !errors.Is(err, domain.ErrColumnGroupHasTasks) {
+		t.Fatalf("cột còn việc đổi nhóm: err = %v", err)
+	}
+}
+
 func TestCheckColumnDeletable_CF03(t *testing.T) {
 	cols := board()
 	if err := domain.CheckColumnDeletable(cols, cols[0].ID); err != nil {
@@ -320,5 +334,22 @@ func TestCheckColumnDeletable_CF03(t *testing.T) {
 	}
 	if err := domain.CheckColumnDeletable(two, two[0].ID); !errors.Is(err, domain.ErrColumnCount) {
 		t.Fatalf("còn 2 cột: err = %v", err)
+	}
+}
+
+// #6: chỉ "Hoàn thành" và "Đã hủy" là dự án đã kết thúc; "Tạm dừng" vẫn mở.
+func TestProjectStatusClosed_6(t *testing.T) {
+	cases := map[domain.ProjectStatus]bool{
+		domain.ProjectNew: false, domain.ProjectInProgress: false, domain.ProjectPaused: false,
+		domain.ProjectCompleted: true, domain.ProjectCancelled: true,
+	}
+	for st, want := range cases {
+		if st.Closed() != want {
+			t.Errorf("%s.Closed() = %v, want %v", st, st.Closed(), want)
+		}
+		err := domain.LockedProject{Status: st}.EnsureOpen()
+		if (err != nil) != want || (want && !errors.Is(err, domain.ErrProjectClosed)) {
+			t.Errorf("%s.EnsureOpen() = %v", st, err)
+		}
 	}
 }

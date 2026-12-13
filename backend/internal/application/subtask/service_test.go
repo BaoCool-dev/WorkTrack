@@ -27,14 +27,15 @@ func (f *fakeProjects) Get(_ context.Context, actor authz.Principal, id uuid.UUI
 }
 
 type fakeStore struct {
-	tasks     map[uuid.UUID]domain.Task
-	columns   map[uuid.UUID]domain.StatusGroup // cột của dự án duy nhất trong test
-	todo      uuid.UUID
-	projLocks int
-	locks     int
-	moves     []subtask.MoveRecord
-	logged    map[uuid.UUID]bool // việc đã có giờ log (lỗi A8)
-	logs      []activity.Entry   // nhật ký thao tác (YCPCN-15)
+	tasks      map[uuid.UUID]domain.Task
+	columns    map[uuid.UUID]domain.StatusGroup // cột của dự án duy nhất trong test
+	todo       uuid.UUID
+	projLocks  int
+	projStatus domain.ProjectStatus // trạng thái dự án trả khi khóa (#6)
+	locks      int
+	moves      []subtask.MoveRecord
+	logged     map[uuid.UUID]bool // việc đã có giờ log (lỗi A8)
+	logs       []activity.Entry   // nhật ký thao tác (YCPCN-15)
 }
 
 func (f *fakeStore) Log(_ context.Context, e activity.Entry) error {
@@ -80,7 +81,7 @@ func (f *fakeStore) List(_ context.Context, parentID uuid.UUID) ([]domain.Task, 
 
 func (f *fakeStore) LockProject(context.Context, uuid.UUID) (domain.LockedProject, error) {
 	f.projLocks++
-	return domain.LockedProject{}, nil
+	return domain.LockedProject{Status: f.projStatus}, nil
 }
 
 func (f *fakeStore) Lock(_ context.Context, id uuid.UUID) error {
@@ -492,5 +493,22 @@ func TestActivityLog_SubtaskErrorWritesNothing_YCPCN15(t *testing.T) {
 	}
 	if len(f.st.logs) != 0 {
 		t.Fatalf("thao tác lỗi không được ghi log, got %+v", f.st.logs)
+	}
+}
+
+// #6: dự án đã kết thúc thì không tạo/chuyển công việc con.
+func TestClosedProject_BlocksSubtaskWrites_6(t *testing.T) {
+	ctx := context.Background()
+	f := setup(t)
+	c, err := f.svc.Create(ctx, f.member, f.parent.ID, subtask.Input{Title: "A"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.st.projStatus = domain.ProjectCancelled
+	if _, err := f.svc.Create(ctx, f.member, f.parent.ID, subtask.Input{Title: "B"}); !errors.Is(err, domain.ErrProjectClosed) {
+		t.Fatalf("create: got %v", err)
+	}
+	if _, err := f.svc.Move(ctx, f.member, c.ID, f.done); !errors.Is(err, domain.ErrProjectClosed) {
+		t.Fatalf("move: got %v", err)
 	}
 }

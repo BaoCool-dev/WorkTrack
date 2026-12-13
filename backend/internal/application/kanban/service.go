@@ -162,6 +162,9 @@ func lockTask(ctx context.Context, st Store, projectID, id uuid.UUID) (domain.Ta
 	if err != nil {
 		return domain.Task{}, domain.LockedProject{}, err
 	}
+	if err := lp.EnsureOpen(); err != nil { // dự án đã kết thúc thì không kéo thả được (#6)
+		return domain.Task{}, domain.LockedProject{}, err
+	}
 	if err := st.Lock(ctx, id); err != nil {
 		return domain.Task{}, domain.LockedProject{}, err
 	}

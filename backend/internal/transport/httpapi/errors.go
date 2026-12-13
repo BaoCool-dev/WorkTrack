@@ -81,6 +81,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidSearch, httpError{http.StatusBadRequest, "SEARCH_INVALID", "Từ khóa tìm kiếm tối đa 100 ký tự"}},
 	{domain.ErrInvalidUserStatus, httpError{http.StatusBadRequest, "USER_STATUS_INVALID", "Trạng thái không hợp lệ"}},
 	// CF-03 — dự án và cấu hình Kanban.
+	{domain.ErrProjectClosed, httpError{http.StatusConflict, "PROJECT_CLOSED", "Dự án đã hoàn thành hoặc đã hủy, không thể thay đổi công việc"}},
 	{domain.ErrProjectNotFound, httpError{http.StatusNotFound, "PROJECT_NOT_FOUND", "Không tìm thấy dự án hoặc bạn không tham gia dự án này"}},
 	{domain.ErrProjectNameTaken, httpError{http.StatusConflict, "PROJECT_NAME_TAKEN", "Tên dự án đã được dùng"}},
 	{domain.ErrInvalidProjectName, httpError{http.StatusUnprocessableEntity, "PROJECT_NAME_INVALID", "Tên dự án không được để trống và tối đa 150 ký tự"}},
@@ -99,6 +100,7 @@ var domainErrors = []struct {
 	{domain.ErrBoardNeedsDoneColumn, httpError{http.StatusUnprocessableEntity, "BOARD_NEEDS_DONE_COLUMN", "Bảng phải còn ít nhất một cột thuộc nhóm Hoàn thành"}},
 	{domain.ErrColumnNotFound, httpError{http.StatusNotFound, "COLUMN_NOT_FOUND", "Không tìm thấy cột"}},
 	{domain.ErrColumnHasTasks, httpError{http.StatusConflict, "COLUMN_HAS_TASKS", "Cột còn công việc, hãy chuyển công việc sang cột khác trước khi xóa"}},
+	{domain.ErrColumnGroupHasTasks, httpError{http.StatusConflict, "COLUMN_HAS_TASKS", "Cột còn công việc, hãy chuyển công việc sang cột khác trước khi đổi nhóm trạng thái"}},
 	{domain.ErrColumnHasReviews, httpError{http.StatusConflict, "COLUMN_HAS_REVIEWS", "Cột đã có lịch sử nghiệm thu, không thể xóa để giữ số liệu tỷ lệ làm lại"}},
 	{domain.ErrInvalidColumnOrder, httpError{http.StatusUnprocessableEntity, "COLUMN_ORDER_INVALID", "Thứ tự cột phải liệt kê đủ mỗi cột một lần"}},
 	{domain.ErrInvalidTransition, httpError{http.StatusUnprocessableEntity, "TRANSITION_INVALID", "Luật chuyển phải nối hai cột khác nhau của bảng"}},

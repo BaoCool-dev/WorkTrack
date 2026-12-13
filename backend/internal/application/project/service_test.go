@@ -578,6 +578,28 @@ func TestUpdateColumn_PrunesMemberIntoDone_CF03(t *testing.T) {
 	expectErr(t, err, domain.ErrColumnNotFound)
 }
 
+func TestUpdateColumn_GroupLockedWhileHasTasks_17(t *testing.T) {
+	svc, st, p := setup(t)
+	ctx := context.Background()
+	review := colID(t, st, p.ID, "Chờ nghiệm thu")
+	st.col(p.ID, review).TaskCount = 2
+	// Đổi tên, giữ nhóm in_progress: vẫn được.
+	if _, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "Chờ duyệt", "in_progress"); err != nil {
+		t.Fatalf("đổi tên cột còn việc phải được: %v", err)
+	}
+	// Đổi sang done khi còn việc: chặn, để báo cáo không tính nhầm việc chưa nghiệm thu là xong.
+	_, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "Chờ duyệt", "done")
+	expectErr(t, err, domain.ErrColumnGroupHasTasks)
+	if got := st.col(p.ID, review).StatusGroup; got != domain.GroupInProgress {
+		t.Fatalf("nhóm không được đổi, got %q", got)
+	}
+	// Cột hết việc thì đổi nhóm bình thường.
+	st.col(p.ID, review).TaskCount = 0
+	if _, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "Chờ duyệt", "done"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDeleteColumn_CF03(t *testing.T) {
 	svc, st, p := setup(t)
 	ctx := context.Background()

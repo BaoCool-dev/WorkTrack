@@ -236,6 +236,24 @@ describe('useBoardDrag — kéo thả có luật, lạc quan, hoàn tác (CF-04,
     expect(columnOf(result.current.tasks, 't-2')).toBe('c-1')
   })
 
+  it('409 PROJECT_CLOSED (dự án đã hoàn thành/hủy): dải lỗi hiện câu tiếng Việt của server, thẻ về chỗ cũ (#6)', async () => {
+    const msg = 'Dự án đã hoàn thành hoặc đã hủy, không thể thay đổi công việc'
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-2/move`, () =>
+        HttpResponse.json({ error: { code: 'PROJECT_CLOSED', message: msg } }, { status: 409 }),
+      ),
+    )
+    const { result } = setup()
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(3)
+    })
+    dragTo(result, 't-2', 'c-2')
+    await waitFor(() => {
+      expect(result.current.drag.saveError).toBe(t.reverted(msg))
+    })
+    expect(columnOf(result.current.tasks, 't-2')).toBe('c-1')
+  })
+
   it('lỗi mạng/5xx: dải lỗi câu chuẩn, thẻ trở về cột cũ', async () => {
     server.use(
       mock.post(`${API}/api/v1/tasks/t-2/move`, () =>

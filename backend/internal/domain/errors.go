@@ -50,6 +50,7 @@ var (
 
 	// CF-03 — dự án và cấu hình Kanban.
 	ErrProjectNotFound            = errors.New("project not found")
+	ErrProjectClosed              = errors.New("project is completed or cancelled")
 	ErrProjectNameTaken           = errors.New("project name already used")
 	ErrInvalidProjectName         = errors.New("project name is empty or too long")
 	ErrInvalidProjectDescription  = errors.New("project description too long")
@@ -68,6 +69,7 @@ var (
 	ErrBoardNeedsDoneColumn   = errors.New("board needs at least one done column")
 	ErrColumnNotFound         = errors.New("column not found")
 	ErrColumnHasTasks         = errors.New("column still has tasks")
+	ErrColumnGroupHasTasks    = errors.New("cannot change status group of a column that still has tasks")
 	ErrColumnHasReviews       = errors.New("column is referenced by review history")
 	ErrInvalidColumnOrder     = errors.New("column order must list every column once")
 	ErrInvalidTransition      = errors.New("transition must connect two different columns")
