@@ -50,6 +50,12 @@ Làm CF-09: luồng nghiệm thu công việc cha. Member đưa việc cha sang 
   - `decisions.md` mục C + `design-system.md` §10: ghi 3 điểm lệch artboard 13 / giả định mới. Issue #19 cho các mục nhỏ còn tồn.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `f2fd590` — **docs(ai-log): duyệt phần tự sửa 2026-11-28-01-feature-review**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
 Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
