@@ -22,6 +22,12 @@ Cho Claude Code tự làm lần lượt các nhánh tính năng mà không hỏi
 - `feature-gate`: sửa bước push/PR cho chế độ tự chạy.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `c82d3a3` — **docs(ai-log): duyệt phần tự sửa 2026-11-19-03-autonomous-mode**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
 Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 
