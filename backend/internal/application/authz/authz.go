@@ -4,6 +4,7 @@ package authz
 
 import (
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -14,6 +15,9 @@ import (
 type Principal struct {
 	UserID uuid.UUID
 	Role   domain.Role
+	// ExpiresAt là hạn của access token (zero = không rõ). WebSocket dùng để tự đóng kết nối
+	// khi token hết hạn (#9), vì kết nối sống lâu hơn một request.
+	ExpiresAt time.Time
 }
 
 // Permission là quyền theo vai trò (không phụ thuộc dự án).

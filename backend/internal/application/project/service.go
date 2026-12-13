@@ -33,13 +33,25 @@ type ListInput struct {
 
 // Service là các use case CF-03.
 type Service struct {
-	store Store
-	tx    Transactor
+	store    Store
+	tx       Transactor
+	sessions MemberSessionCloser
+}
+
+// MemberSessionCloser ngắt kết nối realtime của một người trong một dự án (cài đặt: realtime.Hub).
+type MemberSessionCloser interface {
+	DisconnectMember(projectID, userID uuid.UUID) int
 }
 
 // NewService tạo Service.
 func NewService(store Store, tx Transactor) *Service {
 	return &Service{store: store, tx: tx}
+}
+
+// WithSessions gắn bộ ngắt kết nối realtime (main.go gắn Hub). Không gắn (seed, test) thì bỏ qua bước ngắt.
+func (s *Service) WithSessions(c MemberSessionCloser) *Service {
+	s.sessions = c
+	return s
 }
 
 func normalize(in Input, defaultStatus domain.ProjectStatus) (Fields, error) {
@@ -309,12 +321,21 @@ func (s *Service) RemoveMember(ctx context.Context, actor authz.Principal, id, u
 	if userID == p.ManagerID {
 		return domain.ErrCannotRemoveProjectManager
 	}
-	return s.tx.InTx(ctx, func(st Store) error {
+	err = s.tx.InTx(ctx, func(st Store) error {
 		if err := st.RemoveMember(ctx, id, userID); err != nil {
 			return fmt.Errorf("remove member: %w", err)
 		}
 		return logProject(ctx, st, actor, activity.ActionRemoveMember, activity.EntityProjectMember, id, userID, "bỏ thành viên")
 	})
+	if err != nil {
+		return err
+	}
+	// #9: kênh realtime chỉ kiểm quyền lúc bắt tay. Ngắt SAU khi transaction commit để người vừa bị gỡ
+	// không còn nhận sự kiện bảng; lần nối lại sẽ bị từ chối (404) vì không còn là thành viên.
+	if s.sessions != nil {
+		s.sessions.DisconnectMember(id, userID)
+	}
+	return nil
 }
 
 // Board là cấu hình Kanban của dự án: cột theo thứ tự + luật chuyển.

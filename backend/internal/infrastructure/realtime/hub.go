@@ -123,6 +123,24 @@ func (h *Hub) DisconnectUser(userID uuid.UUID) int {
 	return n
 }
 
+// DisconnectMember ngắt kết nối của một người chỉ trong phòng của một dự án (dùng khi người đó bị
+// gỡ khỏi dự án, #9) — các dự án khác người đó còn là thành viên không bị ảnh hưởng.
+// Trả về số kết nối đã ngắt; có ngắt thì phòng được báo presence mới.
+func (h *Hub) DisconnectMember(projectID, userID uuid.UUID) int {
+	h.mu.Lock()
+	n := 0
+	for s := range h.rooms[projectID] {
+		if s.userID == userID && h.removeLocked(projectID, s) {
+			n++
+		}
+	}
+	h.mu.Unlock()
+	if n > 0 {
+		h.broadcastPresence(projectID)
+	}
+	return n
+}
+
 // remove bỏ subscriber khỏi phòng và đóng kênh; trả false nếu đã bị bỏ trước đó.
 // Gọi khi đang KHÔNG giữ h.mu.
 func (h *Hub) remove(projectID uuid.UUID, s *subscriber) bool {

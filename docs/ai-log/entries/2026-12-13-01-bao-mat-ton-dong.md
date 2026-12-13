@@ -32,6 +32,13 @@ Vá 3 điểm bảo mật tồn đọng trên nhánh `fix/bao-mat-ton-dong` (t�
 - `cmd/api/config.go`: `APP_ENV=production` mà `GEMINI_API_KEY` trống → `loadConfig` trả lỗi, `main` dừng khi khởi động với thông báo rõ (adapter giả lập chỉ cho dev).
 - Test: `TestPrompts_TreatUserContentAsData_CF12`, `TestLoadConfig_ProductionRequiresGeminiKey_CF12` (production thiếu key → lỗi; có key → OK; development thiếu key → OK).
 
+**Mục 3 — #9 WebSocket đóng khi token hết hạn / bị gỡ khỏi dự án**
+- `authz.Principal` thêm `ExpiresAt`; `security.Verify` điền từ claim `exp`.
+- `ws_handler.go`: `expiryTimer` + nhánh `case <-expired` trong `pump` → đóng mã 1008 "token hết hạn"; client tự nối lại bằng token mới (`useProjectSocket` đã gửi `refresh: true` từ lần nối lại đầu).
+- `realtime.Hub.DisconnectMember(projectID, userID)`: ngắt kết nối của người đó chỉ trong phòng dự án đó, báo presence mới.
+- `project.Service`: port `MemberSessionCloser` + `WithSessions` (giữ nguyên chữ ký `NewService`); `RemoveMember` ngắt sau khi transaction commit. `main.go` gắn Hub.
+- Test: `TestWS_ClosesWhenTokenExpires_CF04`, `TestExpiryTimer_ZeroMeansNoExpiry_CF04`, `TestHub_DisconnectMember_OnlyThatProject_CF04`, `TestRemoveMember_DisconnectsRealtime_CF04`.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -40,6 +47,8 @@ Vá 3 điểm bảo mật tồn đọng trên nhánh `fix/bao-mat-ton-dong` (t�
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
 |---|---|---|---|
+| Commit đầu bị hook `commit-msg` chặn | AI ghi `AI-Assisted: yes` và để dòng trống giữa các trailer | Hook báo thiếu nhật ký AI | Ghi `AI-Assisted: Claude Code (claude-opus-5-5)`, ba dòng trailer liền nhau |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
+- `go test ./...` (backend): toàn bộ gói `ok` sau mục 3.
