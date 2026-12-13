@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import {
   LABEL_NAME_MAX,
@@ -48,7 +49,7 @@ export const taskFormSchema = z.object({
   dueDateReason: z
     .string()
     .trim()
-    .refine((v) => runeLen(v) <= DUE_DATE_REASON_MAX, t.dueDateReasonTooLong),
+    .refine((v) => runeLen(v) <= DUE_DATE_REASON_MAX, t.dueDateReasonTooLong(formatNumber(DUE_DATE_REASON_MAX))),
 })
 
 export type TaskFormInput = z.input<typeof taskFormSchema>
