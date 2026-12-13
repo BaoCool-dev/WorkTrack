@@ -279,7 +279,7 @@ describe('Log giờ — ca âm và đoán lỗi (QA) [CF-08]', () => {
     await user.click(within(form).getByLabelText(tl.note))
     await user.paste('a'.repeat(501))
     await user.click(within(form).getByRole('button', { name: tl.submit }))
-    expect(await within(form).findByText(tl.noteTooLong)).toBeInTheDocument()
+    expect(await within(form).findByText(tl.noteTooLong('500'))).toBeInTheDocument()
     expect(posted).toBe(false)
   })
 
