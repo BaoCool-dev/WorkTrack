@@ -18,7 +18,8 @@ export interface RejectReviewDialogProps {
 function validateReason(reason: string): string | undefined {
   const trimmed = reason.trim()
   if (trimmed === '') return t.reasonRequired
-  if (Array.from(trimmed).length > REVIEW_REASON_MAX) return t.reasonTooLong(formatNumber(REVIEW_REASON_MAX))
+  if (Array.from(trimmed).length > REVIEW_REASON_MAX)
+    return t.reasonTooLong(formatNumber(REVIEW_REASON_MAX))
   return undefined
 }
 

@@ -85,7 +85,9 @@ describe('validateTimeLog — biên ghi chú và ngày (QA) [CF-08]', () => {
   const today = '2026-11-28'
   it('500 emoji (code point) hợp lệ, 501 thì quá dài [TC_LOG_205]', () => {
     expect(validateTimeLog('1', '😀'.repeat(500), day, today).errors.note).toBeUndefined()
-    expect(validateTimeLog('1', '😀'.repeat(501), day, today).errors.note).toBe(t.noteTooLong('500'))
+    expect(validateTimeLog('1', '😀'.repeat(501), day, today).errors.note).toBe(
+      t.noteTooLong('500'),
+    )
   })
 
   it('500 ký tự kèm khoảng trắng hai đầu vẫn hợp lệ (đếm sau khi trim) [TC_LOG_206]', () => {

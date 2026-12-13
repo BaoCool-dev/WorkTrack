@@ -21,7 +21,8 @@ export interface ReopenReasonDialogProps {
 function validateReason(reason: string): string | undefined {
   const trimmed = reason.trim()
   if (trimmed === '') return t.reopenRequired
-  if (Array.from(trimmed).length > REOPEN_REASON_MAX) return t.reopenTooLong(formatNumber(REOPEN_REASON_MAX))
+  if (Array.from(trimmed).length > REOPEN_REASON_MAX)
+    return t.reopenTooLong(formatNumber(REOPEN_REASON_MAX))
   return undefined
 }
 
