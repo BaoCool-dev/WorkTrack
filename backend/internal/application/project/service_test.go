@@ -578,6 +578,19 @@ func TestUpdateColumn_PrunesMemberIntoDone_CF03(t *testing.T) {
 	expectErr(t, err, domain.ErrColumnNotFound)
 }
 
+// Đổi tên cột thành tên đã có nhưng khác hoa thường vẫn bị chặn (nhận xét GV mục 3).
+func TestUpdateColumn_NameTakenCaseInsensitive_CF03(t *testing.T) {
+	svc, st, p := setup(t)
+	ctx := context.Background()
+	review := colID(t, st, p.ID, "Chờ nghiệm thu")
+	_, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "  bAcKlOg ", "in_progress")
+	expectErr(t, err, domain.ErrColumnNameTaken)
+	// Đổi hoa thường của chính tên cột đó thì không tính là trùng.
+	if _, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "CHỜ NGHIỆM THU", "in_progress"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestUpdateColumn_GroupLockedWhileHasTasks_17(t *testing.T) {
 	svc, st, p := setup(t)
 	ctx := context.Background()

@@ -95,7 +95,7 @@ var domainErrors = []struct {
 	{domain.ErrProjectMemberHasTasks, httpError{http.StatusConflict, "PROJECT_MEMBER_HAS_TASKS", "Thành viên đang được giao công việc trong dự án, hãy chuyển công việc cho người khác trước khi gỡ"}},
 	{domain.ErrInvalidStatusGroup, httpError{http.StatusUnprocessableEntity, "COLUMN_STATUS_GROUP_INVALID", "Nhóm trạng thái phải là Cần làm, Đang làm hoặc Hoàn thành"}},
 	{domain.ErrInvalidColumnName, httpError{http.StatusUnprocessableEntity, "COLUMN_NAME_INVALID", "Tên cột không được để trống và tối đa 50 ký tự"}},
-	{domain.ErrColumnNameTaken, httpError{http.StatusConflict, "COLUMN_NAME_TAKEN", "Bảng đã có cột cùng tên"}},
+	{domain.ErrColumnNameTaken, httpError{http.StatusConflict, "COLUMN_NAME_TAKEN", "Tên cột đã có trong dự án"}},
 	{domain.ErrColumnCount, httpError{http.StatusUnprocessableEntity, "COLUMN_COUNT_INVALID", "Bảng Kanban phải có từ 2 đến 8 cột"}},
 	{domain.ErrBoardNeedsDoneColumn, httpError{http.StatusUnprocessableEntity, "BOARD_NEEDS_DONE_COLUMN", "Bảng phải còn ít nhất một cột thuộc nhóm Hoàn thành"}},
 	{domain.ErrColumnNotFound, httpError{http.StatusNotFound, "COLUMN_NOT_FOUND", "Không tìm thấy cột"}},

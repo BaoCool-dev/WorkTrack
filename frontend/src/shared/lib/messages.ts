@@ -455,6 +455,7 @@ export const messages = {
         'Nhóm quyết định cách tính tiến độ; chỉ Quản lý dự án chuyển việc sang nhóm "Hoàn thành".',
       nameRequired: 'Vui lòng nhập tên cột.',
       nameTooLong: 'Tên cột tối đa 50 ký tự.',
+      nameTaken: 'Tên cột đã có trong dự án',
       save: 'Lưu',
       created: 'Đã thêm cột',
       updated: 'Đã lưu cột',

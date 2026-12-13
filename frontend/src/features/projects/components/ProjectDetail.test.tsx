@@ -205,6 +205,40 @@ describe('Chi tiết dự án (CF-03)', () => {
         expect(body).toEqual({ name: 'Review', statusGroup: 'in_progress' })
       })
     })
+
+    // Server so tên không phân biệt hoa thường; giao diện luôn báo cùng một câu dưới ô tên.
+    const taken = () =>
+      HttpResponse.json({ error: { code: 'COLUMN_NAME_TAKEN', message: 'trùng' } }, { status: 409 })
+
+    it('thêm cột trùng tên (khác hoa thường) báo "Tên cột đã có trong dự án" dưới ô nhập', async () => {
+      mockDetail()
+      server.use(mock.post(`${P}/columns`, taken))
+      setup('/projects/p-1?tab=columns', 'manager')
+      await userEvent.click(await screen.findByRole('button', { name: t.columns.add }))
+      const dialog = await screen.findByRole('dialog')
+      const input = within(dialog).getByLabelText(t.columns.name)
+      await userEvent.type(input, 'done')
+      await userEvent.click(within(dialog).getByRole('button', { name: t.columns.save }))
+      expect(await within(dialog).findByText(t.columns.nameTaken)).toBeInTheDocument()
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+    })
+
+    it('đổi tên cột trùng tên báo "Tên cột đã có trong dự án" dưới ô nhập', async () => {
+      mockDetail()
+      server.use(mock.put(`${P}/columns/c-2`, taken))
+      setup('/projects/p-1?tab=columns', 'manager')
+      const table = await screen.findByRole('table', { name: t.columns.tableLabel })
+      const row = within(table).getByText('In Progress').closest('tr')
+      if (!row) throw new Error('không thấy hàng In Progress')
+      await userEvent.click(within(row).getByRole('button', { name: t.columns.edit }))
+      const dialog = await screen.findByRole('dialog')
+      const input = within(dialog).getByLabelText(t.columns.name)
+      await userEvent.clear(input)
+      await userEvent.type(input, 'BACKLOG')
+      await userEvent.click(within(dialog).getByRole('button', { name: t.columns.save }))
+      expect(await within(dialog).findByText(t.columns.nameTaken)).toBeInTheDocument()
+      expect(input).toHaveAttribute('aria-invalid', 'true')
+    })
   })
 
   describe('Luật chuyển', () => {
