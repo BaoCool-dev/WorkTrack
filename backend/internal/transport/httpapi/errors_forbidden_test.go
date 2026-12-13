@@ -39,7 +39,7 @@ func TestForbiddenMessages_IncludeContactHint_CF01(t *testing.T) {
 // Qua writeError: body JSON trả đúng câu đầy đủ cho FORBIDDEN.
 func TestWriteError_ForbiddenBody_CF01(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeError(rec, httptest.NewRequest(http.MethodGet, "/", nil), domain.ErrForbidden)
+	writeError(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), domain.ErrForbidden)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", rec.Code)
 	}
