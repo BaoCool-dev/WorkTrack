@@ -21,7 +21,7 @@ $$ SELECT a[1 + floor(random() * array_length(a, 1))::int] $$;
 CREATE FUNCTION pg_temp.make_project(p_name text, p_desc text, p_status text, p_manager uuid,
                                      p_start date, p_end date, p_wip int) RETURNS uuid
 LANGUAGE plpgsql AS $$
-DECLARE pid uuid; cols text[] := ARRAY['Backlog','To Do','In Progress','Chờ nghiệm thu','Done'];
+DECLARE pid uuid; cols text[] := ARRAY['Tồn đọng','Cần làm','Đang làm','Chờ nghiệm thu','Hoàn thành'];
         grps text[] := ARRAY['todo','todo','in_progress','in_progress','done']; i int;
 BEGIN
   INSERT INTO project(name, description, status, start_date, end_date, manager_id, created_by, wip_limit, created_at)
@@ -43,7 +43,7 @@ BEGIN
 END $$;
 
 -- Tạo n công việc cha cho dự án, phân bổ theo tỉ lệ cột, kèm việc con, log giờ, bình luận, nghiệm thu.
--- weights: tỉ lệ (%) cho Backlog, To Do, In Progress, Chờ nghiệm thu, Done.
+-- weights: tỉ lệ (%) cho Tồn đọng, Cần làm, Đang làm, Chờ nghiệm thu, Hoàn thành.
 CREATE FUNCTION pg_temp.make_tasks(pid uuid, n int, weights int[], members uuid[]) RETURNS int
 LANGUAGE plpgsql AS $$
 DECLARE

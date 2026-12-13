@@ -256,8 +256,8 @@ func setup(t *testing.T) *env {
 	e.st = &fakeStore{
 		tasks: map[uuid.UUID]domain.Task{},
 		columns: map[uuid.UUID][]column{pid: {
-			{e.doing, "In Progress", domain.GroupInProgress}, // cột todo không đứng đầu vẫn phải chọn đúng todo
-			{e.backlog, "Backlog", domain.GroupTodo},
+			{e.doing, "Đang làm", domain.GroupInProgress}, // cột todo không đứng đầu vẫn phải chọn đúng todo
+			{e.backlog, "Tồn đọng", domain.GroupTodo},
 		}},
 		members: map[uuid.UUID]map[uuid.UUID]task.Assignable{pid: {
 			e.mgr.UserID:      {Role: domain.RoleManager, Status: domain.UserStatusActive},
@@ -384,7 +384,7 @@ func TestCreate_Validation_CF06(t *testing.T) {
 
 func TestCreate_NeedsTodoColumn_CF06(t *testing.T) {
 	e := setup(t)
-	e.st.columns[e.project.ID] = []column{{e.doing, "In Progress", domain.GroupInProgress}}
+	e.st.columns[e.project.ID] = []column{{e.doing, "Đang làm", domain.GroupInProgress}}
 	_, err := e.svc.Create(context.Background(), e.mgr, e.project.ID, task.Input{Title: "x"})
 	expectErr(t, err, domain.ErrBoardNeedsTodoColumn)
 }

@@ -17,7 +17,7 @@ func TestReviewRepo_RejectThenApprove_CF09(t *testing.T) {
 	ctx := t.Context()
 	svc := kanban.NewReviewService(NewReviewRepo(e.db), NewReviewTx(e.db), e.projects, realtime.NewHub())
 	tk := e.newTask(t, "Nghiệm thu")
-	if _, err := e.move(t, e.mgr, tk.ID, "In Progress", 0); err != nil {
+	if _, err := e.move(t, e.mgr, tk.ID, "Đang làm", 0); err != nil {
 		t.Fatal(err)
 	}
 	cur, err := e.move(t, e.mgr, tk.ID, "Chờ nghiệm thu", 0)
@@ -29,7 +29,7 @@ func TestReviewRepo_RejectThenApprove_CF09(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.ColumnID != e.cols["In Progress"] {
+	if got.ColumnID != e.cols["Đang làm"] {
 		t.Fatalf("Từ chối → cột %v, want In Progress", got.ColumnID)
 	}
 	var notes int
@@ -51,7 +51,7 @@ func TestReviewRepo_RejectThenApprove_CF09(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if done.ColumnID != e.cols["Done"] {
+	if done.ColumnID != e.cols["Hoàn thành"] {
 		t.Fatalf("Duyệt → cột %v, want Done", done.ColumnID)
 	}
 

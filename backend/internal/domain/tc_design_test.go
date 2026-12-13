@@ -232,7 +232,7 @@ func TestTC_PROJ_ColumnsBVA_CF03(t *testing.T) {
 			return domain.ValidateColumnSpecs([]domain.ColumnSpec{{Name: "A", StatusGroup: domain.GroupTodo}, {Name: "B", StatusGroup: domain.GroupInProgress}})
 		}, domain.ErrBoardNeedsDoneColumn},
 		{"TC_PROJ_026_trung_ten_khac_hoa_thuong", func() error {
-			return domain.ValidateColumnSpecs([]domain.ColumnSpec{{Name: "Done", StatusGroup: domain.GroupTodo}, {Name: "done", StatusGroup: domain.GroupDone}})
+			return domain.ValidateColumnSpecs([]domain.ColumnSpec{{Name: "Hoàn thành", StatusGroup: domain.GroupTodo}, {Name: "HOÀN THÀNH", StatusGroup: domain.GroupDone}})
 		}, domain.ErrColumnNameTaken},
 		{"TC_PROJ_027_nhom_la", func() error { return discard(domain.ParseStatusGroup("review")) }, domain.ErrInvalidStatusGroup},
 	})

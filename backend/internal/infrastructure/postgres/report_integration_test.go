@@ -38,7 +38,7 @@ func TestReport_RepoAndService_CF10_CF11(t *testing.T) {
 	if _, err := logs.Create(ctx, e.mem, child.ID, timelog.Input{Minutes: 30, Note: "Con"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.move(t, e.mem, parent.ID, "In Progress", 0); err != nil {
+	if _, err := e.move(t, e.mem, parent.ID, "Đang làm", 0); err != nil {
 		t.Fatal(err)
 	}
 	cur, err := e.move(t, e.mem, parent.ID, "Chờ nghiệm thu", 0)
