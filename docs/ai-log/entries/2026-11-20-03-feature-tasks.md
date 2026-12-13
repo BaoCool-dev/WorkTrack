@@ -32,6 +32,12 @@ Làm CF-06 (công việc cha) theo lát dọc ở chế độ tự chạy: Manag
 - Gate vòng 1 (sửa theo go-reviewer, qa-tester, ui-reviewer): chip WIP ở "Công việc của tôi" đổi sang chip viền `line-strong` + `.num` + câu giải thích (design-system §6); hộp thoại xóa nhãn đang dùng khóa nút Xóa kèm lý do hiển thị (§5) và có icon; trạng thái rỗng tab Công việc cho Member có link "Xem công việc của tôi" (§7); form công việc báo đang tải/lỗi khi nạp nhãn và thành viên; `board_column.sql` đếm `task_count` có lọc cùng dự án; test thêm: phân quyền sửa (Member/Manager khác/CEO → 403, Admin/ngoài dự án/id lạ → không thấy), API 403 cho PUT/claim/POST, tích hợp việc con không tính WIP và CHECK Story Point ở con; ghi 5 giả định mục C vào `docs/decisions.md`.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `c01ab2e` — **docs(ai-log): duyệt phần tự sửa 2026-11-20-03-feature-tasks**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
 Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
