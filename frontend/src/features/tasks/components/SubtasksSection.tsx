@@ -1,9 +1,9 @@
 import { ListChecks, Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useAuth } from '@/features/auth'
-import { statusGroupTone, useBoard } from '@/features/projects'
+import { statusGroupTone, useBoard, type StatusGroup } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
-import { formatNumber } from '@/shared/lib/format'
+import { formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import {
   Avatar,
@@ -43,7 +43,11 @@ export function SubtasksSection({ task, canEdit }: { task: Task; canEdit: boolea
 
   const subs = query.data ?? []
   const done = subs.filter((s) => s.column.statusGroup === 'done').length
-  const columns = (board.data?.columns ?? []).map((c) => ({ value: c.id, label: c.name }))
+  const columns = (board.data?.columns ?? []).map((c) => ({
+    value: c.id,
+    label: c.name,
+    statusGroup: c.statusGroup,
+  }))
 
   let content
   if (query.isError)
@@ -167,7 +171,7 @@ function AddSubtaskForm({ parentId, onDone }: { parentId: string; onDone: () => 
 interface RowProps {
   parentId: string
   sub: Task
-  columns: { value: string; label: string }[]
+  columns: { value: string; label: string; statusGroup: StatusGroup }[]
   canChange: boolean
 }
 
@@ -190,6 +194,11 @@ function SubtaskRow({ parentId, sub, columns, canChange }: RowProps) {
     }
   }
 
+  // Checklist: tick = sang cột done đầu tiên, bỏ tick = về cột in_progress đầu tiên.
+  // Chỉ đổi cột qua API move sẵn có nên người nhận và Log time của việc con giữ nguyên, không đổi CSDL.
+  const isDone = sub.column.statusGroup === 'done'
+  const target = columns.find((c) => c.statusGroup === (isDone ? 'in_progress' : 'done'))
+
   const onRemove = async () => {
     setError(null)
     try {
@@ -204,14 +213,39 @@ function SubtaskRow({ parentId, sub, columns, canChange }: RowProps) {
   return (
     <li className="flex flex-col gap-2 px-3 py-2">
       <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1 truncate text-base text-ink">{sub.title}</span>
-        {sub.assignee && <Avatar name={sub.assignee.name} size={24} />}
+        <input
+          type="checkbox"
+          className="size-4 accent-accent"
+          aria-label={t.check(sub.title)}
+          title={target ? undefined : t.noTarget}
+          checked={isDone}
+          disabled={!canChange || move.isPending || !target}
+          onChange={() => {
+            if (target) void onMove(target.value)
+          }}
+        />
+        <span
+          className={`min-w-0 flex-1 truncate text-base ${isDone ? 'text-ink-faint line-through' : 'text-ink'}`}
+        >
+          {sub.title}
+        </span>
+        <span className="num text-sm text-ink-muted">
+          {t.logged(formatMinutesAsHours(sub.loggedMinutes))}
+        </span>
+        {sub.assignee ? (
+          <span className="flex items-center gap-1 text-sm text-ink-muted">
+            <Avatar name={sub.assignee.name} size={24} />
+            {sub.assignee.name}
+          </span>
+        ) : (
+          <span className="text-sm text-ink-faint">{t.unassigned}</span>
+        )}
         {canChange && columns.length > 0 ? (
           <div className="w-44">
             <Select
               label={t.column(sub.title)}
               hideLabel
-              options={columns}
+              options={columns.map(({ value, label }) => ({ value, label }))}
               value={sub.column.id}
               disabled={move.isPending}
               onChange={(e) => void onMove(e.target.value)}
