@@ -2,7 +2,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core'
 
 import type { Task } from '@/features/tasks'
 import { cn } from '@/shared/lib/cn'
-import { formatHours, formatHoursValue } from '@/shared/lib/format'
+import { formatHours, formatHoursValue, formatNumber, overdueDays } from '@/shared/lib/format'
 import { getHoursLevel } from '@/shared/lib/hoursLevel'
 import { messages } from '@/shared/lib/messages'
 import { Avatar, barClass, HoursLevelMark, LabelChip } from '@/shared/ui'
@@ -77,6 +77,7 @@ export function TaskCardView({ task, lifted = false }: { task: Task; lifted?: bo
   const hasEstimate = task.estimatedMinutes !== null
   const estHours = (task.estimatedMinutes ?? 0) / 60
   const level = getHoursLevel(actualHours, estHours)
+  const overdue = task.column.statusGroup === 'done' ? 0 : overdueDays(task.dueDate)
   const fill = estHours > 0 ? Math.min(100, (actualHours / estHours) * 100) : 0
 
   return (
@@ -121,6 +122,15 @@ export function TaskCardView({ task, lifted = false }: { task: Task; lifted?: bo
           <span className="num inline-flex shrink-0 gap-1.5">
             <span aria-hidden>·</span>
             <span>{t.subtasks(task.subtaskDoneCount, task.subtaskCount)}</span>
+          </span>
+        )}
+        {overdue > 0 && (
+          // Chỉ việc chưa hoàn thành mới "quá hạn": việc đã Done trễ hạn được tính ở báo cáo tuân thủ, không nhắc trên thẻ.
+          <span className="num inline-flex shrink-0 gap-1.5 font-semibold text-bad">
+            <span aria-hidden className="font-normal text-ink-muted">
+              ·
+            </span>
+            <span>{t.overdue(formatNumber(overdue))}</span>
           </span>
         )}
         <span className="flex min-w-0 flex-1 gap-1 overflow-hidden">

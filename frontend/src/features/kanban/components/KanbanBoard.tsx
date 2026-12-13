@@ -37,6 +37,7 @@ import { BoardCappedBanner, DisconnectBanner, SaveErrorBanner } from './Banners'
 import { FilterBar, HoursLegend, LiveIndicator, WipChip } from './BoardToolbar'
 import { KanbanColumn } from './KanbanColumn'
 import { DraggableTaskCard, TaskCardView } from './TaskCard'
+import { ReopenReasonDialog } from './ReopenReasonDialog'
 import { WipFullDialog } from './WipFullDialog'
 import { WipLimitControl } from './WipLimitControl'
 
@@ -260,6 +261,14 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
         </>
       )}
 
+      {drag.reopen && (
+        <ReopenReasonDialog
+          taskTitle={drag.reopen.task.title}
+          columnName={drag.reopen.to.name}
+          onConfirm={drag.confirmReopen}
+          onCancel={drag.cancelReopen}
+        />
+      )}
       <WipFullDialog
         person={wipPerson}
         wipLimit={project.wipLimit}

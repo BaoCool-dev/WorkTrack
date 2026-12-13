@@ -82,7 +82,7 @@ export const messages = {
   access: {
     forbiddenTitle: 'Bạn không có quyền xem trang này',
     forbiddenReason: (role: string) =>
-      `Vai trò ${role} không được truy cập mục này. Nếu cần quyền, hãy liên hệ quản trị viên.`,
+      `Vai trò ${role} không được truy cập mục này. Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin.`,
     backToMine: 'Về trang của tôi',
   },
   shell: {
@@ -350,6 +350,8 @@ export const messages = {
       filterStatus: 'Trạng thái',
       all: 'Tất cả',
       clearFilters: 'Xóa bộ lọc',
+      archived: 'Đã lưu trữ',
+      archivedHint: 'Dự án hoàn thành hoặc đã hủy — ẩn khỏi danh sách mặc định',
       tableLabel: 'Danh sách dự án',
       colName: 'Tên dự án',
       colManager: 'Quản lý',
@@ -455,6 +457,7 @@ export const messages = {
         'Nhóm quyết định cách tính tiến độ; chỉ Quản lý dự án chuyển việc sang nhóm "Hoàn thành".',
       nameRequired: 'Vui lòng nhập tên cột.',
       nameTooLong: 'Tên cột tối đa 50 ký tự.',
+      nameTaken: 'Tên cột đã có trong dự án',
       save: 'Lưu',
       created: 'Đã thêm cột',
       updated: 'Đã lưu cột',
@@ -542,6 +545,11 @@ export const messages = {
       titleTooLong: 'Tên công việc tối đa 200 ký tự.',
       descriptionTooLong: 'Mô tả tối đa 5000 ký tự.',
       storyPointInvalid: 'Story Point phải thuộc thang 1, 2, 3, 5, 8, 13, 21.',
+      storyPointLocked: 'Công việc đã hoàn thành nên không đổi được Story Point.',
+      dueDateReason: 'Lý do gia hạn',
+      dueDateReasonHint: 'Bắt buộc khi lùi hoặc bỏ hạn chót; ghi vào lịch sử hoạt động.',
+      dueDateReasonRequired: 'Vui lòng nhập lý do gia hạn.',
+      dueDateReasonTooLong: 'Lý do gia hạn tối đa 500 ký tự.',
       tooManyLabels: 'Chỉ gắn tối đa 10 nhãn.',
       save: 'Lưu',
       create: 'Tạo công việc',
@@ -582,6 +590,10 @@ export const messages = {
       titleTooLong: 'Tên việc con tối đa 200 ký tự.',
       created: 'Đã thêm việc con',
       moved: 'Đã chuyển việc con',
+      check: (title: string) => `Đánh dấu xong việc con ${title}`,
+      logged: (hours: string) => `Đã log ${hours}`,
+      unassigned: 'Chưa có người nhận',
+      noTarget: 'Bảng chưa có cột hoàn thành hoặc cột đang làm để đánh dấu.',
       removed: 'Đã xóa việc con',
       column: (title: string) => `Cột của việc con ${title}`,
       remove: (title: string) => `Xóa việc con ${title}`,
@@ -794,6 +806,7 @@ export const messages = {
     sp: (n: number) => `${String(n)} SP`,
     hours: (actual: string, est: string) => `${actual}/${est}h`,
     subtasks: (done: number, total: number) => `${String(done)}/${String(total)} con`,
+    overdue: (days: string) => `Quá hạn ${days} ngày`,
     unassigned: 'Chưa giao',
     hoursLevel: {
       legend: 'Mức giờ',
@@ -845,6 +858,16 @@ export const messages = {
       /** CF-09: chỉ cảnh báo, không chặn — Manager quyết định khi nghiệm thu. */
       reviewSubtasksWarning: (done: string, total: string) =>
         `Đã chuyển sang chờ nghiệm thu, còn việc con chưa xong (${done}/${total}).`,
+      /** CF-04: mở lại việc đã hoàn thành phải có lý do, ghi vào nhật ký hoạt động. */
+      reopenTitle: 'Mở lại công việc đã hoàn thành',
+      reopenDescription: (task: string, col: string) =>
+        `Đưa “${task}” về cột “${col}”. Lý do sẽ được ghi vào nhật ký hoạt động.`,
+      reopenReason: 'Lý do mở lại',
+      reopenPlaceholder: 'Ví dụ: Khách hàng báo lỗi khi thanh toán.',
+      reopenRequired: 'Nhập lý do mở lại.',
+      reopenTooLong: 'Lý do tối đa 500 ký tự.',
+      reopenConfirm: 'Mở lại',
+      reopenCancel: 'Hủy',
     },
   },
   reports: {

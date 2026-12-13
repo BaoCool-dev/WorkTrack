@@ -343,7 +343,8 @@ func TestTC_KANBAN_MoveDecision_CF04(t *testing.T) {
 		{"TC_KANBAN_035_member_done_todo", domain.Move{Role: B, From: done, To: todo, Allowed: true}, domain.ErrMemberTransitionToDone},
 		{"TC_KANBAN_036_member_done_sang_done_khac", domain.Move{Role: B, From: done, To: done, Allowed: true}, domain.ErrMemberTransitionToDone},
 		{"TC_KANBAN_037_manager_in_progress_done_co_luat", domain.Move{Role: M, From: ip, To: done, Allowed: true}, nil},
-		{"TC_KANBAN_038_manager_done_todo_co_luat", domain.Move{Role: M, From: done, To: todo, Allowed: true}, nil},
+		{"TC_KANBAN_038_manager_done_todo_co_luat", domain.Move{Role: M, From: done, To: todo, Allowed: true, Reason: "Khách báo lỗi"}, nil},
+		{"TC_KANBAN_038_manager_done_todo_thieu_ly_do", domain.Move{Role: M, From: done, To: todo, Allowed: true}, domain.ErrReopenReasonRequired},
 		{"TC_KANBAN_039_manager_khong_luat", domain.Move{Role: M, From: todo, To: done}, domain.ErrTransitionNotAllowed},
 		{"TC_KANBAN_040_member_in_progress_todo_co_luat", domain.Move{Role: B, From: ip, To: todo, Allowed: true}, nil},
 	}

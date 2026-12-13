@@ -42,13 +42,17 @@ var (
 	errBadJSON    = errBadRequest("INVALID_JSON", "Nội dung yêu cầu không đúng định dạng JSON")
 )
 
+// forbiddenHint nối vào mọi lỗi 403 về QUYỀN (không phải trạng thái tài khoản) để người dùng biết làm gì tiếp:
+// bị chặn vì vai trò/dự án thì chỉ Manager dự án hoặc Admin mới cấp lại được (nhận xét giảng viên 13/12).
+const forbiddenHint = " Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin."
+
 // domainErrors ánh xạ lỗi nghiệp vụ → HTTP. Thông điệp không lộ email có tồn tại hay không.
 var domainErrors = []struct {
 	err error
 	he  httpError
 }{
 	{domain.ErrUnauthenticated, httpError{http.StatusUnauthorized, "UNAUTHENTICATED", "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại"}},
-	{domain.ErrForbidden, httpError{http.StatusForbidden, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này"}},
+	{domain.ErrForbidden, httpError{http.StatusForbidden, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này." + forbiddenHint}},
 	{domain.ErrInvalidCredentials, httpError{http.StatusUnauthorized, "AUTH_INVALID_CREDENTIALS", "Email hoặc mật khẩu không đúng"}},
 	{domain.ErrAccountLocked, httpError{http.StatusLocked, "AUTH_ACCOUNT_LOCKED", "Tài khoản tạm khóa 15 phút do nhập sai mật khẩu nhiều lần"}},
 	{domain.ErrAccountNotActive, httpError{http.StatusForbidden, "AUTH_ACCOUNT_NOT_ACTIVE", "Tài khoản chưa được kích hoạt, vui lòng kiểm tra email"}},
@@ -95,7 +99,7 @@ var domainErrors = []struct {
 	{domain.ErrProjectMemberHasTasks, httpError{http.StatusConflict, "PROJECT_MEMBER_HAS_TASKS", "Thành viên đang được giao công việc trong dự án, hãy chuyển công việc cho người khác trước khi gỡ"}},
 	{domain.ErrInvalidStatusGroup, httpError{http.StatusUnprocessableEntity, "COLUMN_STATUS_GROUP_INVALID", "Nhóm trạng thái phải là Cần làm, Đang làm hoặc Hoàn thành"}},
 	{domain.ErrInvalidColumnName, httpError{http.StatusUnprocessableEntity, "COLUMN_NAME_INVALID", "Tên cột không được để trống và tối đa 50 ký tự"}},
-	{domain.ErrColumnNameTaken, httpError{http.StatusConflict, "COLUMN_NAME_TAKEN", "Bảng đã có cột cùng tên"}},
+	{domain.ErrColumnNameTaken, httpError{http.StatusConflict, "COLUMN_NAME_TAKEN", "Tên cột đã có trong dự án"}},
 	{domain.ErrColumnCount, httpError{http.StatusUnprocessableEntity, "COLUMN_COUNT_INVALID", "Bảng Kanban phải có từ 2 đến 8 cột"}},
 	{domain.ErrBoardNeedsDoneColumn, httpError{http.StatusUnprocessableEntity, "BOARD_NEEDS_DONE_COLUMN", "Bảng phải còn ít nhất một cột thuộc nhóm Hoàn thành"}},
 	{domain.ErrColumnNotFound, httpError{http.StatusNotFound, "COLUMN_NOT_FOUND", "Không tìm thấy cột"}},
@@ -112,6 +116,8 @@ var domainErrors = []struct {
 	{domain.ErrInvalidTaskTitle, httpError{http.StatusUnprocessableEntity, "TASK_TITLE_INVALID", "Tiêu đề công việc không được để trống và tối đa 200 ký tự"}},
 	{domain.ErrInvalidTaskDescription, httpError{http.StatusUnprocessableEntity, "TASK_DESCRIPTION_INVALID", "Mô tả công việc tối đa 5000 ký tự"}},
 	{domain.ErrInvalidStoryPoint, httpError{http.StatusUnprocessableEntity, "TASK_STORY_POINT_INVALID", "Story Point phải là 1, 2, 3, 5, 8, 13 hoặc 21"}},
+	{domain.ErrStoryPointLocked, httpError{http.StatusConflict, "TASK_STORY_POINT_LOCKED", "Công việc đã hoàn thành, không thể đổi Story Point"}},
+	{domain.ErrDueDateReasonRequired, httpError{http.StatusUnprocessableEntity, "TASK_DUE_DATE_REASON_REQUIRED", "Cần nhập lý do (tối đa 500 ký tự) khi gia hạn hoặc bỏ hạn hoàn thành"}},
 	{domain.ErrTooManyLabels, httpError{http.StatusUnprocessableEntity, "TASK_TOO_MANY_LABELS", "Một công việc tối đa 10 nhãn"}},
 	{domain.ErrLabelNotFound, httpError{http.StatusNotFound, "LABEL_NOT_FOUND", "Không tìm thấy nhãn"}},
 	{domain.ErrLabelNameTaken, httpError{http.StatusConflict, "LABEL_NAME_TAKEN", "Nhãn này đã có trong danh mục"}},
@@ -124,12 +130,13 @@ var domainErrors = []struct {
 	{domain.ErrInvalidSetting, httpError{http.StatusUnprocessableEntity, "SETTING_INVALID", "Số giờ cho 1 Story Point phải từ 1 đến 40"}},
 	// CF-04, CF-05 — kéo thả Kanban và giới hạn WIP.
 	{domain.ErrTransitionNotAllowed, httpError{http.StatusUnprocessableEntity, "TRANSITION_NOT_ALLOWED", "Luật của bảng không cho phép chuyển công việc giữa hai cột này"}},
-	{domain.ErrTaskNotAssignee, httpError{http.StatusForbidden, "TASK_NOT_ASSIGNEE", "Bạn chỉ được kéo công việc đang giao cho chính mình"}},
+	{domain.ErrReopenReasonRequired, httpError{http.StatusUnprocessableEntity, "TASK_REOPEN_REASON_REQUIRED", "Cần nhập lý do (tối đa 500 ký tự) khi đưa công việc đã hoàn thành về cột đang làm"}},
+	{domain.ErrTaskNotAssignee, httpError{http.StatusForbidden, "TASK_NOT_ASSIGNEE", "Bạn chỉ được kéo công việc đang giao cho chính mình." + forbiddenHint}},
 	{domain.ErrTaskVersionConflict, httpError{http.StatusConflict, "TASK_VERSION_CONFLICT", "Công việc vừa được người khác thay đổi, bảng đã tải lại bản mới nhất"}},
 	{domain.ErrWIPLimitReached, httpError{http.StatusConflict, "TASK_WIP_LIMIT", "Người nhận việc đã đủ số việc đang làm theo giới hạn WIP của dự án"}},
 	{domain.ErrInvalidWIPLimit, httpError{http.StatusUnprocessableEntity, "WIP_LIMIT_INVALID", "Giới hạn WIP phải từ 1 đến 20"}},
 	// CF-07 — việc con, bình luận, thông báo.
-	{domain.ErrSubtaskNotAllowed, httpError{http.StatusForbidden, "SUBTASK_NOT_ALLOWED", "Chỉ người nhận công việc cha hoặc Manager của dự án được thao tác việc con"}},
+	{domain.ErrSubtaskNotAllowed, httpError{http.StatusForbidden, "SUBTASK_NOT_ALLOWED", "Chỉ người nhận công việc cha hoặc Manager của dự án được thao tác việc con." + forbiddenHint}},
 	{domain.ErrSubtaskParentNotRoot, httpError{http.StatusUnprocessableEntity, "SUBTASK_PARENT_NOT_ROOT", "Việc con chỉ có 1 cấp, không tạo việc con cho một việc con"}},
 	{domain.ErrInvalidComment, httpError{http.StatusUnprocessableEntity, "COMMENT_INVALID", "Bình luận không được để trống và tối đa 2000 ký tự"}},
 	{domain.ErrNotificationNotFound, httpError{http.StatusNotFound, "NOTIFICATION_NOT_FOUND", "Không tìm thấy thông báo"}},
@@ -139,7 +146,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidLogNote, httpError{http.StatusUnprocessableEntity, "TIME_LOG_NOTE_INVALID", "Mô tả công việc đã làm là bắt buộc, tối đa 500 ký tự"}},
 	{domain.ErrInvalidLogDate, httpError{http.StatusUnprocessableEntity, "TIME_LOG_DATE_INVALID", "Ngày làm việc không được ở tương lai hoặc trước ngày tạo công việc"}},
 	{domain.ErrTimeLogClosed, httpError{http.StatusConflict, "TIME_LOG_CLOSED", "Công việc đã hoàn thành quá 24 giờ, không thể log thêm hoặc xóa giờ"}},
-	{domain.ErrTimeLogNotAllowed, httpError{http.StatusForbidden, "TIME_LOG_NOT_ALLOWED", "Bạn không có quyền log giờ hoặc xóa log này"}},
+	{domain.ErrTimeLogNotAllowed, httpError{http.StatusForbidden, "TIME_LOG_NOT_ALLOWED", "Bạn không có quyền log giờ hoặc xóa log này." + forbiddenHint}},
 	{domain.ErrTimeLogNotFound, httpError{http.StatusNotFound, "TIME_LOG_NOT_FOUND", "Không tìm thấy log giờ"}},
 	// CF-09: nghiệm thu.
 	{domain.ErrTaskNotInReview, httpError{http.StatusConflict, "TASK_NOT_IN_REVIEW", "Công việc không ở cột Chờ nghiệm thu, bảng đã tải lại bản mới nhất"}},

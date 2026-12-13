@@ -13,7 +13,9 @@ import type {
 const BASE = '/api/v1/projects'
 const id = encodeURIComponent
 
-export interface ProjectListParams extends ProjectFilters {
+export interface ProjectListParams extends Omit<ProjectFilters, 'archived'> {
+  /** Bỏ trống = không lọc lưu trữ (vd. Trang của tôi, chọn dự án ở báo cáo). */
+  archived?: boolean
   page: number
   pageSize: number
 }
@@ -23,6 +25,9 @@ function query(p: ProjectListParams): string {
   const search = p.search.trim()
   if (search) q.set('search', search)
   if (p.status) q.set('status', p.status)
+  // Mặc định ẩn dự án hoàn thành/đã hủy; chọn trạng thái cụ thể thì để server lọc theo trạng thái đó.
+  if (p.archived === true) q.set('archived', 'true')
+  else if (p.archived === false && !p.status) q.set('archived', 'false')
   return q.toString()
 }
 

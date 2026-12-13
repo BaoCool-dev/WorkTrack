@@ -4,6 +4,8 @@ import type { StatusGroup } from '@/features/projects'
 export const STORY_POINTS = [1, 2, 3, 5, 8, 13, 21] as const
 export const TASK_TITLE_MAX = 200
 export const TASK_DESCRIPTION_MAX = 5000
+/** Khớp domain.DueDateReasonMaxLen. */
+export const DUE_DATE_REASON_MAX = 500
 export const TASK_LABELS_MAX = 10
 export const LABEL_NAME_MAX = 100
 export const SP_HOURS_MIN = 1
@@ -59,6 +61,8 @@ export interface TaskInput {
   assigneeId: string | null
   dueDate: string | null
   labelIds: string[]
+  /** Bắt buộc khi gia hạn (hạn mới muộn hơn hoặc bỏ hạn) — server ghi vào activity_log. */
+  dueDateReason?: string
 }
 
 export interface TaskFilters {

@@ -72,7 +72,7 @@ func labelIDs(xs []domain.TaskLabel) []uuid.UUID {
 
 // updateDetail liệt kê ngắn các trường đổi: "tiêu đề: a -> b; SP: 3 -> 5; hạn: … -> …".
 // Rỗng nghĩa là không đổi tiêu đề/mô tả/SP/hạn (khi đó không ghi dòng update).
-func updateDetail(old domain.Task, f Fields) string {
+func updateDetail(old domain.Task, f Fields, dueReason string) string {
 	var parts []string
 	if old.Title != f.Title {
 		parts = append(parts, "tiêu đề: "+old.Title+" -> "+f.Title)
@@ -84,7 +84,11 @@ func updateDetail(old domain.Task, f Fields) string {
 		parts = append(parts, "SP: "+a+" -> "+b)
 	}
 	if a, b := dateText(old.DueDate), dateText(f.DueDate); a != b {
-		parts = append(parts, "hạn: "+a+" -> "+b)
+		h := "hạn: " + a + " -> " + b
+		if domain.IsDeadlineExtension(old.DueDate, f.DueDate) {
+			h += ", lý do gia hạn: " + dueReason
+		}
+		parts = append(parts, h)
 	}
 	return strings.Join(parts, "; ")
 }
@@ -111,8 +115,8 @@ func dateText(p *time.Time) string {
 }
 
 // logUpdate ghi các thay đổi của một lần sửa công việc: thông tin, người nhận, nhãn.
-func logUpdate(ctx context.Context, st Store, actor authz.Principal, old domain.Task, f Fields) error {
-	if d := updateDetail(old, f); d != "" {
+func logUpdate(ctx context.Context, st Store, actor authz.Principal, old domain.Task, f Fields, dueReason string) error {
+	if d := updateDetail(old, f, dueReason); d != "" {
 		if err := logTask(ctx, st, actor, activity.ActionUpdate, old.ProjectID, old.ID, d); err != nil {
 			return err
 		}

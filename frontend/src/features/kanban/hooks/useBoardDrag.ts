@@ -26,6 +26,14 @@ interface Options {
   onWipFull: (person: { id: string; name: string }) => void
 }
 
+/** Lần chuyển đang chờ người dùng nhập lý do mở lại (việc đã hoàn thành → cột chưa hoàn thành). */
+export interface PendingReopen {
+  task: Task
+  to: BoardColumn
+  position: number
+  version: number
+}
+
 /** Đích thả đọc từ dữ liệu droppable: thẻ (chèn trước thẻ đó) hoặc khoảng trống của cột (cuối cột). */
 function readTarget(e: DragEndEvent): { columnId: string; overTaskId: string | null } | null {
   const data = e.over?.data.current as { columnId?: string; taskId?: string } | undefined
@@ -42,6 +50,7 @@ export function useBoardDrag(o: Options) {
   const toast = useToast()
   const [activeId, setActiveId] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [reopen, setReopen] = useState<PendingReopen | null>(null)
 
   const wip = wipByAssignee(o.tasks)
   const columnById = new Map(o.columns.map((c) => [c.id, c]))
@@ -79,6 +88,7 @@ export function useBoardDrag(o: Options) {
     position: number,
     version: number,
     undoable: boolean,
+    reason?: string,
   ) => {
     setSaveError(null)
     const fromColumnId = task.column.id
@@ -89,6 +99,7 @@ export function useBoardDrag(o: Options) {
         columnId: to.id,
         position,
         version,
+        reason,
         column: { id: to.id, name: to.name, statusGroup: to.statusGroup },
       },
       {
@@ -114,6 +125,16 @@ export function useBoardDrag(o: Options) {
               ? {
                   label: t.undo,
                   onClick: () => {
+                    // Hoàn tác một lần đưa vào Done cũng là mở lại → vẫn phải hỏi lý do.
+                    if (isReopen(saved.column.statusGroup, back)) {
+                      setReopen({
+                        task: saved,
+                        to: back,
+                        position: fromPosition,
+                        version: saved.version,
+                      })
+                      return
+                    }
                     send(saved, back, fromPosition, saved.version, false)
                   },
                 }
@@ -148,6 +169,11 @@ export function useBoardDrag(o: Options) {
     const position = dropPosition(o.tasks, task.id, to.id, target.overTaskId)
     const unchanged = to.id === task.column.id && position === indexInColumn(o.tasks, task)
     if (unchanged) return
+    // Mở lại việc đã hoàn thành: server bắt buộc lý do (CF-04) → hỏi trước, chưa gửi gì.
+    if (isReopen(task.column.statusGroup, to)) {
+      setReopen({ task, to, position, version: task.version })
+      return
+    }
     send(task, to, position, task.version, true)
   }
 
@@ -162,6 +188,16 @@ export function useBoardDrag(o: Options) {
       if (!active) return null
       const v = check(active, columnId)
       return v.ok ? { ok: true as const } : { ok: false as const, reason: v.reason }
+    },
+    /** Lần mở lại đang chờ lý do; null khi không có hộp thoại nào mở. */
+    reopen,
+    confirmReopen: (reason: string) => {
+      if (!reopen) return
+      setReopen(null)
+      send(reopen.task, reopen.to, reopen.position, reopen.version, true, reason)
+    },
+    cancelReopen: () => {
+      setReopen(null)
     },
     onDragStart,
     onDragEnd,
@@ -199,6 +235,11 @@ function isReviewWarning(
   columns: readonly BoardColumn[],
 ): boolean {
   return fromColumnId !== to.id && to.id === reviewColumnId(columns) && hasPendingSubtasks(saved)
+}
+
+// Rời nhóm done sang cột chưa hoàn thành = mở lại việc đã xong.
+function isReopen(fromGroup: Task['column']['statusGroup'], to: BoardColumn): boolean {
+  return fromGroup === 'done' && to.statusGroup !== 'done'
 }
 
 function indexInColumn(tasks: readonly Task[], task: Task): number {

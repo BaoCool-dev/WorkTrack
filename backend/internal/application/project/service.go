@@ -29,6 +29,8 @@ type Input struct {
 type ListInput struct {
 	Search string
 	Status string
+	// Archived: nil = không lọc; true/false = chỉ / ẩn dự án hoàn thành hoặc đã hủy.
+	Archived *bool
 }
 
 // Service là các use case CF-03.
@@ -136,6 +138,7 @@ func (s *Service) List(ctx context.Context, actor authz.Principal, in ListInput,
 		}
 		f.Status = &ps
 	}
+	f.Archived = in.Archived
 	items, total, err := s.store.List(ctx, f, p)
 	if err != nil {
 		return domain.Page[domain.Project]{}, fmt.Errorf("list projects: %w", err)

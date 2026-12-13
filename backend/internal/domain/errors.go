@@ -82,6 +82,8 @@ var (
 	ErrInvalidTaskTitle       = errors.New("task title is empty or too long")
 	ErrInvalidTaskDescription = errors.New("task description too long")
 	ErrInvalidStoryPoint      = errors.New("story point must be one of 1, 2, 3, 5, 8, 13, 21")
+	ErrStoryPointLocked       = errors.New("story point cannot change once the task is done")
+	ErrDueDateReasonRequired  = errors.New("due date extension reason required")
 	ErrTooManyLabels          = errors.New("too many labels on task")
 	ErrLabelNotFound          = errors.New("label not found")
 	ErrLabelNameTaken         = errors.New("label name already used")
@@ -95,6 +97,7 @@ var (
 
 	// CF-04, CF-05 — kéo thả Kanban, giới hạn WIP.
 	ErrTransitionNotAllowed = errors.New("transition not allowed for this role")
+	ErrReopenReasonRequired = errors.New("reopen reason required")
 	ErrTaskNotAssignee      = errors.New("only the assignee or project manager can move this task")
 	ErrTaskVersionConflict  = errors.New("task was changed by someone else")
 	ErrWIPLimitReached      = errors.New("assignee reached the project WIP limit")

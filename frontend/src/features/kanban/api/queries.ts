@@ -31,8 +31,8 @@ export function useMoveTask(projectId: string) {
 
   return useMutation({
     // column chỉ dùng cho bản lạc quan; API chỉ cần id cột.
-    mutationFn: ({ taskId, position, version, column }: MoveArgs) =>
-      kanbanApi.move({ taskId, columnId: column.id, position, version }),
+    mutationFn: ({ taskId, position, version, column, reason }: MoveArgs) =>
+      kanbanApi.move({ taskId, columnId: column.id, position, version, reason }),
     onMutate: async (args) => {
       // Hủy lần tải đang chạy để nó không ghi đè bản lạc quan bằng dữ liệu cũ.
       await qc.cancelQueries({ queryKey: key })

@@ -5,6 +5,7 @@ import {
   SP_HOURS_MAX,
   SP_HOURS_MIN,
   STORY_POINTS,
+  DUE_DATE_REASON_MAX,
   TASK_DESCRIPTION_MAX,
   TASK_LABELS_MAX,
   TASK_TITLE_MAX,
@@ -43,6 +44,11 @@ export const taskFormSchema = z.object({
   assigneeId: z.string().transform((v) => (v === '' ? null : v)),
   dueDate: optionalDate,
   labelIds: z.array(z.string()).max(TASK_LABELS_MAX, t.tooManyLabels),
+  // Lý do gia hạn: chỉ bắt buộc khi lùi/bỏ hạn — form kiểm điều kiện đó vì cần biết hạn cũ (CF-06).
+  dueDateReason: z
+    .string()
+    .trim()
+    .refine((v) => runeLen(v) <= DUE_DATE_REASON_MAX, t.dueDateReasonTooLong),
 })
 
 export type TaskFormInput = z.input<typeof taskFormSchema>

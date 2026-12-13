@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -549,5 +550,54 @@ func TestMove_ClosedProjectRejected_6(t *testing.T) {
 				t.Fatal("không được ghi lịch sử hay phát sự kiện")
 			}
 		})
+	}
+}
+
+// Nhận xét GV: việc đã Done kéo về cột đang làm được (theo luật), nhưng bắt buộc lý do và log lại.
+func TestMove_ReopenDoneRequiresReason_CF04(t *testing.T) {
+	e := setup(t)
+	tk := e.add(e.done, &e.member)
+	for _, reason := range []string{"", "   ", strings.Repeat("x", domain.ReopenReasonMaxLen+1)} {
+		_, err := e.svc.Move(context.Background(), e.mgr, tk.ID,
+			kanban.MoveInput{ColumnID: e.doing, Version: tk.Version, Reason: reason})
+		expectErr(t, err, domain.ErrReopenReasonRequired)
+	}
+	if len(e.st.logs) != 0 || len(e.st.history) != 0 {
+		t.Fatal("thiếu lý do thì không được ghi gì")
+	}
+	moved, err := e.svc.Move(context.Background(), e.mgr, tk.ID,
+		kanban.MoveInput{ColumnID: e.doing, Version: tk.Version, Reason: "  Khách báo lỗi đăng nhập  "})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	if moved.ColumnID != e.doing {
+		t.Fatalf("column = %v", moved.ColumnID)
+	}
+	want := "cột Hoàn thành -> Đang làm; mở lại, lý do: Khách báo lỗi đăng nhập"
+	if len(e.st.logs) != 1 || e.st.logs[0].Detail != want {
+		t.Fatalf("logs = %+v, want detail %q", e.st.logs, want)
+	}
+}
+
+// Luật chuyển cột vẫn áp dụng khi mở lại: Member không kéo ra khỏi Done dù có lý do,
+// và lý do gửi kèm một lần kéo thường thì không được ghi vào nhật ký.
+func TestMove_ReopenStillFollowsRules_CF04(t *testing.T) {
+	e := setup(t)
+	tk := e.add(e.done, &e.member)
+	_, err := e.svc.Move(context.Background(), e.member, tk.ID,
+		kanban.MoveInput{ColumnID: e.doing, Version: tk.Version, Reason: "làm lại"})
+	expectErr(t, err, domain.ErrMemberTransitionToDone)
+	_, err = e.svc.Move(context.Background(), e.mgr, tk.ID,
+		kanban.MoveInput{ColumnID: e.backlog, Version: tk.Version, Reason: "làm lại"})
+	expectErr(t, err, domain.ErrTransitionNotAllowed) // không có luật Done → Backlog
+
+	tk2 := e.add(e.backlog, &e.member)
+	_, err = e.svc.Move(context.Background(), e.mgr, tk2.ID,
+		kanban.MoveInput{ColumnID: e.doing, Version: tk2.Version, Reason: "thừa"})
+	if err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	if got := e.st.logs[len(e.st.logs)-1].Detail; got != "cột Backlog -> Đang làm" {
+		t.Fatalf("detail = %q", got)
 	}
 }

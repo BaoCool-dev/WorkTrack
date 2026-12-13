@@ -59,6 +59,8 @@ export interface ProjectInput {
 export interface ProjectFilters {
   search: string
   status: ProjectStatus | ''
+  /** true: chỉ dự án hoàn thành/đã hủy; false: ẩn chúng (mặc định). */
+  archived: boolean
 }
 
 export interface ProjectMember {

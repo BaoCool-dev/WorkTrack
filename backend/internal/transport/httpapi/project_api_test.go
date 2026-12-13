@@ -208,6 +208,16 @@ func TestProjectAPI_PassesInputToService(t *testing.T) {
 	if fp.gotList.Search != "abc" || fp.gotList.Status != "paused" || fp.gotPage.Page != 2 || fp.gotPage.PageSize != 10 {
 		t.Fatalf("list input: %+v %+v", fp.gotList, fp.gotPage)
 	}
+	if fp.gotList.Archived != nil {
+		t.Fatal("không gửi archived thì không lọc lưu trữ")
+	}
+	for _, v := range []bool{true, false} {
+		a, fp = newProjectAPI(t)
+		a.do(t, http.MethodGet, fmt.Sprintf("/api/v1/projects?archived=%t", v), "", withToken("valid-ceo"))
+		if fp.gotList.Archived == nil || *fp.gotList.Archived != v {
+			t.Fatalf("archived=%t: %+v", v, fp.gotList)
+		}
+	}
 
 	a, fp = newProjectAPI(t)
 	a.do(t, http.MethodPost, "/api/v1/projects", `{"name":"X","description":"mô tả","status":"new","startDate":"2026-12-01"}`, withToken(mgrTok))
@@ -314,6 +324,7 @@ func TestProjectAPI_BadRequests(t *testing.T) {
 		{"transition missing role", http.MethodPut, base + "/transitions",
 			fmt.Sprintf(`{"transitions":[{"fromColumnId":%q,"toColumnId":%q}]}`, uuid.New(), uuid.New()), ""},
 		{"bad page", http.MethodGet, "/api/v1/projects?page=x", "", ""},
+		{"bad archived", http.MethodGet, "/api/v1/projects?archived=x", "", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -354,6 +365,7 @@ func TestProjectAPI_ErrorMapping(t *testing.T) {
 		{domain.ErrInvalidProjectDates, http.StatusUnprocessableEntity, "PROJECT_DATES_INVALID"},
 		{domain.ErrInvalidProjectStatus, http.StatusUnprocessableEntity, "PROJECT_STATUS_INVALID"},
 		{domain.ErrProjectClosed, http.StatusConflict, "PROJECT_CLOSED"},
+		{domain.ErrStoryPointLocked, http.StatusConflict, "TASK_STORY_POINT_LOCKED"},
 		{domain.ErrInvalidProjectManager, http.StatusUnprocessableEntity, "PROJECT_MANAGER_INVALID"},
 		{domain.ErrInvalidProjectMember, http.StatusUnprocessableEntity, "PROJECT_MEMBER_INVALID"},
 		{domain.ErrCannotRemoveProjectManager, http.StatusUnprocessableEntity, "PROJECT_CANNOT_REMOVE_MANAGER"},

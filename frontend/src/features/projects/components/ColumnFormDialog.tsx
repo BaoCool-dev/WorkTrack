@@ -45,7 +45,12 @@ export function ColumnFormDialog({
     } catch (err) {
       if (!(err instanceof ApiError)) setServerError(messages.errors.unknown)
       else if (NAME_ERRORS.has(err.code))
-        setError('name', { message: err.message }, { shouldFocus: true })
+        // Trùng tên (không phân biệt hoa thường) dùng câu cố định để báo đúng dưới ô nhập.
+        setError(
+          'name',
+          { message: err.code === 'COLUMN_NAME_TAKEN' ? t.columns.nameTaken : err.message },
+          { shouldFocus: true },
+        )
       else if (GROUP_ERRORS.has(err.code)) setError('statusGroup', { message: err.message })
       else setServerError(err.message)
     }

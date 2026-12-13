@@ -31,6 +31,7 @@ type moveRequest struct {
 	ColumnID uuid.UUID `json:"columnId" validate:"required"`
 	Position *int      `json:"position" validate:"required,min=0,max=10000"`
 	Version  *int      `json:"version" validate:"required,min=1"`
+	Reason   string    `json:"reason" validate:"max=2000"` // bắt buộc khi mở lại việc Done — domain kiểm
 }
 
 type wipLimitRequest struct {
@@ -71,7 +72,7 @@ func (h *kanbanHandler) move(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t, err := h.svc.Move(r.Context(), actor, id, kanban.MoveInput{
-		ColumnID: req.ColumnID, Position: *req.Position, Version: *req.Version,
+		ColumnID: req.ColumnID, Position: *req.Position, Version: *req.Version, Reason: req.Reason,
 	})
 	writeTask(w, r, http.StatusOK, t, err)
 }

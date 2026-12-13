@@ -23,4 +23,6 @@ export interface MoveVars {
   columnId: string
   position: number
   version: number
+  /** Bắt buộc khi đưa việc đã hoàn thành về cột đang làm (server kiểm lại, tối đa 500 ký tự). */
+  reason?: string
 }
