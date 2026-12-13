@@ -82,7 +82,7 @@ export const messages = {
   access: {
     forbiddenTitle: 'Bạn không có quyền xem trang này',
     forbiddenReason: (role: string) =>
-      `Vai trò ${role} không được truy cập mục này. Nếu cần quyền, hãy liên hệ quản trị viên.`,
+      `Vai trò ${role} không được truy cập mục này. Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin.`,
     backToMine: 'Về trang của tôi',
   },
   shell: {
