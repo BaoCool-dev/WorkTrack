@@ -35,7 +35,8 @@ Làm trọn CF-01 (xác thực và phân quyền) ở chế độ tự chạy: b
 - **Lát 11 — sửa sau review vòng 2 (feature-gate vòng 3):** `RegisterLoginFailure` thêm điều kiện `locked_until IS NULL OR locked_until <= @now` — lần sai trong lúc đang khóa không cộng dồn và không gia hạn khóa (trả `ErrAccountLocked`); user bị xóa giữa chừng → service trả lỗi chung `ErrInvalidCredentials` thay vì lộ 404; repository kiểm `maxFailures` trong 1..5 thay cho `min()` im lặng; port đổi thành `(ctx, id, now, maxFailures, lockFor)`. Test mới: integration 10 goroutine (đúng 5 lần được tính, 5 lần bị từ chối, bộ đếm 0, hạn khóa không đổi), ca sai khi đang khóa, user không tồn tại, `maxFailures = 0`; 2 ca service. Thêm `docs/testing/traceability-matrix.md` (CF-01 → test).
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
