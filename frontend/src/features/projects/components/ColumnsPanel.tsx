@@ -186,6 +186,9 @@ export function ColumnsPanel({ projectId, canManage }: { projectId: string; canM
               : t.columns.removeHint
           }
           confirmLabel={t.columns.remove}
+          // Cột còn việc thì server sẽ trả COLUMN_HAS_TASKS — khóa nút ngay, lý do đã ghi ở mô tả.
+          // Server vẫn là nơi chặn thật (số việc trên màn hình có thể đã cũ).
+          confirmDisabled={removing.taskCount > 0}
           doneMessage={t.columns.removed}
           onConfirm={() => del.mutateAsync(removing.id)}
           onClose={() => {
