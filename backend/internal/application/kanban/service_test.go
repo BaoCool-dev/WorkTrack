@@ -150,9 +150,12 @@ func (f *fakeStore) ColumnTaskIDs(_ context.Context, pid, cid uuid.UUID) ([]uuid
 	return ids, nil
 }
 
-func (f *fakeStore) SetPositions(_ context.Context, ids []uuid.UUID) error {
+func (f *fakeStore) SetPositions(_ context.Context, pid uuid.UUID, ids []uuid.UUID) error {
 	for i, id := range ids {
-		t := f.tasks[id]
+		t, ok := f.tasks[id]
+		if !ok || t.ProjectID != pid { // giống câu SQL: id của dự án khác bị bỏ qua
+			continue
+		}
 		t.Position = i
 		f.tasks[id] = t
 	}

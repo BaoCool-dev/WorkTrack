@@ -803,3 +803,35 @@ func TestSetWIPLimit_Range_CF05(t *testing.T) {
 		}
 	}
 }
+
+type fakeCloser struct{ calls [][2]uuid.UUID }
+
+func (f *fakeCloser) DisconnectMember(pid, uid uuid.UUID) int {
+	f.calls = append(f.calls, [2]uuid.UUID{pid, uid})
+	return 1
+}
+
+// #9: gỡ thành viên thành công thì ngắt kết nối realtime của người đó trong dự án;
+// gỡ bị từ chối thì không ngắt gì.
+func TestRemoveMember_DisconnectsRealtime_CF04(t *testing.T) {
+	svc, st, p := setup(t)
+	closer := &fakeCloser{}
+	svc.WithSessions(closer)
+	ctx := context.Background()
+	st.users[member.UserID] = domain.MemberCandidate{UserID: member.UserID, Role: domain.RoleMember, Status: domain.UserStatusActive}
+	if err := svc.AddMember(ctx, mgrA, p.ID, member.UserID); err != nil {
+		t.Fatal(err)
+	}
+
+	expectErr(t, svc.RemoveMember(ctx, mgrA, p.ID, mgrA.UserID), domain.ErrCannotRemoveProjectManager)
+	expectErr(t, svc.RemoveMember(ctx, member, p.ID, member.UserID), domain.ErrForbidden)
+	if len(closer.calls) != 0 {
+		t.Fatalf("gỡ bị từ chối mà vẫn ngắt: %v", closer.calls)
+	}
+	if err := svc.RemoveMember(ctx, mgrA, p.ID, member.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if len(closer.calls) != 1 || closer.calls[0] != [2]uuid.UUID{p.ID, member.UserID} {
+		t.Fatalf("calls = %v, muốn đúng 1 lần (dự án, người bị gỡ)", closer.calls)
+	}
+}

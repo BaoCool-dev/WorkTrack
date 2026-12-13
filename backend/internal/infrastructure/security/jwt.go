@@ -79,5 +79,6 @@ func (j *JWT) Verify(token string, now time.Time) (authz.Principal, error) {
 	if err != nil {
 		return authz.Principal{}, ErrInvalidToken
 	}
-	return authz.Principal{UserID: id, Role: role}, nil
+	// WithExpirationRequired ở trên đảm bảo c.ExpiresAt khác nil.
+	return authz.Principal{UserID: id, Role: role, ExpiresAt: c.ExpiresAt.Time}, nil
 }

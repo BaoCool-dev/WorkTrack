@@ -215,7 +215,7 @@ func reorder(ctx context.Context, st Store, projectID, columnID, id uuid.UUID, p
 	if err != nil {
 		return fmt.Errorf("column task ids: %w", err)
 	}
-	if err := st.SetPositions(ctx, domain.InsertAt(ids, id, pos)); err != nil {
+	if err := st.SetPositions(ctx, projectID, domain.InsertAt(ids, id, pos)); err != nil {
 		return fmt.Errorf("set positions: %w", err)
 	}
 	return nil

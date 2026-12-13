@@ -220,7 +220,8 @@ type Querier interface {
 	SetSeedUserOrg(ctx context.Context, arg SetSeedUserOrgParams) error
 	SetTaskAssignee(ctx context.Context, arg SetTaskAssigneeParams) (int64, error)
 	// Đánh lại vị trí 0..n-1 theo thứ tự mảng @ids (một câu lệnh, không vòng lặp).
-	SetTaskPositions(ctx context.Context, ids []uuid.UUID) error
+	// Điều kiện project_id: id lạ của dự án khác lọt vào mảng thì bị bỏ qua, không ghi chéo dự án.
+	SetTaskPositions(ctx context.Context, arg SetTaskPositionsParams) error
 	// CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
 	SetUserStatus(ctx context.Context, arg SetUserStatusParams) (int64, error)
 	// Tổng phút người dùng đã ghi trong khoảng ngày làm việc [from, to] — khối "Giờ của tôi tuần này".

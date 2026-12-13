@@ -70,3 +70,25 @@ func TestLoadConfig_Invalid_ReturnsError_CF01(t *testing.T) {
 		})
 	}
 }
+
+// #23: production không được rơi về adapter AI giả lập.
+func TestLoadConfig_ProductionRequiresGeminiKey_CF12(t *testing.T) {
+	setValidEnv(t)
+	t.Setenv("APP_ENV", "production")
+	_, err := loadConfig()
+	if err == nil || !strings.Contains(err.Error(), "GEMINI_API_KEY is required when APP_ENV=production") {
+		t.Fatalf("production thiếu GEMINI_API_KEY: err = %v", err)
+	}
+
+	t.Setenv("GEMINI_API_KEY", "test-key")
+	if _, err := loadConfig(); err != nil {
+		t.Fatalf("production có key: %v", err)
+	}
+
+	// Môi trường dev vẫn chạy không cần key (dùng adapter giả lập).
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("GEMINI_API_KEY", "")
+	if _, err := loadConfig(); err != nil {
+		t.Fatalf("development không key: %v", err)
+	}
+}

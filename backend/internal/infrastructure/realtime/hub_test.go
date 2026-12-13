@@ -134,3 +134,39 @@ func drain(ch <-chan []byte) {
 		}
 	}
 }
+
+// #9: DisconnectMember chỉ đóng kết nối của người bị gỡ trong phòng dự án đó; phòng dự án khác
+// của cùng người và kết nối của người khác vẫn mở.
+func TestHub_DisconnectMember_OnlyThatProject_CF04(t *testing.T) {
+	h := NewHub()
+	p1, p2, removed, other := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	a1, leaveA1 := h.Join(p1, removed)
+	defer leaveA1()
+	a2, leaveA2 := h.Join(p2, removed)
+	defer leaveA2()
+	o, leaveO := h.Join(p1, other)
+	defer leaveO()
+	drain(a1)
+	drain(a2)
+	drain(o)
+
+	if n := h.DisconnectMember(p1, removed); n != 1 {
+		t.Fatalf("DisconnectMember = %d, muốn 1", n)
+	}
+	if _, ok := <-a1; ok {
+		t.Error("kênh dự án bị gỡ chưa đóng")
+	}
+	select {
+	case _, ok := <-a2:
+		if !ok {
+			t.Error("kênh ở dự án khác không được đóng")
+		}
+	default:
+	}
+	if got := recv(t, o); got.Type != domain.EventPresence || len(got.UserIDs) != 1 {
+		t.Errorf("người khác nhận %+v, muốn presence chỉ còn 1 người", got)
+	}
+	if h.DisconnectMember(p1, removed) != 0 {
+		t.Error("gọi lại phải không ngắt thêm gì")
+	}
+}

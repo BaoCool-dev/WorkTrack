@@ -135,10 +135,10 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 
 	users := postgres.NewUserRepo(pool)
 	now := time.Now
-	projects := project.NewService(postgres.NewProjectRepo(pool), postgres.NewProjectTx(pool))
-	settings := setting.NewService(postgres.NewSettingRepo(pool))
 	// Hub trong bộ nhớ: đủ cho một tiến trình API (docs/decisions.md mục C, feature/kanban).
 	hub := realtime.NewHub()
+	projects := project.NewService(postgres.NewProjectRepo(pool), postgres.NewProjectTx(pool)).WithSessions(hub)
+	settings := setting.NewService(postgres.NewSettingRepo(pool))
 	tasks := task.NewService(postgres.NewTaskRepo(pool), postgres.NewTaskTx(pool), projects, settings, hub)
 	return httpapi.Deps{
 		DB:         pool,
