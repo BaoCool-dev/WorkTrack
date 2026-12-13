@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -17,6 +18,7 @@ type MoveInput struct {
 	ColumnID uuid.UUID
 	Position int
 	Version  int
+	Reason   string // bắt buộc khi kéo việc ra khỏi nhóm done (mở lại việc đã xong)
 }
 
 // Service xử lý kéo thả trên bảng Kanban (CF-04) và kiểm giới hạn WIP (CF-05).
@@ -111,7 +113,7 @@ func (s *Service) moveLocked(ctx context.Context, st Store, actor authz.Principa
 	if task.Version != in.Version {
 		return uuid.Nil, domain.ErrTaskVersionConflict
 	}
-	if err := s.checkRules(ctx, st, actor, p.ID, lp, task, in.ColumnID); err != nil {
+	if err := s.checkRules(ctx, st, actor, p.ID, lp, task, in); err != nil {
 		return uuid.Nil, err
 	}
 	if err := st.MoveColumn(ctx, id, in.ColumnID, task.Version); err != nil {
@@ -128,7 +130,11 @@ func (s *Service) moveLocked(ctx context.Context, st Store, actor authz.Principa
 			return uuid.Nil, fmt.Errorf("insert move history: %w", err)
 		}
 		// Chỉ log khi đổi cột; đổi thứ tự trong cùng cột không phải thao tác nghiệp vụ cần truy vết.
-		if err := logMove(ctx, st, actor, p.ID, id, task.ColumnID, in.ColumnID); err != nil {
+		reason := ""
+		if task.StatusGroup == domain.GroupDone {
+			reason = strings.TrimSpace(in.Reason) // checkRules đã bắt buộc lý do khi mở lại việc Done
+		}
+		if err := logMove(ctx, st, actor, p.ID, id, task.ColumnID, in.ColumnID, reason); err != nil {
 			return uuid.Nil, err
 		}
 	}
@@ -137,7 +143,8 @@ func (s *Service) moveLocked(ctx context.Context, st Store, actor authz.Principa
 
 // logMove ghi nhật ký chuyển cột bằng TÊN cột (không phải id): người đọc nhật ký cần hiểu ngay
 // "Đang làm -> Chờ nghiệm thu". Tên chụp tại thời điểm chuyển nên đổi tên cột về sau không làm sai lịch sử.
-func logMove(ctx context.Context, st Store, actor authz.Principal, projectID, id, from, to uuid.UUID) error {
+// reason khác rỗng (mở lại việc đã Done) được ghi kèm để biết vì sao việc đã xong bị làm lại.
+func logMove(ctx context.Context, st Store, actor authz.Principal, projectID, id, from, to uuid.UUID, reason string) error {
 	fromName, err := st.ColumnName(ctx, projectID, from)
 	if err != nil {
 		return fmt.Errorf("column name: %w", err)
@@ -146,9 +153,13 @@ func logMove(ctx context.Context, st Store, actor authz.Principal, projectID, id
 	if err != nil {
 		return fmt.Errorf("column name: %w", err)
 	}
+	detail := "cột " + fromName + " -> " + toName
+	if reason != "" {
+		detail += "; mở lại, lý do: " + reason
+	}
 	err = st.Log(ctx, activity.Entry{
 		ActorID: actor.UserID, Action: activity.ActionMove, EntityType: activity.EntityTask,
-		EntityID: id, ProjectID: &projectID, Detail: "cột " + fromName + " -> " + toName,
+		EntityID: id, ProjectID: &projectID, Detail: detail,
 	})
 	if err != nil {
 		return fmt.Errorf("log move: %w", err)
@@ -174,7 +185,8 @@ func lockTask(ctx context.Context, st Store, projectID, id uuid.UUID) (domain.Ta
 
 // checkRules: quyền kéo → luật chuyển cột → WIP, trên dữ liệu đã khóa (lp, task).
 func (s *Service) checkRules(ctx context.Context, st Store, actor authz.Principal, projectID uuid.UUID,
-	lp domain.LockedProject, task domain.Task, to uuid.UUID) error {
+	lp domain.LockedProject, task domain.Task, in MoveInput) error {
+	to := in.ColumnID
 	// Tính lại vai trò: người nhận hoặc Manager phụ trách có thể vừa đổi giữa lúc kiểm sớm và lúc khóa.
 	role, err := domain.BoardRole(actor.UserID, actor.Role, lp.ManagerID, task.AssigneeID)
 	if err != nil {
@@ -191,7 +203,7 @@ func (s *Service) checkRules(ctx context.Context, st Store, actor authz.Principa
 			return fmt.Errorf("transition allowed: %w", err)
 		}
 	}
-	err = domain.CheckMove(domain.Move{Role: role, From: task.StatusGroup, To: toGroup, SameColumn: same, Allowed: allowed})
+	err = domain.CheckMove(domain.Move{Role: role, From: task.StatusGroup, To: toGroup, SameColumn: same, Allowed: allowed, Reason: in.Reason})
 	if err != nil {
 		return err
 	}

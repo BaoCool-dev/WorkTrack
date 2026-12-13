@@ -845,6 +845,16 @@ export const messages = {
       /** CF-09: chỉ cảnh báo, không chặn — Manager quyết định khi nghiệm thu. */
       reviewSubtasksWarning: (done: string, total: string) =>
         `Đã chuyển sang chờ nghiệm thu, còn việc con chưa xong (${done}/${total}).`,
+      /** CF-04: mở lại việc đã hoàn thành phải có lý do, ghi vào nhật ký hoạt động. */
+      reopenTitle: 'Mở lại công việc đã hoàn thành',
+      reopenDescription: (task: string, col: string) =>
+        `Đưa “${task}” về cột “${col}”. Lý do sẽ được ghi vào nhật ký hoạt động.`,
+      reopenReason: 'Lý do mở lại',
+      reopenPlaceholder: 'Ví dụ: Khách hàng báo lỗi khi thanh toán.',
+      reopenRequired: 'Nhập lý do mở lại.',
+      reopenTooLong: 'Lý do tối đa 500 ký tự.',
+      reopenConfirm: 'Mở lại',
+      reopenCancel: 'Hủy',
     },
   },
   reports: {

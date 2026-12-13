@@ -95,6 +95,7 @@ var (
 
 	// CF-04, CF-05 — kéo thả Kanban, giới hạn WIP.
 	ErrTransitionNotAllowed = errors.New("transition not allowed for this role")
+	ErrReopenReasonRequired = errors.New("reopen reason required")
 	ErrTaskNotAssignee      = errors.New("only the assignee or project manager can move this task")
 	ErrTaskVersionConflict  = errors.New("task was changed by someone else")
 	ErrWIPLimitReached      = errors.New("assignee reached the project WIP limit")
