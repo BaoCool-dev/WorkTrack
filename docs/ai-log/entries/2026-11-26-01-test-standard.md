@@ -21,7 +21,14 @@ Một lệnh chạy kiểm thử toàn bộ chức năng và lập bảng test c
 - `scripts/run-all-tests.sh` (chạy thật Go unit/API, tích hợp PostgreSQL trên CSDL riêng, Vitest, độ phủ), `scripts/test-summary.py`, `scripts/test-cases.sh` (điều phối: chạy thật → Claude phân tích, thiết kế, viết test còn thiếu, chạy lại, báo lỗi, lập bảng và báo cáo).
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `f24f44f` — **docs(ai-log): duyệt phần tự sửa 2026-11-26-01-test-standard**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
