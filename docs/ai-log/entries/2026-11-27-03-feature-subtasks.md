@@ -32,6 +32,12 @@ Làm CF-07: công việc con 1 cấp (Member tự tạo, tự chuyển, không S
 - Frontend: `features/tasks` (type, API, hook TanStack Query cho việc con và bình luận; `SubtasksSection`, `CommentsSection` trong `TaskDetailDialog`; `TaskCollab.test.tsx` viết trước); feature mới `features/notifications` (API, hook đếm chưa đọc 30 giây/lần, `NotificationBell` ở `Topbar`, `NotificationBell.test.tsx` viết trước); chữ hiển thị trong `messages.ts`; handler MSW mặc định cho `unread-count` trong `test/server.ts`.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `2c3d306` — **docs(ai-log): duyệt phần tự sửa 2026-11-27-03-feature-subtasks**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
 Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
