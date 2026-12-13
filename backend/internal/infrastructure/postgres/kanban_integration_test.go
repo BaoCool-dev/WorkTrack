@@ -243,3 +243,33 @@ func TestKanbanRepo_LockProjectReturnsCurrentLimit_CF05(t *testing.T) {
 		t.Fatalf("dự án không tồn tại: %v", err)
 	}
 }
+
+// #9: SetTaskPositions chỉ ghi công việc thuộc đúng project_id — id của dự án khác lọt vào mảng bị bỏ qua.
+func TestKanbanRepo_SetPositions_IgnoresOtherProject_CF04(t *testing.T) {
+	e := newKanbanEnv(t)
+	ctx := t.Context()
+	own := e.newTask(t, "Việc dự án A")
+
+	other, err := e.projects.Create(ctx, e.mgr, project.Input{Name: "Dự án B"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := e.tasks.Create(ctx, e.mgr, other.ID, task.Input{Title: "Việc dự án B"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.Exec(ctx, `UPDATE task SET position = 7 WHERE id = $1`, foreign.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Mảng trộn: việc dự án B đứng đầu (nếu bị ghi sẽ thành 0), việc dự án A đứng sau.
+	if err := e.repo.SetPositions(ctx, e.p.ID, []uuid.UUID{foreign.ID, own.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.repo.Get(ctx, foreign.ID); got.Position != 7 {
+		t.Fatalf("việc dự án khác bị ghi position = %d, want 7 (không đổi)", got.Position)
+	}
+	if got, _ := e.repo.Get(ctx, own.ID); got.Position != 1 {
+		t.Fatalf("việc đúng dự án position = %d, want 1", got.Position)
+	}
+}

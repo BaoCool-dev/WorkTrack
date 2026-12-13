@@ -139,9 +139,10 @@ ORDER BY position, created_at, id;
 
 -- name: SetTaskPositions :exec
 -- Đánh lại vị trí 0..n-1 theo thứ tự mảng @ids (một câu lệnh, không vòng lặp).
+-- Điều kiện project_id: id lạ của dự án khác lọt vào mảng thì bị bỏ qua, không ghi chéo dự án.
 UPDATE task SET position = x.ord - 1
 FROM unnest(@ids::uuid[]) WITH ORDINALITY AS x(id, ord)
-WHERE task.id = x.id;
+WHERE task.id = x.id AND task.project_id = @project_id;
 
 -- name: MoveTaskColumn :execrows
 -- Đổi cột và tăng version. Điều kiện version = @version là chốt chặn cuối chống ghi đè.
