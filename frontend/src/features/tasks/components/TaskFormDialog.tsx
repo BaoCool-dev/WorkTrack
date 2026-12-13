@@ -21,6 +21,7 @@ const FIELD_ERRORS: Record<string, FieldName> = {
   TASK_TITLE_INVALID: 'title',
   TASK_DESCRIPTION_INVALID: 'description',
   TASK_STORY_POINT_INVALID: 'storyPoint',
+  TASK_STORY_POINT_LOCKED: 'storyPoint',
   TASK_TOO_MANY_LABELS: 'labelIds',
   LABEL_NOT_FOUND: 'labelIds',
   TASK_ASSIGNEE_INVALID: 'assigneeId',
@@ -100,6 +101,10 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
         ? t.estimateHintEmpty(formatHours(perSp))
         : t.estimateHint(formatHours(Number(sp) * perSp), formatHours(perSp))
 
+  // Story Point sửa được ở mọi cột trước Done; việc đã hoàn thành thì khóa (server cũng chặn — CF-06).
+  const spLocked = task?.column.statusGroup === 'done'
+  if (spLocked) estimateHint = t.storyPointLocked
+
   const selected = useWatch({ control, name: 'labelIds' })
   const toggleLabel = (id: string, on: boolean) => {
     setValue('labelIds', on ? [...selected, id] : selected.filter((x) => x !== id), {
@@ -158,6 +163,7 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
               ]}
               error={errors.storyPoint?.message}
               hint={estimateHint}
+              disabled={spLocked}
               {...register('storyPoint')}
             />
             <Input

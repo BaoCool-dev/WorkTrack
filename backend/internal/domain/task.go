@@ -99,6 +99,19 @@ func ValidateStoryPoint(sp int) error {
 	return nil
 }
 
+// CheckStoryPointChange: Manager đổi Story Point được ở mọi cột TRƯỚC nhóm done.
+// Vì sao khóa ở done: năng suất và tỷ lệ tuân thủ tính trên SP của việc đã xong (skill worktrack-domain);
+// đổi SP sau khi nghiệm thu sẽ làm báo cáo đã chốt thay đổi ngầm. Muốn sửa thì mở lại việc trước (có lý do).
+func CheckStoryPointChange(group StatusGroup, old, next *int) error {
+	if group != GroupDone {
+		return nil
+	}
+	if (old == nil) != (next == nil) || (old != nil && *old != *next) {
+		return ErrStoryPointLocked
+	}
+	return nil
+}
+
 // EstimateMinutes quy đổi Story Point sang phút ước tính theo hệ số B1 (giờ / SP).
 func EstimateMinutes(storyPoint, hoursPerPoint int) int { return storyPoint * hoursPerPoint * 60 }
 

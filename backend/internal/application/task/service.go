@@ -331,6 +331,9 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if err != nil {
 			return err
 		}
+		if err := domain.CheckStoryPointChange(locked.StatusGroup, locked.StoryPoint, f.StoryPoint); err != nil {
+			return err
+		}
 		switch {
 		case f.StoryPoint == nil:
 		case locked.StoryPoint != nil && *locked.StoryPoint == *f.StoryPoint && locked.EstimatedMinutes != nil:

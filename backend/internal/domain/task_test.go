@@ -133,3 +133,26 @@ func TestCanBeAssigned_CF06(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckStoryPointChange_CF06(t *testing.T) {
+	three, five := 3, 5
+	tests := []struct {
+		name      string
+		group     domain.StatusGroup
+		old, next *int
+		want      error
+	}{
+		{"todo đổi SP", domain.GroupTodo, &three, &five, nil},
+		{"in_progress đổi SP", domain.GroupInProgress, &three, &five, nil},
+		{"done giữ nguyên SP", domain.GroupDone, &three, &three, nil},
+		{"done cả hai rỗng", domain.GroupDone, nil, nil, nil},
+		{"done đổi SP", domain.GroupDone, &three, &five, domain.ErrStoryPointLocked},
+		{"done bỏ SP", domain.GroupDone, &three, nil, domain.ErrStoryPointLocked},
+		{"done thêm SP", domain.GroupDone, nil, &five, domain.ErrStoryPointLocked},
+	}
+	for _, tt := range tests {
+		if got := domain.CheckStoryPointChange(tt.group, tt.old, tt.next); !errors.Is(got, tt.want) {
+			t.Errorf("%s: got %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

@@ -354,6 +354,7 @@ func TestProjectAPI_ErrorMapping(t *testing.T) {
 		{domain.ErrInvalidProjectDates, http.StatusUnprocessableEntity, "PROJECT_DATES_INVALID"},
 		{domain.ErrInvalidProjectStatus, http.StatusUnprocessableEntity, "PROJECT_STATUS_INVALID"},
 		{domain.ErrProjectClosed, http.StatusConflict, "PROJECT_CLOSED"},
+		{domain.ErrStoryPointLocked, http.StatusConflict, "TASK_STORY_POINT_LOCKED"},
 		{domain.ErrInvalidProjectManager, http.StatusUnprocessableEntity, "PROJECT_MANAGER_INVALID"},
 		{domain.ErrInvalidProjectMember, http.StatusUnprocessableEntity, "PROJECT_MEMBER_INVALID"},
 		{domain.ErrCannotRemoveProjectManager, http.StatusUnprocessableEntity, "PROJECT_CANNOT_REMOVE_MANAGER"},

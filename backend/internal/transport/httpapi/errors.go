@@ -112,6 +112,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidTaskTitle, httpError{http.StatusUnprocessableEntity, "TASK_TITLE_INVALID", "Tiêu đề công việc không được để trống và tối đa 200 ký tự"}},
 	{domain.ErrInvalidTaskDescription, httpError{http.StatusUnprocessableEntity, "TASK_DESCRIPTION_INVALID", "Mô tả công việc tối đa 5000 ký tự"}},
 	{domain.ErrInvalidStoryPoint, httpError{http.StatusUnprocessableEntity, "TASK_STORY_POINT_INVALID", "Story Point phải là 1, 2, 3, 5, 8, 13 hoặc 21"}},
+	{domain.ErrStoryPointLocked, httpError{http.StatusConflict, "TASK_STORY_POINT_LOCKED", "Công việc đã hoàn thành, không thể đổi Story Point"}},
 	{domain.ErrTooManyLabels, httpError{http.StatusUnprocessableEntity, "TASK_TOO_MANY_LABELS", "Một công việc tối đa 10 nhãn"}},
 	{domain.ErrLabelNotFound, httpError{http.StatusNotFound, "LABEL_NOT_FOUND", "Không tìm thấy nhãn"}},
 	{domain.ErrLabelNameTaken, httpError{http.StatusConflict, "LABEL_NAME_TAKEN", "Nhãn này đã có trong danh mục"}},

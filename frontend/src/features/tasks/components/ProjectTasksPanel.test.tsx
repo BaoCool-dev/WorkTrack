@@ -363,4 +363,33 @@ describe('Chi tiết công việc (CF-06)', () => {
     })
     expect(await screen.findByText(t.form.updated)).toBeInTheDocument()
   })
+
+  it.each([
+    ['todo', 'Backlog', false],
+    ['in_progress', 'Chờ nghiệm thu', false],
+    ['done', 'Done', true],
+  ] as const)(
+    'Story Point sửa được trước Done, khóa khi đã hoàn thành (nhóm %s)',
+    async (statusGroup, name, locked) => {
+      const task = makeTask({ column: { id: 'c-x', name, statusGroup } })
+      mockProject([task])
+      mockDetail(task)
+      setup('manager')
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('button', { name: t.list.open('Thiết kế API đăng nhập') }),
+      )
+      const detail = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+      await user.click(await within(detail).findByRole('button', { name: t.detail.edit }))
+      const form = await screen.findByRole('dialog', { name: t.form.editTitle })
+      const sp = within(form).getByLabelText(t.form.storyPoint)
+      if (locked) {
+        expect(sp).toBeDisabled()
+        expect(within(form).getByText(t.form.storyPointLocked)).toBeInTheDocument()
+      } else {
+        expect(sp).toBeEnabled()
+        expect(within(form).queryByText(t.form.storyPointLocked)).not.toBeInTheDocument()
+      }
+    },
+  )
 })

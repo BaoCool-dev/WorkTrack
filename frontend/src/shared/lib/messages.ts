@@ -542,6 +542,7 @@ export const messages = {
       titleTooLong: 'Tên công việc tối đa 200 ký tự.',
       descriptionTooLong: 'Mô tả tối đa 5000 ký tự.',
       storyPointInvalid: 'Story Point phải thuộc thang 1, 2, 3, 5, 8, 13, 21.',
+      storyPointLocked: 'Công việc đã hoàn thành nên không đổi được Story Point.',
       tooManyLabels: 'Chỉ gắn tối đa 10 nhãn.',
       save: 'Lưu',
       create: 'Tạo công việc',
