@@ -33,7 +33,8 @@ Làm CF-03 (quản lý dự án) theo lát dọc ở chế độ tự chạy: Ma
 - Commit 8 — báo cáo gate `docs/gates/feature-projects.md`, ảnh UX `docs/testing/evidence/cf03-*.png` (Playwright MCP 1366×768, 4 vai trò), issue #4 cho mục còn tồn.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
