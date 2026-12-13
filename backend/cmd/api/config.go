@@ -65,6 +65,11 @@ func loadConfig() (config, error) {
 	if c.DatabaseURL == "" {
 		errs = append(errs, errors.New("DATABASE_URL is required"))
 	}
+	// #23: adapter giả lập chỉ dành cho dev/test. Ở production thiếu key thì dừng ngay lúc khởi động,
+	// thay vì âm thầm trả kết quả giả cho người dùng thật.
+	if c.AppEnv == "production" && c.GeminiAPIKey == "" {
+		errs = append(errs, errors.New("GEMINI_API_KEY is required when APP_ENV=production (the fake AI adapter is for development only)"))
+	}
 	if len(c.JWTSecret) < minJWTSecretLen {
 		errs = append(errs, fmt.Errorf("JWT_SECRET is required and must be at least %d bytes", minJWTSecretLen))
 	}
