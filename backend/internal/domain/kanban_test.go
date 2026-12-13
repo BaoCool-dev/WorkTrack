@@ -70,6 +70,11 @@ func TestCheckMove_CF04(t *testing.T) {
 		{"Member ra khỏi nhóm done", domain.Move{Role: domain.TransitionMember, From: done, To: prog, Allowed: true}, domain.ErrMemberTransitionToDone},
 		{"Manager vào nhóm done", domain.Move{Role: domain.TransitionManager, From: prog, To: done, Allowed: true}, nil},
 		{"Manager không có luật", domain.Move{Role: domain.TransitionManager, From: prog, To: done}, domain.ErrTransitionNotAllowed},
+		{"Manager mở lại việc Done thiếu lý do", domain.Move{Role: domain.TransitionManager, From: done, To: prog, Allowed: true}, domain.ErrReopenReasonRequired},
+		{"Manager mở lại việc Done lý do toàn khoảng trắng", domain.Move{Role: domain.TransitionManager, From: done, To: todo, Allowed: true, Reason: "  "}, domain.ErrReopenReasonRequired},
+		{"Manager mở lại việc Done có lý do", domain.Move{Role: domain.TransitionManager, From: done, To: prog, Allowed: true, Reason: "Khách báo lỗi"}, nil},
+		{"Manager mở lại nhưng không có luật", domain.Move{Role: domain.TransitionManager, From: done, To: prog, Reason: "x"}, domain.ErrTransitionNotAllowed},
+		{"Done sang Done khác không phải mở lại", domain.Move{Role: domain.TransitionManager, From: done, To: done, Allowed: true}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

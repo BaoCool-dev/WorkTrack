@@ -45,8 +45,9 @@ type Store interface {
 	MoveColumn(ctx context.Context, id, columnID uuid.UUID, version int) error
 	// ColumnTaskIDs trả id công việc cha trong cột theo thứ tự hiện tại.
 	ColumnTaskIDs(ctx context.Context, projectID, columnID uuid.UUID) ([]uuid.UUID, error)
-	// SetPositions đặt position = chỉ số trong ids (0, 1, 2…).
-	SetPositions(ctx context.Context, ids []uuid.UUID) error
+	// SetPositions đặt position = chỉ số trong ids (0, 1, 2…), chỉ với công việc thuộc projectID;
+	// id của dự án khác bị bỏ qua.
+	SetPositions(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) error
 	InsertMoveHistory(ctx context.Context, r MoveRecord) error
 	// Logger ghi nhật ký thao tác trong cùng transaction (YCPCN-15).
 	activity.Logger

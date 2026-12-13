@@ -17,7 +17,7 @@ import (
 // BoardHub là phòng realtime theo dự án (cài đặt: realtime.Hub).
 // Khai báo ở nơi dùng để tầng transport không import infrastructure.
 type BoardHub interface {
-	// Join trả kênh nhận sự kiện đã mã hóa JSON và hàm rời phòng. Kênh bị đóng khi client quá chậm.
+	// Join trả kênh nhận sự kiện đã mã hóa JSON và hàm rời phòng. Kênh bị đóng khi client quá chậm hoặc mất quyền vào phòng.
 	Join(projectID, userID uuid.UUID) (<-chan []byte, func())
 }
 
@@ -86,13 +86,29 @@ func (h *wsHandler) serve(w http.ResponseWriter, r *http.Request) {
 	msgs, leave := h.hub.Join(pid, actor.UserID)
 	defer leave()
 
-	if err := pump(ctx, c, msgs); err != nil && !isNormalClose(err) {
+	// #9: token chỉ được kiểm lúc bắt tay, nhưng kết nối có thể sống hàng giờ. Hẹn giờ đóng đúng lúc
+	// access token hết hạn; client tự nối lại với token mới (refresh), nếu tài khoản đã bị khóa hay
+	// bị gỡ khỏi dự án thì lần bắt tay mới sẽ bị từ chối.
+	expired, stop := expiryTimer(actor.ExpiresAt, h.now())
+	defer stop()
+
+	if err := pump(ctx, c, msgs, expired); err != nil && !isNormalClose(err) {
 		slog.DebugContext(r.Context(), "ws closed", "project_id", pid, "err", err)
 	}
 }
 
-// pump đẩy sự kiện xuống client và ping định kỳ cho tới khi client ngắt hoặc bị hub loại vì chậm.
-func pump(ctx context.Context, c *websocket.Conn, msgs <-chan []byte) error {
+// expiryTimer trả kênh báo khi token hết hạn. exp zero (không rõ hạn) → kênh nil, không bao giờ báo.
+func expiryTimer(exp, now time.Time) (<-chan time.Time, func()) {
+	if exp.IsZero() {
+		return nil, func() {}
+	}
+	t := time.NewTimer(exp.Sub(now)) // đã hết hạn (≤ 0) thì báo ngay
+	return t.C, func() { t.Stop() }
+}
+
+// pump đẩy sự kiện xuống client và ping định kỳ cho tới khi client ngắt, token hết hạn,
+// hoặc hub đóng kênh (client quá chậm, tài khoản bị khóa, bị gỡ khỏi dự án).
+func pump(ctx context.Context, c *websocket.Conn, msgs <-chan []byte, expired <-chan time.Time) error {
 	ping := time.NewTicker(wsPingEvery)
 	defer ping.Stop()
 	for {
@@ -101,12 +117,15 @@ func pump(ctx context.Context, c *websocket.Conn, msgs <-chan []byte) error {
 			return ctx.Err()
 		case msg, ok := <-msgs:
 			if !ok {
-				// Hub đóng kênh khi bộ đệm đầy: client tự kết nối lại và tải lại bảng (không mất trạng thái).
-				return c.Close(websocket.StatusPolicyViolation, "client quá chậm")
+				// Hub đóng kênh khi bộ đệm đầy hoặc khi người này mất quyền vào phòng. Client tự nối lại:
+				// còn quyền thì tải lại bảng (không mất trạng thái), hết quyền thì bắt tay bị từ chối.
+				return c.Close(websocket.StatusPolicyViolation, "kết nối bị máy chủ ngắt")
 			}
 			if err := write(ctx, c, msg); err != nil {
 				return err
 			}
+		case <-expired:
+			return c.Close(websocket.StatusPolicyViolation, "token hết hạn")
 		case <-ping.C:
 			pctx, cancel := context.WithTimeout(ctx, wsWriteTimeout)
 			err := c.Ping(pctx)

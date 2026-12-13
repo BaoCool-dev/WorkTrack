@@ -4,6 +4,7 @@ import {
   formatMinutesAsHours,
   formatNumber,
   formatTimestampDate,
+  overdueDays,
 } from './format'
 
 describe('formatNumber', () => {
@@ -41,5 +42,26 @@ describe('formatHours', () => {
   it('đổi phút sang giờ', () => {
     expect(formatMinutesAsHours(960)).toBe('16h')
     expect(formatMinutesAsHours(870)).toBe('14,5h')
+  })
+})
+
+describe('overdueDays (CF-06)', () => {
+  // Giữa trưa giờ máy để không lệch ngày dù chạy ở múi giờ nào.
+  const now = new Date(2026, 11, 13, 12, 0, 0)
+
+  it('đúng ngày hạn và trước hạn không tính là quá hạn', () => {
+    expect(overdueDays('2026-12-13', now)).toBe(0)
+    expect(overdueDays('2026-12-20', now)).toBe(0)
+  })
+
+  it('đếm số ngày đã qua hạn, kể cả qua năm', () => {
+    expect(overdueDays('2026-12-12', now)).toBe(1)
+    expect(overdueDays('2026-11-30', now)).toBe(13)
+    expect(overdueDays('2025-12-13', now)).toBe(365)
+  })
+
+  it('không có hạn hoặc sai định dạng → 0', () => {
+    expect(overdueDays(null, now)).toBe(0)
+    expect(overdueDays('13/12/2026', now)).toBe(0)
   })
 })

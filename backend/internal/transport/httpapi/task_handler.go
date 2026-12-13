@@ -65,6 +65,8 @@ type taskRequest struct {
 	AssigneeID  *uuid.UUID  `json:"assigneeId"`
 	DueDate     *string     `json:"dueDate"`
 	LabelIDs    []uuid.UUID `json:"labelIds" validate:"max=100"`
+	// DueDateReason chỉ bắt buộc khi gia hạn; độ dài thật do domain kiểm (422).
+	DueDateReason string `json:"dueDateReason" validate:"max=5000"`
 }
 
 type labelRequest struct {
@@ -191,6 +193,7 @@ func (h *taskHandler) decodeTask(w http.ResponseWriter, r *http.Request) (task.I
 	return task.Input{
 		Title: req.Title, Description: req.Description, StoryPoint: req.StoryPoint,
 		AssigneeID: req.AssigneeID, DueDate: due, LabelIDs: req.LabelIDs,
+		DueDateReason: req.DueDateReason,
 	}, nil
 }
 

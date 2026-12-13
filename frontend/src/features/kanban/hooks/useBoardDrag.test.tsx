@@ -236,6 +236,24 @@ describe('useBoardDrag — kéo thả có luật, lạc quan, hoàn tác (CF-04,
     expect(columnOf(result.current.tasks, 't-2')).toBe('c-1')
   })
 
+  it('409 PROJECT_CLOSED (dự án đã hoàn thành/hủy): dải lỗi hiện câu tiếng Việt của server, thẻ về chỗ cũ (#6)', async () => {
+    const msg = 'Dự án đã hoàn thành hoặc đã hủy, không thể thay đổi công việc'
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-2/move`, () =>
+        HttpResponse.json({ error: { code: 'PROJECT_CLOSED', message: msg } }, { status: 409 }),
+      ),
+    )
+    const { result } = setup()
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(3)
+    })
+    dragTo(result, 't-2', 'c-2')
+    await waitFor(() => {
+      expect(result.current.drag.saveError).toBe(t.reverted(msg))
+    })
+    expect(columnOf(result.current.tasks, 't-2')).toBe('c-1')
+  })
+
   it('lỗi mạng/5xx: dải lỗi câu chuẩn, thẻ trở về cột cũ', async () => {
     server.use(
       mock.post(`${API}/api/v1/tasks/t-2/move`, () =>
@@ -347,5 +365,63 @@ describe('useBoardDrag — đưa vào cột chờ nghiệm thu (CF-09)', () => {
     expect(
       await screen.findByText(t.reviewSubtasksWarning(formatNumber(1), formatNumber(3))),
     ).toBeInTheDocument()
+  })
+
+  it('CF-04: kéo việc Done về cột đang làm → chờ lý do, chưa gửi; xác nhận thì gửi kèm lý do', async () => {
+    const done = { id: 'c-3', name: 'Done', statusGroup: 'done' as const }
+    const tasks = boardTasks().map((x) =>
+      x.id === 't-3' ? { ...x, column: done, position: 0 } : x,
+    )
+    const transitions: Transition[] = [{ fromColumnId: 'c-3', toColumnId: 'c-2', role: 'manager' }]
+    const bodies: unknown[] = []
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-3/move`, async ({ request }) => {
+        bodies.push(await request.json())
+        const t3 = tasks.find((x) => x.id === 't-3')
+        return HttpResponse.json({ ...t3, column: col('c-2'), position: 0, version: 2 })
+      }),
+    )
+    const { result } = setup({ tasks, transitions })
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(3)
+    })
+    dragTo(result, 't-3', 'c-2')
+    expect(result.current.drag.reopen?.to.id).toBe('c-2')
+    expect(bodies).toHaveLength(0)
+
+    act(() => {
+      result.current.drag.confirmReopen('Khách báo lỗi')
+    })
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1)
+    })
+    expect(bodies[0]).toMatchObject({ columnId: 'c-2', version: 1, reason: 'Khách báo lỗi' })
+    expect(result.current.drag.reopen).toBeNull()
+  })
+
+  it('CF-04: hủy hộp thoại lý do thì không gửi gì, thẻ vẫn ở Done', async () => {
+    const done = { id: 'c-3', name: 'Done', statusGroup: 'done' as const }
+    const tasks = boardTasks().map((x) =>
+      x.id === 't-3' ? { ...x, column: done, position: 0 } : x,
+    )
+    const transitions: Transition[] = [{ fromColumnId: 'c-3', toColumnId: 'c-2', role: 'manager' }]
+    const send = vi.fn()
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-3/move`, () => {
+        send()
+        return HttpResponse.json({})
+      }),
+    )
+    const { result } = setup({ tasks, transitions })
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(3)
+    })
+    dragTo(result, 't-3', 'c-2')
+    act(() => {
+      result.current.drag.cancelReopen()
+    })
+    expect(result.current.drag.reopen).toBeNull()
+    expect(columnOf(result.current.tasks, 't-3')).toBe('c-3')
+    expect(send).not.toHaveBeenCalled()
   })
 })

@@ -254,7 +254,7 @@ describe('Nghiệm thu — QA bổ sung (CF-09)', () => {
     await user.click(within(form).getByLabelText(tr.reason))
     await user.paste('ạ'.repeat(501))
     await user.click(within(form).getByRole('button', { name: tr.confirmReject }))
-    expect(await within(form).findByText(tr.reasonTooLong)).toBeInTheDocument()
+    expect(await within(form).findByText(tr.reasonTooLong('500'))).toBeInTheDocument()
     expect(posted).toBe(false)
   })
 
@@ -286,7 +286,13 @@ describe('Nghiệm thu — QA bổ sung (CF-09)', () => {
     server.use(
       mock.post(`${API}/api/v1/tasks/t-1/review/reject`, () =>
         HttpResponse.json(
-          { error: { code: 'FORBIDDEN', message: 'Bạn không có quyền thực hiện thao tác này' } },
+          {
+            error: {
+              code: 'FORBIDDEN',
+              message:
+                'Bạn không có quyền thực hiện thao tác này. Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin.',
+            },
+          },
           { status: 403 },
         ),
       ),
@@ -295,7 +301,9 @@ describe('Nghiệm thu — QA bổ sung (CF-09)', () => {
     await user.type(within(form).getByLabelText(tr.reason), 'Thiếu test')
     await user.click(within(form).getByRole('button', { name: tr.confirmReject }))
     expect(
-      await within(form).findByText('Bạn không có quyền thực hiện thao tác này'),
+      await within(form).findByText(
+        'Bạn không có quyền thực hiện thao tác này. Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin.',
+      ),
     ).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: tr.dialogTitle })).toBeInTheDocument()
   })

@@ -52,7 +52,7 @@ func (r *TaskRepo) LockProject(ctx context.Context, projectID uuid.UUID) (domain
 	if err != nil {
 		return domain.LockedProject{}, projectErr(err)
 	}
-	return domain.LockedProject{ManagerID: row.ManagerID, WIPLimit: int(row.WipLimit)}, nil
+	return domain.LockedProject{ManagerID: row.ManagerID, WIPLimit: int(row.WipLimit), Status: domain.ProjectStatus(row.Status)}, nil
 }
 
 // ColumnGroup trả nhóm trạng thái của cột; cột không thuộc dự án → ErrColumnNotFound.
@@ -119,9 +119,10 @@ func (r *TaskRepo) ColumnTaskIDs(ctx context.Context, projectID, columnID uuid.U
 	return ids, nil
 }
 
-// SetPositions ghi vị trí 0..n-1 theo thứ tự ids.
-func (r *TaskRepo) SetPositions(ctx context.Context, ids []uuid.UUID) error {
-	if err := r.q.SetTaskPositions(ctx, ids); err != nil {
+// SetPositions ghi vị trí 0..n-1 theo thứ tự ids; id không thuộc projectID bị bỏ qua.
+func (r *TaskRepo) SetPositions(ctx context.Context, projectID uuid.UUID, ids []uuid.UUID) error {
+	err := r.q.SetTaskPositions(ctx, sqlcgen.SetTaskPositionsParams{Ids: ids, ProjectID: projectID})
+	if err != nil {
 		return fmt.Errorf("postgres.TaskRepo positions: %w", err)
 	}
 	return nil

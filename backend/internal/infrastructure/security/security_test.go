@@ -53,7 +53,7 @@ func TestJWT_IssueVerify_CF01_B4(t *testing.T) {
 		t.Fatalf("issue: %v %v", exp, err)
 	}
 	got, err := j.Verify(tok, now.Add(14*time.Minute))
-	if err != nil || got != p {
+	if err != nil || got.UserID != p.UserID || got.Role != p.Role || !got.ExpiresAt.Equal(exp) {
 		t.Fatalf("verify: %+v %v", got, err)
 	}
 	if _, err := j.Verify(tok, now.Add(16*time.Minute)); !errors.Is(err, security.ErrInvalidToken) {

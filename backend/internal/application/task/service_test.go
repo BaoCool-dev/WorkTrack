@@ -181,7 +181,7 @@ func (f *fakeStore) LockProject(_ context.Context, pid uuid.UUID) (domain.Locked
 	if !ok {
 		return domain.LockedProject{}, domain.ErrProjectNotFound
 	}
-	return domain.LockedProject{ManagerID: p.ManagerID, WIPLimit: p.WIPLimit}, nil
+	return domain.LockedProject{ManagerID: p.ManagerID, WIPLimit: p.WIPLimit, Status: p.Status}, nil
 }
 
 func (f *fakeStore) CountProjectWIP(_ context.Context, pid, uid uuid.UUID) (int, error) {
@@ -256,8 +256,8 @@ func setup(t *testing.T) *env {
 	e.st = &fakeStore{
 		tasks: map[uuid.UUID]domain.Task{},
 		columns: map[uuid.UUID][]column{pid: {
-			{e.doing, "In Progress", domain.GroupInProgress}, // cột todo không đứng đầu vẫn phải chọn đúng todo
-			{e.backlog, "Backlog", domain.GroupTodo},
+			{e.doing, "Đang làm", domain.GroupInProgress}, // cột todo không đứng đầu vẫn phải chọn đúng todo
+			{e.backlog, "Tồn đọng", domain.GroupTodo},
 		}},
 		members: map[uuid.UUID]map[uuid.UUID]task.Assignable{pid: {
 			e.mgr.UserID:      {Role: domain.RoleManager, Status: domain.UserStatusActive},
@@ -384,7 +384,7 @@ func TestCreate_Validation_CF06(t *testing.T) {
 
 func TestCreate_NeedsTodoColumn_CF06(t *testing.T) {
 	e := setup(t)
-	e.st.columns[e.project.ID] = []column{{e.doing, "In Progress", domain.GroupInProgress}}
+	e.st.columns[e.project.ID] = []column{{e.doing, "Đang làm", domain.GroupInProgress}}
 	_, err := e.svc.Create(context.Background(), e.mgr, e.project.ID, task.Input{Title: "x"})
 	expectErr(t, err, domain.ErrBoardNeedsTodoColumn)
 }
@@ -724,4 +724,31 @@ func TestNotifyAssigned_CF07(t *testing.T) {
 	if len(e.st.notes) != 2 {
 		t.Fatalf("got %d", len(e.st.notes))
 	}
+}
+
+// #6: dự án đã hoàn thành/hủy thì không tạo, sửa, nhận việc; "Tạm dừng" vẫn làm được.
+func TestClosedProject_BlocksTaskWrites_6(t *testing.T) {
+	for _, st := range []domain.ProjectStatus{domain.ProjectCompleted, domain.ProjectCancelled} {
+		t.Run(string(st), func(t *testing.T) {
+			e := setup(t)
+			ctx := context.Background()
+			created := e.create(t, task.Input{Title: "x"})
+			e.project.Status = st
+			e.pr.projects[e.project.ID] = e.project
+
+			_, err := e.svc.Create(ctx, e.mgr, e.project.ID, task.Input{Title: "y"})
+			expectErr(t, err, domain.ErrProjectClosed)
+			_, err = e.svc.Update(ctx, e.mgr, created.ID, task.Input{Title: "z"})
+			expectErr(t, err, domain.ErrProjectClosed)
+			_, err = e.svc.Claim(ctx, e.member, created.ID)
+			expectErr(t, err, domain.ErrProjectClosed)
+		})
+	}
+}
+
+func TestPausedProject_StillWritable_6(t *testing.T) {
+	e := setup(t)
+	e.project.Status = domain.ProjectPaused
+	e.pr.projects[e.project.ID] = e.project
+	e.create(t, task.Input{Title: "x"})
 }

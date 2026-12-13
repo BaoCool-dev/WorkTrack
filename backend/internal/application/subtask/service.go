@@ -218,8 +218,12 @@ func lockChildAndCheck(ctx context.Context, st Store, actor authz.Principal, man
 
 // lockTask khóa dự án rồi công việc (thứ tự cố định như kanban.Service.Move) và đọc bản đã khóa.
 func lockTask(ctx context.Context, st Store, projectID, id uuid.UUID) (domain.Task, error) {
-	if _, err := st.LockProject(ctx, projectID); err != nil {
+	lp, err := st.LockProject(ctx, projectID)
+	if err != nil {
 		return domain.Task{}, fmt.Errorf("lock project: %w", err)
+	}
+	if err := lp.EnsureOpen(); err != nil { // dự án đã kết thúc thì khóa cả công việc con (#6)
+		return domain.Task{}, err
 	}
 	if err := st.Lock(ctx, id); err != nil {
 		return domain.Task{}, fmt.Errorf("lock task: %w", err)

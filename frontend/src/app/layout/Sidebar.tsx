@@ -23,7 +23,7 @@ export function Sidebar() {
       <div className="flex items-center gap-2 px-1.5 pb-4">
         <BrandMark className="h-7" />
         <div className="flex flex-col leading-tight">
-          <span className="text-base font-semibold text-ink">{messages.appName}</span>
+          <span className="font-brand text-base text-ink">{messages.appName}</span>
           <span className="text-sm text-ink-faint">{role}</span>
         </div>
       </div>

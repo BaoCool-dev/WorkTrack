@@ -1,5 +1,6 @@
 import '@fontsource/be-vietnam-pro/400.css'
 import '@fontsource/be-vietnam-pro/600.css'
+import '@fontsource/varela-round/400.css'
 import './app/styles/theme.css'
 
 import { StrictMode } from 'react'

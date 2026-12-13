@@ -1,3 +1,4 @@
+import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { TIME_LOG_MINUTES_MAX, TIME_LOG_NOTE_MAX } from './types'
 
@@ -45,7 +46,8 @@ export function validateTimeLog(
   const trimmed = note.trim()
   if (trimmed === '') errors.note = t.noteRequired
   // Đếm theo ký tự Unicode như backend (utf8.RuneCountInString).
-  else if (Array.from(trimmed).length > TIME_LOG_NOTE_MAX) errors.note = t.noteTooLong
+  else if (Array.from(trimmed).length > TIME_LOG_NOTE_MAX)
+    errors.note = t.noteTooLong(formatNumber(TIME_LOG_NOTE_MAX))
   if (workDate === '') errors.workDate = t.dateRequired
   // So chuỗi YYYY-MM-DD đúng thứ tự từ điển = thứ tự ngày.
   else if (workDate > today) errors.workDate = t.dateFuture

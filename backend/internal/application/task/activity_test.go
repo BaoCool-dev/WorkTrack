@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -79,5 +80,85 @@ func TestActivityLog_TaskErrorWritesNothing_YCPCN15(t *testing.T) {
 	}
 	if len(e.st.logs) != 0 {
 		t.Fatalf("thao tác lỗi không được để lại log: %s", actions(e.st.logs))
+	}
+}
+
+// Mục 2 (nhận xét GV): Manager sửa Story Point ở mọi cột trước Done, nhật ký ghi SP cũ -> mới;
+// việc đã ở nhóm done thì khóa SP (báo cáo năng suất đã tính trên SP đó).
+func TestUpdate_StoryPointEditableBeforeDone_CF06(t *testing.T) {
+	ctx := context.Background()
+	for _, group := range []domain.StatusGroup{domain.GroupTodo, domain.GroupInProgress} {
+		e := setup(t)
+		c := e.create(t, task.Input{Title: "API", StoryPoint: ptr(3)})
+		d := e.st.tasks[c.ID]
+		d.StatusGroup = group // "Chờ nghiệm thu" cũng thuộc nhóm in_progress (CLAUDE.md §5.5)
+		e.st.tasks[c.ID] = d
+		e.st.logs = nil
+		got, err := e.svc.Update(ctx, e.mgr, c.ID, task.Input{Title: "API", StoryPoint: ptr(5)})
+		if err != nil {
+			t.Fatalf("%s: %v", group, err)
+		}
+		if *got.StoryPoint != 5 || e.st.logs[0].Detail != "SP: 3 -> 5" {
+			t.Fatalf("%s: SP=%d detail=%q", group, *got.StoryPoint, e.st.logs[0].Detail)
+		}
+	}
+}
+
+func TestUpdate_StoryPointLockedWhenDone_CF06(t *testing.T) {
+	ctx := context.Background()
+	e := setup(t)
+	c := e.create(t, task.Input{Title: "API", StoryPoint: ptr(3)})
+	d := e.st.tasks[c.ID]
+	d.StatusGroup = domain.GroupDone
+	e.st.tasks[c.ID] = d
+
+	_, err := e.svc.Update(ctx, e.mgr, c.ID, task.Input{Title: "API", StoryPoint: ptr(5)})
+	expectErr(t, err, domain.ErrStoryPointLocked)
+	_, err = e.svc.Update(ctx, e.mgr, c.ID, task.Input{Title: "API"}) // bỏ SP cũng là đổi
+	expectErr(t, err, domain.ErrStoryPointLocked)
+	// Giữ nguyên SP, sửa trường khác vẫn được.
+	if _, err := e.svc.Update(ctx, e.mgr, c.ID, task.Input{Title: "API v2", StoryPoint: ptr(3)}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdate_DueDateExtensionNeedsReason_CF06(t *testing.T) {
+	ctx := context.Background()
+	e := setup(t)
+	due := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	later := due.AddDate(0, 0, 5)
+	c := e.create(t, task.Input{Title: "API", DueDate: &due})
+	e.st.logs = nil
+
+	_, err := e.svc.Update(ctx, e.mgr, c.ID, task.Input{Title: "API", DueDate: &later})
+	expectErr(t, err, domain.ErrDueDateReasonRequired)
+	_, err = e.svc.Update(ctx, e.mgr, c.ID, task.Input{Title: "API"}) // bỏ hạn cũng là gia hạn
+	expectErr(t, err, domain.ErrDueDateReasonRequired)
+	if len(e.st.logs) != 0 {
+		t.Fatalf("bị chặn thì không ghi log: %+v", e.st.logs)
+	}
+
+	got, err := e.svc.Update(ctx, e.mgr, c.ID, task.Input{Title: "API", DueDate: &later, DueDateReason: "  Khách đổi yêu cầu  "})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "hạn: 2026-12-20 -> 2026-12-25, lý do gia hạn: Khách đổi yêu cầu"
+	if !got.DueDate.Equal(later) || e.st.logs[0].Detail != want {
+		t.Fatalf("due=%v detail=%q", got.DueDate, e.st.logs[0].Detail)
+	}
+}
+
+func TestUpdate_DueDateEarlierNoReason_CF06(t *testing.T) {
+	ctx := context.Background()
+	e := setup(t)
+	due := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	earlier := due.AddDate(0, 0, -3)
+	c := e.create(t, task.Input{Title: "API", DueDate: &due})
+	e.st.logs = nil
+	if _, err := e.svc.Update(ctx, e.mgr, c.ID, task.Input{Title: "API", DueDate: &earlier}); err != nil {
+		t.Fatal(err)
+	}
+	if e.st.logs[0].Detail != "hạn: 2026-12-20 -> 2026-12-17" {
+		t.Fatalf("detail=%q", e.st.logs[0].Detail)
 	}
 }

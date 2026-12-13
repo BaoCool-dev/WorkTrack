@@ -116,6 +116,66 @@ describe('Công việc con trong chi tiết công việc (CF-07)', () => {
     expect(body).toEqual({ columnId: 'c-3' })
   })
 
+  describe('Checklist việc con', () => {
+    const DONE = { id: 'c-3', name: 'Done', statusGroup: 'done' as const }
+
+    function captureMove(reply: Task) {
+      const sent: { body: unknown } = { body: undefined }
+      server.use(
+        mock.post(`${API}/api/v1/subtasks/s-1/move`, async ({ request }) => {
+          sent.body = await request.json()
+          return HttpResponse.json(reply)
+        }),
+      )
+      return sent
+    }
+
+    it('tick chuyển việc con sang cột hoàn thành đầu tiên', async () => {
+      mockAll({ subtasks: [makeSubtask({ assignee: ME })] })
+      const sent = captureMove(makeSubtask({ assignee: ME, column: DONE }))
+      const { user, dialog } = await openDetail()
+      const box = await within(dialog).findByRole('checkbox', {
+        name: ts.check('Viết handler đăng nhập'),
+      })
+      expect(box).not.toBeChecked()
+      await user.click(box)
+      expect(await screen.findByText(ts.moved)).toBeInTheDocument()
+      expect(sent.body).toEqual({ columnId: 'c-3' })
+    })
+
+    it('bỏ tick đưa việc con đã xong về cột đang làm đầu tiên', async () => {
+      mockAll({ subtasks: [makeSubtask({ assignee: ME, column: DONE })] })
+      const sent = captureMove(makeSubtask({ assignee: ME }))
+      const { user, dialog } = await openDetail()
+      const box = await within(dialog).findByRole('checkbox', {
+        name: ts.check('Viết handler đăng nhập'),
+      })
+      expect(box).toBeChecked()
+      await user.click(box)
+      await waitFor(() => {
+        expect(sent.body).toEqual({ columnId: 'c-2' })
+      })
+    })
+
+    it('vẫn hiện người nhận và giờ đã log của việc con', async () => {
+      mockAll({ subtasks: [makeSubtask({ assignee: ME, loggedMinutes: 90 })] })
+      const { dialog } = await openDetail()
+      const list = await within(dialog).findByRole('list', { name: ts.listLabel })
+      expect(within(list).getByText(ME.name)).toBeInTheDocument()
+      expect(within(list).getByText(ts.logged('1,5h'))).toBeInTheDocument()
+    })
+
+    it('không có quyền chuyển việc con: checkbox bị vô hiệu', async () => {
+      const other = { id: 'u-other', name: 'Lê Minh Khoa' }
+      mockAll({ task: makeTask({ assignee: other }), subtasks: [makeSubtask({ assignee: other })] })
+      const { dialog } = await openDetail()
+      const box = await within(dialog).findByRole('checkbox', {
+        name: ts.check('Viết handler đăng nhập'),
+      })
+      expect(box).toBeDisabled()
+    })
+  })
+
   it('xóa việc con có bước xác nhận ngay trong danh sách', async () => {
     mockAll({ subtasks: [makeSubtask({ assignee: ME })] })
     let deleted = false
@@ -237,7 +297,7 @@ describe('Bình luận trong chi tiết công việc (CF-07)', () => {
     expect(await within(dialog).findByText(tc.required)).toBeInTheDocument()
 
     await user.type(box, 'Xong phần API')
-    expect(within(dialog).getByText(tc.counter('13'))).toBeInTheDocument()
+    expect(within(dialog).getByText(tc.counter('13', '2.000'))).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: tc.send }))
     expect(await screen.findByText(tc.sent)).toBeInTheDocument()
     expect(body).toEqual({ body: 'Xong phần API' })

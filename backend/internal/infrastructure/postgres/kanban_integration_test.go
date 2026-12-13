@@ -90,12 +90,12 @@ func TestKanbanRepo_CountProjectWIP_ExcludesSubtasks_CF05(t *testing.T) {
 	e := newKanbanEnv(t)
 	ctx := t.Context()
 	parent := e.newTask(t, "Việc cha")
-	if _, err := e.move(t, e.mgr, parent.ID, "In Progress", 0); err != nil {
+	if _, err := e.move(t, e.mgr, parent.ID, "Đang làm", 0); err != nil {
 		t.Fatal(err)
 	}
 	// Việc con cùng người nhận, cùng cột in_progress: không được tính.
 	if _, err := e.db.Exec(ctx, `INSERT INTO task (project_id, column_id, parent_task_id, title, assignee_id, created_by)
-		VALUES ($1, $2, $3, 'Việc con', $4, $4)`, e.p.ID, e.cols["In Progress"], parent.ID, e.mem.UserID); err != nil {
+		VALUES ($1, $2, $3, 'Việc con', $4, $4)`, e.p.ID, e.cols["Đang làm"], parent.ID, e.mem.UserID); err != nil {
 		t.Fatal(err)
 	}
 	n, err := e.repo.CountProjectWIP(ctx, e.p.ID, e.mem.UserID)
@@ -116,19 +116,19 @@ func TestKanbanRepo_MoveTaskColumn_StaleVersionNoRows_CF04(t *testing.T) {
 	e := newKanbanEnv(t)
 	ctx := t.Context()
 	tk := e.newTask(t, "Xung đột")
-	err := e.repo.MoveColumn(ctx, tk.ID, e.cols["In Progress"], tk.Version+1)
+	err := e.repo.MoveColumn(ctx, tk.ID, e.cols["Đang làm"], tk.Version+1)
 	if !errors.Is(err, domain.ErrTaskVersionConflict) {
 		t.Fatalf("version lệch: %v", err)
 	}
-	if err := e.repo.MoveColumn(ctx, tk.ID, e.cols["In Progress"], tk.Version); err != nil {
+	if err := e.repo.MoveColumn(ctx, tk.ID, e.cols["Đang làm"], tk.Version); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := e.repo.Get(ctx, tk.ID)
-	if got.Version != tk.Version+1 || got.ColumnID != e.cols["In Progress"] {
+	if got.Version != tk.Version+1 || got.ColumnID != e.cols["Đang làm"] {
 		t.Fatalf("sau khi chuyển: version %d cột %v", got.Version, got.ColumnID)
 	}
 	// Qua service: client giữ version cũ nhận 409, không ghi đè.
-	_, err = e.kanban.Move(ctx, e.mgr, tk.ID, kanban.MoveInput{ColumnID: e.cols["To Do"], Position: 0, Version: tk.Version})
+	_, err = e.kanban.Move(ctx, e.mgr, tk.ID, kanban.MoveInput{ColumnID: e.cols["Cần làm"], Position: 0, Version: tk.Version})
 	if !errors.Is(err, domain.ErrTaskVersionConflict) {
 		t.Fatalf("service với version cũ: %v", err)
 	}
@@ -140,15 +140,15 @@ func TestKanbanRepo_MoveFlow_PositionsAndHistory_CF04(t *testing.T) {
 	ctx := t.Context()
 	a, b, c := e.newTask(t, "A"), e.newTask(t, "B"), e.newTask(t, "C")
 	for _, tk := range []domain.Task{a, b} {
-		if _, err := e.move(t, e.mgr, tk.ID, "To Do", 99); err != nil { // 99 → cuối cột
+		if _, err := e.move(t, e.mgr, tk.ID, "Cần làm", 99); err != nil { // 99 → cuối cột
 			t.Fatal(err)
 		}
 	}
 	// C chen lên đầu cột To Do.
-	if _, err := e.move(t, e.mgr, c.ID, "To Do", 0); err != nil {
+	if _, err := e.move(t, e.mgr, c.ID, "Cần làm", 0); err != nil {
 		t.Fatal(err)
 	}
-	ids, err := e.repo.ColumnTaskIDs(ctx, e.p.ID, e.cols["To Do"])
+	ids, err := e.repo.ColumnTaskIDs(ctx, e.p.ID, e.cols["Cần làm"])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestKanbanRepo_MoveFlow_PositionsAndHistory_CF04(t *testing.T) {
 		}
 	}
 	// Đổi thứ tự trong cùng cột: không thêm lịch sử chuyển cột.
-	if _, err := e.move(t, e.mem, b.ID, "To Do", 0); err != nil {
+	if _, err := e.move(t, e.mem, b.ID, "Cần làm", 0); err != nil {
 		t.Fatal(err)
 	}
 	var n int
@@ -178,11 +178,11 @@ func TestKanbanRepo_MoveFlow_PositionsAndHistory_CF04(t *testing.T) {
 		WHERE task_id = $1`, c.ID).Scan(&from, &to, &by); err != nil {
 		t.Fatal(err)
 	}
-	if from != e.cols["Backlog"] || to != e.cols["To Do"] || by != e.mgr.UserID {
+	if from != e.cols["Tồn đọng"] || to != e.cols["Cần làm"] || by != e.mgr.UserID {
 		t.Fatalf("lịch sử của C sai: %v → %v bởi %v", from, to, by)
 	}
 	// Member kéo vào Done bị chặn, dữ liệu giữ nguyên.
-	if _, err := e.move(t, e.mem, a.ID, "Done", 0); err == nil {
+	if _, err := e.move(t, e.mem, a.ID, "Hoàn thành", 0); err == nil {
 		t.Fatal("Member kéo vào Done phải bị chặn")
 	}
 }
@@ -204,7 +204,7 @@ func TestKanbanRepo_ConcurrentMoves_WIPNotExceeded_CF05(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			_, errs[i] = e.kanban.Move(ctx, e.mem, tk.ID,
-				kanban.MoveInput{ColumnID: e.cols["In Progress"], Position: 0, Version: tk.Version})
+				kanban.MoveInput{ColumnID: e.cols["Đang làm"], Position: 0, Version: tk.Version})
 		}()
 	}
 	wg.Wait()
@@ -241,5 +241,35 @@ func TestKanbanRepo_LockProjectReturnsCurrentLimit_CF05(t *testing.T) {
 	}
 	if _, err := e.repo.LockProject(ctx, uuid.New()); !errors.Is(err, domain.ErrProjectNotFound) {
 		t.Fatalf("dự án không tồn tại: %v", err)
+	}
+}
+
+// #9: SetTaskPositions chỉ ghi công việc thuộc đúng project_id — id của dự án khác lọt vào mảng bị bỏ qua.
+func TestKanbanRepo_SetPositions_IgnoresOtherProject_CF04(t *testing.T) {
+	e := newKanbanEnv(t)
+	ctx := t.Context()
+	own := e.newTask(t, "Việc dự án A")
+
+	other, err := e.projects.Create(ctx, e.mgr, project.Input{Name: "Dự án B"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := e.tasks.Create(ctx, e.mgr, other.ID, task.Input{Title: "Việc dự án B"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.Exec(ctx, `UPDATE task SET position = 7 WHERE id = $1`, foreign.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Mảng trộn: việc dự án B đứng đầu (nếu bị ghi sẽ thành 0), việc dự án A đứng sau.
+	if err := e.repo.SetPositions(ctx, e.p.ID, []uuid.UUID{foreign.ID, own.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.repo.Get(ctx, foreign.ID); got.Position != 7 {
+		t.Fatalf("việc dự án khác bị ghi position = %d, want 7 (không đổi)", got.Position)
+	}
+	if got, _ := e.repo.Get(ctx, own.ID); got.Position != 1 {
+		t.Fatalf("việc đúng dự án position = %d, want 1", got.Position)
 	}
 }

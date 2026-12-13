@@ -28,7 +28,14 @@ Làm CF-08: Log time trên công việc cha và con (phút > 0, không log vào 
 - Tài liệu: `docs/testing/manual-test-guide.md` §4.6 CF-08 (các bước trên giao diện, curl ghi/xem/xóa và các ca bị chặn, SQL xem `time_log` và `task_view.actual_minutes` = cha + con, cách giả Done quá 24 giờ trên CSDL dev), dòng `time_log` ở §5.2, checklist CF-08 ở §8.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `7422e67` — **docs(ai-log): duyệt phần tự sửa 2026-11-27-04-feature-logtime**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

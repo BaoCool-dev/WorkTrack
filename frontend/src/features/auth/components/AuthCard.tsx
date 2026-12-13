@@ -38,7 +38,7 @@ export function AuthCard({
 
           <div className="flex items-center gap-2.5">
             <BrandMark tone="dark" className="h-8" />
-            <span className="text-base font-semibold tracking-wide">{messages.appName}</span>
+            <span className="font-brand text-base tracking-wide">{messages.appName}</span>
           </div>
 
           <div className="flex flex-col gap-7">

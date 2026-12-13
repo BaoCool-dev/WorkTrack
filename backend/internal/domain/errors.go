@@ -50,6 +50,7 @@ var (
 
 	// CF-03 — dự án và cấu hình Kanban.
 	ErrProjectNotFound            = errors.New("project not found")
+	ErrProjectClosed              = errors.New("project is completed or cancelled")
 	ErrProjectNameTaken           = errors.New("project name already used")
 	ErrInvalidProjectName         = errors.New("project name is empty or too long")
 	ErrInvalidProjectDescription  = errors.New("project description too long")
@@ -68,6 +69,7 @@ var (
 	ErrBoardNeedsDoneColumn   = errors.New("board needs at least one done column")
 	ErrColumnNotFound         = errors.New("column not found")
 	ErrColumnHasTasks         = errors.New("column still has tasks")
+	ErrColumnGroupHasTasks    = errors.New("cannot change status group of a column that still has tasks")
 	ErrColumnHasReviews       = errors.New("column is referenced by review history")
 	ErrInvalidColumnOrder     = errors.New("column order must list every column once")
 	ErrInvalidTransition      = errors.New("transition must connect two different columns")
@@ -80,6 +82,8 @@ var (
 	ErrInvalidTaskTitle       = errors.New("task title is empty or too long")
 	ErrInvalidTaskDescription = errors.New("task description too long")
 	ErrInvalidStoryPoint      = errors.New("story point must be one of 1, 2, 3, 5, 8, 13, 21")
+	ErrStoryPointLocked       = errors.New("story point cannot change once the task is done")
+	ErrDueDateReasonRequired  = errors.New("due date extension reason required")
 	ErrTooManyLabels          = errors.New("too many labels on task")
 	ErrLabelNotFound          = errors.New("label not found")
 	ErrLabelNameTaken         = errors.New("label name already used")
@@ -93,6 +97,7 @@ var (
 
 	// CF-04, CF-05 — kéo thả Kanban, giới hạn WIP.
 	ErrTransitionNotAllowed = errors.New("transition not allowed for this role")
+	ErrReopenReasonRequired = errors.New("reopen reason required")
 	ErrTaskNotAssignee      = errors.New("only the assignee or project manager can move this task")
 	ErrTaskVersionConflict  = errors.New("task was changed by someone else")
 	ErrWIPLimitReached      = errors.New("assignee reached the project WIP limit")

@@ -268,6 +268,7 @@ export function ConfirmDialog({
   doneMessage,
   onConfirm,
   onClose,
+  confirmDisabled = false,
 }: {
   title: string
   description: string
@@ -275,6 +276,8 @@ export function ConfirmDialog({
   doneMessage: string
   onConfirm: () => Promise<unknown>
   onClose: () => void
+  /** Khóa nút xác nhận khi biết trước thao tác sẽ bị chặn; lý do nằm trong `description`. */
+  confirmDisabled?: boolean
 }) {
   const toast = useToast()
   const [error, setError] = useState<string | null>(null)
@@ -302,7 +305,12 @@ export function ConfirmDialog({
       <Button variant="secondary" onClick={onClose}>
         {messages.common.cancel}
       </Button>
-      <Button variant="danger" loading={pending} onClick={() => void confirm()}>
+      <Button
+        variant="danger"
+        loading={pending}
+        disabled={confirmDisabled}
+        onClick={() => void confirm()}
+      >
         {confirmLabel}
       </Button>
     </Dialog>

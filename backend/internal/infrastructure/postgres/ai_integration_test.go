@@ -61,7 +61,7 @@ func TestAIRepo_LogUsageAndCandidates_CF12(t *testing.T) {
 		t.Fatal(err)
 	}
 	parent := e.newTask(t, "Việc đang làm")
-	if _, err := e.move(t, e.mem, parent.ID, "In Progress", 0); err != nil {
+	if _, err := e.move(t, e.mem, parent.ID, "Đang làm", 0); err != nil {
 		t.Fatal(err)
 	}
 	e.newTask(t, "Việc chưa làm")

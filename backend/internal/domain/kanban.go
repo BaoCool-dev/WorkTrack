@@ -1,6 +1,11 @@
 package domain
 
-import "github.com/google/uuid"
+import (
+	"strings"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+)
 
 // CF-04 (kéo thả Kanban) và CF-05 (giới hạn WIP) — quy tắc thuần, không I/O.
 // Tầng application nạp dữ liệu (nhóm cột, luật, số WIP) rồi hỏi các hàm dưới đây.
@@ -46,8 +51,17 @@ func BoardRole(actorID uuid.UUID, role Role, managerID uuid.UUID, assigneeID *uu
 type Move struct {
 	Role       TransitionRole
 	From, To   StatusGroup
-	SameColumn bool // thả lại trong cùng cột = chỉ đổi thứ tự
-	Allowed    bool // có dòng (from, to, role) trong workflow_transition
+	SameColumn bool   // thả lại trong cùng cột = chỉ đổi thứ tự
+	Allowed    bool   // có dòng (from, to, role) trong workflow_transition
+	Reason     string // lý do mở lại khi kéo việc ra khỏi nhóm done
+}
+
+// ReopenReasonMaxLen giới hạn độ dài lý do mở lại việc đã xong (đếm theo ký tự, không theo byte).
+const ReopenReasonMaxLen = 500
+
+// IsReopen: kéo việc TỪ nhóm done sang nhóm khác = mở lại việc đã nghiệm thu.
+func IsReopen(from, to StatusGroup) bool {
+	return from == GroupDone && to != GroupDone
 }
 
 // CheckMove áp dụng luật chuyển cột (CLAUDE.md §5.5).
@@ -62,6 +76,20 @@ func CheckMove(m Move) error {
 	}
 	if !m.Allowed {
 		return ErrTransitionNotAllowed
+	}
+	// Mở lại việc đã Done làm thay đổi số liệu báo cáo (việc từng tính là xong) nên bắt buộc
+	// ghi lý do để người khác truy vết được trong activity_log.
+	if IsReopen(m.From, m.To) {
+		return ValidateReopenReason(m.Reason)
+	}
+	return nil
+}
+
+// ValidateReopenReason: lý do mở lại không được trống và tối đa ReopenReasonMaxLen ký tự.
+func ValidateReopenReason(reason string) error {
+	r := strings.TrimSpace(reason)
+	if r == "" || utf8.RuneCountInString(r) > ReopenReasonMaxLen {
+		return ErrReopenReasonRequired
 	}
 	return nil
 }
@@ -124,4 +152,14 @@ type BoardEvent struct {
 type LockedProject struct {
 	ManagerID uuid.UUID
 	WIPLimit  int
+	Status    ProjectStatus
+}
+
+// EnsureOpen chặn mọi thao tác ghi lên công việc khi dự án đã kết thúc (#6).
+// Vì sao kiểm trên bản đã khóa: Manager có thể vừa đóng dự án ngay trước lúc kéo thả.
+func (lp LockedProject) EnsureOpen() error {
+	if lp.Status.Closed() {
+		return ErrProjectClosed
+	}
+	return nil
 }

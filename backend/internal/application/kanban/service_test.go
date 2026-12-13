@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -85,7 +86,7 @@ func (f *fakeStore) LockProject(_ context.Context, pid uuid.UUID) (domain.Locked
 	if !ok {
 		return domain.LockedProject{}, domain.ErrProjectNotFound
 	}
-	return domain.LockedProject{ManagerID: p.ManagerID, WIPLimit: p.WIPLimit}, nil
+	return domain.LockedProject{ManagerID: p.ManagerID, WIPLimit: p.WIPLimit, Status: p.Status}, nil
 }
 
 func (f *fakeStore) Lock(_ context.Context, id uuid.UUID) error {
@@ -150,9 +151,12 @@ func (f *fakeStore) ColumnTaskIDs(_ context.Context, pid, cid uuid.UUID) ([]uuid
 	return ids, nil
 }
 
-func (f *fakeStore) SetPositions(_ context.Context, ids []uuid.UUID) error {
+func (f *fakeStore) SetPositions(_ context.Context, pid uuid.UUID, ids []uuid.UUID) error {
 	for i, id := range ids {
-		t := f.tasks[id]
+		t, ok := f.tasks[id]
+		if !ok || t.ProjectID != pid { // giống câu SQL: id của dự án khác bị bỏ qua
+			continue
+		}
 		t.Position = i
 		f.tasks[id] = t
 	}
@@ -220,7 +224,7 @@ func setup(t *testing.T) *env {
 	}
 	e.st.projects = pr.projects
 	e.st.names = map[uuid.UUID]string{
-		e.backlog: "Backlog", e.doing: "Đang làm", e.review: "Chờ nghiệm thu", e.done: "Hoàn thành",
+		e.backlog: "Tồn đọng", e.doing: "Đang làm", e.review: "Chờ nghiệm thu", e.done: "Hoàn thành",
 	}
 	e.pub = &fakePublisher{}
 	e.svc = kanban.NewService(e.st, e.st, pr, e.pub)
@@ -502,7 +506,7 @@ func TestActivityLog_Move_YCPCN15(t *testing.T) {
 	want := activity.Entry{
 		ActorID: e.mgr.UserID, Action: activity.ActionMove, EntityType: activity.EntityTask,
 		EntityID: tk.ID, ProjectID: &e.project.ID,
-		Detail: "cột Backlog -> Đang làm",
+		Detail: "cột Tồn đọng -> Đang làm",
 	}
 	if len(e.st.logs) != 1 {
 		t.Fatalf("logs = %+v", e.st.logs)
@@ -526,5 +530,74 @@ func TestActivityLog_MoveErrorWritesNothing_YCPCN15(t *testing.T) {
 	expectErr(t, err, domain.ErrTaskVersionConflict)
 	if len(e.st.logs) != 1 {
 		t.Fatalf("logs after failed move = %+v", e.st.logs)
+	}
+}
+
+// #6: dự án đã kết thúc thì không kéo thả được, kể cả Manager.
+func TestMove_ClosedProjectRejected_6(t *testing.T) {
+	for _, st := range []domain.ProjectStatus{domain.ProjectCompleted, domain.ProjectCancelled} {
+		t.Run(string(st), func(t *testing.T) {
+			e := setup(t)
+			tk := e.add(e.backlog, &e.member)
+			p := e.st.projects[e.project.ID]
+			p.Status = st
+			e.st.projects[e.project.ID] = p
+			_, err := e.move(e.mgr, tk, e.doing, 0)
+			if !errors.Is(err, domain.ErrProjectClosed) {
+				t.Fatalf("got %v, want ErrProjectClosed", err)
+			}
+			if len(e.st.history) != 0 || len(e.pub.events) != 0 {
+				t.Fatal("không được ghi lịch sử hay phát sự kiện")
+			}
+		})
+	}
+}
+
+// Nhận xét GV: việc đã Done kéo về cột đang làm được (theo luật), nhưng bắt buộc lý do và log lại.
+func TestMove_ReopenDoneRequiresReason_CF04(t *testing.T) {
+	e := setup(t)
+	tk := e.add(e.done, &e.member)
+	for _, reason := range []string{"", "   ", strings.Repeat("x", domain.ReopenReasonMaxLen+1)} {
+		_, err := e.svc.Move(context.Background(), e.mgr, tk.ID,
+			kanban.MoveInput{ColumnID: e.doing, Version: tk.Version, Reason: reason})
+		expectErr(t, err, domain.ErrReopenReasonRequired)
+	}
+	if len(e.st.logs) != 0 || len(e.st.history) != 0 {
+		t.Fatal("thiếu lý do thì không được ghi gì")
+	}
+	moved, err := e.svc.Move(context.Background(), e.mgr, tk.ID,
+		kanban.MoveInput{ColumnID: e.doing, Version: tk.Version, Reason: "  Khách báo lỗi đăng nhập  "})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	if moved.ColumnID != e.doing {
+		t.Fatalf("column = %v", moved.ColumnID)
+	}
+	want := "cột Hoàn thành -> Đang làm; mở lại, lý do: Khách báo lỗi đăng nhập"
+	if len(e.st.logs) != 1 || e.st.logs[0].Detail != want {
+		t.Fatalf("logs = %+v, want detail %q", e.st.logs, want)
+	}
+}
+
+// Luật chuyển cột vẫn áp dụng khi mở lại: Member không kéo ra khỏi Done dù có lý do,
+// và lý do gửi kèm một lần kéo thường thì không được ghi vào nhật ký.
+func TestMove_ReopenStillFollowsRules_CF04(t *testing.T) {
+	e := setup(t)
+	tk := e.add(e.done, &e.member)
+	_, err := e.svc.Move(context.Background(), e.member, tk.ID,
+		kanban.MoveInput{ColumnID: e.doing, Version: tk.Version, Reason: "làm lại"})
+	expectErr(t, err, domain.ErrMemberTransitionToDone)
+	_, err = e.svc.Move(context.Background(), e.mgr, tk.ID,
+		kanban.MoveInput{ColumnID: e.backlog, Version: tk.Version, Reason: "làm lại"})
+	expectErr(t, err, domain.ErrTransitionNotAllowed) // không có luật Done → Backlog
+
+	tk2 := e.add(e.backlog, &e.member)
+	_, err = e.svc.Move(context.Background(), e.mgr, tk2.ID,
+		kanban.MoveInput{ColumnID: e.doing, Version: tk2.Version, Reason: "thừa"})
+	if err != nil {
+		t.Fatalf("move: %v", err)
+	}
+	if got := e.st.logs[len(e.st.logs)-1].Detail; got != "cột Tồn đọng -> Đang làm" {
+		t.Fatalf("detail = %q", got)
 	}
 }

@@ -660,13 +660,19 @@ func (q *Queries) SetTaskAssignee(ctx context.Context, arg SetTaskAssigneeParams
 
 const setTaskPositions = `-- name: SetTaskPositions :exec
 UPDATE task SET position = x.ord - 1
-FROM unnest($1::uuid[]) WITH ORDINALITY AS x(id, ord)
-WHERE task.id = x.id
+FROM unnest($2::uuid[]) WITH ORDINALITY AS x(id, ord)
+WHERE task.id = x.id AND task.project_id = $1
 `
 
+type SetTaskPositionsParams struct {
+	ProjectID uuid.UUID   `json:"projectId"`
+	Ids       []uuid.UUID `json:"ids"`
+}
+
 // Đánh lại vị trí 0..n-1 theo thứ tự mảng @ids (một câu lệnh, không vòng lặp).
-func (q *Queries) SetTaskPositions(ctx context.Context, ids []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, setTaskPositions, ids)
+// Điều kiện project_id: id lạ của dự án khác lọt vào mảng thì bị bỏ qua, không ghi chéo dự án.
+func (q *Queries) SetTaskPositions(ctx context.Context, arg SetTaskPositionsParams) error {
+	_, err := q.db.Exec(ctx, setTaskPositions, arg.ProjectID, arg.Ids)
 	return err
 }
 

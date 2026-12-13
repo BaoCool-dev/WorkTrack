@@ -21,7 +21,14 @@ Dựng bộ cấu hình hỗ trợ lập trình (CLAUDE.md, skills, MCP, plugin,
 - `.claude/settings.json` (quyền, hook, plugin), `.mcp.json` (context7, gopls, postgres, playwright), `.vscode/`, `Makefile`, `scripts/setup-dev.sh`, PR template.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `530bda2` — **docs(ai-log): duyệt phần tự sửa 2026-11-18-01-claude-code-setup**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |

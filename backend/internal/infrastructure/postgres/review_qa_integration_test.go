@@ -26,7 +26,7 @@ func newReviewSvc(e *kanbanEnv) *kanban.ReviewService {
 func toReview(t *testing.T, e *kanbanEnv, title string) domain.Task {
 	t.Helper()
 	tk := e.newTask(t, title)
-	if _, err := e.move(t, e.mem, tk.ID, "In Progress", 0); err != nil {
+	if _, err := e.move(t, e.mem, tk.ID, "Đang làm", 0); err != nil {
 		t.Fatalf("member → In Progress: %v", err)
 	}
 	cur, err := e.move(t, e.mem, tk.ID, "Chờ nghiệm thu", 0)
@@ -104,7 +104,7 @@ func TestReviewRepo_PendingSubtasksDoNotBlock_DB_CF09(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.move(t, e.mem, parent.ID, "In Progress", 0); err != nil {
+	if _, err := e.move(t, e.mem, parent.ID, "Đang làm", 0); err != nil {
 		t.Fatal(err)
 	}
 	cur, err := e.move(t, e.mem, parent.ID, "Chờ nghiệm thu", 0)
@@ -115,7 +115,7 @@ func TestReviewRepo_PendingSubtasksDoNotBlock_DB_CF09(t *testing.T) {
 		t.Fatalf("đếm con = %d/%d, want 0/1", cur.SubtaskDoneCount, cur.SubtaskCount)
 	}
 	done, err := newReviewSvc(e).Approve(ctx, e.mgr, parent.ID, kanban.ReviewInput{Version: cur.Version})
-	if err != nil || done.ColumnID != e.cols["Done"] {
+	if err != nil || done.ColumnID != e.cols["Hoàn thành"] {
 		t.Fatalf("Duyệt khi còn con dở = %+v %v", done, err)
 	}
 	c, err := e.repo.Get(ctx, child.ID)
@@ -148,7 +148,7 @@ func TestReviewRepo_CheckConstraints_DB_CF09(t *testing.T) {
 	e := newKanbanEnv(t)
 	ctx := t.Context()
 	tk := e.newTask(t, "Ràng buộc")
-	from, to := e.cols["Chờ nghiệm thu"], e.cols["Done"]
+	from, to := e.cols["Chờ nghiệm thu"], e.cols["Hoàn thành"]
 	insert := func(decision string, reason *string) error {
 		_, err := e.db.Exec(ctx, `INSERT INTO task_review (task_id, reviewer_id, decision, reason, from_column_id, to_column_id)
 			VALUES ($1, $2, $3, $4, $5, $6)`, tk.ID, e.mgr.UserID, decision, reason, from, to)

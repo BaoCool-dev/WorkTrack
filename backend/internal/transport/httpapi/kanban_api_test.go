@@ -339,3 +339,48 @@ func TestWS_DisabledAccountRejected_CF01(t *testing.T) {
 		t.Error("không được vào phòng khi bị từ chối")
 	}
 }
+
+// expiringVerifier: như fakeVerifier nhưng token hết hạn sau ttl tính từ testNow (h.now() trong test).
+type expiringVerifier struct{ ttl time.Duration }
+
+func (v expiringVerifier) Verify(token string, now time.Time) (authz.Principal, error) {
+	p, err := fakeVerifier{}.Verify(token, now)
+	p.ExpiresAt = testNow.Add(v.ttl)
+	return p, err
+}
+
+// #9: kênh WebSocket chỉ xác thực lúc bắt tay, nên máy chủ phải tự đóng khi access token hết hạn
+// (mã 1008) để client nối lại bằng token mới.
+func TestWS_ClosesWhenTokenExpires_CF04(t *testing.T) {
+	h := newFakeHub()
+	srv := httptest.NewServer(NewRouter(Deps{
+		DB: fakePinger{}, Auth: &fakeAuth{}, Accounts: &fakeAccounts{}, Org: &fakeOrg{}, Projects: &fakeProjects{},
+		Kanban: &fakeKanban{}, Hub: h, Tokens: expiringVerifier{ttl: 100 * time.Millisecond},
+		UserStatus: fakeStatuses{}, Now: func() time.Time { return testNow },
+	}))
+	t.Cleanup(srv.Close)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	conn, resp, err := websocket.Dial(ctx, wsURL(srv, uuid.New(), "valid-member"), nil)
+	if resp != nil && resp.Body != nil {
+		defer func() { _ = resp.Body.Close() }()
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.CloseNow() }()
+
+	_, _, err = conn.Read(ctx)
+	if got := websocket.CloseStatus(err); got != websocket.StatusPolicyViolation {
+		t.Fatalf("close status = %v (err %v), muốn 1008 khi token hết hạn", got, err)
+	}
+}
+
+func TestExpiryTimer_ZeroMeansNoExpiry_CF04(t *testing.T) {
+	ch, stop := expiryTimer(time.Time{}, testNow)
+	defer stop()
+	if ch != nil {
+		t.Error("ExpiresAt zero phải trả kênh nil (không bao giờ hết hạn)")
+	}
+}

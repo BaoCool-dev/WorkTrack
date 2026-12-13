@@ -44,6 +44,12 @@ func ParseProjectStatus(s string) (ProjectStatus, error) {
 	}
 }
 
+// Closed: dự án đã hoàn thành hoặc đã hủy — công việc trong dự án chỉ còn xem, không tạo/sửa/chuyển (#6).
+// "Tạm dừng" vẫn mở vì dự án còn chạy lại được.
+func (s ProjectStatus) Closed() bool {
+	return s == ProjectCompleted || s == ProjectCancelled
+}
+
 // Project là một dự án. ManagerID là Manager phụ trách (người duy nhất được sửa cấu hình).
 type Project struct {
 	ID          uuid.UUID
@@ -139,11 +145,11 @@ type ColumnSpec struct {
 // DefaultColumns là 5 cột mặc định khi tạo dự án. "Chờ nghiệm thu" thuộc nhóm in_progress.
 func DefaultColumns() []ColumnSpec {
 	return []ColumnSpec{
-		{Name: "Backlog", StatusGroup: GroupTodo},
-		{Name: "To Do", StatusGroup: GroupTodo},
-		{Name: "In Progress", StatusGroup: GroupInProgress},
+		{Name: "Tồn đọng", StatusGroup: GroupTodo},
+		{Name: "Cần làm", StatusGroup: GroupTodo},
+		{Name: "Đang làm", StatusGroup: GroupInProgress},
 		{Name: "Chờ nghiệm thu", StatusGroup: GroupInProgress},
-		{Name: "Done", StatusGroup: GroupDone},
+		{Name: "Hoàn thành", StatusGroup: GroupDone},
 	}
 }
 
@@ -332,6 +338,17 @@ func ValidateColumnOrder(cols []BoardColumn, ids []uuid.UUID) error {
 			return ErrInvalidColumnOrder
 		}
 		seen[id] = struct{}{}
+	}
+	return nil
+}
+
+// CheckColumnGroupChange: cột còn công việc thì không đổi nhóm trạng thái (#17).
+// Vì sao: báo cáo tính "đã xong / đang làm" theo nhóm của cột; đổi nhóm khi còn việc
+// sẽ lặng lẽ biến việc đang làm thành đã xong (hoặc ngược lại) mà không ai nghiệm thu.
+// Đổi tên mà giữ nguyên nhóm vẫn được.
+func CheckColumnGroupChange(c BoardColumn, group StatusGroup) error {
+	if c.StatusGroup != group && c.TaskCount > 0 {
+		return ErrColumnGroupHasTasks
 	}
 	return nil
 }

@@ -23,6 +23,8 @@ type Input struct {
 	AssigneeID  *uuid.UUID
 	DueDate     *time.Time
 	LabelIDs    []uuid.UUID
+	// DueDateReason: bắt buộc khi Update gia hạn (hạn mới muộn hơn hoặc bỏ hạn) — domain.CheckDueDateChange.
+	DueDateReason string
 }
 
 // ListInput là bộ lọc danh sách công việc của dự án. Unassigned = true thì bỏ qua AssigneeID.
@@ -69,6 +71,9 @@ func lockForWrite(ctx context.Context, st Store, projectID, id uuid.UUID) (domai
 	lp, err := st.LockProject(ctx, projectID)
 	if err != nil {
 		return domain.Task{}, domain.LockedProject{}, fmt.Errorf("lock project: %w", err)
+	}
+	if err := lp.EnsureOpen(); err != nil {
+		return domain.Task{}, domain.LockedProject{}, err
 	}
 	if err := st.Lock(ctx, id); err != nil {
 		return domain.Task{}, domain.LockedProject{}, fmt.Errorf("lock task: %w", err)
@@ -262,6 +267,14 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, projectID u
 	}
 	var id uuid.UUID
 	err = s.tx.InTx(ctx, func(st Store) error {
+		// Khóa dự án để không tạo việc vào dự án vừa bị đóng (#6).
+		lp, err := st.LockProject(ctx, projectID)
+		if err != nil {
+			return fmt.Errorf("lock project: %w", err)
+		}
+		if err := lp.EnsureOpen(); err != nil {
+			return err
+		}
 		if err := checkAssignee(ctx, st, projectID, f.AssigneeID); err != nil {
 			return err
 		}
@@ -320,6 +333,13 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if err != nil {
 			return err
 		}
+		if err := domain.CheckStoryPointChange(locked.StatusGroup, locked.StoryPoint, f.StoryPoint); err != nil {
+			return err
+		}
+		// So với hạn trên bản đã khóa: hai Manager cùng sửa thì người sau vẫn phải nêu lý do nếu lùi hạn.
+		if err := domain.CheckDueDateChange(locked.DueDate, f.DueDate, in.DueDateReason); err != nil {
+			return err
+		}
 		switch {
 		case f.StoryPoint == nil:
 		case locked.StoryPoint != nil && *locked.StoryPoint == *f.StoryPoint && locked.EstimatedMinutes != nil:
@@ -341,7 +361,7 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if err := st.Update(ctx, id, f); err != nil {
 			return fmt.Errorf("update task: %w", err)
 		}
-		if err := logUpdate(ctx, st, actor, locked, f); err != nil {
+		if err := logUpdate(ctx, st, actor, locked, f, strings.TrimSpace(in.DueDateReason)); err != nil {
 			return err
 		}
 		return notifyAssigned(ctx, st, actor, locked.ProjectID, id, locked.AssigneeID, f.AssigneeID)

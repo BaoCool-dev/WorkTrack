@@ -99,11 +99,11 @@ func TestDefaultColumns_CF03(t *testing.T) {
 		name  string
 		group domain.StatusGroup
 	}{
-		{"Backlog", domain.GroupTodo},
-		{"To Do", domain.GroupTodo},
-		{"In Progress", domain.GroupInProgress},
+		{"Tồn đọng", domain.GroupTodo},
+		{"Cần làm", domain.GroupTodo},
+		{"Đang làm", domain.GroupInProgress},
 		{"Chờ nghiệm thu", domain.GroupInProgress}, // "Chờ nghiệm thu" thuộc nhóm in_progress (CLAUDE.md §5.5)
-		{"Done", domain.GroupDone},
+		{"Hoàn thành", domain.GroupDone},
 	}
 	if len(cols) != len(want) {
 		t.Fatalf("len = %d", len(cols))
@@ -138,7 +138,7 @@ func TestValidateColumnSpecs_CF03(t *testing.T) {
 	for i := range 7 {
 		eight = append(eight, spec(strings.Repeat("c", i+1), domain.GroupTodo))
 	}
-	eight = append(eight, spec("Done", domain.GroupDone))
+	eight = append(eight, spec("Hoàn thành", domain.GroupDone))
 	nine := append(append([]domain.ColumnSpec{}, eight...), spec("Thêm", domain.GroupTodo))
 
 	tests := []struct {
@@ -150,7 +150,7 @@ func TestValidateColumnSpecs_CF03(t *testing.T) {
 		{"8 cột tối đa", eight, nil},
 		{"1 cột", []domain.ColumnSpec{spec("Xong", domain.GroupDone)}, domain.ErrColumnCount},
 		{"9 cột", nine, domain.ErrColumnCount},
-		{"trùng tên không phân biệt hoa thường", []domain.ColumnSpec{spec("Done", domain.GroupTodo), spec("done", domain.GroupDone)}, domain.ErrColumnNameTaken},
+		{"trùng tên không phân biệt hoa thường", []domain.ColumnSpec{spec("Hoàn thành", domain.GroupTodo), spec("HOÀN THÀNH", domain.GroupDone)}, domain.ErrColumnNameTaken},
 		{"không có cột nhóm done", []domain.ColumnSpec{spec("A", domain.GroupTodo), spec("B", domain.GroupInProgress)}, domain.ErrBoardNeedsDoneColumn},
 		{"nhóm sai", []domain.ColumnSpec{spec("A", "review"), spec("B", domain.GroupDone)}, domain.ErrInvalidStatusGroup},
 	}
@@ -298,6 +298,20 @@ func TestValidateColumnOrder_CF03(t *testing.T) {
 	}
 }
 
+func TestCheckColumnGroupChange_17(t *testing.T) {
+	c := domain.BoardColumn{ID: uuid.New(), Name: "Đang làm", StatusGroup: domain.GroupInProgress}
+	if err := domain.CheckColumnGroupChange(c, domain.GroupDone); err != nil {
+		t.Fatalf("cột rỗng được đổi nhóm: %v", err)
+	}
+	c.TaskCount = 2
+	if err := domain.CheckColumnGroupChange(c, domain.GroupInProgress); err != nil {
+		t.Fatalf("giữ nguyên nhóm (chỉ đổi tên) phải được: %v", err)
+	}
+	if err := domain.CheckColumnGroupChange(c, domain.GroupDone); !errors.Is(err, domain.ErrColumnGroupHasTasks) {
+		t.Fatalf("cột còn việc đổi nhóm: err = %v", err)
+	}
+}
+
 func TestCheckColumnDeletable_CF03(t *testing.T) {
 	cols := board()
 	if err := domain.CheckColumnDeletable(cols, cols[0].ID); err != nil {
@@ -320,5 +334,22 @@ func TestCheckColumnDeletable_CF03(t *testing.T) {
 	}
 	if err := domain.CheckColumnDeletable(two, two[0].ID); !errors.Is(err, domain.ErrColumnCount) {
 		t.Fatalf("còn 2 cột: err = %v", err)
+	}
+}
+
+// #6: chỉ "Hoàn thành" và "Đã hủy" là dự án đã kết thúc; "Tạm dừng" vẫn mở.
+func TestProjectStatusClosed_6(t *testing.T) {
+	cases := map[domain.ProjectStatus]bool{
+		domain.ProjectNew: false, domain.ProjectInProgress: false, domain.ProjectPaused: false,
+		domain.ProjectCompleted: true, domain.ProjectCancelled: true,
+	}
+	for st, want := range cases {
+		if st.Closed() != want {
+			t.Errorf("%s.Closed() = %v, want %v", st, st.Closed(), want)
+		}
+		err := domain.LockedProject{Status: st}.EnsureOpen()
+		if (err != nil) != want || (want && !errors.Is(err, domain.ErrProjectClosed)) {
+			t.Errorf("%s.EnsureOpen() = %v", st, err)
+		}
 	}
 }

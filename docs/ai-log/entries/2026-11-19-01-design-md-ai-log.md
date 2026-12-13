@@ -23,7 +23,14 @@ scope: M15–M18, P7
 - Hệ thống nhật ký AI: skill `ai-usage-log`, hook `capture-prompt.py`, git hook `.githooks/commit-msg`, `scripts/ai-log/ai_log.py`, `docs/ai-log/` (README, template, entries).
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `7c04b72` — **docs(ai-log): duyệt phần tự sửa 2026-11-19-01-design-md-ai-log**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |

@@ -99,7 +99,7 @@ function CommentForm({ taskId }: { taskId: string }) {
     }
     // Đếm theo ký tự Unicode như backend (utf8.RuneCountInString), không theo UTF-16.
     if (Array.from(value).length > COMMENT_MAX) {
-      setFieldError(t.tooLong)
+      setFieldError(t.tooLong(formatNumber(COMMENT_MAX)))
       return
     }
     setFieldError(undefined)
@@ -147,7 +147,7 @@ function CommentForm({ taskId }: { taskId: string }) {
       <div id={`${id}-note`} className="flex items-center gap-2 text-sm">
         {fieldError && <span className="text-bad">{fieldError}</span>}
         <span className="num ml-auto text-ink-faint">
-          {t.counter(formatNumber(Array.from(body).length))}
+          {t.counter(formatNumber(Array.from(body).length), formatNumber(COMMENT_MAX))}
         </span>
       </div>
       <div className="flex justify-end">

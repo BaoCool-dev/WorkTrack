@@ -85,6 +85,9 @@ func (f *fakeStore) List(_ context.Context, flt project.Filter, p domain.PageReq
 		if flt.Status != nil && pr.Status != *flt.Status {
 			continue
 		}
+		if flt.Archived != nil && (pr.Status == domain.ProjectCompleted || pr.Status == domain.ProjectCancelled) != *flt.Archived {
+			continue
+		}
 		if flt.Search != "" && !strings.Contains(strings.ToLower(pr.Name), strings.ToLower(flt.Search)) {
 			continue
 		}
@@ -298,7 +301,7 @@ func TestCreate_ManagerGetsDefaultsBoard_CF03(t *testing.T) {
 		t.Fatal("manager phải là thành viên dự án")
 	}
 	cols, _ := st.ListColumns(context.Background(), p.ID)
-	if len(cols) != 5 || cols[0].Name != "Backlog" || cols[4].StatusGroup != domain.GroupDone {
+	if len(cols) != 5 || cols[0].Name != "Tồn đọng" || cols[4].StatusGroup != domain.GroupDone {
 		t.Fatalf("cols = %+v", cols)
 	}
 	if len(st.transitions[p.ID]) == 0 {
@@ -397,6 +400,39 @@ func TestList_FilterValidation_CF03(t *testing.T) {
 	pg, err := svc.List(ctx, ceo, project.ListInput{Status: "new", Search: " website "}, domain.NewPageRequest(1, 20))
 	if err != nil || pg.Total != 1 {
 		t.Fatalf("pg=%+v err=%v", pg, err)
+	}
+}
+
+// Danh sách mặc định ẩn dự án hoàn thành/đã hủy; bộ lọc "Đã lưu trữ" chỉ hiện các dự án đó (CF-03).
+func TestList_ArchivedFilter_CF03(t *testing.T) {
+	svc, st, _ := setup(t)
+	ctx := context.Background()
+	for _, s := range []string{"completed", "cancelled", "paused"} {
+		if _, err := svc.Create(ctx, mgrA, project.Input{Name: "Dự án " + s, Status: s}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	yes, no := true, false
+	cases := []struct {
+		name     string
+		archived *bool
+		want     int
+	}{
+		{"không lọc", nil, 4},
+		{"chưa lưu trữ", &no, 2},
+		{"đã lưu trữ", &yes, 2},
+	}
+	for _, c := range cases {
+		pg, err := svc.List(ctx, ceo, project.ListInput{Archived: c.archived}, domain.NewPageRequest(1, 20))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if pg.Total != c.want {
+			t.Errorf("%s: total = %d, want %d", c.name, pg.Total, c.want)
+		}
+		if st.lastFilter.Archived != c.archived {
+			t.Errorf("%s: Archived không được chuyển xuống store", c.name)
+		}
 	}
 }
 
@@ -527,7 +563,7 @@ func TestAddColumn_CF03(t *testing.T) {
 		name, col, group string
 		want             error
 	}{
-		{"tên trùng (khác hoa thường)", "done", "done", domain.ErrColumnNameTaken},
+		{"tên trùng (khác hoa thường)", "hoàn THÀNH", "done", domain.ErrColumnNameTaken},
 		{"nhóm sai", "QA", "review", domain.ErrInvalidStatusGroup},
 		{"tên rỗng", "  ", "todo", domain.ErrInvalidColumnName},
 	}
@@ -565,11 +601,11 @@ func TestUpdateColumn_PrunesMemberIntoDone_CF03(t *testing.T) {
 			t.Fatal("Member không được có luật vào cột nhóm done")
 		}
 	}
-	_, err = svc.UpdateColumn(ctx, mgrA, p.ID, review, "Backlog", "done")
+	_, err = svc.UpdateColumn(ctx, mgrA, p.ID, review, "Tồn đọng", "done")
 	expectErr(t, err, domain.ErrColumnNameTaken)
-	done := colID(t, st, p.ID, "Done")
+	done := colID(t, st, p.ID, "Hoàn thành")
 	// Đổi cột done cuối cùng... vẫn còn "Đã xong" nên hợp lệ; đổi cả hai thì báo lỗi.
-	if _, err := svc.UpdateColumn(ctx, mgrA, p.ID, done, "Done", "in_progress"); err != nil {
+	if _, err := svc.UpdateColumn(ctx, mgrA, p.ID, done, "Hoàn thành", "in_progress"); err != nil {
 		t.Fatal(err)
 	}
 	_, err = svc.UpdateColumn(ctx, mgrA, p.ID, review, "Đã xong", "todo")
@@ -578,10 +614,45 @@ func TestUpdateColumn_PrunesMemberIntoDone_CF03(t *testing.T) {
 	expectErr(t, err, domain.ErrColumnNotFound)
 }
 
+// Đổi tên cột thành tên đã có nhưng khác hoa thường vẫn bị chặn (nhận xét GV mục 3).
+func TestUpdateColumn_NameTakenCaseInsensitive_CF03(t *testing.T) {
+	svc, st, p := setup(t)
+	ctx := context.Background()
+	review := colID(t, st, p.ID, "Chờ nghiệm thu")
+	_, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "  tỒn ĐọNg ", "in_progress")
+	expectErr(t, err, domain.ErrColumnNameTaken)
+	// Đổi hoa thường của chính tên cột đó thì không tính là trùng.
+	if _, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "CHỜ NGHIỆM THU", "in_progress"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdateColumn_GroupLockedWhileHasTasks_17(t *testing.T) {
+	svc, st, p := setup(t)
+	ctx := context.Background()
+	review := colID(t, st, p.ID, "Chờ nghiệm thu")
+	st.col(p.ID, review).TaskCount = 2
+	// Đổi tên, giữ nhóm in_progress: vẫn được.
+	if _, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "Chờ duyệt", "in_progress"); err != nil {
+		t.Fatalf("đổi tên cột còn việc phải được: %v", err)
+	}
+	// Đổi sang done khi còn việc: chặn, để báo cáo không tính nhầm việc chưa nghiệm thu là xong.
+	_, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "Chờ duyệt", "done")
+	expectErr(t, err, domain.ErrColumnGroupHasTasks)
+	if got := st.col(p.ID, review).StatusGroup; got != domain.GroupInProgress {
+		t.Fatalf("nhóm không được đổi, got %q", got)
+	}
+	// Cột hết việc thì đổi nhóm bình thường.
+	st.col(p.ID, review).TaskCount = 0
+	if _, err := svc.UpdateColumn(ctx, mgrA, p.ID, review, "Chờ duyệt", "done"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDeleteColumn_CF03(t *testing.T) {
 	svc, st, p := setup(t)
 	ctx := context.Background()
-	todo := colID(t, st, p.ID, "To Do")
+	todo := colID(t, st, p.ID, "Cần làm")
 	b, err := svc.DeleteColumn(ctx, mgrA, p.ID, todo)
 	if err != nil {
 		t.Fatal(err)
@@ -597,25 +668,25 @@ func TestDeleteColumn_CF03(t *testing.T) {
 		}
 	}
 	// Cột còn việc → cảnh báo, không xóa.
-	st.col(p.ID, colID(t, st, p.ID, "Backlog")).TaskCount = 2
-	_, err = svc.DeleteColumn(ctx, mgrA, p.ID, colID(t, st, p.ID, "Backlog"))
+	st.col(p.ID, colID(t, st, p.ID, "Tồn đọng")).TaskCount = 2
+	_, err = svc.DeleteColumn(ctx, mgrA, p.ID, colID(t, st, p.ID, "Tồn đọng"))
 	expectErr(t, err, domain.ErrColumnHasTasks)
 	// Cột done cuối cùng.
-	_, err = svc.DeleteColumn(ctx, mgrA, p.ID, colID(t, st, p.ID, "Done"))
+	_, err = svc.DeleteColumn(ctx, mgrA, p.ID, colID(t, st, p.ID, "Hoàn thành"))
 	expectErr(t, err, domain.ErrBoardNeedsDoneColumn)
 	// Tối thiểu 2 cột.
-	if _, err := svc.DeleteColumn(ctx, mgrA, p.ID, colID(t, st, p.ID, "In Progress")); err != nil {
+	if _, err := svc.DeleteColumn(ctx, mgrA, p.ID, colID(t, st, p.ID, "Đang làm")); err != nil {
 		t.Fatal(err)
 	}
-	st.col(p.ID, colID(t, st, p.ID, "Backlog")).TaskCount = 0
+	st.col(p.ID, colID(t, st, p.ID, "Tồn đọng")).TaskCount = 0
 	_, err = svc.DeleteColumn(ctx, mgrA, p.ID, colID(t, st, p.ID, "Chờ nghiệm thu"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.DeleteColumn(ctx, mgrA, p.ID, colID(t, st, p.ID, "Backlog"))
+	_, err = svc.DeleteColumn(ctx, mgrA, p.ID, colID(t, st, p.ID, "Tồn đọng"))
 	expectErr(t, err, domain.ErrColumnCount)
 	st.members[p.ID][member.UserID] = true
-	_, err = svc.DeleteColumn(ctx, member, p.ID, colID(t, st, p.ID, "Backlog"))
+	_, err = svc.DeleteColumn(ctx, member, p.ID, colID(t, st, p.ID, "Tồn đọng"))
 	expectErr(t, err, domain.ErrForbidden)
 }
 
@@ -631,7 +702,7 @@ func TestReorderColumns_CF03(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.Columns[0].Name != "Done" || b.Columns[4].Name != "Backlog" {
+	if b.Columns[0].Name != "Hoàn thành" || b.Columns[4].Name != "Tồn đọng" {
 		t.Fatalf("cols = %+v", b.Columns)
 	}
 	_, err = svc.ReorderColumns(ctx, mgrA, p.ID, ids[:3])
@@ -646,8 +717,8 @@ func TestReorderColumns_CF03(t *testing.T) {
 func TestReplaceTransitions_CF03(t *testing.T) {
 	svc, st, p := setup(t)
 	ctx := context.Background()
-	backlog := colID(t, st, p.ID, "Backlog")
-	done := colID(t, st, p.ID, "Done")
+	backlog := colID(t, st, p.ID, "Tồn đọng")
+	done := colID(t, st, p.ID, "Hoàn thành")
 	ok := []domain.Transition{{FromColumnID: backlog, ToColumnID: done, Role: domain.TransitionManager}}
 	b, err := svc.ReplaceTransitions(ctx, mgrA, p.ID, ok)
 	if err != nil || len(b.Transitions) != 1 {
@@ -690,8 +761,8 @@ func TestWriteOps_ForbiddenForNonManager_CF03(t *testing.T) {
 	if err := svc.AddMember(ctx, mgrA, p.ID, member.UserID); err != nil {
 		t.Fatal(err)
 	}
-	backlog := colID(t, st, p.ID, "Backlog")
-	todo := colID(t, st, p.ID, "To Do")
+	backlog := colID(t, st, p.ID, "Tồn đọng")
+	todo := colID(t, st, p.ID, "Cần làm")
 	ids := make([]uuid.UUID, 0, len(st.columns[p.ID]))
 	for _, c := range st.columns[p.ID] {
 		ids = append(ids, c.ID)
@@ -752,8 +823,8 @@ func TestColumnOps_CrossProjectColumn_CF03(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	colB := colID(t, st, pB.ID, "To Do")
-	backlogA := colID(t, st, pA.ID, "Backlog")
+	colB := colID(t, st, pB.ID, "Cần làm")
+	backlogA := colID(t, st, pA.ID, "Tồn đọng")
 
 	_, err = svc.UpdateColumn(ctx, mgrA, pA.ID, colB, "Đổi tên", "todo")
 	expectErr(t, err, domain.ErrColumnNotFound)
@@ -764,7 +835,7 @@ func TestColumnOps_CrossProjectColumn_CF03(t *testing.T) {
 	_, err = svc.ReorderColumns(ctx, mgrA, pA.ID, []uuid.UUID{colB})
 	expectErr(t, err, domain.ErrInvalidColumnOrder)
 
-	if len(st.columns[pB.ID]) != 5 || st.col(pB.ID, colB).Name != "To Do" {
+	if len(st.columns[pB.ID]) != 5 || st.col(pB.ID, colB).Name != "Cần làm" {
 		t.Fatal("cột của dự án B bị thay đổi")
 	}
 }
@@ -801,5 +872,37 @@ func TestSetWIPLimit_Range_CF05(t *testing.T) {
 		if _, err := svc.SetWIPLimit(context.Background(), mgrA, p.ID, n); err != nil {
 			t.Fatalf("wip %d: %v", n, err)
 		}
+	}
+}
+
+type fakeCloser struct{ calls [][2]uuid.UUID }
+
+func (f *fakeCloser) DisconnectMember(pid, uid uuid.UUID) int {
+	f.calls = append(f.calls, [2]uuid.UUID{pid, uid})
+	return 1
+}
+
+// #9: gỡ thành viên thành công thì ngắt kết nối realtime của người đó trong dự án;
+// gỡ bị từ chối thì không ngắt gì.
+func TestRemoveMember_DisconnectsRealtime_CF04(t *testing.T) {
+	svc, st, p := setup(t)
+	closer := &fakeCloser{}
+	svc.WithSessions(closer)
+	ctx := context.Background()
+	st.users[member.UserID] = domain.MemberCandidate{UserID: member.UserID, Role: domain.RoleMember, Status: domain.UserStatusActive}
+	if err := svc.AddMember(ctx, mgrA, p.ID, member.UserID); err != nil {
+		t.Fatal(err)
+	}
+
+	expectErr(t, svc.RemoveMember(ctx, mgrA, p.ID, mgrA.UserID), domain.ErrCannotRemoveProjectManager)
+	expectErr(t, svc.RemoveMember(ctx, member, p.ID, member.UserID), domain.ErrForbidden)
+	if len(closer.calls) != 0 {
+		t.Fatalf("gỡ bị từ chối mà vẫn ngắt: %v", closer.calls)
+	}
+	if err := svc.RemoveMember(ctx, mgrA, p.ID, member.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if len(closer.calls) != 1 || closer.calls[0] != [2]uuid.UUID{p.ID, member.UserID} {
+		t.Fatalf("calls = %v, muốn đúng 1 lần (dự án, người bị gỡ)", closer.calls)
 	}
 }
