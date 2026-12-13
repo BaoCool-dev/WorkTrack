@@ -348,6 +348,7 @@ func TestProjectAPI_ErrorMapping(t *testing.T) {
 		{domain.ErrProjectNameTaken, http.StatusConflict, "PROJECT_NAME_TAKEN"},
 		{domain.ErrColumnNameTaken, http.StatusConflict, "COLUMN_NAME_TAKEN"},
 		{domain.ErrColumnHasTasks, http.StatusConflict, "COLUMN_HAS_TASKS"},
+		{domain.ErrColumnGroupHasTasks, http.StatusConflict, "COLUMN_HAS_TASKS"},
 		{domain.ErrInvalidProjectName, http.StatusUnprocessableEntity, "PROJECT_NAME_INVALID"},
 		{domain.ErrInvalidProjectDescription, http.StatusUnprocessableEntity, "PROJECT_DESCRIPTION_INVALID"},
 		{domain.ErrInvalidProjectDates, http.StatusUnprocessableEntity, "PROJECT_DATES_INVALID"},

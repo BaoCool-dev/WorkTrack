@@ -298,6 +298,20 @@ func TestValidateColumnOrder_CF03(t *testing.T) {
 	}
 }
 
+func TestCheckColumnGroupChange_17(t *testing.T) {
+	c := domain.BoardColumn{ID: uuid.New(), Name: "Đang làm", StatusGroup: domain.GroupInProgress}
+	if err := domain.CheckColumnGroupChange(c, domain.GroupDone); err != nil {
+		t.Fatalf("cột rỗng được đổi nhóm: %v", err)
+	}
+	c.TaskCount = 2
+	if err := domain.CheckColumnGroupChange(c, domain.GroupInProgress); err != nil {
+		t.Fatalf("giữ nguyên nhóm (chỉ đổi tên) phải được: %v", err)
+	}
+	if err := domain.CheckColumnGroupChange(c, domain.GroupDone); !errors.Is(err, domain.ErrColumnGroupHasTasks) {
+		t.Fatalf("cột còn việc đổi nhóm: err = %v", err)
+	}
+}
+
 func TestCheckColumnDeletable_CF03(t *testing.T) {
 	cols := board()
 	if err := domain.CheckColumnDeletable(cols, cols[0].ID); err != nil {

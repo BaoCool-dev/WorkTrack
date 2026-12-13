@@ -342,6 +342,17 @@ func ValidateColumnOrder(cols []BoardColumn, ids []uuid.UUID) error {
 	return nil
 }
 
+// CheckColumnGroupChange: cột còn công việc thì không đổi nhóm trạng thái (#17).
+// Vì sao: báo cáo tính "đã xong / đang làm" theo nhóm của cột; đổi nhóm khi còn việc
+// sẽ lặng lẽ biến việc đang làm thành đã xong (hoặc ngược lại) mà không ai nghiệm thu.
+// Đổi tên mà giữ nguyên nhóm vẫn được.
+func CheckColumnGroupChange(c BoardColumn, group StatusGroup) error {
+	if c.StatusGroup != group && c.TaskCount > 0 {
+		return ErrColumnGroupHasTasks
+	}
+	return nil
+}
+
 // CheckColumnDeletable: còn tối thiểu 2 cột, còn ít nhất một cột done, cột không còn công việc.
 func CheckColumnDeletable(cols []BoardColumn, id uuid.UUID) error {
 	idx := -1
