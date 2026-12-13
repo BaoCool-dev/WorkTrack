@@ -37,6 +37,12 @@ Sửa hai lỗi nghiệp vụ tồn đọng trên nhánh `fix/nghiep-vu-ton-dong
 - Test: `TestCheckColumnGroupChange_17`, `TestUpdateColumn_GroupLockedWhileHasTasks_17`, dòng ánh xạ lỗi trong `project_api_test.go`.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `1b04c36` — **docs(ai-log): duyệt sửa nghiệp vụ tồn đọng**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude soạn theo quyết định tôi chốt ngày 2026-12-13; tôi đã đọc và duyệt.) Tôi quyết định dự án đã kết thúc thì khóa thao tác trên công việc, và không cho đổi nhóm trạng thái của cột đang có việc để báo cáo luôn đúng.
 
 ## Lỗi / ảo giác của AI
