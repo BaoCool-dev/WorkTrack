@@ -32,7 +32,8 @@ Làm CF-07: công việc con 1 cấp (Member tự tạo, tự chuyển, không S
 - Frontend: `features/tasks` (type, API, hook TanStack Query cho việc con và bình luận; `SubtasksSection`, `CommentsSection` trong `TaskDetailDialog`; `TaskCollab.test.tsx` viết trước); feature mới `features/notifications` (API, hook đếm chưa đọc 30 giây/lần, `NotificationBell` ở `Topbar`, `NotificationBell.test.tsx` viết trước); chữ hiển thị trong `messages.ts`; handler MSW mặc định cho `unread-count` trong `test/server.ts`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
+Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
