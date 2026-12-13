@@ -871,7 +871,8 @@ export const messages = {
     },
   },
   reports: {
-    title: 'Báo cáo nhóm',
+    // Cùng chữ với mục menu và breadcrumb (#21) để người dùng thấy một tên cho một màn.
+    title: 'Báo cáo hiệu suất',
     meta: 'Tuân thủ thời hạn và độ lệch giờ — chỉ tính công việc gốc, giờ việc con đã cộng lên cha',
     projectSelect: 'Dự án',
     projectPlaceholder: 'Chọn dự án',
