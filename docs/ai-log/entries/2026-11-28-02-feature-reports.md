@@ -32,6 +32,12 @@ Làm CF-10, CF-11: báo cáo tỷ lệ tuân thủ thời hạn và độ lệch
 - Tài liệu: `docs/testing/kpi3-report-fixture.md` (bảng tính tay KPI 3), dòng mục C trong `docs/decisions.md`, §4.8 trong `manual-test-guide.md`, mục CF-10/CF-11 trong `traceability-matrix.md`.
 
 ## Phần tôi đã sửa / hoàn thiện
+**Các lần tự sửa (tự ghi từ commit Human-Edit):**
+<!-- human-edits:start -->
+- 13/12/2026 `b3f0f70` — **docs(ai-log): duyệt phần tự sửa 2026-11-28-02-feature-reports**
+  File: (không đổi mã)
+<!-- human-edits:end -->
+
 (Câu chữ do Claude tổng hợp từ lịch sử git ngày 2026-12-13; tôi đã đọc và duyệt.)
 Tôi đã đọc và dùng nguyên bản AI tạo, không chỉnh sửa riêng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
