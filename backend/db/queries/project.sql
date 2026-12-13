@@ -38,7 +38,8 @@ SELECT id FROM project WHERE id = @id FOR UPDATE;
 -- name: LockProjectBoard :one
 -- Khóa dòng dự án và trả người phụ trách + giới hạn WIP tại thời điểm khóa: kéo thả/nhận việc kiểm
 -- quyền và WIP trên số đã khóa (CF-04, CF-05), không trên bản đọc trước transaction.
-SELECT manager_id, wip_limit FROM project WHERE id = @id FOR UPDATE;
+-- Trả cả trạng thái để chặn ghi khi dự án đã hoàn thành/hủy (#6).
+SELECT manager_id, wip_limit, status FROM project WHERE id = @id FOR UPDATE;
 
 -- name: CreateProject :one
 INSERT INTO project (name, description, status, start_date, end_date, manager_id, created_by)

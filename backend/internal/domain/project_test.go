@@ -322,3 +322,20 @@ func TestCheckColumnDeletable_CF03(t *testing.T) {
 		t.Fatalf("còn 2 cột: err = %v", err)
 	}
 }
+
+// #6: chỉ "Hoàn thành" và "Đã hủy" là dự án đã kết thúc; "Tạm dừng" vẫn mở.
+func TestProjectStatusClosed_6(t *testing.T) {
+	cases := map[domain.ProjectStatus]bool{
+		domain.ProjectNew: false, domain.ProjectInProgress: false, domain.ProjectPaused: false,
+		domain.ProjectCompleted: true, domain.ProjectCancelled: true,
+	}
+	for st, want := range cases {
+		if st.Closed() != want {
+			t.Errorf("%s.Closed() = %v, want %v", st, st.Closed(), want)
+		}
+		err := domain.LockedProject{Status: st}.EnsureOpen()
+		if (err != nil) != want || (want && !errors.Is(err, domain.ErrProjectClosed)) {
+			t.Errorf("%s.EnsureOpen() = %v", st, err)
+		}
+	}
+}

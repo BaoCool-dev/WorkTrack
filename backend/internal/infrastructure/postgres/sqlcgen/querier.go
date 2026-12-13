@@ -188,6 +188,7 @@ type Querier interface {
 	LockProject(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	// Khóa dòng dự án và trả người phụ trách + giới hạn WIP tại thời điểm khóa: kéo thả/nhận việc kiểm
 	// quyền và WIP trên số đã khóa (CF-04, CF-05), không trên bản đọc trước transaction.
+	// Trả cả trạng thái để chặn ghi khi dự án đã hoàn thành/hủy (#6).
 	LockProjectBoard(ctx context.Context, id uuid.UUID) (LockProjectBoardRow, error)
 	// Khóa dòng công việc tới hết transaction (nhận việc / sửa chạy tuần tự).
 	LockTask(ctx context.Context, id uuid.UUID) (uuid.UUID, error)

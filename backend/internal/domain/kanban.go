@@ -124,4 +124,14 @@ type BoardEvent struct {
 type LockedProject struct {
 	ManagerID uuid.UUID
 	WIPLimit  int
+	Status    ProjectStatus
+}
+
+// EnsureOpen chặn mọi thao tác ghi lên công việc khi dự án đã kết thúc (#6).
+// Vì sao kiểm trên bản đã khóa: Manager có thể vừa đóng dự án ngay trước lúc kéo thả.
+func (lp LockedProject) EnsureOpen() error {
+	if lp.Status.Closed() {
+		return ErrProjectClosed
+	}
+	return nil
 }

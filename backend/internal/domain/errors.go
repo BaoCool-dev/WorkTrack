@@ -50,6 +50,7 @@ var (
 
 	// CF-03 — dự án và cấu hình Kanban.
 	ErrProjectNotFound            = errors.New("project not found")
+	ErrProjectClosed              = errors.New("project is completed or cancelled")
 	ErrProjectNameTaken           = errors.New("project name already used")
 	ErrInvalidProjectName         = errors.New("project name is empty or too long")
 	ErrInvalidProjectDescription  = errors.New("project description too long")

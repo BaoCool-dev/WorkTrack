@@ -85,7 +85,7 @@ func (f *fakeStore) LockProject(_ context.Context, pid uuid.UUID) (domain.Locked
 	if !ok {
 		return domain.LockedProject{}, domain.ErrProjectNotFound
 	}
-	return domain.LockedProject{ManagerID: p.ManagerID, WIPLimit: p.WIPLimit}, nil
+	return domain.LockedProject{ManagerID: p.ManagerID, WIPLimit: p.WIPLimit, Status: p.Status}, nil
 }
 
 func (f *fakeStore) Lock(_ context.Context, id uuid.UUID) error {
@@ -529,5 +529,25 @@ func TestActivityLog_MoveErrorWritesNothing_YCPCN15(t *testing.T) {
 	expectErr(t, err, domain.ErrTaskVersionConflict)
 	if len(e.st.logs) != 1 {
 		t.Fatalf("logs after failed move = %+v", e.st.logs)
+	}
+}
+
+// #6: dự án đã kết thúc thì không kéo thả được, kể cả Manager.
+func TestMove_ClosedProjectRejected_6(t *testing.T) {
+	for _, st := range []domain.ProjectStatus{domain.ProjectCompleted, domain.ProjectCancelled} {
+		t.Run(string(st), func(t *testing.T) {
+			e := setup(t)
+			tk := e.add(e.backlog, &e.member)
+			p := e.st.projects[e.project.ID]
+			p.Status = st
+			e.st.projects[e.project.ID] = p
+			_, err := e.move(e.mgr, tk, e.doing, 0)
+			if !errors.Is(err, domain.ErrProjectClosed) {
+				t.Fatalf("got %v, want ErrProjectClosed", err)
+			}
+			if len(e.st.history) != 0 || len(e.pub.events) != 0 {
+				t.Fatal("không được ghi lịch sử hay phát sự kiện")
+			}
+		})
 	}
 }

@@ -44,6 +44,12 @@ func ParseProjectStatus(s string) (ProjectStatus, error) {
 	}
 }
 
+// Closed: dự án đã hoàn thành hoặc đã hủy — công việc trong dự án chỉ còn xem, không tạo/sửa/chuyển (#6).
+// "Tạm dừng" vẫn mở vì dự án còn chạy lại được.
+func (s ProjectStatus) Closed() bool {
+	return s == ProjectCompleted || s == ProjectCancelled
+}
+
 // Project là một dự án. ManagerID là Manager phụ trách (người duy nhất được sửa cấu hình).
 type Project struct {
 	ID          uuid.UUID

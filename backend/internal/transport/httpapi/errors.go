@@ -81,6 +81,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidSearch, httpError{http.StatusBadRequest, "SEARCH_INVALID", "Từ khóa tìm kiếm tối đa 100 ký tự"}},
 	{domain.ErrInvalidUserStatus, httpError{http.StatusBadRequest, "USER_STATUS_INVALID", "Trạng thái không hợp lệ"}},
 	// CF-03 — dự án và cấu hình Kanban.
+	{domain.ErrProjectClosed, httpError{http.StatusConflict, "PROJECT_CLOSED", "Dự án đã hoàn thành hoặc đã hủy, không thể thay đổi công việc"}},
 	{domain.ErrProjectNotFound, httpError{http.StatusNotFound, "PROJECT_NOT_FOUND", "Không tìm thấy dự án hoặc bạn không tham gia dự án này"}},
 	{domain.ErrProjectNameTaken, httpError{http.StatusConflict, "PROJECT_NAME_TAKEN", "Tên dự án đã được dùng"}},
 	{domain.ErrInvalidProjectName, httpError{http.StatusUnprocessableEntity, "PROJECT_NAME_INVALID", "Tên dự án không được để trống và tối đa 150 ký tự"}},
