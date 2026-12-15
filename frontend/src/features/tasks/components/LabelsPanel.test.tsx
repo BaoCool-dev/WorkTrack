@@ -31,7 +31,10 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     mockLabels()
     setup()
     expect(
-      await screen.findByRole('heading', { level: 1, name: messages.admin.sections.labels.title }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: messages.admin.sections.labels.title,
+      }),
     ).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: t.tableLabel })
     expect(within(table).getByText('Backend')).toBeInTheDocument()

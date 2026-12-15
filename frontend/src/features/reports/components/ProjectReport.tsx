@@ -48,7 +48,7 @@ export function ProjectReportView() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-baseline gap-3">
-        <h1 className="text-lg font-semibold text-ink">{t.title}</h1>
+        <h1 className="text-lg font-bold text-ink">{t.title}</h1>
         <p className="text-sm text-ink-muted">{t.meta}</p>
       </header>
       {items.length > 0 && (

@@ -8,7 +8,7 @@ import {
   ListChecks,
   Network,
   Settings2,
-  Tags,
+  Tag,
   Users,
   type LucideIcon,
 } from 'lucide-react'
@@ -24,6 +24,8 @@ export interface MenuItem {
   group: MenuGroup
   /** Dùng chung cho cả sidebar (ẩn mục) và route guard (chặn khi gõ thẳng URL). */
   access: AccessRule
+  /** Mục con của nhóm thả xuống (vd. "Nhân sự"). Nhóm hiện khi có ít nhất một mục con được phép. */
+  children?: readonly MenuItem[]
 }
 
 const nav = messages.shell.nav
@@ -59,56 +61,80 @@ export const MENU: readonly MenuItem[] = [
     group: 'track',
     access: { permission: 'dashboard.company.view' },
   },
+  // Nhóm thả xuống "Nhân sự" (15/12/2026): gom các danh mục về người cho sidebar gọn,
+  // thay quyết định 07/12 để mỗi danh mục một mục riêng. Đường dẫn và quyền của từng mục con giữ nguyên.
   {
     path: '/admin/users',
     label: nav.users,
     icon: Users,
     group: 'admin',
-    access: { permission: 'users.manage' },
+    access: { anyPermission: ['users.manage', 'org.manage'] },
+    children: [
+      {
+        path: '/admin/users',
+        label: nav.userList,
+        icon: Users,
+        group: 'admin',
+        access: { permission: 'users.manage' },
+      },
+      {
+        path: '/admin/departments',
+        label: nav.departments,
+        icon: Network,
+        group: 'admin',
+        access: { permission: 'org.manage' },
+      },
+      {
+        path: '/admin/job-titles',
+        label: nav.jobTitles,
+        icon: BriefcaseBusiness,
+        group: 'admin',
+        access: { permission: 'org.manage' },
+      },
+      {
+        path: '/admin/skills',
+        label: nav.skills,
+        icon: Award,
+        group: 'admin',
+        access: { permission: 'org.manage' },
+      },
+    ],
   },
-  // Mỗi danh mục quản trị một mục riêng (07/12/2026): dễ thấy việc cần làm hơn gom chung một trang có tab.
-  {
-    path: '/admin/departments',
-    label: nav.departments,
-    icon: Network,
-    group: 'admin',
-    access: { permission: 'org.manage' },
-  },
-  {
-    path: '/admin/job-titles',
-    label: nav.jobTitles,
-    icon: BriefcaseBusiness,
-    group: 'admin',
-    access: { permission: 'org.manage' },
-  },
-  {
-    path: '/admin/skills',
-    label: nav.skills,
-    icon: Award,
-    group: 'admin',
-    access: { permission: 'org.manage' },
-  },
-  {
-    path: '/admin/labels',
-    label: nav.labels,
-    icon: Tags,
-    group: 'admin',
-    access: { permission: 'org.manage' },
-  },
+  // Nhóm thả xuống "Cấu hình" (15/12/2026): hai trang riêng, mỗi trang một quyền.
+  // Nhóm hiện khi người dùng vào được ít nhất một mục con.
   {
     path: '/admin/settings',
     label: nav.settings,
     icon: Settings2,
     group: 'admin',
-    access: { permission: 'settings.manage' },
+    access: { anyPermission: ['settings.manage', 'org.manage'] },
+    children: [
+      {
+        path: '/admin/settings',
+        label: nav.storyPoint,
+        icon: Settings2,
+        group: 'admin',
+        access: { permission: 'settings.manage' },
+      },
+      {
+        path: '/admin/labels',
+        label: nav.labels,
+        icon: Tag,
+        group: 'admin',
+        access: { permission: 'org.manage' },
+      },
+    ],
   },
 ]
 
 export const MENU_GROUPS: readonly MenuGroup[] = ['work', 'track', 'admin']
 
+/** Mọi màn hình có route (mục lá): nhóm thả xuống được thay bằng các mục con của nó. */
+export const MENU_PAGES: readonly MenuItem[] = MENU.flatMap((m) => m.children ?? [m])
+
 /** Mục menu khớp đường dẫn hiện tại (khớp dài nhất) — dùng cho breadcrumb. */
 export function findMenuItem(pathname: string): MenuItem | undefined {
-  return [...MENU]
+  return [...MENU_PAGES]
     .filter((m) => (m.path === '/' ? pathname === '/' : pathname.startsWith(m.path)))
     .sort((a, b) => b.path.length - a.path.length)[0]
 }

@@ -133,7 +133,7 @@ export function ProjectDetail({
     <div className="flex flex-col gap-4">
       {back}
       <header className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-ink">{p.name}</h1>
+        <h1 className="text-lg font-bold text-ink">{p.name}</h1>
         <Badge tone={projectStatusTone[p.status]}>{t.status[p.status]}</Badge>
         {canManage && (
           <div className="ml-auto">

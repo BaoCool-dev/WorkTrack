@@ -1,5 +1,6 @@
 import { Plus, Search, Users } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useAuth, useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
@@ -35,7 +36,8 @@ import { UserFormDialog } from './UserFormDialog'
 
 const t = messages.admin.users
 const SEARCH_DEBOUNCE_MS = 300
-const SHOWN_SKILLS = 3
+/** Ô Kỹ năng chỉ hiện 2 chip để hàng không cao lên; phần còn lại gom vào chip "+N". */
+const SHOWN_SKILLS = 2
 
 const statusTone: Record<UserStatus, BadgeTone> = {
   pending: 'warn',
@@ -53,6 +55,11 @@ function hasFilters(f: UserFilters): boolean {
   return Object.values(f).some((v) => v !== '')
 }
 
+function initialFilters(status: string | null): UserFilters {
+  const valid = STATUSES.find((s) => s === status)
+  return valid ? { ...emptyFilters, status: valid } : emptyFilters
+}
+
 /** Danh sách nhân sự: tìm kiếm, lọc, phân trang (B9), thêm/sửa, hồ sơ kỹ năng (CF-02). */
 export function UsersPanel() {
   const canManage = useCan('users.manage')
@@ -60,7 +67,9 @@ export function UsersPanel() {
   const canLock = useCan('users.lock')
   const me = useAuth().user
   const toast = useToast()
-  const [filters, setFilters] = useState<UserFilters>(emptyFilters)
+  // ?status=pending (liên kết "Cần chú ý" ở Trang của tôi) lọc sẵn theo trạng thái khi mở trang.
+  const [params] = useSearchParams()
+  const [filters, setFilters] = useState<UserFilters>(() => initialFilters(params.get('status')))
   const [searchInput, setSearchInput] = useState('')
   const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -188,20 +197,13 @@ export function UsersPanel() {
                   </div>
                 </div>
               </td>
-              <td className={cellClass}>{messages.roles[u.role]}</td>
-              <td className={cellClass}>{u.department?.name ?? t.none}</td>
-              <td className={cellClass}>{u.jobTitle?.name ?? t.none}</td>
-              <td className={`${cellClass} text-sm text-ink-muted`}>
-                {u.skills.length === 0
-                  ? t.none
-                  : u.skills
-                      .slice(0, SHOWN_SKILLS)
-                      .map((s) => `${s.name} · ${messages.admin.levels[s.level]}`)
-                      .join(', ')}
-                {u.skills.length > SHOWN_SKILLS &&
-                  ` ${t.moreSkills(formatNumber(u.skills.length - SHOWN_SKILLS))}`}
-              </td>
+              <td className={`${cellClass} whitespace-nowrap`}>{messages.roles[u.role]}</td>
+              <td className={`${cellClass} whitespace-nowrap`}>{u.department?.name ?? t.none}</td>
+              <td className={`${cellClass} whitespace-nowrap`}>{u.jobTitle?.name ?? t.none}</td>
               <td className={cellClass}>
+                <SkillChips skills={u.skills} />
+              </td>
+              <td className={`${cellClass} whitespace-nowrap`}>
                 <Badge tone={statusTone[u.status]}>{messages.admin.status[u.status]}</Badge>
               </td>
               {canManage && (
@@ -270,7 +272,7 @@ export function UsersPanel() {
     )
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="relative w-72">
           <Search
@@ -386,6 +388,28 @@ export function UsersPanel() {
             setDialog(null)
           }}
         />
+      )}
+    </div>
+  )
+}
+
+type UserSkill = AdminUser['skills'][number]
+
+const skillText = (s: UserSkill) => `${s.name} · ${messages.admin.levels[s.level]}`
+
+/** Tối đa SHOWN_SKILLS chip; chip "+N" có title liệt kê đủ mọi kỹ năng. */
+function SkillChips({ skills }: { skills: UserSkill[] }) {
+  if (skills.length === 0) {
+    return <span className="text-sm text-ink-muted">{t.none}</span>
+  }
+  const rest = skills.length - SHOWN_SKILLS
+  return (
+    <div className="flex flex-wrap gap-1">
+      {skills.slice(0, SHOWN_SKILLS).map((s) => (
+        <Badge key={s.skillId}>{skillText(s)}</Badge>
+      ))}
+      {rest > 0 && (
+        <Badge title={skills.map(skillText).join(', ')}>{t.moreSkills(formatNumber(rest))}</Badge>
       )}
     </div>
   )

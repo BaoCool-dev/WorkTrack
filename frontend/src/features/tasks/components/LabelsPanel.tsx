@@ -77,7 +77,7 @@ export function LabelsPanel() {
     )
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {canManage && (
         <div className="flex justify-end">
           <Button

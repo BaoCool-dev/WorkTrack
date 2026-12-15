@@ -5,6 +5,7 @@ import {
   formatNumber,
   formatTimestampDate,
   overdueDays,
+  shortName,
 } from './format'
 
 describe('formatNumber', () => {
@@ -63,5 +64,19 @@ describe('overdueDays (CF-06)', () => {
   it('không có hạn hoặc sai định dạng → 0', () => {
     expect(overdueDays(null, now)).toBe(0)
     expect(overdueDays('13/12/2026', now)).toBe(0)
+  })
+})
+
+describe('shortName', () => {
+  it('lấy 2 từ cuối (tên lót + tên) khi họ tên từ 3 từ trở lên', () => {
+    expect(shortName('Nguyễn Thị Hạnh')).toBe('Thị Hạnh')
+    expect(shortName('Tôn Nữ Thị Minh Châu')).toBe('Minh Châu')
+  })
+  it('giữ nguyên tên 1–2 từ', () => {
+    expect(shortName('Hạnh')).toBe('Hạnh')
+    expect(shortName('Lê Bảo')).toBe('Lê Bảo')
+  })
+  it('gộp khoảng trắng thừa', () => {
+    expect(shortName('  Nguyễn   Thị  Hạnh ')).toBe('Thị Hạnh')
   })
 })

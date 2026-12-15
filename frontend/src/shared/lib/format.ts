@@ -61,3 +61,12 @@ export function overdueDays(day: string | null, now: Date = new Date()): number 
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
   return Math.max(0, Math.round((today - due) / DAY_MS))
 }
+
+/**
+ * Tên gọi ngắn cho chỗ hẹp (đáy sidebar): tên lót + tên = 2 từ cuối của họ tên.
+ * "Nguyễn Thị Hạnh" → "Thị Hạnh"; tên 1–2 từ giữ nguyên. Khoảng trắng thừa được gộp.
+ */
+export function shortName(fullName: string): string {
+  const words = fullName.trim().split(/\s+/).filter(Boolean)
+  return words.slice(-2).join(' ')
+}

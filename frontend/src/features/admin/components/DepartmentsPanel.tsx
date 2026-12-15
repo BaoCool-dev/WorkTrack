@@ -1,21 +1,67 @@
-import { Plus } from 'lucide-react'
+import { Building2, ChevronDown, ChevronRight, Plus, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, EmptyState, ErrorState, type SelectOption } from '@/shared/ui'
+import { Badge, Button, EmptyState, ErrorState, type SelectOption } from '@/shared/ui'
 import { useDeleteDepartment, useDepartments, useSaveDepartment } from '../api/queries'
-import { departmentOptions, descendantsOf, flattenDepartments } from '../model/departmentTree'
+import {
+  departmentOptions,
+  descendantsOf,
+  flattenDepartments,
+  type DepartmentRow,
+} from '../model/departmentTree'
 import type { Department } from '../model/types'
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog'
 import { NameDialog } from './NameDialog'
-import { cellClass, DataTable, TableSkeleton } from '@/shared/ui'
+import { DataTable, TableSkeleton } from '@/shared/ui'
 
 const t = messages.admin
 
-// Lớp tĩnh để Tailwind quét được; sâu hơn 4 cấp giữ nguyên thụt lề cấp 4.
-const INDENT = ['pl-0', 'pl-5', 'pl-10', 'pl-15', 'pl-20'] as const
+/**
+ * Cột dẫn của một cấp tổ tiên: rộng 20px (= thụt lề mỗi cấp), có đường kẻ dọc mảnh
+ * ở left-2 (8px) — đúng tâm ô mũi tên 16px của phòng cha, nên đường kẻ nằm thẳng dưới mũi tên.
+ * Ô cây không có padding dọc và cột dẫn kéo giãn hết chiều cao hàng (h-11),
+ * nên đường kẻ của các hàng liên tiếp nối liền nhau.
+ */
+function TreeGuide() {
+  return (
+    <span className="relative w-5 shrink-0" aria-hidden data-testid="tree-guide">
+      <span className="absolute inset-y-0 left-2 border-l border-line" />
+    </span>
+  )
+}
+
+/**
+ * Icon + tên + chip số người. Phòng có con nổi bật hơn (icon Building2 trên nền accent-subtle,
+ * chữ đậm) để mắt nhận ra cấp khối; phòng lá chỉ có icon Users nhạt, chữ thường.
+ */
+function DepartmentName({ department, isParent }: { department: Department; isParent: boolean }) {
+  return (
+    <span className="ml-1 flex min-w-0 items-center gap-2">
+      {isParent ? (
+        <span
+          className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent-subtle text-accent"
+          aria-hidden
+          data-testid="parent-icon"
+        >
+          <Building2 size={16} strokeWidth={2} />
+        </span>
+      ) : (
+        <span
+          className="flex size-7 shrink-0 items-center justify-center text-ink-muted"
+          aria-hidden
+          data-testid="leaf-icon"
+        >
+          <Users size={14} strokeWidth={2} />
+        </span>
+      )}
+      <span className={isParent ? 'font-semibold text-ink' : 'text-ink'}>{department.name}</span>
+      <Badge>{t.departments.memberCount(formatNumber(department.memberCount))}</Badge>
+    </span>
+  )
+}
 
 type Editing = { mode: 'create'; parentId: string | null } | { mode: 'edit'; item: Department }
 
@@ -29,6 +75,14 @@ export function DepartmentsPanel() {
   const [deleting, setDeleting] = useState<Department | null>(null)
   const [openKey, setOpenKey] = useState(0)
   const rows = useMemo(() => flattenDepartments(query.data ?? []), [query.data])
+  // Người dùng bấm mở/thu gọn sẽ ghi đè mặc định; chưa bấm thì chỉ phòng ban gốc đang mở (thấy cấp 1).
+  const [toggled, setToggled] = useState<Map<string, boolean>>(() => new Map())
+  const parents = useMemo(() => new Set(rows.map((d) => d.parentId)), [rows])
+  const isOpen = (d: DepartmentRow) => toggled.get(d.id) ?? d.depth === 0
+  const visibleRows = visibleDepartments(rows, (d) => parents.has(d.id) && !isOpen(d))
+  const toggle = (d: DepartmentRow) => {
+    setToggled((prev) => new Map(prev).set(d.id, !isOpen(d)))
+  }
 
   const open = (e: Editing) => {
     setOpenKey((k) => k + 1)
@@ -58,19 +112,47 @@ export function DepartmentsPanel() {
         label={t.departments.tableLabel}
         head={[
           { label: t.org.name },
-          { label: t.org.members, numeric: true, className: 'w-32' },
           ...(canManage ? [{ label: t.org.actions, className: 'w-80' }] : []),
         ]}
       >
-        {rows.map((d) => (
-          <tr key={d.id}>
-            <td className={cellClass}>
-              <span className={INDENT[Math.min(d.depth, INDENT.length - 1)]}>{d.name}</span>
+        {visibleRows.map((d) => (
+          <tr key={d.id} className="h-11">
+            {/* Ô cây không padding dọc: cột dẫn kéo hết chiều cao hàng nên đường nối liền mạch. */}
+            <td className="border-t border-line px-3 py-0 align-middle">
+              <div className="flex h-11 items-stretch">
+                {Array.from({ length: d.depth }, (_, i) => (
+                  <TreeGuide key={i} />
+                ))}
+                {parents.has(d.id) ? (
+                  <button
+                    type="button"
+                    className="relative inline-flex w-4 shrink-0 items-center justify-center self-center rounded-sm text-ink-muted after:absolute after:-inset-1 hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+                    aria-expanded={isOpen(d)}
+                    aria-label={
+                      isOpen(d)
+                        ? t.departments.collapseChildren(d.name)
+                        : t.departments.expandChildren(d.name)
+                    }
+                    onClick={() => {
+                      toggle(d)
+                    }}
+                  >
+                    {isOpen(d) ? (
+                      <ChevronDown size={14} strokeWidth={2} aria-hidden />
+                    ) : (
+                      <ChevronRight size={14} strokeWidth={2} aria-hidden />
+                    )}
+                  </button>
+                ) : (
+                  // Giữ chỗ 16px như ô mũi tên để icon và tên các cấp luôn thẳng hàng.
+                  <span className="w-4 shrink-0" aria-hidden />
+                )}
+                <DepartmentName department={d} isParent={parents.has(d.id)} />
+              </div>
             </td>
-            <td className={`${cellClass} num text-right`}>{formatNumber(d.memberCount)}</td>
             {canManage && (
-              <td className={cellClass}>
-                <div className="flex gap-1">
+              <td className="border-t border-line px-3 py-0.5 align-middle">
+                <div className="flex gap-1 whitespace-nowrap">
                   <Button
                     variant="ghost"
                     onClick={() => {
@@ -104,7 +186,7 @@ export function DepartmentsPanel() {
     )
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {canManage && (
         <div className="flex justify-end">
           <Button
@@ -156,4 +238,22 @@ export function DepartmentsPanel() {
       )}
     </div>
   )
+}
+
+/**
+ * Lọc các hàng đang thấy: rows theo thứ tự duyệt sâu nên con cháu nằm liền sau cha.
+ * Gặp một phòng ban đang thu gọn thì bỏ qua mọi hàng sâu hơn nó cho tới khi về lại cùng cấp.
+ */
+function visibleDepartments(
+  rows: readonly DepartmentRow[],
+  isCollapsed: (d: DepartmentRow) => boolean,
+): DepartmentRow[] {
+  const out: DepartmentRow[] = []
+  let hideDeeperThan = Infinity
+  for (const d of rows) {
+    if (d.depth > hideDeeperThan) continue
+    hideDeeperThan = isCollapsed(d) ? d.depth : Infinity
+    out.push(d)
+  }
+  return out
 }

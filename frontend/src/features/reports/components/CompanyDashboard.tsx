@@ -52,7 +52,7 @@ export function CompanyDashboardView() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-baseline gap-3">
-        <h1 className="text-lg font-semibold text-ink">{tc.title}</h1>
+        <h1 className="text-lg font-bold text-ink">{tc.title}</h1>
         <p className="text-sm text-ink-muted">{tc.meta}</p>
       </header>
       <div className="flex items-start gap-2 rounded-md border border-line bg-subtle p-3">

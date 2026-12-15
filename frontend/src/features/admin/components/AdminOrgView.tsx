@@ -9,7 +9,7 @@ const t = messages.admin
 /** Mỗi mục quản trị là một mục riêng trên sidebar (07/12/2026, theo yêu cầu người dùng). */
 export type AdminSection = keyof typeof t.sections
 
-/** Khung chung của một màn quản trị: tiêu đề + mô tả + nội dung. Dùng cả cho Nhãn/Cấu hình (feature tasks). */
+/** Khung chung của một màn quản trị: tiêu đề + nội dung (bỏ dòng mô tả phụ 15/12/2026). Dùng cả cho Nhãn/Cấu hình (feature tasks). */
 export function AdminPageShell({
   section,
   children,
@@ -20,9 +20,8 @@ export function AdminPageShell({
   const s = t.sections[section]
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-baseline gap-3">
-        <h1 className="text-lg font-semibold text-ink">{s.title}</h1>
-        <p className="text-sm text-ink-muted">{s.meta}</p>
+      <header>
+        <h1 className="text-lg font-bold text-ink">{s.title}</h1>
       </header>
       {children}
     </div>
