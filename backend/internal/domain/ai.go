@@ -2,6 +2,7 @@ package domain
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -29,7 +30,34 @@ const (
 	// AISuggestionCount: gợi ý Top 3 nhân sự.
 	AISuggestionCount = 3
 	AIReasonMaxRunes  = 500
+	// Timeout một yêu cầu AI, tính bằng giây. Route AI có timeout 30s nên tối đa 29s
+	// để server còn kịp trả lỗi AI_TIMEOUT thay vì bị cắt ngang.
+	AITimeoutMinSeconds = 5
+	AITimeoutMaxSeconds = 29
 )
+
+// AIModels là các mô hình Gemini được phép chọn; phần tử đầu là mặc định.
+// Danh sách hay đổi theo Google nên đặt ở đây, không đặt CHECK trong CSDL.
+var AIModels = []string{"gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"}
+
+// DefaultAIModel là mô hình dùng khi chưa cấu hình gì.
+func DefaultAIModel() string { return AIModels[0] }
+
+// ValidateAIModel kiểm mô hình thuộc AIModels.
+func ValidateAIModel(model string) error {
+	if !slices.Contains(AIModels, model) {
+		return ErrInvalidAIModel
+	}
+	return nil
+}
+
+// ValidateAITimeoutSeconds kiểm timeout trong khoảng 5–29 giây.
+func ValidateAITimeoutSeconds(s int) error {
+	if s < AITimeoutMinSeconds || s > AITimeoutMaxSeconds {
+		return ErrInvalidAITimeout
+	}
+	return nil
+}
 
 // AIDraftTask là một công việc cha AI đề xuất (chưa lưu).
 type AIDraftTask struct {

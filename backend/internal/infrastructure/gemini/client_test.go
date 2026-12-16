@@ -89,8 +89,31 @@ func TestDecomposeParsesStructuredOutput(t *testing.T) {
 			t.Errorf("request body thiếu %q", s)
 		}
 	}
-	if c.Model() != "gemini-test" {
-		t.Errorf("model = %q", c.Model())
+	if c.Model("") != "gemini-test" {
+		t.Errorf("model = %q", c.Model(""))
+	}
+}
+
+// Mô hình chọn ở Cấu hình AI phải đi vào URL của đúng lần gọi đó, không cần tạo lại client.
+func TestModelPerCall_CF12(t *testing.T) {
+	c, got := newTestClient(t, http.StatusOK, geminiReply(t, `{"tasks":[{"title":"A","description":"","storyPoint":3}]}`), 0)
+	for _, m := range []string{"gemini-3.6-flash", "gemini-3.5-flash-lite"} {
+		if _, err := c.Decompose(context.Background(), ai.DecomposeInput{Model: m, ProjectName: "A", Requirement: "Làm chức năng"}); err != nil {
+			t.Fatalf("decompose %s: %v", m, err)
+		}
+		if !strings.HasSuffix(got.path, "/models/"+m+":generateContent") {
+			t.Errorf("path = %q, muốn mô hình %s", got.path, m)
+		}
+		if c.Model(m) != m {
+			t.Errorf("Model(%q) = %q", m, c.Model(m))
+		}
+	}
+
+	c, got = newTestClient(t, http.StatusOK, geminiReply(t, `{"suggestions":[{"ref":"U1","reason":"Phù hợp"}]}`), 0)
+	// Chỉ kiểm URL: nội dung phản hồi đã có test riêng.
+	_, _ = c.SuggestAssignees(context.Background(), ai.SuggestInput{Model: "gemini-3.6-flash"})
+	if !strings.HasSuffix(got.path, "/models/gemini-3.6-flash:generateContent") {
+		t.Errorf("path gợi ý = %q", got.path)
 	}
 }
 

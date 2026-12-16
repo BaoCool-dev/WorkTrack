@@ -20,6 +20,15 @@ type ActivityLog struct {
 	CreatedAt  pgtype.Timestamptz `json:"createdAt"`
 }
 
+type AiSetting struct {
+	ID             int16              `json:"id"`
+	Enabled        bool               `json:"enabled"`
+	Model          pgtype.Text        `json:"model"`
+	TimeoutSeconds pgtype.Int4        `json:"timeoutSeconds"`
+	UpdatedBy      uuid.NullUUID      `json:"updatedBy"`
+	UpdatedAt      pgtype.Timestamptz `json:"updatedAt"`
+}
+
 type AiUsageLog struct {
 	ID         uuid.UUID          `json:"id"`
 	UserID     uuid.UUID          `json:"userId"`

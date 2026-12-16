@@ -1239,7 +1239,7 @@ Bảng tính tay đầy đủ 32 công việc gốc (KPI 3) ở `docs/testing/kp
 Kết quả AI **luôn là bản xem trước**: không có gì được ghi vào CSDL cho tới khi Manager bấm **Chấp nhận**. Mỗi lần gọi mô hình (kể cả lần thử lại khi đầu ra sai) ghi **một dòng** `ai_usage_log` với thời gian phản hồi; bảng này **không** lưu prompt hay kết quả.
 
 - **Chưa có `GEMINI_API_KEY`**: backend log cảnh báo `GEMINI_API_KEY trống: Trợ lý AI dùng adapter giả lập` và trả dữ liệu mẫu cố định; `ai_usage_log.model = 'fake'`. Toàn bộ luồng dưới đây vẫn kiểm được.
-- **Có key thật**: đặt `GEMINI_API_KEY` (và tùy chọn `GEMINI_MODEL`, mặc định `gemini-2.5-flash`; `AI_TIMEOUT`, mặc định `15s`, phải < 30s) trong biến môi trường rồi khởi động lại API.
+- **Có key thật**: đặt `GEMINI_API_KEY` (và tùy chọn `GEMINI_MODEL`, mặc định `gemini-3.8-flash`; `AI_TIMEOUT`, mặc định `15s`, từ `5s` đến `29s`) trong biến môi trường rồi khởi động lại API. Model, timeout và bật/tắt chỉnh ở trang Cấu hình → Trợ lý AI (Admin, CEO); giá trị env chỉ là ban đầu.
 - Prompt không chứa email/số điện thoại (bị che) và không chứa tên người: ứng viên gửi đi dưới mã `U1..Un`.
 
 Quyền: chỉ **Manager phụ trách dự án**. Member/CEO → 403; Admin hoặc Manager ngoài dự án → 404. Gợi ý người nhận chỉ cho **công việc gốc**.

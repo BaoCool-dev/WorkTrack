@@ -62,7 +62,8 @@ func TestFakeSuggestPicksLeastLoaded(t *testing.T) {
 	if !strings.Contains(res[0].Reason, "React") {
 		t.Errorf("reason = %q", res[0].Reason)
 	}
-	if (Fake{}).Model() != FakeModel {
+	// Bản giả lập luôn ghi "fake" vào nhật ký, kể cả khi đã chọn mô hình Gemini.
+	if (Fake{}).Model("gemini-3.8-flash") != FakeModel {
 		t.Error("model")
 	}
 }

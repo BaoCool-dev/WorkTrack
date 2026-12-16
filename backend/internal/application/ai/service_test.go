@@ -87,7 +87,20 @@ type fakeAssistant struct {
 	block       bool // chờ ctx hết hạn
 }
 
-func (f *fakeAssistant) Model() string { return "fake-model" }
+func (f *fakeAssistant) Model(configured string) string {
+	if configured == "" {
+		return "fake-model"
+	}
+	return configured
+}
+
+// fakeConfig là cấu hình AI hiệu lực; test đổi cfg giữa hai lần gọi để mô phỏng Admin bấm lưu.
+type fakeConfig struct {
+	cfg ai.Config
+	err error
+}
+
+func (f *fakeConfig) AIConfig(context.Context) (ai.Config, error) { return f.cfg, f.err }
 
 func (f *fakeAssistant) next(ctx context.Context) (int, error) {
 	i := f.calls
@@ -123,7 +136,11 @@ func (f *fakeAssistant) SuggestAssignees(ctx context.Context, in ai.SuggestInput
 func pr(id uuid.UUID, r domain.Role) authz.Principal { return authz.Principal{UserID: id, Role: r} }
 
 func newSvc(a *fakeAssistant, st *fakeStore, timeout time.Duration) *ai.Service {
-	return ai.NewService(a, st, fakeProjects{}, fakeTasks{}, timeout, func() time.Time { return now })
+	return newSvcWithConfig(a, st, &fakeConfig{cfg: ai.Config{Enabled: true, Timeout: timeout}})
+}
+
+func newSvcWithConfig(a *fakeAssistant, st *fakeStore, cfg *fakeConfig) *ai.Service {
+	return ai.NewService(a, st, fakeProjects{}, fakeTasks{}, cfg, func() time.Time { return now })
 }
 
 var goodDrafts = []domain.AIDraftTask{
