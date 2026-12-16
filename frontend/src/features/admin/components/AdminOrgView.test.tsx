@@ -471,8 +471,12 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     expect(row('Phòng Kinh doanh').getByTestId('leaf-icon')).toBeInTheDocument()
     expect(row('Khối Kỹ thuật').queryByTestId('leaf-icon')).toBeNull()
     expect(row('Khối Kỹ thuật').getByTestId('parent-icon')).toBeInTheDocument()
-    // Chip "N người" cạnh tên, lấy từ số nhân sự của hàng.
-    expect(row('Khối Kỹ thuật').getByText('3 người')).toBeInTheDocument()
+    // Chip "N người": phòng có con hiện TỔNG (3 trực tiếp + 2 ở Phòng Backend), title tách rõ.
+    expect(row('Khối Kỹ thuật').getByText('5 người')).toHaveAttribute(
+      'title',
+      '3 người trực tiếp, 2 người ở các phòng con',
+    )
+    expect(row('Phòng Backend').getByText('2 người')).toBeInTheDocument()
     expect(row('Phòng Kinh doanh').getByText('0 người')).toBeInTheDocument()
     // Phòng ban con (cấp 2) có một đường dẫn dọc nối lên cha; cấp 1 thì không.
     expect(row('Phòng Backend').getAllByTestId('tree-guide')).toHaveLength(1)
@@ -489,7 +493,7 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
       .map((r) => within(r).getAllByRole('cell')[0]?.textContent)
     // Ô đầu gồm tên phòng + chip số người.
     expect(names).toEqual([
-      'Khối Kỹ thuật3 người',
+      'Khối Kỹ thuật5 người',
       'Phòng Backend2 người',
       'Phòng Kinh doanh0 người',
     ])

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { messages } from '@/shared/lib/messages'
+import { PageHeader } from '@/shared/ui'
 import { CatalogPanel } from './CatalogPanel'
 import { DepartmentsPanel } from './DepartmentsPanel'
 import { UsersPanel } from './UsersPanel'
@@ -17,15 +18,8 @@ export function AdminPageShell({
   section: AdminSection
   children: ReactNode
 }) {
-  const s = t.sections[section]
-  return (
-    <div className="flex flex-col gap-4">
-      <header>
-        <h1 className="text-lg font-bold text-ink">{s.title}</h1>
-      </header>
-      {children}
-    </div>
-  )
+  // Nút chính của từng panel lên cùng hàng h1 qua <PageHeaderActions> (vòng 6, 15/12/2026).
+  return <PageHeader title={t.sections[section].title}>{children}</PageHeader>
 }
 
 /** Màn quản trị thuộc feature admin (CF-02): Nhân sự, Phòng ban, Chức danh, Kỹ năng. */

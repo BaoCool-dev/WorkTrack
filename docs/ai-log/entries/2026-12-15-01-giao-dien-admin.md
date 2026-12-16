@@ -86,6 +86,12 @@ Liên quan CF-02 (tổ chức) và CF-06 (nhãn, quy đổi Story Point).
   - Test `AdminOrgView.test.tsx`: thay kiểm `leaf-dot` bằng `leaf-icon`/`parent-icon` và chip "3 người"/"0 người"; giữ kiểm `tree-guide`.
   - Docs: `design-system.md` §1, §2, §4, §10; `decisions.md` mục C một dòng.
 
+- **Vòng 6 (2026-12-15):**
+  - Sidebar (`SidebarNav.tsx`, `Sidebar.tsx`): mục menu, mục con, nút icon và nút thu gọn chỉ hiện viền focus khi dùng bàn phím (`outline-none focus-visible:ring-2 focus-visible:ring-accent`); mục menu dùng `ring-inset` để viền nằm trong mục, vạch chọn 2px (`::before`) vẽ đè lên viền nên không bị che.
+  - `shared/ui/PageHeader.tsx` + `pageHeaderSlot.ts` (mới): `PageHeader` dựng `h1` và ô hành động căn phải cùng hàng (`min-h-10`), nội dung bên dưới cách `gap-4` (16px); `PageHeaderActions` đưa nút vào ô đó bằng portal, ngoài `PageHeader` thì hiện tại chỗ. `AdminPageShell` (`AdminOrgView.tsx`) dùng `PageHeader`; `DepartmentsPanel`, `UsersPanel`, `CatalogPanel` (Chức danh/Kỹ năng/Story Point), `LabelsPanel` chuyển nút chính ("Thêm phòng ban", "Thêm nhân sự", "Thêm nhãn"…) vào `PageHeaderActions`; tìm kiếm/lọc nằm ngay dưới, bỏ hàng trống.
+  - `departmentTree.ts`: hàm thuần `departmentHeadcounts(items)` → `Map<id, {direct, descendants, total}>`, cộng đệ quy mọi phòng con, chống vòng lặp. `DepartmentsPanel` dùng `useMemo`; phòng có con hiện chip tổng "N người", `title` "N người trực tiếp, M người ở các phòng con" (`messages.departments.memberCountTitle`, số qua `formatNumber`); phòng lá giữ nguyên.
+  - Test: `model.test.ts` thêm khối `departmentHeadcounts` (cây 3 cấp, phòng lá, dữ liệu vòng lặp không treo); `AdminOrgView.test.tsx` đổi chip Khối Kỹ thuật thành "5 người" + kiểm `title`, Phòng Backend "2 người".
+
 ## Phần tôi đã sửa / hoàn thiện
 
 <!-- human-edits:start -->
@@ -116,3 +122,4 @@ Liên quan CF-02 (tổ chức) và CF-06 (nhãn, quy đổi Story Point).
 - Đổi mức kỹ năng sang tiếng Việt: prettier sạch, eslint 0 lỗi, `tsc --noEmit` sạch, Vitest 40/40 file, 451/451 test đạt.
 - Vòng 3: `prettier --write` các file đã sửa (chỉ `greeting.ts` đổi định dạng); eslint 0 lỗi; `tsc --noEmit` sạch; Vitest 41/41 file, 463/463 test đạt (2026-12-15).
 - Vòng 4: `prettier --write` 12 file đã sửa (chỉ 3 file md đổi định dạng: entry này, `docs/decisions.md`, `docs/design/design-system.md`); eslint 0 lỗi; `tsc --noEmit` sạch; Vitest 41/41 file, 469/469 test đạt (2026-12-15).
+- Vòng 6: `prettier --write` 14 file frontend + entry này (chỉ `LabelsPanel.tsx` đổi định dạng); eslint 0 lỗi; `tsc --noEmit` sạch; Vitest 41/41 file, 472/472 test đạt (2026-12-15).

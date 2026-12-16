@@ -20,7 +20,11 @@ type ItemLayout = 'collapsed' | 'normal' | 'nested'
 function itemClass(tone: ItemTone, layout: ItemLayout) {
   return cn(
     'relative flex h-9 items-center gap-2 rounded-md text-base whitespace-nowrap',
-    'focus-visible:outline-2 focus-visible:outline-accent',
+    // Viền focus chỉ cho bàn phím (focus-visible), không hiện khi click chuột.
+    // Dùng ring-inset (box-shadow) chứ không dùng outline: outline vẽ đè lên mọi thứ,
+    // còn ::before (vạch chọn 2px) được vẽ trên box-shadow của chính mục nên vạch luôn rõ.
+    // Vẽ phía trong để nav overflow-x-hidden không cắt mất viền hai bên.
+    'outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
     layout === 'collapsed' && 'justify-center px-0',
     layout === 'normal' && 'px-2.5',
     layout === 'nested' && 'px-2',

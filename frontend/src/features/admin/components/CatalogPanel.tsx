@@ -4,13 +4,20 @@ import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, EmptyState, ErrorState } from '@/shared/ui'
+import {
+  Button,
+  cellClass,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  PageHeaderActions,
+  TableSkeleton,
+} from '@/shared/ui'
 import type { CatalogKind } from '../api/adminApi'
 import { useCatalog, useDeleteCatalog, useSaveCatalog } from '../api/queries'
 import type { CatalogItem } from '../model/types'
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog'
 import { NameDialog } from './NameDialog'
-import { cellClass, DataTable, TableSkeleton } from '@/shared/ui'
 
 const t = messages.admin
 
@@ -90,7 +97,7 @@ export function CatalogPanel({ kind }: { kind: CatalogKind }) {
   return (
     <div className="flex flex-col gap-4">
       {canManage && (
-        <div className="flex justify-end">
+        <PageHeaderActions>
           <Button
             icon={<Plus size={16} strokeWidth={2} aria-hidden />}
             onClick={() => {
@@ -99,7 +106,7 @@ export function CatalogPanel({ kind }: { kind: CatalogKind }) {
           >
             {text.add}
           </Button>
-        </div>
+        </PageHeaderActions>
       )}
       {content}
       {editing && (

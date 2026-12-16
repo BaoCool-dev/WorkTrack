@@ -342,6 +342,9 @@ export const messages = {
       collapseChildren: (name: string) => `Thu gọn phòng ban con của ${name}`,
       /** Chip cạnh tên phòng; n đã qua formatNumber. */
       memberCount: (n: string) => `${n} người`,
+      /** Title chip của phòng có con; số đã qua formatNumber. */
+      memberCountTitle: (direct: string, sub: string) =>
+        `${direct} người trực tiếp, ${sub} người ở các phòng con`,
     },
     jobTitles: {
       add: 'Thêm chức danh',

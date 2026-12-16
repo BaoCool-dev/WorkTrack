@@ -9,6 +9,10 @@ import {
   Avatar,
   Badge,
   Button,
+  cellClass,
+  DataTable,
+  PageHeaderActions,
+  TableSkeleton,
   EmptyState,
   ErrorState,
   Pagination,
@@ -28,7 +32,6 @@ import {
   type UserFilters,
   type UserStatus,
 } from '../model/types'
-import { cellClass, DataTable, TableSkeleton } from '@/shared/ui'
 import { LockUserDialog } from './LockUserDialog'
 import { canLockRole } from '../model/lockRules'
 import { SkillsDialog } from './SkillsDialog'
@@ -340,7 +343,7 @@ export function UsersPanel() {
           </Button>
         )}
         {canManage && (
-          <div className="ml-auto">
+          <PageHeaderActions>
             <Button
               icon={<Plus size={16} strokeWidth={2} aria-hidden />}
               onClick={() => {
@@ -349,7 +352,7 @@ export function UsersPanel() {
             >
               {t.add}
             </Button>
-          </div>
+          </PageHeaderActions>
         )}
       </div>
       <FormAlert message={resendError} />

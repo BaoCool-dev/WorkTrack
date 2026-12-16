@@ -152,7 +152,7 @@ export function Sidebar() {
                 void navigate('/login', { replace: true })
               })
             }}
-            className="flex size-10 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:text-disabled disabled:hover:bg-transparent"
+            className="flex size-10 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-subtle outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-disabled disabled:hover:bg-transparent"
           >
             <LogOut size={16} strokeWidth={2} aria-hidden />
           </button>
@@ -166,7 +166,7 @@ export function Sidebar() {
         title={toggleLabel}
         aria-pressed={collapsed}
         onClick={toggle}
-        className="absolute top-1/2 -right-3 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-ink-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+        className="absolute top-1/2 -right-3 z-10 flex size-6 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-ink-muted hover:bg-subtle hover:text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <ToggleIcon size={14} strokeWidth={2} aria-hidden />
       </button>

@@ -4,18 +4,28 @@ import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Badge, Button, EmptyState, ErrorState, type SelectOption } from '@/shared/ui'
+import {
+  Badge,
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  PageHeaderActions,
+  type SelectOption,
+  TableSkeleton,
+} from '@/shared/ui'
 import { useDeleteDepartment, useDepartments, useSaveDepartment } from '../api/queries'
 import {
+  departmentHeadcounts,
   departmentOptions,
   descendantsOf,
+  type DepartmentHeadcount,
   flattenDepartments,
   type DepartmentRow,
 } from '../model/departmentTree'
 import type { Department } from '../model/types'
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog'
 import { NameDialog } from './NameDialog'
-import { DataTable, TableSkeleton } from '@/shared/ui'
 
 const t = messages.admin
 
@@ -37,7 +47,30 @@ function TreeGuide() {
  * Icon + tên + chip số người. Phòng có con nổi bật hơn (icon Building2 trên nền accent-subtle,
  * chữ đậm) để mắt nhận ra cấp khối; phòng lá chỉ có icon Users nhạt, chữ thường.
  */
-function DepartmentName({ department, isParent }: { department: Department; isParent: boolean }) {
+function DepartmentName({
+  department,
+  isParent,
+  headcount,
+}: {
+  department: Department
+  isParent: boolean
+  headcount: DepartmentHeadcount | undefined
+}) {
+  // Phòng có con: chip hiện tổng cả nhánh (đệ quy) để Admin thấy quy mô khối; title tách
+  // trực tiếp / phòng con. Phòng lá giữ số trực tiếp như cũ.
+  const chip =
+    isParent && headcount ? (
+      <Badge
+        title={t.departments.memberCountTitle(
+          formatNumber(headcount.direct),
+          formatNumber(headcount.descendants),
+        )}
+      >
+        {t.departments.memberCount(formatNumber(headcount.total))}
+      </Badge>
+    ) : (
+      <Badge>{t.departments.memberCount(formatNumber(department.memberCount))}</Badge>
+    )
   return (
     <span className="ml-1 flex min-w-0 items-center gap-2">
       {isParent ? (
@@ -58,7 +91,7 @@ function DepartmentName({ department, isParent }: { department: Department; isPa
         </span>
       )}
       <span className={isParent ? 'font-semibold text-ink' : 'text-ink'}>{department.name}</span>
-      <Badge>{t.departments.memberCount(formatNumber(department.memberCount))}</Badge>
+      {chip}
     </span>
   )
 }
@@ -78,6 +111,7 @@ export function DepartmentsPanel() {
   // Người dùng bấm mở/thu gọn sẽ ghi đè mặc định; chưa bấm thì chỉ phòng ban gốc đang mở (thấy cấp 1).
   const [toggled, setToggled] = useState<Map<string, boolean>>(() => new Map())
   const parents = useMemo(() => new Set(rows.map((d) => d.parentId)), [rows])
+  const headcounts = useMemo(() => departmentHeadcounts(query.data ?? []), [query.data])
   const isOpen = (d: DepartmentRow) => toggled.get(d.id) ?? d.depth === 0
   const visibleRows = visibleDepartments(rows, (d) => parents.has(d.id) && !isOpen(d))
   const toggle = (d: DepartmentRow) => {
@@ -147,7 +181,11 @@ export function DepartmentsPanel() {
                   // Giữ chỗ 16px như ô mũi tên để icon và tên các cấp luôn thẳng hàng.
                   <span className="w-4 shrink-0" aria-hidden />
                 )}
-                <DepartmentName department={d} isParent={parents.has(d.id)} />
+                <DepartmentName
+                  department={d}
+                  isParent={parents.has(d.id)}
+                  headcount={headcounts.get(d.id)}
+                />
               </div>
             </td>
             {canManage && (
@@ -188,7 +226,7 @@ export function DepartmentsPanel() {
   return (
     <div className="flex flex-col gap-4">
       {canManage && (
-        <div className="flex justify-end">
+        <PageHeaderActions>
           <Button
             icon={<Plus size={16} strokeWidth={2} aria-hidden />}
             onClick={() => {
@@ -197,7 +235,7 @@ export function DepartmentsPanel() {
           >
             {t.departments.add}
           </Button>
-        </div>
+        </PageHeaderActions>
       )}
       {content}
       {editing && (

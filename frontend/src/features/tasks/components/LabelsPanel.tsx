@@ -4,7 +4,15 @@ import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, cellClass, DataTable, EmptyState, ErrorState, TableSkeleton } from '@/shared/ui'
+import {
+  Button,
+  cellClass,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  TableSkeleton,
+  PageHeaderActions,
+} from '@/shared/ui'
 import { useDeleteLabel, useLabels, useSaveLabel } from '../api/queries'
 import type { Label } from '../model/types'
 import { DeleteLabelDialog } from './DeleteLabelDialog'
@@ -79,7 +87,7 @@ export function LabelsPanel() {
   return (
     <div className="flex flex-col gap-4">
       {canManage && (
-        <div className="flex justify-end">
+        <PageHeaderActions>
           <Button
             icon={<Plus size={16} strokeWidth={2} aria-hidden />}
             onClick={() => {
@@ -88,7 +96,7 @@ export function LabelsPanel() {
           >
             {t.add}
           </Button>
-        </div>
+        </PageHeaderActions>
       )}
       {content}
       {editing && (
