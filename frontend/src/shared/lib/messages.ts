@@ -89,7 +89,6 @@ export const messages = {
     backToMine: 'Về trang của tôi',
   },
   shell: {
-    groups: { work: 'Làm việc', track: 'Theo dõi', admin: 'Quản trị' },
     nav: {
       home: 'Trang của tôi',
       projects: 'Dự án',

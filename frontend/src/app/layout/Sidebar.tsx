@@ -7,7 +7,7 @@ import { cn } from '@/shared/lib/cn'
 import { shortName } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { Avatar, BrandMark, useToast } from '@/shared/ui'
-import { MENU, MENU_GROUPS } from './menu'
+import { MENU } from './menu'
 import { NavGroup, NavItem } from './SidebarNav'
 
 /** Chỉ lưu một cờ true/false — không có gì nhạy cảm trong localStorage. */
@@ -61,7 +61,12 @@ export function Sidebar() {
           collapsed ? 'w-16' : 'w-60',
         )}
       >
-        <div className={cn('flex items-center gap-2 pb-4', collapsed ? 'flex-col' : 'px-1.5')}>
+        <div
+          className={cn(
+            'mb-3 flex items-center gap-2 border-b border-line pb-4',
+            collapsed ? 'flex-col' : 'px-1.5',
+          )}
+        >
           <BrandMark className="h-7 shrink-0" />
           {!collapsed && (
             <span className="min-w-0 flex-1 truncate font-brand text-base font-semibold tracking-tight text-ink">
@@ -72,49 +77,28 @@ export function Sidebar() {
 
         <nav
           aria-label={messages.shell.mainNav}
-          className="flex flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto"
+          className="flex-1 overflow-x-hidden overflow-y-auto"
         >
-          {MENU_GROUPS.map((group) => {
-            const groupItems = items.filter((m) => m.group === group)
-            if (groupItems.length === 0) return null
-            const headingId = `nav-group-${group}`
-            return (
-              <section key={group} aria-labelledby={headingId} className="flex flex-col gap-0.5">
-                <h2
-                  id={headingId}
-                  className={cn(
-                    'px-2.5 pb-1 text-xs font-semibold tracking-wide text-ink-faint uppercase',
-                    collapsed && 'sr-only',
-                  )}
-                >
-                  {messages.shell.groups[group]}
-                </h2>
-                <ul className="flex flex-col gap-0.5">
-                  {groupItems.map((item) => {
-                    if (!item.children) {
-                      return (
-                        <li key={item.path}>
-                          <NavItem item={item} collapsed={collapsed} />
-                        </li>
-                      )
-                    }
-                    // Mỗi mục con giữ quy tắc quyền riêng — ẩn hẳn mục không có quyền (§6 "Vai trò").
-                    const visibleChildren = item.children.filter((c) => canAccess(user, c.access))
-                    if (visibleChildren.length === 0) return null
-                    return (
-                      <li key={item.path}>
-                        <NavGroup
-                          item={item}
-                          visibleChildren={visibleChildren}
-                          collapsed={collapsed}
-                        />
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            )
-          })}
+          {/* Một danh sách phẳng theo đúng thứ tự trong MENU, không tiêu đề nhóm (N17). */}
+          <ul className="flex flex-col gap-1">
+            {items.map((item) => {
+              if (!item.children) {
+                return (
+                  <li key={item.path}>
+                    <NavItem item={item} collapsed={collapsed} />
+                  </li>
+                )
+              }
+              // Mỗi mục con giữ quy tắc quyền riêng — ẩn hẳn mục không có quyền (§6 "Vai trò").
+              const visibleChildren = item.children.filter((c) => canAccess(user, c.access))
+              if (visibleChildren.length === 0) return null
+              return (
+                <li key={item.path}>
+                  <NavGroup item={item} visibleChildren={visibleChildren} collapsed={collapsed} />
+                </li>
+              )
+            })}
+          </ul>
         </nav>
 
         {/* Chỉ người ghi giờ (Manager, Member) mới có "giờ của tôi"; Admin/CEO không log time. */}
