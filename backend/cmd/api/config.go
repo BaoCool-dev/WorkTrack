@@ -5,18 +5,20 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
 const (
 	defaultAccessTTL = 15 * time.Minute // B4
 	minJWTSecretLen  = 32               // khớp security.MinSecretLength
 
-	// CF-12: mô hình mặc định khi GEMINI_MODEL để trống (docs/decisions.md mục C).
-	defaultGeminiModel = "gemini-2.5-flash"
+	// CF-12: GEMINI_MODEL và AI_TIMEOUT chỉ là giá trị ban đầu; giá trị Admin lưu trong CSDL được ưu tiên.
+	// Mô hình mặc định phải trùng domain.DefaultAIModel() (có test giữ khớp).
+	defaultGeminiModel = "gemini-3.8-flash"
 	defaultAITimeout   = 15 * time.Second
-	// maxAITimeout phải nhỏ hơn timeout 30s của route để lỗi AI_TIMEOUT kịp trả về.
-	maxAITimeout = 30 * time.Second
 )
 
 // config đọc từ biến môi trường (xem .env.example ở gốc repo).
@@ -92,10 +94,14 @@ func loadConfig() (config, error) {
 	c.AITimeout = defaultAITimeout
 	if v := os.Getenv("AI_TIMEOUT"); v != "" {
 		d, err := time.ParseDuration(v)
-		if err != nil || d <= 0 || d >= maxAITimeout {
-			errs = append(errs, errors.New("AI_TIMEOUT must be a positive duration below 30s, e.g. 15s"))
+		if err != nil || d%time.Second != 0 || domain.ValidateAITimeoutSeconds(int(d/time.Second)) != nil {
+			errs = append(errs, fmt.Errorf("AI_TIMEOUT must be a whole number of seconds between %ds and %ds, e.g. 15s",
+				domain.AITimeoutMinSeconds, domain.AITimeoutMaxSeconds))
 		}
 		c.AITimeout = d
+	}
+	if domain.ValidateAIModel(c.GeminiModel) != nil {
+		errs = append(errs, fmt.Errorf("GEMINI_MODEL must be one of: %s", strings.Join(domain.AIModels, ", ")))
 	}
 
 	if err := errors.Join(errs...); err != nil {

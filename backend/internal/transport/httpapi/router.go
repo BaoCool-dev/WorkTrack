@@ -39,7 +39,8 @@ type Deps struct {
 	// CF-10, CF-11: báo cáo chỉ đọc
 	Reports ReportService
 	// CF-12: Trợ lý AI — chỉ trả bản xem trước
-	AI AIService
+	AI         AIService
+	AISettings AISettingService
 	// YCPCN-15: xem nhật ký thao tác theo dự án (chỉ đọc)
 	Activity ActivityService
 
@@ -110,6 +111,7 @@ func mountHTTP(r chi.Router, d Deps) {
 	rh := &reviewHandler{svc: d.Reviews, validate: v}
 	rph := &reportHandler{svc: d.Reports}
 	aih := &aiHandler{svc: d.AI, validate: v}
+	aish := &aiSettingHandler{svc: d.AISettings, validate: v}
 	ach := &activityHandler{svc: d.Activity}
 	loginRL := newRateLimiter(d.LoginLimit, d.Now)
 	refreshRL := newRateLimiter(d.RefreshLimit, d.Now)
@@ -235,6 +237,8 @@ func mountHTTP(r chi.Router, d Deps) {
 			r.Delete("/labels/{labelID}", th.deleteLabel)
 			r.Get("/settings", th.getSettings)
 			r.Put("/settings", th.updateSettings)
+			r.Get("/settings/ai", aish.get)
+			r.Put("/settings/ai", aish.update)
 		})
 	})
 }

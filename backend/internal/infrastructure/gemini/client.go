@@ -57,12 +57,17 @@ func New(ctx context.Context, cfg Config) (*Client, error) {
 	return &Client{client: c, model: cfg.Model}, nil
 }
 
-// Model trả tên mô hình để ghi ai_usage_log.
-func (c *Client) Model() string { return c.model }
+// Model trả mô hình thực dùng: mô hình đang cấu hình, hoặc mặc định của Client khi để trống.
+func (c *Client) Model(configured string) string {
+	if configured == "" {
+		return c.model
+	}
+	return configured
+}
 
 // Decompose gọi Gemini phân rã yêu cầu thành công việc cha.
 func (c *Client) Decompose(ctx context.Context, in ai.DecomposeInput) ([]domain.AIDraftTask, error) {
-	text, err := c.generate(ctx, decomposePrompt(in), decomposeSchema())
+	text, err := c.generate(ctx, c.Model(in.Model), decomposePrompt(in), decomposeSchema())
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +76,7 @@ func (c *Client) Decompose(ctx context.Context, in ai.DecomposeInput) ([]domain.
 
 // SuggestAssignees gọi Gemini chọn tối đa 3 mã ứng viên kèm lý do.
 func (c *Client) SuggestAssignees(ctx context.Context, in ai.SuggestInput) ([]domain.AIRawSuggestion, error) {
-	text, err := c.generate(ctx, suggestPrompt(in), suggestSchema())
+	text, err := c.generate(ctx, c.Model(in.Model), suggestPrompt(in), suggestSchema())
 	if err != nil {
 		return nil, err
 	}
@@ -79,8 +84,9 @@ func (c *Client) SuggestAssignees(ctx context.Context, in ai.SuggestInput) ([]do
 }
 
 // generate yêu cầu đầu ra JSON theo schema (structured output) và trả phần text.
-func (c *Client) generate(ctx context.Context, prompt string, schema *genai.Schema) (string, error) {
-	res, err := c.client.Models.GenerateContent(ctx, c.model, genai.Text(prompt), &genai.GenerateContentConfig{
+// model truyền theo từng lần gọi nên đổi cấu hình không cần tạo lại client.
+func (c *Client) generate(ctx context.Context, model, prompt string, schema *genai.Schema) (string, error) {
+	res, err := c.client.Models.GenerateContent(ctx, model, genai.Text(prompt), &genai.GenerateContentConfig{
 		ResponseMIMEType: "application/json",
 		ResponseSchema:   schema,
 	})

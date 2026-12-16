@@ -26,8 +26,8 @@ type Fake struct{}
 
 var _ ai.Assistant = Fake{}
 
-// Model trả "fake".
-func (Fake) Model() string { return FakeModel }
+// Model luôn trả "fake": mô hình đang cấu hình không được gọi thật nên không ghi vào nhật ký.
+func (Fake) Model(string) string { return FakeModel }
 
 // Decompose tách yêu cầu theo dòng/câu, mỗi đoạn thành một công việc cha (tối đa 5).
 // Story Point theo độ dài đoạn: ngắn 2, vừa 3, dài 5.

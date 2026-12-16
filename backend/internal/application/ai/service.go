@@ -33,13 +33,26 @@ type Service struct {
 	store     Store
 	projects  Projects
 	tasks     Tasks
-	timeout   time.Duration
+	config    ConfigReader
 	now       func() time.Time
 }
 
-// NewService tạo Service. timeout là tổng thời gian tối đa cho một yêu cầu (kể cả lần thử lại).
-func NewService(assistant Assistant, store Store, projects Projects, tasks Tasks, timeout time.Duration, now func() time.Time) *Service {
-	return &Service{assistant: assistant, store: store, projects: projects, tasks: tasks, timeout: timeout, now: now}
+// NewService tạo Service. Bật/tắt, mô hình và timeout lấy từ config ở mỗi yêu cầu.
+func NewService(assistant Assistant, store Store, projects Projects, tasks Tasks, config ConfigReader, now func() time.Time) *Service {
+	return &Service{assistant: assistant, store: store, projects: projects, tasks: tasks, config: config, now: now}
+}
+
+// activeConfig đọc cấu hình hiệu lực; AI đang tắt → ErrAIDisabled.
+// Gọi SAU khi kiểm quyền dự án: người không có quyền vẫn nhận 403/404, không biết AI đang bật hay tắt.
+func (s *Service) activeConfig(ctx context.Context) (Config, error) {
+	cfg, err := s.config.AIConfig(ctx)
+	if err != nil {
+		return Config{}, fmt.Errorf("ai config: %w", err)
+	}
+	if !cfg.Enabled {
+		return Config{}, domain.ErrAIDisabled
+	}
+	return cfg, nil
 }
 
 // Decompose phân rã một yêu cầu thành danh sách công việc cha có Story Point (bản xem trước).
@@ -52,15 +65,19 @@ func (s *Service) Decompose(ctx context.Context, actor authz.Principal, projectI
 	if err := authz.RequireProjectManager(actor, p.ManagerID); err != nil {
 		return nil, err
 	}
+	cfg, err := s.activeConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
 	req, err := domain.NormalizeAIRequirement(requirement)
 	if err != nil {
 		return nil, err
 	}
 	// Che email/số điện thoại trước khi rời hệ thống.
-	in := DecomposeInput{ProjectName: domain.RedactSensitive(p.Name), Requirement: domain.RedactSensitive(req)}
+	in := DecomposeInput{Model: cfg.Model, ProjectName: domain.RedactSensitive(p.Name), Requirement: domain.RedactSensitive(req)}
 
 	var drafts []domain.AIDraftTask
-	err = s.run(ctx, actor.UserID, projectID, domain.AIKindDecompose, func(ctx context.Context) error {
+	err = s.run(ctx, cfg, actor.UserID, projectID, domain.AIKindDecompose, func(ctx context.Context) error {
 		out, err := s.assistant.Decompose(ctx, in)
 		if err != nil {
 			return err
@@ -88,6 +105,10 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 	if err := authz.RequireProjectManager(actor, p.ManagerID); err != nil {
 		return nil, err
 	}
+	cfg, err := s.activeConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
 	// Việc con do Member tự tạo và tự làm — chỉ gợi ý cho công việc gốc.
 	if t.ParentID != nil {
 		return nil, domain.ErrAISuggestRootOnly
@@ -102,8 +123,9 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 	}
 
 	in, refs := buildSuggestInput(t, cands)
+	in.Model = cfg.Model
 	var picked []domain.AISuggestion
-	err = s.run(ctx, actor.UserID, p.ID, domain.AIKindSuggestAssignees, func(ctx context.Context) error {
+	err = s.run(ctx, cfg, actor.UserID, p.ID, domain.AIKindSuggestAssignees, func(ctx context.Context) error {
 		raw, err := s.assistant.SuggestAssignees(ctx, in)
 		if err != nil {
 			return err
@@ -152,8 +174,8 @@ func buildSuggestInput(t domain.Task, cands []Candidate) (SuggestInput, map[stri
 
 // run gọi AI với timeout tổng, thử lại 1 lần khi đầu ra sai, và ghi ai_usage_log cho MỖI lần gọi.
 // Ghi nhật ký thất bại thì cả yêu cầu thất bại — luật "mọi lần gọi đều có nhật ký" không được lặng lẽ vỡ.
-func (s *Service) run(ctx context.Context, userID, projectID uuid.UUID, kind domain.AIKind, call func(context.Context) error) error {
-	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+func (s *Service) run(ctx context.Context, cfg Config, userID, projectID uuid.UUID, kind domain.AIKind, call func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, cfg.Timeout)
 	defer cancel()
 
 	var err error
@@ -161,7 +183,7 @@ func (s *Service) run(ctx context.Context, userID, projectID uuid.UUID, kind dom
 		start := time.Now()
 		err = classify(ctx, call(ctx))
 		entry := UsageLog{
-			UserID: userID, ProjectID: projectID, Kind: kind, Model: s.assistant.Model(),
+			UserID: userID, ProjectID: projectID, Kind: kind, Model: s.assistant.Model(cfg.Model),
 			DurationMs: int(time.Since(start).Milliseconds()), Success: err == nil, ErrorCode: errorCode(err),
 		}
 		// WithoutCancel: vẫn ghi được nhật ký khi ctx của yêu cầu đã hết giờ.

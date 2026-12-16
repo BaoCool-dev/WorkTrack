@@ -139,6 +139,12 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 	hub := realtime.NewHub()
 	projects := project.NewService(postgres.NewProjectRepo(pool), postgres.NewProjectTx(pool)).WithSessions(hub)
 	settings := setting.NewService(postgres.NewSettingRepo(pool))
+	// CF-12: env chỉ là giá trị ban đầu, ai.Service đọc lại cấu hình hiệu lực ở mỗi lần gọi.
+	aiSettings := setting.NewAIService(postgres.NewAISettingRepo(pool), setting.AIDefaults{
+		Model:            cfg.GeminiModel,
+		TimeoutSeconds:   int(cfg.AITimeout / time.Second),
+		APIKeyConfigured: cfg.GeminiAPIKey != "",
+	})
 	tasks := task.NewService(postgres.NewTaskRepo(pool), postgres.NewTaskTx(pool), projects, settings, hub)
 	return httpapi.Deps{
 		DB:         pool,
@@ -161,9 +167,10 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		// CF-10, CF-11: báo cáo chỉ đọc, không cần transaction.
 		Reports: report.NewService(postgres.NewReportRepo(pool), projects, now),
 		// CF-12: kết quả AI chỉ là bản xem trước, use case không ghi task.
-		AI:       ai.NewService(assistant, postgres.NewAIRepo(pool), projects, tasks, cfg.AITimeout, now),
-		Labels:   label.NewService(postgres.NewLabelRepo(pool), postgres.NewLabelTx(pool), projects),
-		Settings: settings,
+		AI:         ai.NewService(assistant, postgres.NewAIRepo(pool), projects, tasks, aiSettings, now),
+		AISettings: aiSettings,
+		Labels:     label.NewService(postgres.NewLabelRepo(pool), postgres.NewLabelTx(pool), projects),
+		Settings:   settings,
 		// YCPCN-15: xem nhật ký thao tác theo dự án, chỉ đọc.
 		Activity: activity.NewService(postgres.NewActivityReadRepo(pool)),
 		Tokens:   jwt,

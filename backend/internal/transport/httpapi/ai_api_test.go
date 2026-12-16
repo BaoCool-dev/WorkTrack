@@ -115,6 +115,8 @@ func TestAIAPI_Errors_CF12(t *testing.T) {
 		{"AI quá giờ", dec, okBody, "valid-manager", domain.ErrAITimeout, 504, "AI_TIMEOUT"},
 		{"AI không sẵn sàng", sug, "", "valid-manager", domain.ErrAIUnavailable, 503, "AI_UNAVAILABLE"},
 		{"AI trả sai", dec, okBody, "valid-manager", domain.ErrAIBadOutput, 502, "AI_BAD_OUTPUT"},
+		{"AI đang tắt khi phân rã", dec, okBody, "valid-manager", domain.ErrAIDisabled, 409, "AI_DISABLED"},
+		{"AI đang tắt khi gợi ý", sug, "", "valid-manager", domain.ErrAIDisabled, 409, "AI_DISABLED"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

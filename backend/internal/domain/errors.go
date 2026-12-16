@@ -130,4 +130,7 @@ var (
 	ErrAIBadOutput          = errors.New("ai assistant returned invalid output")
 	ErrAINoCandidates       = errors.New("project has no member to suggest")
 	ErrAISuggestRootOnly    = errors.New("ai assignee suggestion only for root tasks")
+	ErrAIDisabled           = errors.New("ai assistant is disabled")
+	ErrInvalidAIModel       = errors.New("ai model is not in the allowed list")
+	ErrInvalidAITimeout     = errors.New("ai timeout must be between 5 and 29 seconds")
 )

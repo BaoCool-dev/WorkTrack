@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
 func setValidEnv(t *testing.T) {
@@ -44,6 +46,33 @@ func TestLoadConfig_Defaults(t *testing.T) {
 	}
 }
 
+func TestLoadConfig_AIValid_CF12(t *testing.T) {
+	if defaultGeminiModel != domain.DefaultAIModel() {
+		t.Errorf("defaultGeminiModel = %q, want %q", defaultGeminiModel, domain.DefaultAIModel())
+	}
+	tests := []struct {
+		model, timeout string
+		want           time.Duration
+	}{
+		{"gemini-3.6-flash", "5s", 5 * time.Second},
+		{"gemini-3.5-flash-lite", "29s", 29 * time.Second},
+	}
+	for _, tt := range tests {
+		t.Run(tt.model+"/"+tt.timeout, func(t *testing.T) {
+			setValidEnv(t)
+			t.Setenv("GEMINI_MODEL", tt.model)
+			t.Setenv("AI_TIMEOUT", tt.timeout)
+			c, err := loadConfig()
+			if err != nil {
+				t.Fatalf("loadConfig: %v", err)
+			}
+			if c.GeminiModel != tt.model || c.AITimeout != tt.want {
+				t.Errorf("model %q timeout %v", c.GeminiModel, c.AITimeout)
+			}
+		})
+	}
+}
+
 func TestLoadConfig_Invalid_ReturnsError_CF01(t *testing.T) {
 	tests := []struct {
 		name, key, value string
@@ -55,6 +84,9 @@ func TestLoadConfig_Invalid_ReturnsError_CF01(t *testing.T) {
 		{"AI_TIMEOUT âm", "AI_TIMEOUT", "-1s"},
 		{"AI_TIMEOUT không phải thời lượng", "AI_TIMEOUT", "abc"},
 		{"AI_TIMEOUT không nhỏ hơn 30s", "AI_TIMEOUT", "30s"},
+		{"AI_TIMEOUT dưới 5s", "AI_TIMEOUT", "4s"},
+		{"AI_TIMEOUT không tròn giây", "AI_TIMEOUT", "5500ms"},
+		{"GEMINI_MODEL ngoài danh sách", "GEMINI_MODEL", "gemini-2.5-flash"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

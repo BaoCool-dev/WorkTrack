@@ -64,6 +64,8 @@ type Querier interface {
 	DeleteWorkflowTransitions(ctx context.Context, projectID uuid.UUID) error
 	// Công việc mới nằm ở cột đầu tiên thuộc nhóm todo.
 	FirstTodoColumn(ctx context.Context, projectID uuid.UUID) (uuid.UUID, error)
+	// CF-12: cấu hình Trợ lý AI (bảng một dòng). model, timeout_seconds NULL = dùng giá trị từ biến môi trường.
+	GetAISetting(ctx context.Context) (GetAISettingRow, error)
 	// Vai trò và trạng thái của một thành viên dự án (kiểm người nhận việc / người tự nhận).
 	GetAssignableMember(ctx context.Context, arg GetAssignableMemberParams) (GetAssignableMemberRow, error)
 	// Nhóm trạng thái của một cột trong dự án (cột khác dự án → không có dòng).
@@ -230,6 +232,7 @@ type Querier interface {
 	// Lỗi A8: việc đã có giờ log thì không được xóa (giữ dữ liệu bảng công).
 	TaskHasTimeLogs(ctx context.Context, taskID uuid.UUID) (bool, error)
 	TransitionAllowed(ctx context.Context, arg TransitionAllowedParams) (bool, error)
+	UpdateAISetting(ctx context.Context, arg UpdateAISettingParams) (int64, error)
 	UpdateBoardColumn(ctx context.Context, arg UpdateBoardColumnParams) (int64, error)
 	UpdateDepartment(ctx context.Context, arg UpdateDepartmentParams) (int64, error)
 	UpdateJobTitle(ctx context.Context, arg UpdateJobTitleParams) (int64, error)
