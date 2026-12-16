@@ -114,6 +114,10 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
   - Audit "Cần anh quyết": thêm bằng chứng UI vào H2, H7; thêm H9 (WIP dùng bong bóng trình duyệt, ô WIP vẫn hiện khi dự án đóng).
   - Dọn dữ liệu: xóa kỹ năng, phòng ban, nhãn AUTO; chuyển AUTO-DA1 sang "Đã hủy" (app không có xóa dự án); CEO khóa hai người AUTO.
 
+**Vòng R5 — tổng kết (16/12), không sửa code sản phẩm:**
+- Prompt: thêm dòng "đã áp cho Manager, Member, CEO" vào `nguyen-tac-giao-dien.md`; thêm dòng chưa tick vào `ban-giao-tien-do.md`; viết `bao-cao-tu-chay-2026-12-16.md` (hai nhánh và thứ tự chốt, git log, kết quả từng vòng, test giao diện, 7 mục và 12 nhận xét giảng viên, "Cần anh quyết", bước kiểm tay cho từng vai trò kể cả Admin C1/C2).
+- Việc đã làm: đủ ba việc trên. Số liệu báo cáo đếm từ bảng audit: 35 ✅, 1 ❌, 4 HOI. Test giao diện: 70 ĐẠT, 3 LỖI, 2 dòng chưa có nguyên tắc. 3 LỖI chưa sửa. Báo cáo không chép mật khẩu, chỉ trỏ tới `seed.txt`.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -136,6 +140,7 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 | GV: chạy python/ruby để parse YAML bị chặn quyền | Phiên tự chạy không cho chạy trình thông dịch | Hệ thống từ chối | Đọc lại đoạn YAML bằng Read để kiểm thụt lề. Chưa kiểm bằng actionlint |
 | UI: thử tên nhãn dài bằng chuỗi 51 ký tự vì đoán giới hạn là 50, nên vô tình tạo thật một nhãn dự án | Đoán giới hạn thay vì grep hằng số trước | App lưu thành công, không báo lỗi | Grep ra `LABEL_NAME_MAX = 100` (`features/tasks/model/types.ts:10`), thử lại với 101 ký tự, xóa nhãn tạo nhầm |
 | UI: click thẻ Kanban của dự án đã đóng bị Playwright từ chối vì `aria-disabled="true"`, suýt ghi thành lỗi "không mở được chi tiết" | Tin vào trạng thái a11y mà không thử chuột thật | Dùng `force: true` thì mở được | Ghi thành ghi chú a11y, không phải LỖI |
+| R5: bản nháp báo cáo ghi audit R0 có "48 dòng" và trích nguyên văn câu lỗi theo cột Đề xuất của audit (WIP, cột Done) thay vì câu thật trong code | Ước lượng số dòng; lấy câu đề xuất làm câu thật | Tự đếm lại dòng bảng audit; nhận ra chưa grep `errors.go` | Sửa thành 55 dòng; bước kiểm tay chỉ mô tả ý của câu lỗi, không trích nguyên văn |
 | UI: ở 1024px không thấy nút "Tạo việc", suýt ghi thành lỗi bố cục | Chưa xét trạng thái dự án ("Mới tạo") | So với 1366px, nút cũng không có | Ghi là hành vi theo trạng thái, không phải do màn hẹp |
 
 ## Kiểm chứng
@@ -152,4 +157,5 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
   - Đọc lại khối `if:` của `deploy.yml` (dòng 21–29): folded scalar `>-`, thụt lề đúng. Chưa chạy actionlint hay parser YAML (bị chặn).
   - Mọi tham chiếu file:dòng trong file trả lời và 4 dòng H-GV đều lấy từ Grep/Read trong phiên, gồm `report.go`, `report.sql`, `task/service.go`, `activity.go`, `ai_usage_log.sql`, `prompt.go`, `ai/service.go`, `kanban.go`, `errors.go`, `TaskFormDialog.tsx`, `TaskCard.tsx`, `SubtasksSection.tsx` và `ProjectList.tsx`.
   - Workflow chỉ kiểm được khi lên GitHub: chạy tay Deploy từ một nhánh khác main thì job phải ở trạng thái "skipped".
+- R5 (16/12): chỉ sửa tài liệu, không chạy test. Số liệu lấy bằng Read từ `audit-validation-role-khac.md`, `ket-qua-test-giao-dien-2026-12-16.md`, `tra-loi-nhan-xet-gv.md`; danh sách commit từ `git log --oneline release/v1..fix/validation-role-khac`.
 - UI (16/12): không kiểm chứng được gì trên giao diện. Thiếu công cụ Playwright MCP, `curl` localhost bị từ chối quyền. Không sửa code.

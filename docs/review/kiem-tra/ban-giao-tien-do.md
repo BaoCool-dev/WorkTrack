@@ -24,6 +24,7 @@ Kế hoạch gốc 6 buổi: Claude Doc "Kế hoạch kiểm tra WorkTrack theo 
 - [ ] Admin C (gộp với rà validation CRUD, nhánh fix/validation-admin): test 1.5–1.11 (phòng ban cha con & xóa bị chặn bởi FK RESTRICT, trùng tên hoa thường, tạo nhân viên + Mailpit, kích hoạt mật khẩu yếu/link dùng lại, Admin không gán CEO, khóa người đang online bị đẩy ra ngay nhờ refreshPrincipal đọc CSDL mỗi request).
 - [ ] Admin D: chốt release/v1, push.
 - [ ] Manager (lưu ý: chu kỳ/sprint CF-13 là Lõi nhưng chưa có — cần anh chốt), Member, CEO.
+- [ ] Validation CRUD các role khác — nhánh fix/validation-role-khac, chờ anh kiểm tay và chốt.
 - [ ] Sửa quyển một lần ở cuối theo cột "Ghi vào quyển" của bảng chốt.
 
 ## 3. Tóm tắt kế hoạch 6 buổi (mỗi buổi: tình huống thực tế → lần theo code trang→API→service→domain→SQL → câu giảng viên hỏi)
