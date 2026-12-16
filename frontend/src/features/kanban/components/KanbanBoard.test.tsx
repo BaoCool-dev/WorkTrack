@@ -4,6 +4,7 @@ import { http as mock, HttpResponse } from 'msw'
 import { vi } from 'vitest'
 
 import type { Role, Session } from '@/features/auth'
+import type { Project } from '@/features/projects'
 import type { Task } from '@/features/tasks'
 import { makeBoard, makeProject, MEMBERS } from '@/features/projects/test-data'
 import { messages } from '@/shared/lib/messages'
@@ -18,11 +19,11 @@ const P = `${API}/api/v1/projects/p-1`
 const PATH = '/projects/p-1?tab=board'
 
 let current: Session | undefined
-function setup(role: Role, tasks: Task[] = boardTasks()) {
+function setup(role: Role, tasks: Task[] = boardTasks(), project: Partial<Project> = {}) {
   vi.stubGlobal('WebSocket', FakeSocket)
   FakeSocket.reset()
   server.use(
-    mock.get(P, () => HttpResponse.json(makeProject())),
+    mock.get(P, () => HttpResponse.json(makeProject(project))),
     mock.get(`${P}/members`, () => HttpResponse.json({ items: MEMBERS })),
     mock.get(`${P}/board`, () => HttpResponse.json(makeBoard())),
     mock.get(`${P}/board/tasks`, () => HttpResponse.json({ items: tasks })),
@@ -60,6 +61,22 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
     expect(
       screen.getByRole('button', { name: t.dragHandle('Viết trang hồ sơ') }),
     ).toBeInTheDocument()
+  })
+
+  it('dự án đã Hoàn thành: báo lý do, không "+", không thẻ nào kéo được', async () => {
+    setup('manager', boardTasks(), { status: 'completed' })
+    const backlog = await column('Backlog')
+    expect(
+      screen.getByText(messages.tasks.detail.projectClosed(messages.projects.status.completed)),
+    ).toBeInTheDocument()
+    expect(within(backlog).getByText('Thiết kế API đăng nhập')).toBeInTheDocument()
+    expect(
+      within(backlog).queryByRole('button', { name: t.addTask('Backlog') }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: t.dragHandle('Viết trang hồ sơ') }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(t.memberHint)).not.toBeInTheDocument()
   })
 
   it('Member: có gợi ý quyền, chip WIP của mình, lọc "Việc của tôi"; không có "+" và ô WIP', async () => {

@@ -9,7 +9,7 @@ export {
   useSetWipLimit,
 } from './api/queries'
 export type { ProjectListParams } from './api/projectsApi'
-export { projectStatusTone, statusGroupTone } from './model/status'
+export { isProjectClosed, projectStatusTone, statusGroupTone } from './model/status'
 export {
   PROJECT_STATUSES,
   STATUS_GROUPS,

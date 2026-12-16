@@ -103,6 +103,24 @@ describe('Danh sách dự án (CF-03)', () => {
     })
   })
 
+  it('form tạo dự án nhập dở mà Hủy thì hỏi "Bỏ thay đổi chưa lưu?"', async () => {
+    mockList([])
+    setup('/projects', 'manager')
+    const common = messages.common
+    await userEvent.click(await screen.findByRole('button', { name: t.list.add }))
+    let dialog = within(await screen.findByRole('dialog'))
+    await userEvent.type(dialog.getByLabelText(t.form.name), 'Ví')
+    await userEvent.click(dialog.getByRole('button', { name: common.cancel }))
+    const ask = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await userEvent.click(ask.getByRole('button', { name: common.keepEditing }))
+    dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByLabelText(t.form.name)).toHaveValue('Ví')
+    await userEvent.click(dialog.getByRole('button', { name: common.cancel }))
+    const again = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await userEvent.click(again.getByRole('button', { name: common.discard }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('Manager tạo dự án: gửi đúng body rồi mở trang chi tiết', async () => {
     mockList([])
     let body: unknown
@@ -120,7 +138,7 @@ describe('Danh sách dự án (CF-03)', () => {
     const { router } = setup('/projects', 'manager')
     await userEvent.click(await screen.findByRole('button', { name: t.list.add }))
     const dialog = await screen.findByRole('dialog')
-    await userEvent.type(within(dialog).getByLabelText(t.form.name), '  Ví điện tử ')
+    await userEvent.type(within(dialog).getByLabelText(t.form.name), '  Ví   điện  tử ')
     await userEvent.type(within(dialog).getByLabelText(t.form.startDate), '2026-12-01')
     await userEvent.click(within(dialog).getByRole('button', { name: t.form.create }))
     await waitFor(() => {

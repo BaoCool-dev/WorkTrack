@@ -2,7 +2,7 @@ import { SearchX } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { AiSuggestAssignees } from '@/features/ai'
 import { useAuth, useCan } from '@/features/auth'
-import { statusGroupTone, useBoard } from '@/features/projects'
+import { isProjectClosed, statusGroupTone, useBoard, type ProjectStatus } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
 import {
   formatDate,
@@ -30,6 +30,7 @@ import { LogTimeDialog } from './LogTimeDialog'
 import { RejectReviewDialog } from './RejectReviewDialog'
 import { ReviewSection } from './ReviewSection'
 import { SubtasksSection } from './SubtasksSection'
+import { ProjectClosedNote } from './ProjectClosedNote'
 import { TaskFormDialog } from './TaskFormDialog'
 import { TimeLogSection } from './TimeLogSection'
 
@@ -42,6 +43,11 @@ export interface TaskDetailDialogProps {
   initial: Task
   /** Manager phụ trách dự án được sửa (server kiểm lại). */
   canEdit: boolean
+  /**
+   * Trạng thái dự án khi nơi mở biết (Kanban, danh sách việc của dự án). Dự án đã hoàn thành/hủy
+   * thì khóa sửa, nhận việc, nghiệm thu, gợi ý AI và việc con — backend chặn các thao tác đó.
+   */
+  projectStatus?: ProjectStatus
   onClose: () => void
 }
 
@@ -58,7 +64,15 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
  * Chi tiết công việc (CF-06) kèm việc con, bình luận (CF-07), giờ làm thực tế (CF-08)
  * và nghiệm thu (CF-09).
  */
-export function TaskDetailDialog({ initial, canEdit, onClose }: TaskDetailDialogProps) {
+export function TaskDetailDialog({
+  initial,
+  canEdit: canEditPerm,
+  projectStatus,
+  onClose,
+}: TaskDetailDialogProps) {
+  const closed = projectStatus !== undefined && isProjectClosed(projectStatus)
+  // Quyền vẫn là của Manager phụ trách; dự án đóng thì tạm không ghi được (server chặn EnsureOpen).
+  const canEdit = canEditPerm && !closed
   const query = useTask(initial.id)
   const claim = useClaimTask()
   const update = useUpdateTask(initial.id)
@@ -85,7 +99,8 @@ export function TaskDetailDialog({ initial, canEdit, onClose }: TaskDetailDialog
   // Chỉ để ẩn/hiện nút — server kiểm lại quyền log (CheckTimeLog).
   const canLog =
     (user?.role === 'manager' || user?.role === 'member') &&
-    (canEdit || (owner !== undefined && owner !== null && owner.id === user.id))
+    // Log time không bị EnsureOpen chặn (LogTimeDialog tự báo khi việc đã khóa) → dùng quyền gốc.
+    (canEditPerm || (owner !== undefined && owner !== null && owner.id === user.id))
 
   if (logging && task)
     return (
@@ -120,6 +135,7 @@ export function TaskDetailDialog({ initial, canEdit, onClose }: TaskDetailDialog
   const notFound = query.error instanceof ApiError && query.error.code === 'TASK_NOT_FOUND'
   const claimable =
     canClaimPerm &&
+    !closed &&
     task !== undefined &&
     task.assignee === null &&
     task.column.statusGroup === 'todo'
@@ -165,6 +181,7 @@ export function TaskDetailDialog({ initial, canEdit, onClose }: TaskDetailDialog
   else
     body = (
       <div className="flex flex-col gap-3">
+        {closed && <ProjectClosedNote status={projectStatus} />}
         <FormAlert message={claimError} />
         <FormAlert message={reviewError} />
         {/* Nút nghiệm thu phụ thuộc cột của bảng: báo rõ khi bảng chưa tải xong hoặc lỗi, không ẩn im lặng. */}
@@ -261,7 +278,9 @@ export function TaskDetailDialog({ initial, canEdit, onClose }: TaskDetailDialog
           )}
         </section>
         {/* Con chỉ 1 cấp: chi tiết của một việc con không có khối việc con. */}
-        {task.parentId === null && <SubtasksSection task={task} canEdit={canEdit} />}
+        {task.parentId === null && (
+          <SubtasksSection task={task} canEdit={canEdit} projectClosed={closed} />
+        )}
         <TimeLogSection
           task={task}
           canLog={canLog}

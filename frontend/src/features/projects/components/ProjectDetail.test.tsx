@@ -137,6 +137,22 @@ describe('Chi tiết dự án (CF-03)', () => {
       })
     })
 
+    it('khóa nút Bỏ và nêu số việc khi thành viên còn được giao việc', async () => {
+      server.use(
+        mock.get(P, () => HttpResponse.json(makeProject())),
+        mock.get(`${P}/members`, () =>
+          HttpResponse.json({
+            items: MEMBERS.map((m) => (m.userId === 'u-2' ? { ...m, assignedTaskCount: 3 } : m)),
+          }),
+        ),
+        mock.get(`${P}/board`, () => HttpResponse.json(makeBoard())),
+      )
+      setup('/projects/p-1?tab=members', 'manager')
+      const table = await screen.findByRole('table', { name: t.members.tableLabel })
+      expect(within(table).getByRole('button', { name: t.members.remove })).toBeDisabled()
+      expect(within(table).getByText(t.members.removeBlocked('3'))).toBeInTheDocument()
+    })
+
     it('Member không thấy nút thêm/bỏ', async () => {
       mockDetail()
       setup('/projects/p-1?tab=members', 'member')
@@ -211,12 +227,26 @@ describe('Chi tiết dự án (CF-03)', () => {
       setup('/projects/p-1?tab=columns', 'manager')
       await userEvent.click(await screen.findByRole('button', { name: t.columns.add }))
       const dialog = await screen.findByRole('dialog')
-      await userEvent.type(within(dialog).getByLabelText(t.columns.name), 'Review')
+      // Tên được cắt và gộp khoảng trắng như backend trước khi gửi.
+      await userEvent.type(within(dialog).getByLabelText(t.columns.name), '  Code   Review ')
       await userEvent.selectOptions(within(dialog).getByLabelText(t.columns.group), 'in_progress')
       await userEvent.click(within(dialog).getByRole('button', { name: t.columns.save }))
       await waitFor(() => {
-        expect(body).toEqual({ name: 'Review', statusGroup: 'in_progress' })
+        expect(body).toEqual({ name: 'Code Review', statusGroup: 'in_progress' })
       })
+    })
+
+    it('form cột nhập dở mà Hủy thì hỏi "Bỏ thay đổi chưa lưu?"; chọn Bỏ thì đóng', async () => {
+      mockDetail()
+      setup('/projects/p-1?tab=columns', 'manager')
+      const common = messages.common
+      await userEvent.click(await screen.findByRole('button', { name: t.columns.add }))
+      const dialog = within(await screen.findByRole('dialog'))
+      await userEvent.type(dialog.getByLabelText(t.columns.name), 'QA')
+      await userEvent.click(dialog.getByRole('button', { name: common.cancel }))
+      const ask = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+      await userEvent.click(ask.getByRole('button', { name: common.discard }))
+      expect(screen.queryByRole('dialog')).toBeNull()
     })
 
     // Server so tên không phân biệt hoa thường; giao diện luôn báo cùng một câu dưới ô tên.

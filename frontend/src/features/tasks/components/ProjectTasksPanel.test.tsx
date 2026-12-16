@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import type { Role, Session } from '@/features/auth'
+import type { Project } from '@/features/projects'
+import { formatNumber, overdueDays } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
@@ -23,9 +25,13 @@ afterEach(() => {
   current = undefined
 })
 
-function mockProject(tasks: Task[], queries: URLSearchParams[] = []) {
+function mockProject(
+  tasks: Task[],
+  queries: URLSearchParams[] = [],
+  project: Partial<Project> = {},
+) {
   server.use(
-    mock.get(`${API}/api/v1/projects/p-1`, () => HttpResponse.json(makeProject())),
+    mock.get(`${API}/api/v1/projects/p-1`, () => HttpResponse.json(makeProject(project))),
     mock.get(`${API}/api/v1/projects/p-1/members`, () => HttpResponse.json({ items: MEMBERS })),
     mock.get(`${API}/api/v1/projects/p-1/board`, () => HttpResponse.json(makeBoard())),
     mock.get(`${API}/api/v1/projects/p-1/tasks`, ({ request }) => {
@@ -237,6 +243,95 @@ describe('Tab Công việc của dự án (CF-06)', () => {
     expect(await within(dialog).findByText('Người nhận không thuộc dự án.')).toBeInTheDocument()
     expect(within(dialog).getByLabelText(t.form.assignee)).toHaveAttribute('aria-invalid', 'true')
   })
+
+  it('tên việc được cắt và gộp khoảng trắng trước khi gửi', async () => {
+    mockProject([])
+    let body: TaskInput | undefined
+    server.use(
+      mock.post(`${API}/api/v1/projects/p-1/tasks`, async ({ request }) => {
+        body = (await request.json()) as TaskInput
+        return HttpResponse.json(makeTask({ id: 't-9', title: body.title }), { status: 201 })
+      }),
+    )
+    setup('manager')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: t.list.add }))
+    const dialog = await screen.findByRole('dialog', { name: t.form.createTitle })
+    await user.type(within(dialog).getByLabelText(t.form.title), '  Viết   API    nhận việc ')
+    await user.click(within(dialog).getByRole('button', { name: t.form.create }))
+    await waitFor(() => {
+      expect(body?.title).toBe('Viết API nhận việc')
+    })
+  })
+
+  it('form tạo việc nhập dở mà Hủy thì hỏi "Bỏ thay đổi chưa lưu?"', async () => {
+    mockProject([makeTask()])
+    setup('manager')
+    const user = userEvent.setup()
+    const common = messages.common
+    await screen.findByRole('table', { name: t.list.tableLabel })
+
+    // Chưa nhập gì: đóng luôn, không hỏi.
+    await user.click(screen.getByRole('button', { name: t.list.add }))
+    let dialog = within(await screen.findByRole('dialog', { name: t.form.createTitle }))
+    await user.click(dialog.getByRole('button', { name: common.cancel }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: t.list.add }))
+    dialog = within(await screen.findByRole('dialog', { name: t.form.createTitle }))
+    await user.type(dialog.getByLabelText(t.form.title), 'Việc dở')
+    await user.click(dialog.getByRole('button', { name: common.cancel }))
+    const ask = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await user.click(ask.getByRole('button', { name: common.keepEditing }))
+    dialog = within(await screen.findByRole('dialog', { name: t.form.createTitle }))
+    expect(dialog.getByLabelText(t.form.title)).toHaveValue('Việc dở')
+
+    await user.click(dialog.getByRole('button', { name: common.cancel }))
+    const again = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await user.click(again.getByRole('button', { name: common.discard }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('việc chưa xong quá hạn hiện "Quá hạn N ngày"; việc đã ở nhóm hoàn thành thì không', async () => {
+    const past = '2026-01-05'
+    mockProject([
+      makeTask({ id: 't-1', title: 'Việc trễ', dueDate: past }),
+      makeTask({
+        id: 't-2',
+        title: 'Việc đã xong',
+        dueDate: past,
+        column: { id: 'c-9', name: 'Done', statusGroup: 'done' },
+      }),
+    ])
+    setup('manager')
+    const table = await screen.findByRole('table', { name: t.list.tableLabel })
+    const text = messages.kanban.overdue(formatNumber(overdueDays(past)))
+    expect(within(table).getAllByText(text)).toHaveLength(1)
+    const lateRow = within(table).getByRole('button', { name: t.list.open('Việc trễ') })
+    expect(lateRow.closest('tr')).toHaveTextContent(text)
+  })
+})
+
+describe('Dự án đã đóng (Hoàn thành / Đã hủy)', () => {
+  it.each(['completed', 'cancelled'] as const)(
+    '%s: Manager không thấy Tạo công việc, có dòng giải thích; chi tiết không có nút Sửa',
+    async (status) => {
+      const task = makeTask()
+      mockProject([task], [], { status })
+      server.use(mock.get(`${API}/api/v1/tasks/${task.id}`, () => HttpResponse.json(task)))
+      setup('manager')
+      const note = t.detail.projectClosed(messages.projects.status[status])
+      const table = await screen.findByRole('table', { name: t.list.tableLabel })
+      expect(screen.getByText(note)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t.list.add })).not.toBeInTheDocument()
+
+      const user = userEvent.setup()
+      await user.click(within(table).getByRole('button', { name: t.list.open(task.title) }))
+      const dialog = await screen.findByRole('dialog', { name: task.title })
+      expect(await within(dialog).findByText(note)).toBeInTheDocument()
+      expect(within(dialog).queryByRole('button', { name: t.detail.edit })).not.toBeInTheDocument()
+    },
+  )
 })
 
 describe('Chi tiết công việc (CF-06)', () => {

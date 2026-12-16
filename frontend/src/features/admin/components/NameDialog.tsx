@@ -3,10 +3,18 @@ import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, Input, Select, useToast, type SelectOption } from '@/shared/ui'
-import { useDiscardGuard } from '../hooks/useDiscardGuard'
+import {
+  Button,
+  Dialog,
+  DiscardButtons,
+  FormAlert,
+  Input,
+  Select,
+  useDiscardGuard,
+  useToast,
+  type SelectOption,
+} from '@/shared/ui'
 import { nameSchema, type NameFormInput, type NameFormValues } from '../model/schemas'
-import { DiscardButtons } from './DiscardButtons'
 
 const t = messages.admin
 

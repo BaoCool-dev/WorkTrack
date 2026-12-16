@@ -4,7 +4,16 @@ import { useForm } from 'react-hook-form'
 import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, Input, Select, useToast } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  DiscardButtons,
+  FormAlert,
+  Input,
+  Select,
+  useDiscardGuard,
+  useToast,
+} from '@/shared/ui'
 import { projectFormSchema, type ProjectFormInput, type ProjectFormValues } from '../model/schemas'
 import { PROJECT_STATUSES, type Project, type ProjectInput } from '../model/types'
 
@@ -30,7 +39,7 @@ export function ProjectFormDialog({ project, save, onClose }: ProjectFormDialogP
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<ProjectFormInput, unknown, ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: {
@@ -41,6 +50,8 @@ export function ProjectFormDialog({ project, save, onClose }: ProjectFormDialogP
       endDate: project?.endDate ?? '',
     },
   })
+  // Đóng khi đã sửa → hỏi "Bỏ thay đổi chưa lưu?" (nguyên tắc 5).
+  const guard = useDiscardGuard(isDirty, onClose)
 
   const onSubmit = handleSubmit(async (v) => {
     setServerError(null)
@@ -70,13 +81,19 @@ export function ProjectFormDialog({ project, save, onClose }: ProjectFormDialogP
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={guard.requestClose}
       size="lg"
-      title={isEdit ? t.form.editTitle : t.form.createTitle}
-      description={isEdit ? undefined : t.form.createHint}
+      title={
+        guard.asking ? messages.common.discardTitle : isEdit ? t.form.editTitle : t.form.createTitle
+      }
+      description={
+        guard.asking ? messages.common.discardHint : isEdit ? undefined : t.form.createHint
+      }
       body={
+        // Form giữ trong DOM (ẩn) khi đang hỏi, để "Tiếp tục sửa" còn nguyên dữ liệu.
         <form
           id={formId}
+          hidden={guard.asking}
           noValidate
           onSubmit={(e) => void onSubmit(e)}
           className="flex flex-col gap-3"
@@ -132,12 +149,18 @@ export function ProjectFormDialog({ project, save, onClose }: ProjectFormDialogP
         </form>
       }
     >
-      <Button variant="secondary" onClick={onClose}>
-        {messages.common.cancel}
-      </Button>
-      <Button type="submit" form={formId} loading={isSubmitting}>
-        {isEdit ? t.form.save : t.form.create}
-      </Button>
+      {guard.asking ? (
+        <DiscardButtons onKeep={guard.keepEditing} onDiscard={guard.discard} />
+      ) : (
+        <>
+          <Button variant="secondary" onClick={guard.requestClose}>
+            {messages.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} loading={isSubmitting}>
+            {isEdit ? t.form.save : t.form.create}
+          </Button>
+        </>
+      )}
     </Dialog>
   )
 }

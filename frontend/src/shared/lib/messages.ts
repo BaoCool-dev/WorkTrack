@@ -487,7 +487,9 @@ export const messages = {
       managerTag: 'Phụ trách',
       remove: 'Bỏ khỏi dự án',
       removeTitle: (name: string) => `Bỏ ${name} khỏi dự án?`,
-      removeHint: 'Người này sẽ không còn thấy dự án. Công việc và giờ đã ghi vẫn được giữ.',
+      removeHint: 'Người này sẽ không còn thấy dự án. Giờ đã ghi trước đó vẫn được giữ.',
+      removeBlocked: (n: string) =>
+        `Đang được giao ${n} công việc trong dự án. Chuyển các việc đó cho người khác rồi mới bỏ được.`,
       removed: 'Đã bỏ thành viên khỏi dự án',
       added: 'Đã thêm thành viên',
       loadError: 'Không tải được danh sách thành viên',
@@ -524,7 +526,7 @@ export const messages = {
         'Nhóm quyết định cách tính tiến độ; chỉ Quản lý dự án chuyển việc sang nhóm "Hoàn thành".',
       nameRequired: 'Vui lòng nhập tên cột.',
       nameTooLong: 'Tên cột tối đa 50 ký tự.',
-      nameTaken: 'Tên cột đã có trong dự án',
+      nameTaken: 'Tên cột đã có trong dự án. Hãy đặt tên khác (không phân biệt hoa thường).',
       save: 'Lưu',
       created: 'Đã thêm cột',
       updated: 'Đã lưu cột',
@@ -643,6 +645,9 @@ export const messages = {
       close: 'Đóng',
       claim: 'Nhận việc',
       claimed: 'Đã nhận việc',
+      /** Dùng chung cho Kanban, danh sách việc và chi tiết việc khi dự án completed/cancelled. */
+      projectClosed: (status: string) =>
+        `Dự án đang ở trạng thái "${status}" nên công việc chỉ còn để xem: không tạo, sửa, kéo thả hay thêm việc con được. Manager phụ trách đổi dự án về "Đang tiến hành" nếu cần làm tiếp.`,
     },
     subtasks: {
       title: 'Công việc con',

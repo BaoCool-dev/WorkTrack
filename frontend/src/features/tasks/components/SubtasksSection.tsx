@@ -5,6 +5,7 @@ import { statusGroupTone, useBoard, type StatusGroup } from '@/features/projects
 import { ApiError } from '@/shared/api/http'
 import { formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
+import { normalizeName } from '@/shared/lib/normalizeName'
 import {
   Avatar,
   Badge,
@@ -34,11 +35,20 @@ function errorText(err: unknown): string {
  * - chuyển/xóa con: Manager hoặc người nhận việc cha — quyền đi theo cha, nên khi cha được
  *   giao lại thì người nhận mới quản luôn các con (bản sao người nhận trên con có thể cũ).
  */
-export function SubtasksSection({ task, canEdit }: { task: Task; canEdit: boolean }) {
+export function SubtasksSection({
+  task,
+  canEdit,
+  projectClosed = false,
+}: {
+  task: Task
+  canEdit: boolean
+  /** Dự án đã hoàn thành/hủy: backend chặn thêm/chuyển/xóa con (EnsureOpen) → chỉ xem. */
+  projectClosed?: boolean
+}) {
   const { user } = useAuth()
   const query = useSubtasks(task.id)
   const board = useBoard(task.projectId)
-  const canAdd = canEdit || (user !== null && task.assignee?.id === user.id)
+  const canAdd = !projectClosed && (canEdit || (user !== null && task.assignee?.id === user.id))
   const [adding, setAdding] = useState(false)
 
   const subs = query.data ?? []
@@ -103,7 +113,8 @@ export function SubtasksSection({ task, canEdit }: { task: Task; canEdit: boolea
           }}
         />
       )}
-      {!canAdd && <p className="text-sm text-ink-faint">{t.readOnly}</p>}
+      {/* Dự án đã đóng: lý do đã nêu ở đầu hộp chi tiết, không lặp lại câu "chỉ xem" ở đây. */}
+      {!canAdd && !projectClosed && <p className="text-sm text-ink-faint">{t.readOnly}</p>}
     </section>
   )
 }
@@ -116,7 +127,8 @@ function AddSubtaskForm({ parentId, onDone }: { parentId: string; onDone: () => 
   const [serverError, setServerError] = useState<string | null>(null)
 
   const submit = async () => {
-    const value = title.trim()
+    // Chuẩn hóa như backend (NFC + gộp khoảng trắng) rồi mới đếm độ dài.
+    const value = normalizeName(title)
     if (value === '') {
       setFieldError(t.titleRequired)
       return

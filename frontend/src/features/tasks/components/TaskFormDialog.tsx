@@ -6,7 +6,17 @@ import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
 import { formatHours } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, Input, Select, useToast, type SelectOption } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  DiscardButtons,
+  FormAlert,
+  Input,
+  Select,
+  useDiscardGuard,
+  useToast,
+  type SelectOption,
+} from '@/shared/ui'
 import { useProjectLabels, useSettings } from '../api/queries'
 import { taskFormSchema, type TaskFormInput, type TaskFormOutput } from '../model/schemas'
 import { STORY_POINTS, type Task, type TaskInput } from '../model/types'
@@ -55,7 +65,7 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
     setError,
     setValue,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<TaskFormInput, unknown, TaskFormOutput>({
     resolver: zodResolver(taskFormSchema),
     defaultValues: {
@@ -68,6 +78,7 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
       dueDateReason: '',
     },
   })
+  const guard = useDiscardGuard(isDirty, onClose)
 
   const onSubmit = handleSubmit(async (v) => {
     setServerError(null)
@@ -122,6 +133,8 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
   const toggleLabel = (id: string, on: boolean) => {
     setValue('labelIds', on ? [...selected, id] : selected.filter((x) => x !== id), {
       shouldValidate: true,
+      // Để isDirty biết đã đổi nhãn → đóng form sẽ hỏi "Bỏ thay đổi chưa lưu?".
+      shouldDirty: true,
     })
   }
 
@@ -130,13 +143,14 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={guard.requestClose}
       size="lg"
-      title={isEdit ? t.editTitle : t.createTitle}
-      description={isEdit ? undefined : t.createHint}
+      title={guard.asking ? messages.common.discardTitle : isEdit ? t.editTitle : t.createTitle}
+      description={guard.asking ? messages.common.discardHint : isEdit ? undefined : t.createHint}
       body={
         <form
           id={formId}
+          hidden={guard.asking}
           noValidate
           onSubmit={(e) => void onSubmit(e)}
           className="flex flex-col gap-3"
@@ -279,12 +293,18 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
         </form>
       }
     >
-      <Button variant="secondary" onClick={onClose}>
-        {messages.common.cancel}
-      </Button>
-      <Button type="submit" form={formId} loading={isSubmitting}>
-        {isEdit ? t.save : t.create}
-      </Button>
+      {guard.asking ? (
+        <DiscardButtons onKeep={guard.keepEditing} onDiscard={guard.discard} />
+      ) : (
+        <>
+          <Button variant="secondary" onClick={guard.requestClose}>
+            {messages.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} loading={isSubmitting}>
+            {isEdit ? t.save : t.create}
+          </Button>
+        </>
+      )}
     </Dialog>
   )
 }

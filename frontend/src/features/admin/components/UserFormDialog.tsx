@@ -5,7 +5,17 @@ import { type Role, useAuth, useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, Input, Select, Skeleton, useToast } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  DiscardButtons,
+  FormAlert,
+  Input,
+  Select,
+  Skeleton,
+  useDiscardGuard,
+  useToast,
+} from '@/shared/ui'
 import {
   useCatalog,
   useCreateUser,
@@ -13,7 +23,6 @@ import {
   useFetchUserImpact,
   useUpdateUser,
 } from '../api/queries'
-import { useDiscardGuard } from '../hooks/useDiscardGuard'
 import { departmentOptions, flattenDepartments } from '../model/departmentTree'
 import { userFormSchema, type UserFormInput, type UserFormValues } from '../model/schemas'
 import {
@@ -23,7 +32,6 @@ import {
   type Department,
   type UserImpact,
 } from '../model/types'
-import { DiscardButtons } from './DiscardButtons'
 
 const t = messages.admin.userForm
 

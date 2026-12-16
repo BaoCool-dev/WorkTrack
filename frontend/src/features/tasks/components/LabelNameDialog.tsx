@@ -3,8 +3,16 @@ import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, Input, useToast } from '@/shared/ui'
-import { labelFormSchema, type LabelFormValues } from '../model/schemas'
+import {
+  Button,
+  Dialog,
+  DiscardButtons,
+  FormAlert,
+  Input,
+  useDiscardGuard,
+  useToast,
+} from '@/shared/ui'
+import { labelFormSchema, type LabelFormInput, type LabelFormValues } from '../model/schemas'
 
 const t = messages.tasks.labels
 
@@ -26,11 +34,12 @@ export function LabelNameDialog({ isEdit, defaultName, save, onClose }: LabelNam
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
-  } = useForm<LabelFormValues>({
+    formState: { errors, isSubmitting, isDirty },
+  } = useForm<LabelFormInput, unknown, LabelFormValues>({
     resolver: zodResolver(labelFormSchema),
     defaultValues: { name: defaultName },
   })
+  const guard = useDiscardGuard(isDirty, onClose)
 
   const onSubmit = handleSubmit(async ({ name }) => {
     setServerError(null)
@@ -49,11 +58,13 @@ export function LabelNameDialog({ isEdit, defaultName, save, onClose }: LabelNam
   return (
     <Dialog
       open
-      onClose={onClose}
-      title={isEdit ? t.editTitle : t.createTitle}
+      onClose={guard.requestClose}
+      title={guard.asking ? messages.common.discardTitle : isEdit ? t.editTitle : t.createTitle}
+      description={guard.asking ? messages.common.discardHint : undefined}
       body={
         <form
           id={formId}
+          hidden={guard.asking}
           noValidate
           onSubmit={(e) => void onSubmit(e)}
           className="flex flex-col gap-3"
@@ -63,12 +74,18 @@ export function LabelNameDialog({ isEdit, defaultName, save, onClose }: LabelNam
         </form>
       }
     >
-      <Button variant="secondary" onClick={onClose}>
-        {messages.common.cancel}
-      </Button>
-      <Button type="submit" form={formId} loading={isSubmitting}>
-        {t.save}
-      </Button>
+      {guard.asking ? (
+        <DiscardButtons onKeep={guard.keepEditing} onDiscard={guard.discard} />
+      ) : (
+        <>
+          <Button variant="secondary" onClick={guard.requestClose}>
+            {messages.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} loading={isSubmitting}>
+            {t.save}
+          </Button>
+        </>
+      )}
     </Dialog>
   )
 }

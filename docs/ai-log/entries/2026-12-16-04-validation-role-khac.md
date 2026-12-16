@@ -20,6 +20,7 @@ Vòng R0 (chỉ rà, chưa sửa code): rà validation và hộp xác nhận c�
      Mỗi prompt một dòng bắt đầu bằng ">". Dài quá thì rút gọn và ghi [rút gọn]. Không dán secret. -->
 > Vòng R0, chế độ tự chạy: chỉ RÀ, không sửa code sản phẩm. Phần A: liệt kê mọi thao tác CRUD của Manager/Member/CEO. Phần B: rà các trường (chữ, số, ngày giờ, bấm hai lần, dữ liệu cũ, dự án đã đóng, việc đã Done, việc của người khác) và xếp AUTO/HOI. Phần C: kiểm lại 7 mục giảng viên yêu cầu. Ghi kết quả vào docs/review/kiem-tra/audit-validation-role-khac.md theo bảng 9 cột, chia vòng r1–r4, tối đa 20 AUTO mỗi vòng, kèm mục "Cần anh quyết" và "Kiểm tra tay tối nay". Mỗi dòng có file:dòng làm chứng cứ, không bịa. [rút gọn]
 > Vòng R1 — Manager — BACKEND, chế độ tự chạy: làm tất cả mục AUTO vòng r1 còn trống trong audit (NFC tên dự án/cột/tiêu đề việc, API thành viên trả số việc, câu lỗi 12 mã nói "vì sao + làm gì tiếp"). Mỗi chặn mới có test service + API (+ tích hợp nếu là ràng buộc CSDL). Không commit/push/đổi nhánh, không sửa sqlcgen tay, không làm yếu test; ghi Trạng thái ✅/❌ vào audit, việc nghiệp vụ chưa chốt ghi "Cần anh quyết". [rút gọn]
+> Vòng R2 — Manager — FRONTEND, chế độ tự chạy: làm tất cả mục AUTO vòng r2 còn trống trong audit (không làm HOI). Dùng lại cách của Admin; component ở features/admin chuyển lên src/shared/ui. Mỗi hành vi FE mới có test Vitest/RTL; chữ mới đặt trong messages.ts. Không commit/push/đổi nhánh, không làm yếu test; ghi Trạng thái ✅/❌ vào audit, việc nghiệp vụ chưa chốt ghi "Cần anh quyết". [rút gọn]
 
 ## Nội dung AI tạo ra
 <!-- Liệt kê theo file/phần: AI viết gì. Có thể kèm git diff --stat của commit AI. -->
@@ -60,6 +61,16 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - Đối chiếu trước khi viết câu: Manager đổi được trạng thái dự án về đang chạy (câu "mở lại dự án" đúng); COLUMN_HAS_REVIEWS do *lịch sử* nghiệm thu nên hướng dẫn là đổi tên cột, không phải "nghiệm thu trước" như audit đề xuất; xóa log giờ chỉ người đã log làm được nên câu TASK_HAS_TIME_LOGS nói đúng điều đó.
 - Phần FE (kiểu TS cho số việc, khóa nút Gỡ, câu `messages.ts`) để vòng r2.
 
+**Vòng R2 — Manager — frontend (audit dòng 40–51: 11 ✅, 1 ❌):**
+- Dùng chung: `shared/lib/normalizeName.ts` (NFC + cắt + gộp khoảng trắng), `shared/ui/useDiscardGuard.ts`, `shared/ui/DiscardButtons.tsx`. Admin chuyển sang import từ `@/shared/ui`.
+- Gỡ thành viên: `MembersPanel.tsx` khóa nút Bỏ khi người đó còn việc được giao và nêu số việc. Sửa `removeHint` cho đúng backend.
+- Dự án đã đóng: `isProjectClosed` (`projects/model/status.ts`) và `ProjectClosedNote`. Kanban ẩn "+", không cho kéo. Danh sách việc ẩn Tạo việc và Phân rã AI. Chi tiết việc ẩn Sửa, Nhận việc, Nghiệm thu, gợi ý AI. Việc con ẩn thêm mới. Chỉ khóa những gì backend `EnsureOpen` chặn.
+- Chuẩn hóa tên: schema dự án, cột, việc, nhãn và tiêu đề việc con dùng `normalizeName`. Câu trùng tên cột đổi cho khớp backend.
+- Hỏi "Bỏ thay đổi chưa lưu?" ở form dự án, form cột, form việc, hộp tên nhãn và hộp từ chối nghiệm thu. AddMemberDialog không làm: mỗi lần chọn là lưu ngay.
+- `TaskTable.tsx`: hiện "Quá hạn N ngày" (dùng cùng `overdueDays` với thẻ Kanban, bỏ qua việc đã xong).
+- Test mới/sửa: `ProjectTasksPanel.test.tsx`, `KanbanBoard.test.tsx`, `ProjectList.test.tsx`, `ProjectDetail.test.tsx`, `Review.test.tsx`, `ProjectLabelsPanel.test.tsx`, `TaskCollab.test.tsx`.
+- "Cần anh quyết" thêm 2 dòng: xóa hai file cũ trong `features/admin`; thêm trạng thái dự án vào DTO việc để màn "Công việc của tôi" cũng báo trước.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -73,6 +84,9 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 | R1: chèn test NFC vào `TestProjectRepo_ServiceFlow_CF03` làm hỏng assertion danh sách dự án của CEO (thêm một dự án) | Không đọc hết phần sau của test trước khi chèn | Test tích hợp đỏ | Tách thành hàm riêng `TestProjectRepo_NameNFCDuplicate_CF03` với người dùng riêng |
 | R1: audit đề xuất câu COLUMN_HAS_REVIEWS "nghiệm thu hoặc chuyển việc trước" — sai với hành vi thật | Đề xuất R0 dựa trên tên mã lỗi, chưa đọc FK `fk_task_review_*` | Đọc `project_repo.go:320` và `review_integration_test.go:74` | Câu mới: giữ cột và đổi tên thay vì xóa; ghi rõ trong Trạng thái audit |
 | R1: `cd … && git status` bị chặn | Lệnh ghép đổi thư mục | Hệ thống từ chối | Dùng `make -C <repo> sqlc` |
+| R2: test "hỏi bỏ thay đổi" ở danh sách việc tìm thấy hai nút "Tạo công việc" | Danh sách rỗng có thêm nút ở trạng thái rỗng | Test đỏ | Cho danh sách sẵn một việc |
+| R2: ESLint báo `no-unnecessary-condition` ở `TaskDetailDialog.tsx` (`closed && projectStatus`) | TS đã thu hẹp kiểu qua biến `closed` | `eslint` đỏ | Bỏ vế thừa |
+| R2: lệnh `rm` hai file cũ trong `features/admin` bị chặn | Phiên tự chạy không cho xóa | Hệ thống từ chối | Để lại, ghi "Cần anh quyết" |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
@@ -80,3 +94,4 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - Mỗi dòng trong file audit đều dựa trên Grep/Read thật ở file:dòng đã ghi.
 - Mục `removeHint` nói ngược backend đã được đối chiếu ở cả hai phía: `messages.ts:490` và `project_repo.go:220-230`.
 - R1 (16/12): `gofmt -l ./internal/` rỗng; `go vet` các gói domain, transport/httpapi, application/project, infrastructure/postgres (cả `-tags=integration`) sạch; `go test ./internal/domain/ ./internal/transport/httpapi/ ./internal/application/...` ok; `go test -tags=integration ./internal/infrastructure/postgres/` ok (toàn gói). Không sửa frontend ở vòng này.
+- R2 (16/12): `npx vitest run src/features/tasks src/features/projects src/features/kanban src/features/admin src/shared` → 28 file, 405 test đạt. `npm run typecheck` đạt. `npx eslint` và `npx prettier --check` trên các thư mục đó sạch. Không sửa backend ở vòng này.
