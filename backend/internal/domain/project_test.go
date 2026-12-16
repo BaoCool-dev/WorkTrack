@@ -31,6 +31,10 @@ func TestNormalizeProjectName_CF03(t *testing.T) {
 	}{
 		{"hợp lệ", "Cổng thông tin khách hàng", "Cổng thông tin khách hàng", nil},
 		{"gộp khoảng trắng", "  Tích hợp   VNPay ", "Tích hợp VNPay", nil},
+		// "Dự án A" gõ dạng tổ hợp (u + móc + chấm dưới, a + sắc) phải ra đúng dạng dựng sẵn.
+		{"dấu tổ hợp NFD về NFC", "Dự án A", "Dự án A", nil},
+		{"NFD kèm khoảng trắng thừa", "  Dự   án A ", "Dự án A", nil},
+		{"150 ký tự NFD đếm sau khi về NFC", strings.Repeat("á", 150), strings.Repeat("á", 150), nil},
 		{"rỗng", "   ", "", domain.ErrInvalidProjectName},
 		{"đúng 150 rune", strings.Repeat("ạ", 150), strings.Repeat("ạ", 150), nil},
 		{"151 rune", strings.Repeat("a", 151), "", domain.ErrInvalidProjectName},
@@ -121,6 +125,10 @@ func TestDefaultColumns_CF03(t *testing.T) {
 func TestNormalizeColumnName_CF03(t *testing.T) {
 	if got, err := domain.NormalizeColumnName("  Đang   làm "); err != nil || got != "Đang làm" {
 		t.Fatalf("got %q, %v", got, err)
+	}
+	// "Chờ duyệt" dạng tổ hợp (ơ + huyền, ê + nặng) phải ra dạng dựng sẵn để so trùng đúng.
+	if got, err := domain.NormalizeColumnName("Chờ duyệt"); err != nil || got != "Chờ duyệt" {
+		t.Fatalf("NFC: got %q, %v", got, err)
 	}
 	for _, in := range []string{"", "  ", strings.Repeat("a", 51)} {
 		if _, err := domain.NormalizeColumnName(in); !errors.Is(err, domain.ErrInvalidColumnName) {

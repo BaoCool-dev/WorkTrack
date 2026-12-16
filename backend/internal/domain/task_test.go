@@ -18,6 +18,8 @@ func TestNormalizeTaskTitle_CF06(t *testing.T) {
 	}{
 		{"hợp lệ", "Thiết kế màn hình đăng nhập", "Thiết kế màn hình đăng nhập", nil},
 		{"gộp khoảng trắng", "  API   danh sách\tviệc ", "API danh sách việc", nil},
+		{"dấu tổ hợp NFD về NFC", "Thiết kế", "Thiết kế", nil},
+		{"200 ký tự NFD đếm sau khi về NFC", strings.Repeat("ộ", 200), strings.Repeat("ộ", 200), nil},
 		{"rỗng", "", "", domain.ErrInvalidTaskTitle},
 		{"chỉ khoảng trắng", " \t ", "", domain.ErrInvalidTaskTitle},
 		{"đúng 200 rune", strings.Repeat("ộ", 200), strings.Repeat("ộ", 200), nil},

@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"golang.org/x/text/unicode/norm"
 )
 
 // CF-03: dự án, thành viên dự án, cột Kanban theo dự án và luật chuyển trạng thái.
@@ -74,6 +75,11 @@ type ProjectMember struct {
 	Role     Role
 	Status   UserStatus
 	AddedAt  time.Time
+	// AssignedTaskCount: số việc (cha + con, kể cả đã xong) đang giao cho người này trong dự án.
+	// Lớn hơn 0 thì CSDL chặn gỡ thành viên (ErrProjectMemberHasTasks) — giao diện dùng số này để báo trước.
+	AssignedTaskCount int
+	// OpenTaskCount: phần trong AssignedTaskCount chưa ở nhóm hoàn thành.
+	OpenTaskCount int
 }
 
 // MemberCandidate là nhân sự có thể thêm vào dự án.
@@ -85,10 +91,13 @@ type MemberCandidate struct {
 	Status   UserStatus
 }
 
-// collapse gộp mọi khoảng trắng liên tiếp thành một dấu cách và cắt hai đầu.
-func collapse(s string) string { return strings.Join(strings.Fields(s), " ") }
+// collapse đưa chuỗi về Unicode NFC rồi gộp mọi khoảng trắng liên tiếp thành một dấu cách và cắt hai đầu.
+// Vì sao NFC: "ệ" gõ dạng tổ hợp (e + dấu) và dạng dựng sẵn trông giống nhau nhưng khác byte,
+// nếu không chuẩn hóa thì ràng buộc trùng tên theo lower(name) trong CSDL sẽ bỏ sót.
+// Cùng cách với NormalizeOrgName.
+func collapse(s string) string { return strings.Join(strings.Fields(norm.NFC.String(s)), " ") }
 
-// NormalizeProjectName gộp khoảng trắng; 1–150 ký tự.
+// NormalizeProjectName đưa về NFC, gộp khoảng trắng; 1–150 ký tự.
 func NormalizeProjectName(s string) (string, error) {
 	n := collapse(s)
 	if n == "" || utf8.RuneCountInString(n) > ProjectNameMaxRunes {
@@ -153,7 +162,7 @@ func DefaultColumns() []ColumnSpec {
 	}
 }
 
-// NormalizeColumnName gộp khoảng trắng; 1–50 ký tự.
+// NormalizeColumnName đưa về NFC, gộp khoảng trắng; 1–50 ký tự.
 func NormalizeColumnName(s string) (string, error) {
 	n := collapse(s)
 	if n == "" || utf8.RuneCountInString(n) > ColumnNameMaxRunes {

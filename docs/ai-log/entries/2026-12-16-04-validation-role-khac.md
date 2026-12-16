@@ -19,6 +19,7 @@ Vòng R0 (chỉ rà, chưa sửa code): rà validation và hộp xác nhận c�
 <!-- Dán NGUYÊN VĂN prompt chính (lấy từ: python3 scripts/ai-log/ai_log.py prompts --since-last-ai-commit).
      Mỗi prompt một dòng bắt đầu bằng ">". Dài quá thì rút gọn và ghi [rút gọn]. Không dán secret. -->
 > Vòng R0, chế độ tự chạy: chỉ RÀ, không sửa code sản phẩm. Phần A: liệt kê mọi thao tác CRUD của Manager/Member/CEO. Phần B: rà các trường (chữ, số, ngày giờ, bấm hai lần, dữ liệu cũ, dự án đã đóng, việc đã Done, việc của người khác) và xếp AUTO/HOI. Phần C: kiểm lại 7 mục giảng viên yêu cầu. Ghi kết quả vào docs/review/kiem-tra/audit-validation-role-khac.md theo bảng 9 cột, chia vòng r1–r4, tối đa 20 AUTO mỗi vòng, kèm mục "Cần anh quyết" và "Kiểm tra tay tối nay". Mỗi dòng có file:dòng làm chứng cứ, không bịa. [rút gọn]
+> Vòng R1 — Manager — BACKEND, chế độ tự chạy: làm tất cả mục AUTO vòng r1 còn trống trong audit (NFC tên dự án/cột/tiêu đề việc, API thành viên trả số việc, câu lỗi 12 mã nói "vì sao + làm gì tiếp"). Mỗi chặn mới có test service + API (+ tích hợp nếu là ràng buộc CSDL). Không commit/push/đổi nhánh, không sửa sqlcgen tay, không làm yếu test; ghi Trạng thái ✅/❌ vào audit, việc nghiệp vụ chưa chốt ghi "Cần anh quyết". [rút gọn]
 
 ## Nội dung AI tạo ra
 <!-- Liệt kê theo file/phần: AI viết gì. Có thể kèm git diff --stat của commit AI. -->
@@ -52,6 +53,13 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - Phần C: kết luận 7 mục; mục 5 mới đạt một phần.
 - Mục "Kiểm tra tay": sidebar của 3 vai trò, và Kanban/chi tiết dự án ở 1024px.
 
+**Vòng R1 — Manager — backend (audit dòng 24–38, tất cả ✅):**
+- NFC: `collapse()` trong `domain/project.go` đưa chuỗi về NFC trước khi gộp khoảng trắng, nên tên dự án, tên cột và tiêu đề việc gõ kiểu tổ hợp (macOS, một số bộ gõ) và kiểu dựng sẵn bị coi là trùng. Test domain + tích hợp `TestProjectRepo_NameNFCDuplicate_CF03`.
+- API `GET /projects/{id}/members` trả thêm `assignedTaskCount` (mọi việc đang giao kể cả đã xong, đúng tập FK `fk_task_assignee_member` chặn gỡ) và `openTaskCount` (chưa xong). Sửa `db/queries/project.sql` rồi `make sqlc`; trường không xuất hiện ở `/member-candidates`. Test API + tích hợp (đếm đổi khi việc sang cột Hoàn thành).
+- Câu lỗi 12 mã trong `transport/httpapi/errors.go` thêm phần làm gì tiếp (mã lỗi, HTTP status giữ nguyên). Test mới `errors_guidance_test.go` kiểm mỗi mã có cụm hướng dẫn.
+- Đối chiếu trước khi viết câu: Manager đổi được trạng thái dự án về đang chạy (câu "mở lại dự án" đúng); COLUMN_HAS_REVIEWS do *lịch sử* nghiệm thu nên hướng dẫn là đổi tên cột, không phải "nghiệm thu trước" như audit đề xuất; xóa log giờ chỉ người đã log làm được nên câu TASK_HAS_TIME_LOGS nói đúng điều đó.
+- Phần FE (kiểu TS cho số việc, khóa nút Gỡ, câu `messages.ts`) để vòng r2.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -62,9 +70,13 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 |---|---|---|---|
 | R0: grep đường dẫn `application/user` và `shared/ui/AppShell`, hai đường dẫn này không tồn tại | Đoán cấu trúc thư mục thay vì tra trước | Grep không trả kết quả | Tra lại bằng Glob. Đường dẫn đúng là `application/account` và `app/layout/menu.ts` |
 | R0: lệnh Bash ghép `cd … && ls` bị chặn quyền | Phiên tự chạy chỉ cho lệnh đơn | Hệ thống từ chối | Chuyển sang Glob/Grep/Read |
+| R1: chèn test NFC vào `TestProjectRepo_ServiceFlow_CF03` làm hỏng assertion danh sách dự án của CEO (thêm một dự án) | Không đọc hết phần sau của test trước khi chèn | Test tích hợp đỏ | Tách thành hàm riêng `TestProjectRepo_NameNFCDuplicate_CF03` với người dùng riêng |
+| R1: audit đề xuất câu COLUMN_HAS_REVIEWS "nghiệm thu hoặc chuyển việc trước" — sai với hành vi thật | Đề xuất R0 dựa trên tên mã lỗi, chưa đọc FK `fk_task_review_*` | Đọc `project_repo.go:320` và `review_integration_test.go:74` | Câu mới: giữ cột và đổi tên thay vì xóa; ghi rõ trong Trạng thái audit |
+| R1: `cd … && git status` bị chặn | Lệnh ghép đổi thư mục | Hệ thống từ chối | Dùng `make -C <repo> sqlc` |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
 - R0 chỉ rà, không sửa code sản phẩm, nên chưa chạy test; script sẽ chạy toàn bộ sau phiên.
 - Mỗi dòng trong file audit đều dựa trên Grep/Read thật ở file:dòng đã ghi.
 - Mục `removeHint` nói ngược backend đã được đối chiếu ở cả hai phía: `messages.ts:490` và `project_repo.go:220-230`.
+- R1 (16/12): `gofmt -l ./internal/` rỗng; `go vet` các gói domain, transport/httpapi, application/project, infrastructure/postgres (cả `-tags=integration`) sạch; `go test ./internal/domain/ ./internal/transport/httpapi/ ./internal/application/...` ok; `go test -tags=integration ./internal/infrastructure/postgres/` ok (toàn gói). Không sửa frontend ở vòng này.

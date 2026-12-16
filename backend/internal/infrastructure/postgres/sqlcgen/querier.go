@@ -158,6 +158,10 @@ type Querier interface {
 	// task_count chỉ đếm công việc của dự án này (nhãn chung dùng ở nhiều dự án; người xem
 	// dự án này không được biết số công việc ở dự án khác).
 	ListProjectLabels(ctx context.Context, projectID uuid.UUID) ([]ListProjectLabelsRow, error)
+	// assigned_task_count: mọi việc (cha + con, kể cả đã xong) đang giao cho người này trong dự án —
+	//   đúng tập mà FK fk_task_assignee_member (RESTRICT) dùng để chặn gỡ thành viên,
+	//   nên giao diện biết trước được nút "Gỡ" sẽ bị chặn.
+	// open_task_count: phần trong số đó chưa ở nhóm hoàn thành, để nói rõ khối lượng còn dở.
 	ListProjectMembers(ctx context.Context, projectID uuid.UUID) ([]ListProjectMembersRow, error)
 	// CF-10, CF-11 — dữ liệu thô cho báo cáo. Công thức tính nằm ở domain/report.go (test KPI 3),
 	// SQL chỉ lấy dòng: CHỈ công việc gốc (parent_task_id IS NULL, CLAUDE.md §5.8),

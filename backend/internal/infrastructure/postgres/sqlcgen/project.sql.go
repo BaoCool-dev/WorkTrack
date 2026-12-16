@@ -256,23 +256,42 @@ func (q *Queries) ListMemberCandidates(ctx context.Context, arg ListMemberCandid
 }
 
 const listProjectMembers = `-- name: ListProjectMembers :many
-SELECT u.id, u.full_name, u.email, r.code AS role_code, u.status, pm.added_at
+SELECT u.id, u.full_name, u.email, r.code AS role_code, u.status, pm.added_at,
+       COALESCE(tc.assigned, 0)::int AS assigned_task_count,
+       COALESCE(tc.open, 0)::int AS open_task_count
 FROM project_member pm
 JOIN app_user u ON u.id = pm.user_id
 JOIN role r ON r.id = u.role_id
+LEFT JOIN (
+    SELECT t.assignee_id,
+           count(*) AS assigned,
+           count(*) FILTER (WHERE c.status_group <> 'done') AS open
+    FROM task t
+    JOIN board_column c ON c.id = t.column_id
+    WHERE t.project_id = $1 AND t.assignee_id IS NOT NULL
+    GROUP BY t.assignee_id
+) tc ON tc.assignee_id = pm.user_id
 WHERE pm.project_id = $1
 ORDER BY lower(u.full_name), u.id
 `
 
 type ListProjectMembersRow struct {
-	ID       uuid.UUID          `json:"id"`
-	FullName string             `json:"fullName"`
-	Email    string             `json:"email"`
-	RoleCode string             `json:"roleCode"`
-	Status   string             `json:"status"`
-	AddedAt  pgtype.Timestamptz `json:"addedAt"`
+	ID                uuid.UUID          `json:"id"`
+	FullName          string             `json:"fullName"`
+	Email             string             `json:"email"`
+	RoleCode          string             `json:"roleCode"`
+	Status            string             `json:"status"`
+	AddedAt           pgtype.Timestamptz `json:"addedAt"`
+	AssignedTaskCount int32              `json:"assignedTaskCount"`
+	OpenTaskCount     int32              `json:"openTaskCount"`
 }
 
+// assigned_task_count: mọi việc (cha + con, kể cả đã xong) đang giao cho người này trong dự án —
+//
+//	đúng tập mà FK fk_task_assignee_member (RESTRICT) dùng để chặn gỡ thành viên,
+//	nên giao diện biết trước được nút "Gỡ" sẽ bị chặn.
+//
+// open_task_count: phần trong số đó chưa ở nhóm hoàn thành, để nói rõ khối lượng còn dở.
 func (q *Queries) ListProjectMembers(ctx context.Context, projectID uuid.UUID) ([]ListProjectMembersRow, error) {
 	rows, err := q.db.Query(ctx, listProjectMembers, projectID)
 	if err != nil {
@@ -289,6 +308,8 @@ func (q *Queries) ListProjectMembers(ctx context.Context, projectID uuid.UUID) (
 			&i.RoleCode,
 			&i.Status,
 			&i.AddedAt,
+			&i.AssignedTaskCount,
+			&i.OpenTaskCount,
 		); err != nil {
 			return nil, err
 		}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -98,7 +99,8 @@ func (f *fakeProjects) SetWIPLimit(_ context.Context, a authz.Principal, id uuid
 func (f *fakeProjects) ListMembers(_ context.Context, a authz.Principal, _ uuid.UUID) ([]domain.ProjectMember, error) {
 	f.hit(a)
 	return []domain.ProjectMember{{UserID: uuid.New(), FullName: "Lê Thành Viên", Email: "tv@worktrack.local",
-		Role: domain.RoleMember, Status: domain.UserStatusActive, AddedAt: testNow}}, f.err
+		Role: domain.RoleMember, Status: domain.UserStatusActive, AddedAt: testNow,
+		AssignedTaskCount: 3, OpenTaskCount: 2}}, f.err
 }
 
 func (f *fakeProjects) ListCandidates(_ context.Context, a authz.Principal, _ uuid.UUID, search string) ([]domain.MemberCandidate, error) {
@@ -289,6 +291,16 @@ func TestProjectAPI_ResponseShape(t *testing.T) {
 	}
 	if len(ms.Items) != 1 || ms.Items[0].AddedAt == nil || ms.Items[0].Email != "tv@worktrack.local" {
 		t.Fatalf("members json: %s", rec.Body.String())
+	}
+	// Số việc đang giao giúp giao diện báo trước nút "Gỡ" sẽ bị chặn (PROJECT_MEMBER_HAS_TASKS).
+	if !strings.Contains(rec.Body.String(), `"assignedTaskCount":3`) || !strings.Contains(rec.Body.String(), `"openTaskCount":2`) {
+		t.Fatalf("members json thiếu số việc: %s", rec.Body.String())
+	}
+
+	// Danh sách ứng viên không mang số việc.
+	rec = a.do(t, http.MethodGet, "/api/v1/projects/"+pid.String()+"/member-candidates", "", withToken(mgrTok))
+	if strings.Contains(rec.Body.String(), "assignedTaskCount") {
+		t.Fatalf("candidates json không được có số việc: %s", rec.Body.String())
 	}
 }
 

@@ -102,6 +102,9 @@ type projectMemberResponse struct {
 	Role     domain.Role       `json:"role"`
 	Status   domain.UserStatus `json:"status"`
 	AddedAt  *time.Time        `json:"addedAt,omitempty"`
+	// Chỉ có ở danh sách thành viên (không có ở ứng viên). assignedTaskCount > 0 nghĩa là gỡ sẽ bị chặn.
+	AssignedTaskCount *int `json:"assignedTaskCount,omitempty"`
+	OpenTaskCount     *int `json:"openTaskCount,omitempty"`
 }
 
 type columnResponse struct {
@@ -284,9 +287,10 @@ func (h *projectHandler) listMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]projectMemberResponse, 0, len(ms))
 	for _, m := range ms {
-		added := m.AddedAt
+		added, assigned, open := m.AddedAt, m.AssignedTaskCount, m.OpenTaskCount
 		items = append(items, projectMemberResponse{
 			UserID: m.UserID.String(), FullName: m.FullName, Email: m.Email, Role: m.Role, Status: m.Status, AddedAt: &added,
+			AssignedTaskCount: &assigned, OpenTaskCount: &open,
 		})
 	}
 	writeJSON(w, http.StatusOK, itemsResponse[projectMemberResponse]{Items: items})

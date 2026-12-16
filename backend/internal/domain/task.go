@@ -73,7 +73,7 @@ type Task struct {
 	SubtaskDoneCount int
 }
 
-// NormalizeTaskTitle gộp khoảng trắng; 1–200 ký tự.
+// NormalizeTaskTitle đưa về NFC, gộp khoảng trắng; 1–200 ký tự.
 func NormalizeTaskTitle(s string) (string, error) {
 	n := collapse(s)
 	if n == "" || utf8.RuneCountInString(n) > TaskTitleMaxRunes {
