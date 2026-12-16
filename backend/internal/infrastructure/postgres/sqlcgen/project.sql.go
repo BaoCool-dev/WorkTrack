@@ -63,6 +63,20 @@ func (q *Queries) CountProjects(ctx context.Context, arg CountProjectsParams) (i
 	return count, err
 }
 
+const countRunningProjects = `-- name: CountRunningProjects :one
+SELECT count(*)
+FROM project
+WHERE status IN ('in_progress', 'paused')
+`
+
+// Dự án chạy dở: còn thì chưa được đổi số giờ cho 1 Story Point (B1).
+func (q *Queries) CountRunningProjects(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countRunningProjects)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createProject = `-- name: CreateProject :one
 INSERT INTO project (name, description, status, start_date, end_date, manager_id, created_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7)

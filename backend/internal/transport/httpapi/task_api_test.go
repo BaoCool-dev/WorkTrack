@@ -144,7 +144,7 @@ type fakeSettings struct{ f *fakeTasks }
 
 func (s fakeSettings) Get(_ context.Context, a authz.Principal) (setting.Settings, error) {
 	s.f.hit(a)
-	return setting.Settings{HoursPerStoryPoint: 4, UpdatedAt: testNow}, s.f.settingEr
+	return setting.Settings{HoursPerStoryPoint: 4, UpdatedAt: testNow, RunningProjectCount: 2}, s.f.settingEr
 }
 
 func (s fakeSettings) Update(_ context.Context, a authz.Principal, h int) (setting.Settings, error) {
@@ -280,7 +280,7 @@ func TestTaskAPI_ResponseShape(t *testing.T) {
 	}
 	rec = a.do(t, http.MethodGet, "/api/v1/settings", "", withToken("valid-member"))
 	var s settingsResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil || s.StoryPointHours != 4 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &s); err != nil || s.StoryPointHours != 4 || s.RunningProjectCount != 2 {
 		t.Fatalf("settings %s", rec.Body.String())
 	}
 	rec = a.do(t, http.MethodGet, "/api/v1/labels", "", withToken("valid-member"))
@@ -383,6 +383,11 @@ func TestTaskAPI_ErrorMapping_CF06(t *testing.T) {
 	rec := newTaskAPI(t, f).do(t, http.MethodPut, "/api/v1/settings", `{"storyPointHours":99}`, withToken("valid-admin"))
 	if rec.Code != http.StatusUnprocessableEntity || errCode(t, rec) != "SETTING_INVALID" {
 		t.Fatalf("setting: %d %s", rec.Code, errCode(t, rec))
+	}
+	f = &fakeTasks{settingEr: domain.ErrSettingProjectsRunning}
+	rec = newTaskAPI(t, f).do(t, http.MethodPut, "/api/v1/settings", `{"storyPointHours":8}`, withToken("valid-admin"))
+	if rec.Code != http.StatusConflict || errCode(t, rec) != "SETTING_PROJECTS_RUNNING" {
+		t.Fatalf("setting khi còn dự án chạy dở: %d %s", rec.Code, errCode(t, rec))
 	}
 }
 

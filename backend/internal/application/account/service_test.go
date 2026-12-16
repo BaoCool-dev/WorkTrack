@@ -34,6 +34,7 @@ type fakeStore struct {
 	listOut  []domain.User
 	skills   map[uuid.UUID][]domain.UserSkill
 	updates  []account.ProfileUpdate
+	impact   account.UserImpact
 	// skillCalls đếm số lần đọc kỹ năng (kiểm tra không N+1).
 	skillCalls int
 	logs       []activity.Entry
@@ -84,6 +85,13 @@ func (f *fakeStore) List(_ context.Context, fl account.UserFilter, p domain.Page
 
 func (f *fakeStore) GetProfile(ctx context.Context, id uuid.UUID) (domain.User, error) {
 	return f.GetByID(ctx, id)
+}
+
+func (f *fakeStore) GetImpact(ctx context.Context, id uuid.UUID) (account.UserImpact, error) {
+	if _, err := f.GetByID(ctx, id); err != nil {
+		return account.UserImpact{}, err
+	}
+	return f.impact, nil
 }
 
 func (f *fakeStore) UpdateProfile(_ context.Context, u account.ProfileUpdate) error {

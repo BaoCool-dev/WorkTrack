@@ -89,6 +89,8 @@ type fakeAccounts struct {
 	createErr error
 	updateErr error
 	skillsErr error
+	impact    account.UserImpact
+	impactErr error
 	calls     int
 	gotFilter account.UserFilter
 	gotSkills []domain.UserSkillInput

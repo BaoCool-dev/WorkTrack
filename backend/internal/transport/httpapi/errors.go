@@ -38,7 +38,7 @@ var (
 		code:   "DB_UNAVAILABLE",
 		msg:    "Không kết nối được cơ sở dữ liệu",
 	}
-	errValidation = errBadRequest("VALIDATION_FAILED", "Dữ liệu gửi lên không hợp lệ")
+	errValidation = errBadRequest("VALIDATION_FAILED", "Dữ liệu gửi lên không hợp lệ. Hãy kiểm tra lại các ô đang báo lỗi rồi gửi lại.")
 	errBadJSON    = errBadRequest("INVALID_JSON", "Nội dung yêu cầu không đúng định dạng JSON")
 )
 
@@ -60,7 +60,7 @@ var domainErrors = []struct {
 	{domain.ErrAccountDisabled, httpError{http.StatusForbidden, "AUTH_ACCOUNT_DISABLED", "Tài khoản đã bị vô hiệu hóa, vui lòng liên hệ quản trị viên"}},
 	{domain.ErrActivationTokenInvalid, httpError{http.StatusBadRequest, "ACTIVATION_TOKEN_INVALID", "Liên kết kích hoạt không hợp lệ hoặc đã hết hạn"}},
 	{domain.ErrPasswordTooWeak, httpError{http.StatusUnprocessableEntity, "PASSWORD_TOO_WEAK", "Mật khẩu cần tối thiểu 8 ký tự, có cả chữ và số"}},
-	{domain.ErrEmailTaken, httpError{http.StatusConflict, "USER_EMAIL_TAKEN", "Email đã tồn tại"}},
+	{domain.ErrEmailTaken, httpError{http.StatusConflict, "USER_EMAIL_TAKEN", "Email này đã có tài khoản. Hãy tìm người đó trong Danh sách nhân sự hoặc dùng email khác."}},
 	{domain.ErrInvalidRole, httpError{http.StatusUnprocessableEntity, "USER_ROLE_INVALID", "Vai trò không hợp lệ"}},
 	{domain.ErrInvalidFullName, httpError{http.StatusUnprocessableEntity, "USER_FULL_NAME_INVALID", "Họ tên không được để trống và tối đa 100 ký tự"}},
 	{domain.ErrUserNotFound, httpError{http.StatusNotFound, "USER_NOT_FOUND", "Không tìm thấy tài khoản"}},
@@ -69,16 +69,16 @@ var domainErrors = []struct {
 	// CF-02 — cơ cấu tổ chức.
 	{domain.ErrInvalidOrgName, httpError{http.StatusUnprocessableEntity, "ORG_NAME_INVALID", "Tên không được để trống và tối đa 100 ký tự"}},
 	{domain.ErrDepartmentNotFound, httpError{http.StatusNotFound, "DEPARTMENT_NOT_FOUND", "Không tìm thấy phòng ban"}},
-	{domain.ErrDepartmentNameTaken, httpError{http.StatusConflict, "DEPARTMENT_NAME_TAKEN", "Đã có phòng ban cùng tên trong phòng ban cha này"}},
+	{domain.ErrDepartmentNameTaken, httpError{http.StatusConflict, "DEPARTMENT_NAME_TAKEN", "Phòng ban cha này đã có phòng ban cùng tên (không phân biệt hoa thường). Hãy dùng tên khác."}},
 	{domain.ErrDepartmentCycle, httpError{http.StatusUnprocessableEntity, "DEPARTMENT_CYCLE", "Không thể chuyển phòng ban vào chính nó hoặc phòng ban con của nó"}},
 	{domain.ErrDepartmentHasChildren, httpError{http.StatusConflict, "DEPARTMENT_HAS_CHILDREN", "Phòng ban còn phòng ban con, hãy chuyển hoặc xóa phòng ban con trước"}},
 	{domain.ErrDepartmentInUse, httpError{http.StatusConflict, "DEPARTMENT_IN_USE", "Phòng ban còn nhân sự, hãy chuyển nhân sự sang phòng ban khác trước"}},
 	{domain.ErrJobTitleNotFound, httpError{http.StatusNotFound, "JOB_TITLE_NOT_FOUND", "Không tìm thấy chức danh"}},
-	{domain.ErrJobTitleNameTaken, httpError{http.StatusConflict, "JOB_TITLE_NAME_TAKEN", "Chức danh này đã tồn tại"}},
-	{domain.ErrJobTitleInUse, httpError{http.StatusConflict, "JOB_TITLE_IN_USE", "Chức danh đang được gán cho nhân sự, không thể xóa"}},
+	{domain.ErrJobTitleNameTaken, httpError{http.StatusConflict, "JOB_TITLE_NAME_TAKEN", "Đã có chức danh này (không phân biệt hoa thường). Hãy dùng tên khác."}},
+	{domain.ErrJobTitleInUse, httpError{http.StatusConflict, "JOB_TITLE_IN_USE", "Chức danh đang được gán cho nhân sự. Hãy đổi chức danh của những người đó trước rồi xóa."}},
 	{domain.ErrSkillNotFound, httpError{http.StatusNotFound, "SKILL_NOT_FOUND", "Không tìm thấy kỹ năng"}},
-	{domain.ErrSkillNameTaken, httpError{http.StatusConflict, "SKILL_NAME_TAKEN", "Kỹ năng này đã có trong danh mục"}},
-	{domain.ErrSkillInUse, httpError{http.StatusConflict, "SKILL_IN_USE", "Kỹ năng đang có trong hồ sơ nhân sự, không thể xóa"}},
+	{domain.ErrSkillNameTaken, httpError{http.StatusConflict, "SKILL_NAME_TAKEN", "Kỹ năng này đã có trong danh mục (không phân biệt hoa thường). Hãy dùng tên khác."}},
+	{domain.ErrSkillInUse, httpError{http.StatusConflict, "SKILL_IN_USE", "Kỹ năng đang có trong hồ sơ nhân sự. Hãy gỡ kỹ năng khỏi hồ sơ của họ trước rồi xóa."}},
 	{domain.ErrInvalidSkillLevel, httpError{http.StatusUnprocessableEntity, "SKILL_LEVEL_INVALID", "Cấp độ kỹ năng phải là Beginner, Intermediate hoặc Senior"}},
 	{domain.ErrDuplicateSkill, httpError{http.StatusUnprocessableEntity, "SKILL_DUPLICATE", "Một kỹ năng chỉ được chọn một lần"}},
 	{domain.ErrTooManySkills, httpError{http.StatusUnprocessableEntity, "SKILL_TOO_MANY", "Hồ sơ tối đa 50 kỹ năng"}},
@@ -120,14 +120,15 @@ var domainErrors = []struct {
 	{domain.ErrDueDateReasonRequired, httpError{http.StatusUnprocessableEntity, "TASK_DUE_DATE_REASON_REQUIRED", "Cần nhập lý do (tối đa 500 ký tự) khi gia hạn hoặc bỏ hạn hoàn thành"}},
 	{domain.ErrTooManyLabels, httpError{http.StatusUnprocessableEntity, "TASK_TOO_MANY_LABELS", "Một công việc tối đa 10 nhãn"}},
 	{domain.ErrLabelNotFound, httpError{http.StatusNotFound, "LABEL_NOT_FOUND", "Không tìm thấy nhãn"}},
-	{domain.ErrLabelNameTaken, httpError{http.StatusConflict, "LABEL_NAME_TAKEN", "Nhãn này đã có trong danh mục"}},
-	{domain.ErrLabelInUse, httpError{http.StatusConflict, "LABEL_IN_USE", "Nhãn đang được gắn vào công việc, không thể xóa"}},
+	{domain.ErrLabelNameTaken, httpError{http.StatusConflict, "LABEL_NAME_TAKEN", "Nhãn này đã có trong danh mục (không phân biệt hoa thường). Hãy dùng tên khác."}},
+	{domain.ErrLabelInUse, httpError{http.StatusConflict, "LABEL_IN_USE", "Nhãn đang được gắn vào công việc. Hãy gỡ nhãn khỏi các công việc đó trước rồi xóa."}},
 	{domain.ErrLabelOtherProject, httpError{http.StatusUnprocessableEntity, "LABEL_OTHER_PROJECT", "Nhãn thuộc dự án khác, không gắn được vào công việc này"}},
 	{domain.ErrInvalidAssignee, httpError{http.StatusUnprocessableEntity, "TASK_ASSIGNEE_INVALID", "Người nhận việc phải là thành viên đang hoạt động của dự án"}},
 	{domain.ErrTaskAlreadyAssigned, httpError{http.StatusConflict, "TASK_ALREADY_ASSIGNED", "Công việc đã có người nhận"}},
 	{domain.ErrTaskNotClaimable, httpError{http.StatusConflict, "TASK_NOT_CLAIMABLE", "Chỉ nhận được công việc chưa giao đang ở nhóm Cần làm"}},
 	{domain.ErrBoardNeedsTodoColumn, httpError{http.StatusConflict, "BOARD_NEEDS_TODO_COLUMN", "Bảng Kanban cần ít nhất một cột nhóm Cần làm để tạo công việc"}},
 	{domain.ErrInvalidSetting, httpError{http.StatusUnprocessableEntity, "SETTING_INVALID", "Số giờ cho 1 Story Point phải từ 1 đến 40"}},
+	{domain.ErrSettingProjectsRunning, httpError{http.StatusConflict, "SETTING_PROJECTS_RUNNING", "Đang có dự án chạy dở nên chưa đổi được số giờ cho 1 Story Point. Hãy đổi sau khi các dự án đó đã hoàn thành hoặc hủy."}},
 	// CF-04, CF-05 — kéo thả Kanban và giới hạn WIP.
 	{domain.ErrTransitionNotAllowed, httpError{http.StatusUnprocessableEntity, "TRANSITION_NOT_ALLOWED", "Luật của bảng không cho phép chuyển công việc giữa hai cột này"}},
 	{domain.ErrReopenReasonRequired, httpError{http.StatusUnprocessableEntity, "TASK_REOPEN_REASON_REQUIRED", "Cần nhập lý do (tối đa 500 ký tự) khi đưa công việc đã hoàn thành về cột đang làm"}},

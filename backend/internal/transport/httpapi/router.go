@@ -137,6 +137,7 @@ func mountHTTP(r chi.Router, d Deps) {
 				r.Get("/", uh.list)
 				r.Post("/", uh.create)
 				r.Get("/{userID}", uh.get)
+				r.Get("/{userID}/impact", uh.impact)
 				r.Put("/{userID}", uh.update)
 				r.Put("/{userID}/skills", uh.setSkills)
 				r.Post("/{userID}/activation-email", uh.resendActivation)

@@ -88,6 +88,56 @@ func TestGetUser_IncludesSkills_CF02(t *testing.T) {
 	}
 }
 
+func TestGetUserImpact_CF02(t *testing.T) {
+	svc, st, _ := newSvc()
+	id := seedUser(st, domain.RoleManager)
+	st.impact = account.UserImpact{
+		ManagedProjects:    []account.ProjectRef{{ID: uuid.New(), Name: "Cổng khách hàng"}},
+		MemberProjectCount: 2, OpenTaskCount: 3,
+	}
+	tests := []struct {
+		name string
+		role domain.Role
+		id   uuid.UUID
+		err  error
+	}{
+		{"Admin xem được", domain.RoleAdmin, id, nil},
+		{"CEO xem được", domain.RoleCEO, id, nil},
+		{"Manager bị từ chối", domain.RoleManager, id, domain.ErrForbidden},
+		{"Member bị từ chối", domain.RoleMember, id, domain.ErrForbidden},
+		{"không có người đó", domain.RoleAdmin, uuid.New(), domain.ErrUserNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := svc.GetUserImpact(context.Background(), actor(tt.role), tt.id)
+			if !errors.Is(err, tt.err) {
+				t.Fatalf("err = %v, muốn %v", err, tt.err)
+			}
+			if tt.err == nil && (len(got.ManagedProjects) != 1 || got.MemberProjectCount != 2 || got.OpenTaskCount != 3) {
+				t.Fatalf("impact = %+v", got)
+			}
+		})
+	}
+}
+
+func TestUpdateUser_NormalizesFullName_CF02(t *testing.T) {
+	tests := []struct{ name, in, want string }{
+		{"NFD về NFC", "Trần Toán", "Trần Toán"},
+		{"gộp khoảng trắng giữa các từ", "  Nguyễn   Văn  An ", "Nguyễn Văn An"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc, st, _ := newSvc()
+			id := seedUser(st, domain.RoleMember)
+			_, err := svc.UpdateUser(context.Background(), actor(domain.RoleAdmin), id,
+				account.UpdateUserInput{FullName: tt.in, Role: domain.RoleMember})
+			if err != nil || st.users[id].FullName != tt.want {
+				t.Fatalf("fullName = %+q, err %v; muốn %+q", st.users[id].FullName, err, tt.want)
+			}
+		})
+	}
+}
+
 func TestUpdateUser_UpdatesProfile_CF02(t *testing.T) {
 	svc, st, _ := newSvc()
 	id := seedUser(st, domain.RoleMember)

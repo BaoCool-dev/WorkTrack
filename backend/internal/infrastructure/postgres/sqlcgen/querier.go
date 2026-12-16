@@ -29,6 +29,8 @@ type Querier interface {
 	// đang ở cột nhóm in_progress. Gọi sau khi đã khóa dòng dự án để hai lần kéo song song không cùng lọt.
 	CountProjectWIP(ctx context.Context, arg CountProjectWIPParams) (int64, error)
 	CountProjects(ctx context.Context, arg CountProjectsParams) (int64, error)
+	// Dự án chạy dở: còn thì chưa được đổi số giờ cho 1 Story Point (B1).
+	CountRunningProjects(ctx context.Context) (int64, error)
 	CountTaskComments(ctx context.Context, taskID uuid.UUID) (int64, error)
 	// IN (subquery) thay cho OR qua hai bảng để planner dùng được ix_task_parent + ix_time_log_task.
 	CountTaskTimeLogs(ctx context.Context, taskID uuid.UUID) (int64, error)
@@ -96,6 +98,9 @@ type Querier interface {
 	// Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không và
 	// vai trò hiện tại, để khóa tài khoản / đổi vai trò có hiệu lực ngay chứ không chờ access token hết hạn.
 	GetUserStatus(ctx context.Context, id uuid.UUID) (GetUserStatusRow, error)
+	// CF-02: khối lượng trong các dự án còn hoạt động. Không có dòng nào = không có tài khoản.
+	// open_task_count đếm cả công việc cha lẫn con vì con cũng có người nhận riêng.
+	GetUserWorkload(ctx context.Context, userID uuid.UUID) (GetUserWorkloadRow, error)
 	// CF-12: mỗi lần gọi Trợ lý AI ghi một dòng, kể cả khi lỗi/timeout (CLAUDE.md §5.9).
 	InsertAIUsageLog(ctx context.Context, arg InsertAIUsageLogParams) error
 	// Nhật ký thao tác (YCPCN-15): chỉ INSERT và đọc; trigger ở CSDL chặn UPDATE/DELETE.
@@ -114,6 +119,9 @@ type Querier interface {
 	// Cột nguồn không còn tồn tại (đã xóa) coi như ngoài nhóm done.
 	// NULL khi chưa có lịch sử (dữ liệu cũ) → tầng trên dùng updated_at.
 	LastDoneAt(ctx context.Context, taskID uuid.UUID) (pgtype.Timestamptz, error)
+	// CF-02: dự án còn hoạt động người này phụ trách, để cảnh báo trước khi đổi vai trò/khóa.
+	// Đặt ở app_user.sql vì trả lời câu hỏi về một tài khoản và do UserRepo dùng.
+	ListActiveManagedProjects(ctx context.Context, userID uuid.UUID) ([]ListActiveManagedProjectsRow, error)
 	ListActivityLogByEntity(ctx context.Context, arg ListActivityLogByEntityParams) ([]ActivityLog, error)
 	// Mới nhất trước; kèm tên người thao tác để hiển thị.
 	ListActivityLogByProject(ctx context.Context, arg ListActivityLogByProjectParams) ([]ListActivityLogByProjectRow, error)
