@@ -1,4 +1,14 @@
-import { Plus, Search, Users } from 'lucide-react'
+import {
+  BadgeCheck,
+  Lock,
+  LockOpen,
+  MailPlus,
+  Pencil,
+  Plus,
+  Search,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth, useCan } from '@/features/auth'
@@ -11,7 +21,6 @@ import {
   Button,
   cellClass,
   DataTable,
-  PageHeaderActions,
   TableSkeleton,
   EmptyState,
   ErrorState,
@@ -61,6 +70,29 @@ function hasFilters(f: UserFilters): boolean {
 function initialFilters(status: string | null): UserFilters {
   const valid = STATUSES.find((s) => s === status)
   return valid ? { ...emptyFilters, status: valid } : emptyFilters
+}
+
+interface RowActionProps {
+  visible: boolean
+  icon: LucideIcon
+  label: string
+  onClick: () => void
+}
+
+/** Nút icon 32px ở cột Thao tác. Khi không hiện, để lại ô trống cùng cỡ cho các nút thẳng cột giữa các hàng. */
+function RowAction({ visible, icon: Icon, label, onClick }: RowActionProps) {
+  if (!visible) return <span aria-hidden className="size-8 shrink-0" />
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 outline-none hover:bg-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <Icon size={16} strokeWidth={2} aria-hidden />
+    </button>
+  )
 }
 
 /** Danh sách nhân sự: tìm kiếm, lọc, phân trang (B9), thêm/sửa, hồ sơ kỹ năng (CF-02). */
@@ -212,48 +244,36 @@ export function UsersPanel() {
               {canManage && (
                 <td className={cellClass}>
                   <div className="flex gap-1">
-                    {canEdit(u) && (
-                      <>
-                        <Button
-                          variant="ghost"
-                          aria-label={`${t.edit} ${u.fullName}`}
-                          onClick={() => {
-                            open({ kind: 'edit', user: u })
-                          }}
-                        >
-                          {t.edit}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          aria-label={`${t.editSkills} ${u.fullName}`}
-                          onClick={() => {
-                            open({ kind: 'skills', user: u })
-                          }}
-                        >
-                          {t.editSkills}
-                        </Button>
-                      </>
-                    )}
-                    {u.status === 'pending' && canEdit(u) && (
-                      <Button
-                        variant="ghost"
-                        aria-label={`${t.resend} ${u.fullName}`}
-                        onClick={() => void onResend(u)}
-                      >
-                        {t.resend}
-                      </Button>
-                    )}
-                    {canToggleLock(u) && (
-                      <Button
-                        variant="ghost"
-                        aria-label={`${u.status === 'disabled' ? t.unlock : t.lock} ${u.fullName}`}
-                        onClick={() => {
-                          open({ kind: 'lock', user: u })
-                        }}
-                      >
-                        {u.status === 'disabled' ? t.unlock : t.lock}
-                      </Button>
-                    )}
+                    <RowAction
+                      visible={canEdit(u)}
+                      icon={Pencil}
+                      label={`${t.edit} ${u.fullName}`}
+                      onClick={() => {
+                        open({ kind: 'edit', user: u })
+                      }}
+                    />
+                    <RowAction
+                      visible={canEdit(u)}
+                      icon={BadgeCheck}
+                      label={`${t.editSkills} ${u.fullName}`}
+                      onClick={() => {
+                        open({ kind: 'skills', user: u })
+                      }}
+                    />
+                    <RowAction
+                      visible={u.status === 'pending' && canEdit(u)}
+                      icon={MailPlus}
+                      label={`${t.resend} ${u.fullName}`}
+                      onClick={() => void onResend(u)}
+                    />
+                    <RowAction
+                      visible={canToggleLock(u)}
+                      icon={u.status === 'disabled' ? LockOpen : Lock}
+                      label={`${u.status === 'disabled' ? t.unlock : t.lock} ${u.fullName}`}
+                      onClick={() => {
+                        open({ kind: 'lock', user: u })
+                      }}
+                    />
                   </div>
                 </td>
               )}
@@ -343,16 +363,15 @@ export function UsersPanel() {
           </Button>
         )}
         {canManage && (
-          <PageHeaderActions>
-            <Button
-              icon={<Plus size={16} strokeWidth={2} aria-hidden />}
-              onClick={() => {
-                open({ kind: 'create' })
-              }}
-            >
-              {t.add}
-            </Button>
-          </PageHeaderActions>
+          <Button
+            className="ml-auto"
+            icon={<Plus size={16} strokeWidth={2} aria-hidden />}
+            onClick={() => {
+              open({ kind: 'create' })
+            }}
+          >
+            {t.add}
+          </Button>
         )}
       </div>
       <FormAlert message={resendError} />

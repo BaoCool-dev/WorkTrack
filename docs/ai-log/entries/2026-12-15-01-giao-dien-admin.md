@@ -91,6 +91,10 @@ Liên quan CF-02 (tổ chức) và CF-06 (nhãn, quy đổi Story Point).
   - `shared/ui/PageHeader.tsx` + `pageHeaderSlot.ts` (mới): `PageHeader` dựng `h1` và ô hành động căn phải cùng hàng (`min-h-10`), nội dung bên dưới cách `gap-4` (16px); `PageHeaderActions` đưa nút vào ô đó bằng portal, ngoài `PageHeader` thì hiện tại chỗ. `AdminPageShell` (`AdminOrgView.tsx`) dùng `PageHeader`; `DepartmentsPanel`, `UsersPanel`, `CatalogPanel` (Chức danh/Kỹ năng/Story Point), `LabelsPanel` chuyển nút chính ("Thêm phòng ban", "Thêm nhân sự", "Thêm nhãn"…) vào `PageHeaderActions`; tìm kiếm/lọc nằm ngay dưới, bỏ hàng trống.
   - `departmentTree.ts`: hàm thuần `departmentHeadcounts(items)` → `Map<id, {direct, descendants, total}>`, cộng đệ quy mọi phòng con, chống vòng lặp. `DepartmentsPanel` dùng `useMemo`; phòng có con hiện chip tổng "N người", `title` "N người trực tiếp, M người ở các phòng con" (`messages.departments.memberCountTitle`, số qua `formatNumber`); phòng lá giữ nguyên.
   - Test: `model.test.ts` thêm khối `departmentHeadcounts` (cây 3 cấp, phòng lá, dữ liệu vòng lặp không treo); `AdminOrgView.test.tsx` đổi chip Khối Kỹ thuật thành "5 người" + kiểm `title`, Phòng Backend "2 người".
+- **Vòng 7a (2026-12-16), trang Danh sách nhân sự (`UsersPanel.tsx`):**
+  - Cột Thao tác: nút chữ đổi thành nút icon 32px (`RowAction`; Pencil, BadgeCheck, MailPlus, Lock/LockOpen), `aria-label` + `title` là chữ cũ kèm tên người, viền focus chỉ hiện khi dùng bàn phím. Điều kiện hiện nút giữ nguyên; nút không hiện để lại ô trống cùng cỡ nên các nút thẳng cột giữa các hàng. Cỡ 32px theo yêu cầu người dùng, nhỏ hơn vùng bấm 40px ở `design-system.md` §8.
+  - Nút "Thêm nhân sự" chuyển từ `PageHeaderActions` xuống hàng tìm kiếm + bộ lọc, căn phải (`ml-auto`), tự xuống dòng khi màn hẹp.
+  - Test: `AdminOrgView.test.tsx` thêm 2 test (nhãn/`title` và ô giữ chỗ của cột Thao tác; nút "Thêm nhân sự" cùng hàng bộ lọc).
 
 ## Phần tôi đã sửa / hoàn thiện
 
@@ -123,3 +127,4 @@ Liên quan CF-02 (tổ chức) và CF-06 (nhãn, quy đổi Story Point).
 - Vòng 3: `prettier --write` các file đã sửa (chỉ `greeting.ts` đổi định dạng); eslint 0 lỗi; `tsc --noEmit` sạch; Vitest 41/41 file, 463/463 test đạt (2026-12-15).
 - Vòng 4: `prettier --write` 12 file đã sửa (chỉ 3 file md đổi định dạng: entry này, `docs/decisions.md`, `docs/design/design-system.md`); eslint 0 lỗi; `tsc --noEmit` sạch; Vitest 41/41 file, 469/469 test đạt (2026-12-15).
 - Vòng 6: `prettier --write` 14 file frontend + entry này (chỉ `LabelsPanel.tsx` đổi định dạng); eslint 0 lỗi; `tsc --noEmit` sạch; Vitest 41/41 file, 472/472 test đạt (2026-12-15).
+- Vòng 7a: prettier sạch; eslint 0 lỗi; `tsc --noEmit -p tsconfig.app.json` sạch (`tsc --noEmit` không kèm `-p` không kiểm tra file nào vì `tsconfig.json` gốc có `files: []`); Vitest 41/41 file, 474/474 test đạt (2026-12-16). Chưa xem thử trên trình duyệt.

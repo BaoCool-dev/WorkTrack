@@ -373,6 +373,34 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     ])
   })
 
+  it('cột Thao tác: nút icon có aria-label và title kèm tên người; ô trống giữ chỗ cho nút không hiện', async () => {
+    mockAdminApi()
+    setup('/admin/users', 'admin')
+    const an = await rowOf('Nguyễn Văn An')
+    for (const label of ['Sửa', 'Kỹ năng', 'Khóa']) {
+      const button = an.getByRole('button', { name: `${label} Nguyễn Văn An` })
+      expect(button).toHaveAttribute('title', `${label} Nguyễn Văn An`)
+      expect(button.textContent).toBe('')
+    }
+    // Mỗi hàng luôn đủ 4 ô (nút hoặc chỗ trống) nên các nút thẳng cột với nhau.
+    const slots = an.getByRole('button', { name: 'Sửa Nguyễn Văn An' }).parentElement
+    expect(slots?.children).toHaveLength(4)
+    expect(an.getAllByRole('button')).toHaveLength(3)
+    const binh = await rowOf('Trần Bình')
+    const binhSlots = binh.getByRole('button', { name: 'Sửa Trần Bình' }).parentElement
+    expect(binhSlots?.children).toHaveLength(4)
+    expect(binh.queryByRole('button', { name: /^Khóa/ })).not.toBeInTheDocument()
+  })
+
+  it('nút Thêm nhân sự nằm cùng hàng với ô tìm kiếm và bộ lọc', async () => {
+    mockAdminApi()
+    setup('/admin/users')
+    await table()
+    const toolbar = screen.getByRole('button', { name: 'Thêm nhân sự' }).parentElement
+    expect(toolbar).toContainElement(screen.getByRole('searchbox'))
+    expect(toolbar).toContainElement(screen.getByLabelText('Vai trò'))
+  })
+
   it('Admin không có nút Sửa ở dòng của CEO', async () => {
     mockAdminApi()
     setup('/admin/users', 'admin')
