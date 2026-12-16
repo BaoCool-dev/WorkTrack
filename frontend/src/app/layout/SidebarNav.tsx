@@ -8,41 +8,73 @@ import type { MenuItem } from './menu'
  * Ba trạng thái màu của một mục menu. Tách hẳn thay vì chồng class vì `cn` không gộp
  * class xung đột (không có tailwind-merge) — hai màu chữ trên một phần tử sẽ "đánh nhau".
  * - active: trang hiện tại → nền accent-subtle, chữ accent-hover 600, vạch 2px accent mép trái.
- * - inside: nhóm cha khi đang ở một trang con của nó → chỉ đổi màu chữ/icon, không tô nền.
+ * - inside: nhóm cha khi đang ở một trang con của nó → chỉ đổi màu chữ và ô icon, không tô nền hàng.
  * - idle: còn lại.
  */
 type ItemTone = 'active' | 'inside' | 'idle'
 
-/** Lớp chung cho một mục menu: cao 36px (ngoại lệ §10), khoảng cách đều do danh sách cha lo. */
-/** Bố cục ngang: thu gọn (chỉ icon), thường, hay mục con (px-2 để chữ cách đường kẻ 12px). */
-type ItemLayout = 'collapsed' | 'normal' | 'nested'
+/**
+ * Loại mục, quyết định chiều cao, thụt lề và chữ lúc idle:
+ * - collapsed: sidebar thu gọn, chỉ còn ô icon 28px căn giữa trong mục cao 40px.
+ * - normal: mục cấp 1 (40px), chữ 500 ink-2.
+ * - group: nút nhóm cấp 1 (40px), chữ 600 ink để nổi hơn mục thường.
+ * - nested: mục con (36px), không icon, chữ 500 ink-muted.
+ */
+type ItemLayout = 'collapsed' | 'normal' | 'group' | 'nested'
 
 function itemClass(tone: ItemTone, layout: ItemLayout) {
   return cn(
-    'relative flex h-9 items-center gap-2 rounded-md text-base whitespace-nowrap',
+    'relative flex items-center gap-2.5 rounded-md text-base whitespace-nowrap',
     // Viền focus chỉ cho bàn phím (focus-visible), không hiện khi click chuột.
     // Dùng ring-inset (box-shadow) chứ không dùng outline: outline vẽ đè lên mọi thứ,
     // còn ::before (vạch chọn 2px) được vẽ trên box-shadow của chính mục nên vạch luôn rõ.
     // Vẽ phía trong để nav overflow-x-hidden không cắt mất viền hai bên.
     'outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset',
-    layout === 'collapsed' && 'justify-center px-0',
-    layout === 'normal' && 'px-2.5',
-    layout === 'nested' && 'px-2',
+    layout === 'collapsed' && 'h-10 justify-center px-0',
+    (layout === 'normal' || layout === 'group') && 'h-10 px-1.5',
+    layout === 'nested' && 'h-9 px-2.5',
     tone === 'active' &&
       'bg-accent-subtle font-semibold text-accent-hover before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-accent',
-    tone === 'inside' && 'font-medium text-accent-hover hover:bg-subtle',
-    tone === 'idle' && 'font-medium text-ink-muted hover:bg-subtle',
+    tone === 'inside' && 'font-semibold text-accent-hover hover:bg-subtle',
+    tone === 'idle' && 'hover:bg-subtle',
+    tone === 'idle' && layout === 'group' && 'font-semibold text-ink',
+    tone === 'idle' && layout === 'nested' && 'font-medium text-ink-muted',
+    tone === 'idle' && (layout === 'normal' || layout === 'collapsed') && 'font-medium text-ink-2',
   )
 }
 
-type NavItemProps = { item: MenuItem; collapsed: boolean; nested?: boolean }
+/** Ô nền 28px quanh icon 16px của mục cấp 1; màu ô đổi theo trạng thái của mục. */
+function IconBox({ icon: Icon, tone }: { icon: MenuItem['icon']; tone: ItemTone }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex size-7 shrink-0 items-center justify-center rounded-md',
+        tone === 'active' && 'bg-accent text-white',
+        tone === 'inside' && 'bg-accent-subtle text-accent',
+        tone === 'idle' && 'bg-subtle text-ink-2',
+      )}
+    >
+      <Icon size={16} strokeWidth={2} />
+    </span>
+  )
+}
+
+type NavItemProps = {
+  item: MenuItem
+  collapsed: boolean
+  nested?: boolean
+  /** Icon nhóm khi thu gọn: đang ở một trang con khác trang mà liên kết trỏ tới. */
+  inside?: boolean
+}
 
 /**
  * Một mục menu thường. Khi thu gọn chỉ còn icon → tên đưa vào title (tooltip) và aria-label.
  * `nested`: mục con trong nhóm thả xuống — KHÔNG icon; thụt lề do đường kẻ dọc của danh sách lo.
  */
-export function NavItem({ item, collapsed, nested = false }: NavItemProps) {
-  const { path, label, icon: Icon } = item
+export function NavItem({ item, collapsed, nested = false, inside = false }: NavItemProps) {
+  const { path, label, icon } = item
+  const toneOf = (isActive: boolean): ItemTone => (isActive ? 'active' : inside ? 'inside' : 'idle')
   return (
     <NavLink
       to={path}
@@ -51,17 +83,18 @@ export function NavItem({ item, collapsed, nested = false }: NavItemProps) {
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
       className={({ isActive }) =>
-        itemClass(
-          isActive ? 'active' : 'idle',
-          collapsed ? 'collapsed' : nested ? 'nested' : 'normal',
-        )
+        itemClass(toneOf(isActive), collapsed ? 'collapsed' : nested ? 'nested' : 'normal')
       }
     >
-      {!nested && <Icon size={16} strokeWidth={2} aria-hidden className="shrink-0" />}
-      {!collapsed && (
-        <span title={label} className="min-w-0 truncate">
-          {label}
-        </span>
+      {({ isActive }) => (
+        <>
+          {!nested && <IconBox icon={icon} tone={toneOf(isActive)} />}
+          {!collapsed && (
+            <span title={label} className="min-w-0 truncate">
+              {label}
+            </span>
+          )}
+        </>
       )}
     </NavLink>
   )
@@ -89,10 +122,10 @@ export function NavGroup({ item, visibleChildren, collapsed }: NavGroupProps) {
 
   const first = visibleChildren[0]
   if (collapsed && first) {
-    return <NavItem item={{ ...item, path: first.path }} collapsed />
+    return <NavItem item={{ ...item, path: first.path }} collapsed inside={inside} />
   }
 
-  const Icon = item.icon
+  const tone: ItemTone = inside ? 'inside' : 'idle'
   const listId = `nav-children-${item.path.replaceAll('/', '-')}`
   return (
     <>
@@ -103,9 +136,9 @@ export function NavGroup({ item, visibleChildren, collapsed }: NavGroupProps) {
         onClick={() => {
           setOpen((v) => !v)
         }}
-        className={cn(itemClass(inside ? 'inside' : 'idle', 'normal'), 'w-full')}
+        className={cn(itemClass(tone, 'group'), 'w-full')}
       >
-        <Icon size={16} strokeWidth={2} aria-hidden className="shrink-0" />
+        <IconBox icon={item.icon} tone={tone} />
         {/* min-w-0 + truncate: nhãn dài bị cắt "…" thay vì đẩy mũi tên ra ngoài; title giữ tên đủ. */}
         <span title={item.label} className="min-w-0 flex-1 truncate text-left">
           {item.label}
@@ -121,12 +154,12 @@ export function NavGroup({ item, visibleChildren, collapsed }: NavGroupProps) {
           )}
         />
       </button>
-      {/* Đường kẻ dọc thẳng dưới tâm icon nhóm cha (px-2.5 + 8px = 18px → ml-4.5);
-          chữ mục con cách đường kẻ 12px (pl-1 của danh sách + px-2 của mục). */}
+      {/* Đường kẻ dọc thẳng dưới tâm ô icon nhóm cha (px-1.5 6px + nửa ô 14px = 20px → ml-5);
+          chữ mục con cách đường kẻ 20px (pl-2.5 của danh sách + px-2.5 của mục). */}
       <ul
         id={listId}
         hidden={!open}
-        className="mt-0.5 ml-4.5 flex flex-col gap-0.5 border-l border-line pl-1"
+        className="mt-0.5 ml-5 flex flex-col gap-0.5 border-l border-line-strong pl-2.5"
       >
         {visibleChildren.map((child) => (
           <li key={child.path}>

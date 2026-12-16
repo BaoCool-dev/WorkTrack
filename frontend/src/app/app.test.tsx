@@ -82,6 +82,20 @@ describe('Sidebar theo vai trò [CF-01]', () => {
     expect(await sidebarLinks()).toEqual(expected)
   })
 
+  it('menu là một danh sách phẳng: không tiêu đề nhóm, mục cấp 1 đúng thứ tự', async () => {
+    setup('/', 'admin')
+    const nav = await screen.findByRole('navigation', { name: messages.shell.mainNav })
+    expect(within(nav).queryByRole('heading', { name: 'Làm việc' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('heading', { name: 'Quản trị' })).not.toBeInTheDocument()
+
+    // Danh sách đầu tiên là menu cấp 1; phần tử đầu của mỗi <li> là liên kết hoặc nút nhóm.
+    const [topList] = within(nav).getAllByRole('list')
+    const labels = Array.from(topList?.children ?? []).map(
+      (li) => li.firstElementChild?.textContent,
+    )
+    expect(labels).toEqual(['Trang của tôi', 'Nhân sự', 'Cấu hình'])
+  })
+
   it('bấm "Nhân sự" mở/đóng nhóm, aria-expanded đổi theo', async () => {
     const user = userEvent.setup()
     setup('/', 'admin')

@@ -14,7 +14,7 @@
   --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
 
   /* Cỡ chữ: CHỈ 3 cỡ */
-  --text-xs: 11px; /* NGOẠI LỆ: chỉ tiêu đề nhóm menu sidebar (§10) */
+  --text-xs: 11px; /* không còn dùng ở sidebar từ 16/12/2026 (§10) */
   --text-sm: 12px; /* phụ chú, nhãn, tiêu đề cột, badge */
   --text-base: 14px; /* nội dung, ô bảng, nút, tên công việc */
   --text-lg: 20px; /* tiêu đề trang, số liệu lớn */
@@ -97,7 +97,7 @@ Một họ font duy nhất: **Be Vietnam Pro** (quyết định 2026-12-15). Tha
 | 14 / 500  | Mục menu (chưa chọn)                                                                                 |
 | 14 / 400  | Nội dung, ô bảng                                                                                     |
 | 12 / 600  | Badge, chip, tiêu đề cột bảng, nhãn ô nhập                                                           |
-| 11 / 600  | Tiêu đề nhóm menu sidebar — chữ hoa, `tracking-wide`, `ink-faint` (ngoại lệ §10)                     |
+| 11 / 600  | Đã bỏ từ 16/12/2026: sidebar không còn tiêu đề nhóm menu (§10)                                       |
 | 12 / 400  | Phụ chú, meta ("Chu kỳ 24 · 03/11 – 16/11/2026")                                                     |
 
 - **Mọi số liệu** (giờ, SP, %, đếm, WIP) có `tabular-nums` (tạo utility `.num`).
@@ -121,8 +121,10 @@ Tối ưu 1366×768, thiết kế ở 1440. Desktop-only.
 **Sidebar trái** — rộng 240px (Bảng 4.40), nền `surface`, viền phải 1px, padding 12/10.
 
 - Logo: biểu tượng WorkTrack cao 28px (`public/brand/worktrack-mark.svg`, thay icon đồng hồ từ 07/12/2026 theo bộ logo của người dùng) + "WorkTrack" (14/600, Be Vietnam Pro, `tracking-tight`). Không ghi vai trò dưới logo — vai trò đã ở khối người dùng đáy sidebar.
-- Nhóm menu: tiêu đề nhóm 11/600 chữ hoa, `tracking-wide`, `ink-faint` ("Làm việc", "Quản trị"). Mục: cao 36px, cách đều 2px, icon 16px, 14/500 `ink-muted`; **đang chọn** (mục thường và mục con): nền `accent-subtle`, chữ + icon `accent-hover`, 600, vạch dọc 2px `accent` ở mép trái.
-- Nhóm thả xuống: mục con **không có icon**, nằm trong danh sách có đường kẻ dọc 1px `line` thẳng dưới icon nhóm cha, thụt 12px so với đường kẻ. Khi đang ở một trang con, nhóm cha có icon + chữ `accent-hover`, không tô nền.
+  Dưới logo có viền 1px `line`, cách menu 12px.
+- Menu (từ 16/12/2026): **một danh sách phẳng, không tiêu đề nhóm**, theo thứ tự trong `MENU`. Mục cấp 1: cao 40px, padding ngang 6px, cách nhau 4px; icon 16px nằm trong ô 28px bo 6 (nền `subtle`, icon `ink-2`), cách chữ 10px. Chữ mục thường 14/500 `ink-2`, nút nhóm 14/600 `ink`. **Đang chọn**: nền `accent-subtle`, chữ `accent-hover` 600, ô icon nền `accent` + icon trắng, vạch dọc 2px `accent` ở mép trái.
+- Nhóm thả xuống: mục con **không có icon**, cao 36px, 14/500 `ink-muted`, đang chọn như mục cấp 1 (không có ô icon); nằm trong danh sách có đường kẻ dọc 1px `line-strong` thẳng dưới tâm ô icon nhóm cha, chữ cách đường kẻ 20px. Khi đang ở một trang con, nhóm cha có chữ `accent-hover`, ô icon nền `accent-subtle` + icon `accent`, không tô nền hàng.
+- Thu gọn (64px): chỉ còn ô icon 28px căn giữa trong mục cao 40px, trạng thái màu và vạch 2px giữ nguyên.
 - Menu đổi theo vai trò (ẩn mục không có quyền).
 - Đáy: khối "Giờ của tôi tuần này" (`31,5/40h` + thanh 4px), rồi avatar 28px + tên + vai trò.
 
@@ -239,7 +241,7 @@ Artboard dùng inline style và dữ liệu cứng: **chép bố cục, khoảng
 | Artboard 13 tải font 500/700                                                           | Dùng đủ **400/500/600/700** theo thang §2 (quyết định 2026-12-15)                                                                           |
 | Nguyên tắc "màu nhấn chỉ cho nút/liên kết…" nhưng biểu đồ, thanh tiến độ dùng màu nhấn | Cho phép cho thanh dữ liệu trung tính (§3)                                                                                                  |
 | Đề bài cũ ghi biểu đồ Dự kiến xanh / Thực tế cam                                       | Theo thiết kế: Dự kiến `#5B82E8`, Thực tế `#1D4ED8`; số liệu bên phải tô theo mức giờ                                                       |
-| Sidebar cần phân cấp rõ hơn giữa tiêu đề nhóm và mục menu                              | Tiêu đề nhóm menu 11px (`--text-xs`) — **ngoại lệ duy nhất** ngoài thang 3 cỡ; mục menu cao 36px (vùng bấm vẫn rộng hết sidebar)            |
+| Sidebar cần phân cấp rõ hơn giữa tiêu đề nhóm và mục menu                              | **Đã bỏ từ 16/12/2026**: sidebar không còn tiêu đề nhóm 11px; phân cấp bằng ô icon và chữ đậm (§4)                                          |
 | Cây phòng ban cần đường nối cha–con liền mạch                                          | Hàng cây phòng ban cao **44px**; đường kẻ dọc vẽ trong ô thụt lề cao hết hàng; số người hiện bằng chip "N người" cạnh tên (bỏ cột số riêng) |
 | Vùng bấm tối thiểu 40px (§8) làm cột thao tác trong bảng quá rộng                      | Ngoại lệ: **nút icon trong hàng bảng 32px (desktop)**, có `aria-label` và tooltip                                                           |
 | Badge trạng thái bo 4px, chip đếm trạng thái trên Dashboard CEO bo 6px                 | Badge/chip đều **4px**                                                                                                                      |
