@@ -47,7 +47,7 @@ RUN=".ai-log/role-run/$(date +%Y%m%d-%H%M)"; mkdir -p "$RUN"
 REPORT="$RUN/bao-cao.md"
 log() { echo "$*"; echo "- $(date +%H:%M) $*" >> "$REPORT"; }
 notify() { command -v osascript >/dev/null && osascript -e "display notification \"$1\" with title \"WorkTrack role-run\"" >/dev/null 2>&1; log "$1"; }
-stop() { notify "DỪNG: $1"; echo; echo "Chạy tiếp sau khi sửa: ./scripts/role-run.sh --from $CUR"; exit 1; }
+stop() { [ -n "${APP_PID:-}" ] && kill -TERM -- -"$APP_PID" 2>/dev/null; notify "DỪNG: $1"; echo; echo "Chạy tiếp sau khi sửa: ./scripts/role-run.sh --from $CUR"; exit 1; }
 { echo "# Báo cáo tự chạy validation ($(date '+%d/%m/%Y %H:%M'))"; echo; } > "$REPORT"
 
 need() { command -v "$1" >/dev/null || { echo "✗ Thiếu lệnh: $1"; exit 1; }; }
@@ -127,7 +127,7 @@ DENIED_BASE=("mcp__*" "AskUserQuestion" "Agent" "Task" "WebFetch" "WebSearch"
   "Edit(frontend/package.json)" "Edit(frontend/package-lock.json)" "Edit(frontend/*.config.*)" "Edit(frontend/.prettierrc*)"
   "Edit(backend/.golangci.yml)" "Edit(backend/sqlc.yaml)" "Edit(docker-compose.yml)" "Edit(deploy/**)")
 EDIT_GITHUB=0   # vòng gv đặt 1 để được sửa .github/workflows/deploy.yml
-UI_MCP=""      # vòng ui: đường dẫn file cấu hình MCP chỉ có Playwright
+UI_MCP=""      # vòng ui: file cấu hình MCP chỉ có Playwright, đặt tên pwui vì "playwright" đang bị tắt trong /mcp của anh
 
 # run_claude <tên> <prompt> → RESULT. Hết giới hạn sử dụng thì chờ tới giờ mở lại (tối đa 6 lần).
 run_claude() {
@@ -137,7 +137,7 @@ run_claude() {
     log "▶ Claude: $name"
     local denied=("${DENIED_BASE[@]}") allowed=("${ALLOWED[@]}") mcp=()
     if [ -n "$UI_MCP" ]; then
-      denied=("${denied[@]/mcp__\*/mcp__noop}"); allowed+=("mcp__playwright__*"); mcp=(--mcp-config "$UI_MCP")
+      denied=("${denied[@]/mcp__\*/mcp__noop}"); allowed+=("mcp__pwui__*"); mcp=(--mcp-config "$UI_MCP")
     fi
     if [ "$EDIT_GITHUB" = 1 ]; then denied+=("Edit(.github/workflows/ci.yml)"); else denied+=("Edit(.github/**)"); fi
     claude -p "$prompt" --strict-mcp-config ${mcp[@]+"${mcp[@]}"} --permission-mode acceptEdits \
@@ -193,7 +193,8 @@ gate() {
 
 # commit <tiêu đề> <entry nhật ký>
 commit() {
-  if [ -n "${3:-}" ]; then git add -- $3; else git add -A; fi
+  # Hook commit-msg đòi file nhật ký AI (trailer AI-Log) đã commit hoặc đang stage.
+  if [ -n "${3:-}" ]; then git add -- $3 "$2"; else git add -A; fi
   git diff --cached --quiet && { log "(vòng $CUR không có thay đổi để commit)"; return 0; }
   local m; m="$(mktemp)"
   printf '%s\n\nTự chạy bằng scripts/role-run.sh, vòng %s. Kiểm chứng: %s.\n\nAI-Assisted: Claude Code\nAI-Log: %s\n' \
@@ -359,10 +360,10 @@ F. Mục 12: KHÔNG làm gì có thể tốn tiền hay cần tài khoản. Đ�
     if [ "$up" = 0 ]; then kill -TERM -- -"$APP_PID" 2>/dev/null; log "⚠ App không lên sau 5 phút — bỏ qua test giao diện ($RUN/app.log)"; continue; fi
     mkdir -p "$RUN/ui"; UI_ABS="$(cd "$RUN/ui" && pwd)"
     UI_MCP="$RUN/mcp-playwright.json"
-    printf '{"mcpServers":{"playwright":{"type":"stdio","command":"npx","args":["-y","@playwright/mcp@latest","--headless","--isolated","--output-dir","%s"]}}}\n' "$UI_ABS" > "$UI_MCP"
+    printf '{"mcpServers":{"pwui":{"type":"stdio","command":"npx","args":["-y","@playwright/mcp@latest","--headless","--isolated","--output-dir","%s"]}}}\n' "$UI_ABS" > "$UI_MCP"
     round ui "$(rules "$ROLE_LOG")
 
-Vòng UI — TEST GIAO DIỆN THẬT bằng công cụ mcp__playwright__* (trình duyệt headless). KHÔNG sửa code sản phẩm ở vòng này, chỉ ghi kết quả.
+Vòng UI — TEST GIAO DIỆN THẬT bằng công cụ mcp__pwui__* (Playwright) (trình duyệt headless). KHÔNG sửa code sản phẩm ở vòng này, chỉ ghi kết quả.
 App đang chạy: web http://localhost:5173, API http://localhost:8080, Mailpit http://localhost:8025 (xem email kích hoạt).
 Tài khoản mẫu (dev, KHÔNG ghi mật khẩu vào file nào):
 $CREDS

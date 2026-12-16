@@ -99,6 +99,21 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
   - H-GV10: ứng viên AI không có LIMIT, toàn bộ đưa vào prompt.
 - Không sửa code sản phẩm. Mục 5, 7, 8, 10 chờ anh chốt. Mục 12 cần VPS, domain và secret, anh phải tự chuẩn bị.
 
+**Vòng UI — test giao diện thật bằng Playwright MCP (16/12):**
+- Prompt: chế độ tự chạy, thử Admin (C1/C2), các mục ✅ của Manager/Member/CEO, sidebar, màn 1024px và Phần B; chụp ảnh từng bước; ghi `ket-qua-test-giao-dien-2026-12-16.md`; không sửa code sản phẩm.
+- Kết quả: **không chạy được**. Phiên không có công cụ `mcp__playwright__*`, và `curl` tới app bị chặn quyền. Đã ghi file kết quả với kết luận CHƯA CHẠY, bảng kịch bản soạn sẵn và việc anh cần làm (bật Playwright MCP cho script). Không tạo dữ liệu AUTO-, không có ảnh.
+
+**Vòng UI lần 2 — chạy thật bằng MCP `pwui` (16/12, ảnh ở `.ai-log/role-run/20261216-2320/ui`):**
+- Prompt: như vòng UI trên, lần này có công cụ trình duyệt. Thử Admin, các mục ✅ của Manager/Member/CEO, sidebar từng vai trò, Kanban và chi tiết dự án ở 1024px, Phần B (bấm đúp, toàn khoảng trắng, số âm, ngày ngược). Không sửa code sản phẩm. Dữ liệu thử đặt tên AUTO-. Không đụng 4 tài khoản mẫu.
+- Việc đã làm:
+  - Admin tạo AUTO-Manager Một và AUTO-Member Một, kích hoạt qua Mailpit. AUTO-Manager tạo dự án AUTO-DA1 để thử toàn bộ luồng Manager → Member → nghiệm thu → đóng dự án. CEO thử quyền kế thừa Admin. manager@ mẫu chỉ dùng để xem sidebar và màn 1024px.
+  - Viết lại `ket-qua-test-giao-dien-2026-12-16.md`: 75 dòng, 70 ĐẠT, 3 LỖI, 2 dòng chưa có nguyên tắc.
+    - LỖI 1: tab Thành viên không cập nhật sau khi giao việc (`tasks/api/queries.ts` `afterTaskWrite`).
+    - LỖI 2: xóa cột Hoàn thành duy nhất không khóa trước (`ColumnsPanel.tsx` `removeHint`).
+    - LỖI 3: thanh công cụ Kanban ở 1024px cắt chồng avatar, chip nhãn xuống dòng.
+  - Audit "Cần anh quyết": thêm bằng chứng UI vào H2, H7; thêm H9 (WIP dùng bong bóng trình duyệt, ô WIP vẫn hiện khi dự án đóng).
+  - Dọn dữ liệu: xóa kỹ năng, phòng ban, nhãn AUTO; chuyển AUTO-DA1 sang "Đã hủy" (app không có xóa dự án); CEO khóa hai người AUTO.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -119,12 +134,16 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 | R3: lệnh Bash ghép bằng `;` bị chặn quyền | Phiên tự chạy chỉ cho lệnh đơn | Hệ thống từ chối | Tách từng lệnh, dùng Grep/Read |
 | GV: lần đầu ghi số dòng `deploy.yml:43-44` cho lệnh `checkout origin/main`, nhưng sau khi thêm điều kiện `if:` nhiều dòng thì số dòng đã dịch | Lấy số dòng từ bản trước khi sửa | Grep lại `origin/main` | Đổi thành `deploy.yml:44-45` |
 | GV: chạy python/ruby để parse YAML bị chặn quyền | Phiên tự chạy không cho chạy trình thông dịch | Hệ thống từ chối | Đọc lại đoạn YAML bằng Read để kiểm thụt lề. Chưa kiểm bằng actionlint |
+| UI: thử tên nhãn dài bằng chuỗi 51 ký tự vì đoán giới hạn là 50, nên vô tình tạo thật một nhãn dự án | Đoán giới hạn thay vì grep hằng số trước | App lưu thành công, không báo lỗi | Grep ra `LABEL_NAME_MAX = 100` (`features/tasks/model/types.ts:10`), thử lại với 101 ký tự, xóa nhãn tạo nhầm |
+| UI: click thẻ Kanban của dự án đã đóng bị Playwright từ chối vì `aria-disabled="true"`, suýt ghi thành lỗi "không mở được chi tiết" | Tin vào trạng thái a11y mà không thử chuột thật | Dùng `force: true` thì mở được | Ghi thành ghi chú a11y, không phải LỖI |
+| UI: ở 1024px không thấy nút "Tạo việc", suýt ghi thành lỗi bố cục | Chưa xét trạng thái dự án ("Mới tạo") | So với 1366px, nút cũng không có | Ghi là hành vi theo trạng thái, không phải do màn hẹp |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
 - R0 chỉ rà, không sửa code sản phẩm, nên chưa chạy test; script sẽ chạy toàn bộ sau phiên.
 - Mỗi dòng trong file audit đều dựa trên Grep/Read thật ở file:dòng đã ghi.
 - Mục `removeHint` nói ngược backend đã được đối chiếu ở cả hai phía: `messages.ts:490` và `project_repo.go:220-230`.
+- Vòng UI lần 2: mỗi dòng trong bảng kết quả có ảnh chụp thật. Những bước bấm đúp được kiểm bằng cách đếm yêu cầu POST trong mạng. Màn 1024px được kiểm bằng cách đo `scrollWidth`/`clientWidth` của trang và khung hộp thoại. Vòng này không sửa code nên không chạy test.
 - R1 (16/12): `gofmt -l ./internal/` rỗng; `go vet` các gói domain, transport/httpapi, application/project, infrastructure/postgres (cả `-tags=integration`) sạch; `go test ./internal/domain/ ./internal/transport/httpapi/ ./internal/application/...` ok; `go test -tags=integration ./internal/infrastructure/postgres/` ok (toàn gói). Không sửa frontend ở vòng này.
 - R2 (16/12): `npx vitest run src/features/tasks src/features/projects src/features/kanban src/features/admin src/shared` → 28 file, 405 test đạt. `npm run typecheck` đạt. `npx eslint` và `npx prettier --check` trên các thư mục đó sạch. Không sửa backend ở vòng này.
 - R3 (16/12): backend `go test ./internal/application/timelog/... ./internal/transport/httpapi/...` ok; `gofmt -l ./internal` rỗng; `go vet` hai gói sạch. Frontend `npx vitest run src/features/tasks src/features/kanban` → 18 file, 271 test đạt; `npm run typecheck` đạt; `npx eslint` và `npx prettier --check` trên `src/features/tasks`, `ReopenReasonDialog*`, `messages.ts` sạch.
@@ -133,3 +152,4 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
   - Đọc lại khối `if:` của `deploy.yml` (dòng 21–29): folded scalar `>-`, thụt lề đúng. Chưa chạy actionlint hay parser YAML (bị chặn).
   - Mọi tham chiếu file:dòng trong file trả lời và 4 dòng H-GV đều lấy từ Grep/Read trong phiên, gồm `report.go`, `report.sql`, `task/service.go`, `activity.go`, `ai_usage_log.sql`, `prompt.go`, `ai/service.go`, `kanban.go`, `errors.go`, `TaskFormDialog.tsx`, `TaskCard.tsx`, `SubtasksSection.tsx` và `ProjectList.tsx`.
   - Workflow chỉ kiểm được khi lên GitHub: chạy tay Deploy từ một nhánh khác main thì job phải ở trạng thái "skipped".
+- UI (16/12): không kiểm chứng được gì trên giao diện. Thiếu công cụ Playwright MCP, `curl` localhost bị từ chối quyền. Không sửa code.
