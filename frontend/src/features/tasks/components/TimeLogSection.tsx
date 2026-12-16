@@ -1,6 +1,7 @@
 import { Clock } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '@/features/auth'
+import { isProjectClosed, type ProjectStatus } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
 import {
   formatDate,
@@ -30,19 +31,26 @@ export interface TimeLogSectionProps {
   /** Người dùng được log giờ vào công việc này (server kiểm lại). */
   canLog: boolean
   onLog: () => void
+  /** Trạng thái dự án chứa việc — dự án đã đóng thì server từ chối log/xóa giờ (H6). */
+  projectStatus?: ProjectStatus
 }
 
 /**
  * Giờ làm thực tế (CF-08): tổng giờ so với ước tính kèm ký hiệu mức (B5) và lịch sử log.
  * Giờ thực tế = giờ của chính việc + giờ của các việc con — server tính sẵn (actualMinutes).
  */
-export function TimeLogSection({ task, canLog, onLog }: TimeLogSectionProps) {
+export function TimeLogSection({ task, canLog, onLog, projectStatus }: TimeLogSectionProps) {
   const actual = task.actualMinutes / 60
   const hasEstimate = task.estimatedMinutes !== null
   const est = (task.estimatedMinutes ?? 0) / 60
+  // H6: dự án đã đóng (hoàn thành/hủy) thì khóa log giờ, lý do nêu trạng thái dự án.
+  const projectClosed = projectStatus !== undefined && isProjectClosed(projectStatus)
   // Báo trước khi việc đã khóa Log time (R09) thay vì để người dùng điền form rồi mới bị từ chối.
-  const logWindow = useTimeLogWindow(task.id, canLog)
-  const closed = logWindow.data?.closed === true
+  const logWindow = useTimeLogWindow(task.id, canLog && !projectClosed)
+  const closed = projectClosed || logWindow.data?.closed === true
+  const reason = projectClosed
+    ? t.projectClosedReason(messages.projects.status[projectStatus])
+    : t.closedReason
 
   return (
     <section className="flex flex-col gap-2">
@@ -76,7 +84,7 @@ export function TimeLogSection({ task, canLog, onLog }: TimeLogSectionProps) {
       </div>
       {canLog && closed && (
         <p id={closedReasonId(task.id)} className="text-sm text-ink-muted">
-          {t.closedReason}
+          {reason}
         </p>
       )}
       {task.subtaskCount > 0 && <p className="text-sm text-ink-faint">{t.includesSubtasks}</p>}

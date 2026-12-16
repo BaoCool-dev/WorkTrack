@@ -87,6 +87,9 @@ export function LogTimeDialog({ task, onClose }: LogTimeDialogProps) {
       onClose()
     } catch (err) {
       if (err instanceof ApiError && err.code === 'TIME_LOG_CLOSED') setClosedByServer(true)
+      // H1: lỗi tổng giờ trong ngày thuộc về ô Số giờ (và ngày đã chọn), nên hiện ngay dưới ô đó.
+      else if (err instanceof ApiError && err.code === 'TIME_LOG_DAILY_LIMIT')
+        setErrors({ hours: t.dailyLimit })
       else setServerError(err instanceof ApiError ? err.message : messages.errors.unknown)
     }
   }

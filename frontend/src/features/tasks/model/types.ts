@@ -1,4 +1,4 @@
-import type { StatusGroup } from '@/features/projects'
+import type { ProjectStatus, StatusGroup } from '@/features/projects'
 
 // Khớp domain/task.go.
 export const STORY_POINTS = [1, 2, 3, 5, 8, 13, 21] as const
@@ -27,6 +27,8 @@ export interface Task {
   id: string
   projectId: string
   projectName: string
+  /** K1: trạng thái dự án chứa việc — để UI khóa trước khi dự án đã đóng (completed/cancelled). */
+  projectStatus: ProjectStatus
   /** null = công việc cha (gốc); có giá trị = công việc con (CF-07, chỉ 1 cấp). */
   parentId: string | null
   title: string

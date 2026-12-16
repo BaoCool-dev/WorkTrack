@@ -17,7 +17,14 @@ type Editing = { mode: 'create' } | { mode: 'edit'; label: Label }
  * Tab "Nhãn" trong cấu hình dự án: nhãn riêng của dự án (CF-06, quyết định 2026-12-12).
  * Trang cha chỉ hiện tab này cho Manager phụ trách — đó là ẩn hiển thị; server mới chặn thật (403).
  */
-export function ProjectLabelsPanel({ projectId }: { projectId: string }) {
+export function ProjectLabelsPanel({
+  projectId,
+  canEdit = true,
+}: {
+  projectId: string
+  /** false khi dự án đã đóng (H5): chỉ xem; lý do do trang cha hiện phía trên. */
+  canEdit?: boolean
+}) {
   const query = useProjectLabels(projectId)
   const save = useSaveProjectLabel(projectId)
   const remove = useDeleteProjectLabel(projectId)
@@ -46,35 +53,37 @@ export function ProjectLabelsPanel({ projectId }: { projectId: string }) {
           head={[
             { label: t.colName },
             { label: t.colTasks, numeric: true, className: 'w-32' },
-            { label: t.colActions, className: 'w-48' },
+            ...(canEdit ? [{ label: t.colActions, className: 'w-48' }] : []),
           ]}
         >
           {own.map((label) => (
             <tr key={label.id}>
               <td className={cellClass}>{label.name}</td>
               <td className={`${cellClass} num text-right`}>{formatNumber(label.taskCount)}</td>
-              <td className={cellClass}>
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
-                    aria-label={`${t.edit} ${label.name}`}
-                    onClick={() => {
-                      setEditing({ mode: 'edit', label })
-                    }}
-                  >
-                    {t.edit}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    aria-label={`${t.remove} ${label.name}`}
-                    onClick={() => {
-                      setDeleting(label)
-                    }}
-                  >
-                    {t.remove}
-                  </Button>
-                </div>
-              </td>
+              {canEdit && (
+                <td className={cellClass}>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      aria-label={`${t.edit} ${label.name}`}
+                      onClick={() => {
+                        setEditing({ mode: 'edit', label })
+                      }}
+                    >
+                      {t.edit}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      aria-label={`${t.remove} ${label.name}`}
+                      onClick={() => {
+                        setDeleting(label)
+                      }}
+                    >
+                      {t.remove}
+                    </Button>
+                  </div>
+                </td>
+              )}
             </tr>
           ))}
         </DataTable>
@@ -85,14 +94,16 @@ export function ProjectLabelsPanel({ projectId }: { projectId: string }) {
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-ink-muted">{t.projectIntro}</p>
-        <Button
-          icon={<Plus size={16} strokeWidth={2} aria-hidden />}
-          onClick={() => {
-            setEditing({ mode: 'create' })
-          }}
-        >
-          {t.add}
-        </Button>
+        {canEdit && (
+          <Button
+            icon={<Plus size={16} strokeWidth={2} aria-hidden />}
+            onClick={() => {
+              setEditing({ mode: 'create' })
+            }}
+          >
+            {t.add}
+          </Button>
+        )}
       </div>
       {content}
       {editing && (

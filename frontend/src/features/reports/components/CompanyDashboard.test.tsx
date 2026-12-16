@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http as mock, HttpResponse } from 'msw'
 import type { Session } from '@/features/auth'
 import { messages } from '@/shared/lib/messages'
@@ -14,7 +14,7 @@ afterEach(() => {
   current = undefined
 })
 
-function mockCompany(resp: () => Response) {
+function mockCompany(resp: (info: { request: Request }) => Response) {
   server.use(mock.get(`${API}/api/v1/reports/company`, resp))
 }
 
@@ -63,5 +63,53 @@ describe('Dashboard công ty — CEO chỉ xem (CF-11)', () => {
     open()
     expect(await screen.findByText(t.loadError)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: messages.common.retry })).toBeInTheDocument()
+  })
+})
+
+describe('Dashboard công ty — lọc theo khoảng ngày (GV5)', () => {
+  function recordUrls() {
+    const urls: URL[] = []
+    mockCompany(({ request }: { request: Request }) => {
+      urls.push(new URL(request.url))
+      return HttpResponse.json(makeCompanyReport())
+    })
+    return urls
+  }
+
+  it('chọn từ/đến ngày thì gửi from và to lên server', async () => {
+    const urls = recordUrls()
+    open()
+    await screen.findByRole('table', { name: t.company.projectsTable })
+    fireEvent.change(screen.getByLabelText(t.period.from), { target: { value: '2026-11-01' } })
+    fireEvent.change(screen.getByLabelText(t.period.to), { target: { value: '2026-11-30' } })
+    await waitFor(() => {
+      const last = urls.at(-1)
+      expect(last?.searchParams.get('from')).toBe('2026-11-01')
+      expect(last?.searchParams.get('to')).toBe('2026-11-30')
+    })
+  })
+
+  it('từ ngày sau đến ngày → báo lỗi dưới ô "Đến ngày", không gửi request', async () => {
+    const urls = recordUrls()
+    open()
+    await screen.findByRole('table', { name: t.company.projectsTable })
+    fireEvent.change(screen.getByLabelText(t.period.to), { target: { value: '2026-11-01' } })
+    await waitFor(() => {
+      expect(urls.at(-1)?.searchParams.get('to')).toBe('2026-11-01')
+    })
+    const sent = urls.length
+    fireEvent.change(screen.getByLabelText(t.period.from), { target: { value: '2026-11-30' } })
+    expect(await screen.findByText(t.period.invalid)).toBeInTheDocument()
+    expect(screen.getByLabelText(t.period.to)).toHaveAttribute('aria-invalid', 'true')
+    expect(urls).toHaveLength(sent)
+  })
+
+  it('server trả PERIOD_INVALID → cùng câu lỗi dưới ô, không hiện khối lỗi chung', async () => {
+    mockCompany(() =>
+      HttpResponse.json({ error: { code: 'PERIOD_INVALID', message: 'x' } }, { status: 400 }),
+    )
+    open()
+    expect(await screen.findByText(t.period.invalid)).toBeInTheDocument()
+    expect(screen.queryByText(t.loadError)).not.toBeInTheDocument()
   })
 })

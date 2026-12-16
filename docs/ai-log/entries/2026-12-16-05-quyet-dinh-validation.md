@@ -21,6 +21,7 @@ Vòng D1 (backend, chế độ tự chạy 16–17/12): cài các quyết địn
 > Chế độ tự chạy (CLAUDE.md §7c): anh không có mặt, KHÔNG hỏi, không chờ xác nhận. Script lo commit/nhánh: KHÔNG commit, KHÔNG push, KHÔNG đổi nhánh, KHÔNG merge. [rút gọn: cách làm bắt buộc — Edit/Write, Read ≤ 40 dòng, không sed/cat/find, không sửa sqlcgen bằng tay, không làm yếu test]
 > Vòng D1 — BACKEND, nhóm "dự án đã đóng và khóa sau Done". Làm: H1, H5, H6, K1 (phần backend), khóa đổi người nhận khi Done (GV7 d), khóa đổi hạn khi Done (GV8 d). Mỗi luật: test domain/service + test API + test tích hợp nếu là ràng buộc CSDL hoặc khóa transaction. Câu lỗi tiếng Việt "vì sao + làm gì" trong httpapi/errors.go. [rút gọn]
 > Vòng D2 — BACKEND, nhóm "báo cáo và AI". GV8 (b): migration `task.original_due_date`, `task.extension_count`, báo cáo thêm "Đúng hạn theo hạn gốc" và số lần gia hạn, giữ công thức cũ. GV5 (a): không sprint, SP tính vào kỳ việc Done, API báo cáo dự án/công ty nhận `from`/`to`. GV7 (b): "SP được ghi nhận" chia theo tỷ lệ phút log, làm tròn 1 chữ số. GV10 (b): hàm xếp hạng thuần ở domain, tối đa 15 người vào prompt, AI lỗi → top 3 với lý do "Xếp hạng tự động do Trợ lý AI không phản hồi". Test KPI 3 phải khớp bảng tính tay 100%. [rút gọn]
+> Vòng D3 — FRONTEND cho các mục đã chốt: S1, H1, H2/H3, H4/H7, H5/H6, K1, GV7/GV8, GV5, GV10. Tái dùng `src/shared/ui`, câu chữ trong `messages.ts`, mỗi hành vi mới có test Vitest/RTL, cột Trạng thái trong audit nối thêm "✅ D3 (frontend)". Lựa chọn UX chưa có trong nguyên tắc thì ghi "Cần anh quyết". [rút gọn]
 
 ## Nội dung AI tạo ra
 <!-- Liệt kê theo file/phần: AI viết gì. Có thể kèm git diff --stat của commit AI. -->
@@ -40,6 +41,17 @@ Vòng D2 (backend, báo cáo và AI):
 - **GV10 (b)**: hàm thuần `domain.RankCandidates` (`domain/ai_rank.go`): điểm = 10 × số kỹ năng khớp (từ nguyên, không phân biệt hoa thường với tiêu đề + nhãn) − tải (3 × việc đang làm + việc todo + SP còn mở + phút tuần này/240). Query ứng viên thêm `todo_tasks`, `open_story_points`. `ai.Service.SuggestAssignees` gửi tối đa 15 người vào prompt; Gemini timeout/không phản hồi/sai định dạng → top 3 xếp hạng với lý do "Xếp hạng tự động do Trợ lý AI không phản hồi", vẫn ghi `ai_usage_log`. Prompt Gemini thêm số việc chưa bắt đầu và SP còn mở.
 - **Test**: domain (GV5/GV7/GV8/GV10, KPI 3 giữ nguyên), service báo cáo theo kỳ và SP ghi nhận, service AI dự phòng + top 15, API `from`/`to` và trường mới, tích hợp (GV8 hạn gốc/số lần gia hạn, log shares, lọc kỳ, `todo_tasks`/`open_story_points`).
 
+Vòng D3 (frontend):
+- **S1**: câu hộp xác nhận đổi hệ số Story Point thống nhất với câu giới thiệu (chỉ áp dụng cho việc đặt SP sau khi đổi), `messages.ts`, test SettingsPanel.
+- **H1**: hộp Log giờ hiện câu lỗi server vượt 24 giờ/ngày dưới ô giờ (`LogTimeDialog`, `TimeLogSection`, test TimeLog).
+- **H2/H3**: `TaskFormDialog` cảnh báo `warn` khi hạn đã qua hoặc sau ngày kết thúc dự án (chỉ khi đặt/đổi hạn), không chặn lưu.
+- **H4/H7**: `ProjectFormDialog` hỏi lại khi đóng dự án (nêu số việc chưa xong) và khi mở lại; dự án đã đóng thì ô thông tin readOnly.
+- **H5/H6/K1**: `ProjectDetail`, `ProjectDetailPage`, `ProjectLabelsPanel`, `WipLimitControl`, `KanbanBoard` khóa/ẩn thao tác cấu hình kèm lý do khi dự án đóng; `TaskDetailDialog` đọc `projectStatus` của chính công việc (mở từ "Công việc của tôi" cũng khóa Log giờ, Nghiệm thu, Sửa).
+- **GV7/GV8 (d)**: ô người nhận (disabled) và ô hạn (readOnly) khóa khi việc Done, kèm lý do; bảng theo người thêm cột "SP được ghi nhận", "Đúng hạn gốc", "Số lần gia hạn" (`ReportTables`, types, test-data).
+- **GV5**: `PeriodFilter` + `model/period.ts` (`usePeriod`, `isPeriodInvalid`); Báo cáo dự án và Dashboard công ty gửi `from`/`to`, from > to báo lỗi dưới ô "Đến ngày" và không gọi API, server trả `PERIOD_INVALID` cũng hiện cùng câu.
+- **GV10**: `messages.ai.suggest.fallbackReason` trùng câu của server; test giao diện hiện lý do dự phòng cho cả 3 người và vẫn giao được.
+- **Audit**: nối "✅ D3 (frontend)" vào 13 dòng; thêm D3-1..D3-7 vào "Cần anh quyết".
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -55,6 +67,14 @@ Vòng D2 (backend, báo cáo và AI):
 | gopls báo `v.ProjectStatus undefined` sau `make sqlc` | Chẩn đoán cũ, gopls chưa nạp lại code sinh | Đọc `sqlcgen/models.go` thấy đã có trường; `go vet` sạch | Không cần sửa |
 | (D2) Đổi chữ ký `ProjectReport`/`CompanyReport`/`BuildProjectReport` nhưng chưa sửa hết nơi gọi (test, repo, handler) | Sửa từng tầng, quên rà nơi gọi | `go vet` / `go test` báo lỗi biên dịch | Cập nhật mọi nơi gọi, truyền `report.Period{}` khi không lọc kỳ |
 | (D2) Test tích hợp AI dùng `task.CreateInput` mà thiếu import gói `application/task` | Thêm ca test mà quên import | `go vet -tags=integration` lỗi | Thêm import |
+| (D3) Dùng `toHaveAccessibleErrorMessage` cho ô Select, test đỏ | Select không nối `aria-errormessage` như Input | Chạy test | Kiểm bằng `findByText` câu lỗi + `aria-invalid` |
+| (D3) Edit hỏng vì chuỗi cũ khác bản đã được prettier định dạng lại | Dựa vào nội dung trước khi hook prettier chạy | Edit báo không khớp | Đọc lại đoạn rồi sửa |
+| (D3) Lỡ truyền `projectStatus` vào `ReviewSection` (không nhận prop đó) | Sửa lan theo mẫu | `npm run typecheck` | Hoàn tác |
+| (D3) Dùng lớp `bg-surface-sunken` không có trong token | Đoán tên token | Đối chiếu `theme.css` | Dùng `border border-line bg-subtle` |
+| (D3) Edit dở `ProjectReport` gọi hàm không tồn tại `serverPeriodError`, để thẻ div chưa đóng | Sửa nhiều bước trong một Edit | typecheck lỗi | Chuyển query lên view cha, dựng lại khối |
+| (D3) Kiểu helper mock MSW `() => Response` không nhận `request` | Khai báo kiểu quá hẹp | typecheck lỗi | Đổi thành `(info: { request: Request }) => Response` |
+| (D3) Test xóa bộ lọc kiểm `urls.at(-1)` không ổn định | TanStack Query trả cache, không gửi lại request | Test đỏ | Kiểm nút xóa biến mất, có request mang `from`, request đầu không có `from` |
+| (D3) `PeriodFilter.tsx` export cả hook lẫn component, ESLint `react-refresh/only-export-components` báo lỗi | Gộp cho gọn | `npx eslint` | Tách `usePeriod`, `isPeriodInvalid` sang `reports/model/period.ts` |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
@@ -71,3 +91,9 @@ Vòng D2 (17/12):
 - `go test ./internal/domain/ ./internal/application/... ./internal/transport/... ./internal/infrastructure/gemini/`: tất cả ok, gồm test KPI 3 (khớp bảng tính tay 100%, số liệu cũ không đổi).
 - `go test -tags=integration ./internal/infrastructure/postgres/...`: ok.
 - Chưa có: bộ chọn khoảng ngày và các cột mới ở Dashboard (vòng FE). Ba lựa chọn nghiệp vụ D2-1..D2-3 ghi ở "Cần anh quyết" trong `audit-validation-role-khac.md`.
+
+Vòng D3 (17/12):
+- `npm run typecheck`: sạch.
+- `npx eslint` và `npx prettier --check` cho `src/features/{kanban,projects,reports,tasks}`, `src/pages/ProjectDetailPage.tsx`, `src/shared/lib/messages.ts`: sạch (sau khi tách `model/period.ts`).
+- `npx vitest run src/features/projects src/features/kanban src/features/tasks src/features/reports src/features/ai src/pages`: 25 file, 353 test qua; chạy lại `src/features/reports` sau khi tách file: 4 file, 25 test qua.
+- Chưa chạy `make lint`/`make test` toàn repo (script chạy sau phiên). Bảy lựa chọn UX D3-1..D3-7 ghi ở "Cần anh quyết".

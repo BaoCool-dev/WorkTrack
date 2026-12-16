@@ -77,6 +77,11 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
       screen.queryByRole('button', { name: t.dragHandle('Viết trang hồ sơ') }),
     ).not.toBeInTheDocument()
     expect(screen.queryByText(t.memberHint)).not.toBeInTheDocument()
+    // H5: backend khóa cả WIP khi dự án đóng → ô WIP khóa, lý do hiện ngay cạnh nút.
+    expect(screen.getByLabelText(t.wip.limitLabel)).toBeDisabled()
+    const save = screen.getByRole('button', { name: t.wip.save })
+    expect(save).toBeDisabled()
+    expect(save).toHaveAccessibleDescription(t.wip.lockedClosed(messages.projects.status.completed))
   })
 
   it('Member: có gợi ý quyền, chip WIP của mình, lọc "Việc của tôi"; không có "+" và ô WIP', async () => {

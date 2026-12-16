@@ -159,8 +159,16 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
           {boardRole === 'member' && (
             <WipChip current={wipByAssignee(tasks).get(viewerId) ?? 0} limit={project.wipLimit} />
           )}
-          {/* Giới hạn WIP không bị EnsureOpen chặn → vẫn theo quyền gốc. */}
-          {canManagePerm && <WipLimitControl key={project.wipLimit} project={project} />}
+          {/* H5: dự án đã đóng thì server khóa cả WIP (PROJECT_CLOSED) → khóa ô, nêu lý do cạnh ô. */}
+          {canManagePerm && (
+            <WipLimitControl
+              key={project.wipLimit}
+              project={project}
+              lockedReason={
+                closed ? t.wip.lockedClosed(messages.projects.status[project.status]) : undefined
+              }
+            />
+          )}
           <LiveIndicator status={socket.status} viewers={viewers} />
         </div>
       </div>

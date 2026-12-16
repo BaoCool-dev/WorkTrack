@@ -16,6 +16,8 @@ import {
 import { useCompanyReport } from '../api/queries'
 import { formatPercent } from '../model/format'
 import type { CompanyProjectRow, CompanyReport } from '../model/types'
+import { isPeriodInvalid, usePeriod } from '../model/period'
+import { PeriodFilter } from './PeriodFilter'
 import { SummaryCards } from './SummaryCards'
 
 const t = messages.reports
@@ -28,10 +30,14 @@ const num = cn(cellClass, 'num text-right')
  * Cố ý không có nút tạo/sửa/xóa nào (quy tắc cứng §5.2); backend cũng chỉ mở GET.
  */
 export function CompanyDashboardView() {
-  const q = useCompanyReport()
+  const { period, setPeriod, valid } = usePeriod()
+  const q = useCompanyReport(period, valid)
+  // Khoảng ngày sai (giao diện tự phát hiện hoặc server trả PERIOD_INVALID) chỉ báo dưới ô "Đến ngày".
+  const periodInvalid = !valid || isPeriodInvalid(q.error)
 
   let content
-  if (q.isError && !q.data)
+  if (periodInvalid) content = null
+  else if (q.isError && !q.data)
     content =
       q.error instanceof ApiError && q.error.status === 403 ? (
         <EmptyState icon={Lock} title={t.forbiddenTitle} description={tc.forbiddenDescription} />
@@ -62,6 +68,7 @@ export function CompanyDashboardView() {
           <p className="text-sm text-ink-muted">{tc.readOnlyDetail}</p>
         </div>
       </div>
+      <PeriodFilter period={period} onChange={setPeriod} invalid={periodInvalid} />
       {content}
     </div>
   )

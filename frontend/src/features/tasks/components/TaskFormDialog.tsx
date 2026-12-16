@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useId, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
-import { useProjectMembers } from '@/features/projects'
+import { useProject, useProjectMembers } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
-import { formatHours } from '@/shared/lib/format'
+import { formatDate, formatHours } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import {
   Button,
@@ -19,6 +19,7 @@ import {
 } from '@/shared/ui'
 import { useProjectLabels, useSettings } from '../api/queries'
 import { taskFormSchema, type TaskFormInput, type TaskFormOutput } from '../model/schemas'
+import { todayValue } from '../model/timeLogForm'
 import { STORY_POINTS, type Task, type TaskInput } from '../model/types'
 
 const t = messages.tasks.form
@@ -36,6 +37,8 @@ const FIELD_ERRORS: Record<string, FieldName> = {
   LABEL_NOT_FOUND: 'labelIds',
   TASK_ASSIGNEE_INVALID: 'assigneeId',
   TASK_DUE_DATE_REASON_REQUIRED: 'dueDateReason',
+  TASK_ASSIGNEE_LOCKED: 'assigneeId',
+  TASK_DUE_DATE_LOCKED: 'dueDate',
 }
 
 export interface TaskFormDialogProps {
@@ -128,6 +131,19 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
   // Story Point sửa được ở mọi cột trước Done; việc đã hoàn thành thì khóa (server cũng chặn — CF-06).
   const spLocked = task?.column.statusGroup === 'done'
   if (spLocked) estimateHint = t.storyPointLocked
+  // GV7/GV8: cùng lý do, người nhận và hạn chót cũng khóa khi Done (server trả 409 *_LOCKED).
+  const doneLocked = spLocked
+
+  // H2/H3: hạn bất thường chỉ cảnh báo, không chặn (Manager có thể nhập việc đã trễ để theo dõi;
+  // dự án có thể gia hạn sau). Chỉ cảnh báo khi người dùng đổi hạn, không làm phiền với hạn cũ.
+  const project = useProject(projectId)
+  const dueChanged = newDue !== '' && newDue !== (task?.dueDate ?? '')
+  const projectEnd = project.data?.endDate ?? null
+  const today = todayValue()
+  let dueWarning: string | undefined
+  if (dueChanged && newDue < today) dueWarning = t.duePast(formatDate(today) ?? today)
+  else if (dueChanged && projectEnd !== null && newDue > projectEnd)
+    dueWarning = t.dueAfterProjectEnd(formatDate(projectEnd) ?? projectEnd)
 
   const selected = useWatch({ control, name: 'labelIds' })
   const toggleLabel = (id: string, on: boolean) => {
@@ -197,6 +213,8 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
               type="date"
               label={t.dueDate}
               error={errors.dueDate?.message}
+              hint={doneLocked ? t.dueDateLocked : dueWarning}
+              readOnly={doneLocked}
               {...register('dueDate')}
             />
           </div>
@@ -231,8 +249,15 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
             options={assigneeOptions}
             error={errors.assigneeId?.message}
             hint={
-              members.isPending ? t.membersLoading : members.isError ? t.membersError : undefined
+              doneLocked
+                ? t.assigneeLocked
+                : members.isPending
+                  ? t.membersLoading
+                  : members.isError
+                    ? t.membersError
+                    : undefined
             }
+            disabled={doneLocked}
             {...register('assigneeId')}
           />
           <fieldset

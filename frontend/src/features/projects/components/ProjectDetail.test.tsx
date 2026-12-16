@@ -22,9 +22,9 @@ afterEach(() => {
   current = undefined
 })
 
-function mockDetail(board: Board = makeBoard()) {
+function mockDetail(board: Board = makeBoard(), project = makeProject()) {
   server.use(
-    mock.get(P, () => HttpResponse.json(makeProject())),
+    mock.get(P, () => HttpResponse.json(project)),
     mock.get(`${P}/members`, () => HttpResponse.json({ items: MEMBERS })),
     mock.get(`${P}/board`, () => HttpResponse.json(board)),
   )
@@ -80,6 +80,110 @@ describe('Chi tiết dự án (CF-03)', () => {
     await waitFor(() => {
       expect(body).toMatchObject({ name: 'Cổng thông tin khách hàng', status: 'paused' })
     })
+  })
+
+  // H4/H7 (chốt 16/12): đóng dự án là đổi cấu hình dùng chung → hỏi lại, nêu hệ quả.
+  describe('Đóng và mở lại dự án', () => {
+    function capturePut(status: 'completed' | 'in_progress') {
+      const bodies: unknown[] = []
+      server.use(
+        mock.put(P, async ({ request }) => {
+          bodies.push(await request.json())
+          return HttpResponse.json(makeProject({ status }))
+        }),
+      )
+      return bodies
+    }
+
+    it('chọn Hoàn thành thì hỏi lại; xác nhận mới gửi PUT', async () => {
+      mockDetail()
+      const bodies = capturePut('completed')
+      setup('/projects/p-1', 'manager')
+      await userEvent.click(await screen.findByRole('button', { name: t.detail.edit }))
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.selectOptions(within(dialog).getByLabelText(t.form.status), 'completed')
+      await userEvent.click(within(dialog).getByRole('button', { name: t.form.save }))
+
+      expect(
+        await within(dialog).findByText(t.form.confirmCloseTitle(t.status.completed)),
+      ).toBeInTheDocument()
+      expect(within(dialog).getByText(t.form.confirmCloseHint)).toBeInTheDocument()
+      expect(bodies).toHaveLength(0)
+
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: t.form.confirmClose(t.status.completed) }),
+      )
+      await waitFor(() => {
+        expect(bodies).toHaveLength(1)
+      })
+      expect(bodies[0]).toMatchObject({ status: 'completed' })
+    })
+
+    it('bấm Quay lại thì về form, không gửi PUT', async () => {
+      mockDetail()
+      const bodies = capturePut('completed')
+      setup('/projects/p-1', 'manager')
+      await userEvent.click(await screen.findByRole('button', { name: t.detail.edit }))
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.selectOptions(within(dialog).getByLabelText(t.form.status), 'cancelled')
+      await userEvent.click(within(dialog).getByRole('button', { name: t.form.save }))
+      await userEvent.click(await within(dialog).findByRole('button', { name: t.form.backToForm }))
+
+      expect(within(dialog).getByLabelText(t.form.status)).toHaveValue('cancelled')
+      expect(within(dialog).getByRole('button', { name: t.form.save })).toBeEnabled()
+      expect(bodies).toHaveLength(0)
+    })
+
+    it('dự án đã hoàn thành: ô chỉ đọc, Lưu khóa kèm lý do tới khi chọn trạng thái mở', async () => {
+      mockDetail(makeBoard(), makeProject({ status: 'completed' }))
+      const bodies = capturePut('in_progress')
+      setup('/projects/p-1', 'manager')
+      await userEvent.click(await screen.findByRole('button', { name: t.detail.edit }))
+      const dialog = await screen.findByRole('dialog')
+
+      expect(within(dialog).getByLabelText(t.form.name)).toHaveAttribute('readonly')
+      expect(within(dialog).getByLabelText(t.form.description)).toHaveAttribute('readonly')
+      const save = within(dialog).getByRole('button', { name: t.form.save })
+      expect(save).toBeDisabled()
+      expect(save).toHaveAccessibleDescription(t.form.closedOnlyStatus(t.status.completed))
+      // Đóng → đóng bị backend chặn nên không có trong danh sách.
+      const select = within(dialog).getByLabelText(t.form.status)
+      expect(within(select).queryByRole('option', { name: t.status.cancelled })).toBeNull()
+
+      await userEvent.selectOptions(select, 'in_progress')
+      expect(save).toBeEnabled()
+      await userEvent.click(save)
+      expect(
+        await within(dialog).findByText(t.form.confirmReopenTitle(t.status.in_progress)),
+      ).toBeInTheDocument()
+      await userEvent.click(within(dialog).getByRole('button', { name: t.form.confirmReopen }))
+      await waitFor(() => {
+        expect(bodies).toHaveLength(1)
+      })
+      expect(bodies[0]).toMatchObject({ status: 'in_progress', name: 'Cổng thông tin khách hàng' })
+    })
+  })
+
+  // H5 (chốt 16/12): dự án đã đóng → cấu hình khóa kèm lý do, nút "Sửa thông tin" vẫn còn
+  // để Manager đổi trạng thái mở lại.
+  it.each(['members', 'columns', 'transitions'] as const)(
+    'dự án đã hoàn thành: tab %s khóa cấu hình kèm lý do',
+    async (tab) => {
+      mockDetail(makeBoard(), makeProject({ status: 'completed' }))
+      setup(`/projects/p-1?tab=${tab}`, 'manager')
+      expect(await screen.findByText(t.detail.configLocked(t.status.completed))).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: t.detail.edit })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t.members.add })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t.columns.add })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t.transitions.save })).not.toBeInTheDocument()
+    },
+  )
+
+  it('dự án đang tiến hành: không hiện ghi chú khóa cấu hình', async () => {
+    mockDetail()
+    setup('/projects/p-1?tab=columns', 'manager')
+    expect(await screen.findByRole('button', { name: t.columns.add })).toBeInTheDocument()
+    expect(screen.queryByText(t.detail.configLocked(t.status.in_progress))).not.toBeInTheDocument()
   })
 
   describe('Thành viên', () => {

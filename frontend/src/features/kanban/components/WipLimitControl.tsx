@@ -8,7 +8,15 @@ import { useToast } from '@/shared/ui'
 const t = messages.kanban.wip
 
 /** Ô đổi giới hạn WIP — chỉ hiện cho Manager phụ trách (server vẫn kiểm lại quyền). */
-export function WipLimitControl({ project }: { project: Project }) {
+export function WipLimitControl({
+  project,
+  lockedReason,
+}: {
+  project: Project
+  /** H5: có lý do thì ô và nút bị khóa, lý do hiện ngay cạnh (dự án đã đóng). */
+  lockedReason?: string
+}) {
+  const locked = lockedReason !== undefined
   const [value, setValue] = useState(String(project.wipLimit))
   const [error, setError] = useState<string | null>(null)
   const save = useSetWipLimit(project.id)
@@ -50,6 +58,7 @@ export function WipLimitControl({ project }: { project: Project }) {
         min={WIP_LIMIT_MIN}
         max={WIP_LIMIT_MAX}
         value={value}
+        disabled={locked}
         onChange={(e) => {
           setValue(e.target.value)
         }}
@@ -60,13 +69,18 @@ export function WipLimitControl({ project }: { project: Project }) {
       />
       <button
         type="submit"
-        disabled={save.isPending}
-        className="h-8 rounded-md border border-line-strong bg-surface px-2.5 text-sm font-semibold text-ink hover:bg-subtle disabled:text-disabled"
+        disabled={locked || save.isPending}
+        aria-describedby="wip-limit-note"
+        className="h-8 rounded-md border border-line-strong bg-surface px-2.5 text-sm font-semibold text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:text-disabled"
       >
         {t.save}
       </button>
-      <span id="wip-limit-note" role={error ? 'alert' : undefined} className="text-sm text-bad">
-        {error}
+      <span
+        id="wip-limit-note"
+        role={error ? 'alert' : undefined}
+        className={locked ? 'text-sm text-ink-muted' : 'text-sm text-bad'}
+      >
+        {locked ? lockedReason : error}
       </span>
     </form>
   )

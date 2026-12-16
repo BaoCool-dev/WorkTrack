@@ -67,10 +67,12 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 export function TaskDetailDialog({
   initial,
   canEdit: canEditPerm,
-  projectStatus,
+  projectStatus: projectStatusProp,
   onClose,
 }: TaskDetailDialogProps) {
-  const closed = projectStatus !== undefined && isProjectClosed(projectStatus)
+  // K1: mở từ "Công việc của tôi" không có dự án trong tay → dùng projectStatus trong DTO công việc.
+  const projectStatus = projectStatusProp ?? initial.projectStatus
+  const closed = isProjectClosed(projectStatus)
   // Quyền vẫn là của Manager phụ trách; dự án đóng thì tạm không ghi được (server chặn EnsureOpen).
   const canEdit = canEditPerm && !closed
   const query = useTask(initial.id)
@@ -284,6 +286,7 @@ export function TaskDetailDialog({
         <TimeLogSection
           task={task}
           canLog={canLog}
+          projectStatus={projectStatus}
           onLog={() => {
             setLogging(true)
           }}

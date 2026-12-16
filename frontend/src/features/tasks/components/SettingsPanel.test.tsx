@@ -94,6 +94,9 @@ describe('Tab Cấu hình B1 (CF-06)', () => {
     await user.click(screen.getByRole('button', { name: t.save }))
     const dialog = await screen.findByRole('dialog', { name: t.confirmTitle('4', '6') })
     expect(within(dialog).getByText(t.confirmHint)).toBeVisible()
+    // S1 (a): số mới chỉ áp dụng cho việc đặt SP sau khi đổi, không tính lại việc cũ.
+    expect(t.confirmHint).toMatch(/sau khi đổi/)
+    expect(t.confirmHint).not.toMatch(/tính lại/)
     expect(bodies).toEqual([])
     await user.click(within(dialog).getByRole('button', { name: t.confirm }))
     expect(await screen.findByText(t.saved)).toBeInTheDocument()

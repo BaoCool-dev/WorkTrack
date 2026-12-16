@@ -372,6 +372,22 @@ describe('Gợi ý người nhận bằng AI (CF-12)', () => {
     expect(puts[0]).toMatchObject({ assigneeId: 'u-3', title: 'Thiết kế API đăng nhập' })
   })
 
+  it('Gemini không phản hồi → mỗi người hiện lý do "Xếp hạng tự động…", vẫn giao được', async () => {
+    mockProject()
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-1/ai/suggest-assignees`, () =>
+        HttpResponse.json({
+          items: SUGGESTIONS.map((s) => ({ ...s, reason: ts.fallbackReason })),
+        }),
+      ),
+    )
+    const { user, dialog } = await openDetail('manager')
+    await user.click(await within(dialog).findByRole('button', { name: ts.open }))
+    const list = await within(dialog).findByRole('list', { name: ts.listLabel })
+    expect(within(list).getAllByText(ts.fallbackReason)).toHaveLength(3)
+    expect(within(list).getByRole('button', { name: ts.acceptFor('Phạm Minh Khoa') })).toBeEnabled()
+  })
+
   it.each<Role>(['member', 'ceo'])('%s không thấy nút Gợi ý người nhận', async (role) => {
     mockProject()
     const { dialog } = await openDetail(role)

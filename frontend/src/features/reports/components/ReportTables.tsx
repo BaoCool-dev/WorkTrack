@@ -19,7 +19,10 @@ export function AssigneeTable({ assignees }: { assignees: AssigneeReport[] }) {
         { label: c.person },
         { label: c.tasks, numeric: true },
         { label: c.done, numeric: true },
+        { label: c.creditedStoryPoints, numeric: true },
         { label: c.compliance, numeric: true },
+        { label: c.originalCompliance, numeric: true },
+        { label: c.extensions, numeric: true },
         { label: c.estimated, numeric: true },
         { label: c.actual, numeric: true },
         { label: c.deviation, numeric: true },
@@ -35,7 +38,10 @@ export function AssigneeTable({ assignees }: { assignees: AssigneeReport[] }) {
             </td>
             <td className={num}>{formatNumber(s.counts.total)}</td>
             <td className={num}>{formatNumber(s.counts.done)}</td>
+            <td className={num}>{formatNumber(a.creditedStoryPoints)}</td>
             <td className={num}>{formatPercent(s.compliance.percent)}</td>
+            <td className={num}>{formatPercent(s.originalCompliance.percent)}</td>
+            <td className={num}>{formatNumber(s.extensions)}</td>
             <td className={num}>{formatMinutesAsHours(s.hours.estimatedMinutes)}</td>
             <td className={num}>{formatMinutesAsHours(s.hours.actualMinutes)}</td>
             <td className={num}>{formatDeviation(s.hours.deviationMinutes)}</td>

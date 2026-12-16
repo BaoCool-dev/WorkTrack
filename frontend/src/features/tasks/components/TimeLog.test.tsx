@@ -111,6 +111,25 @@ describe('Hộp Log giờ (CF-08)', () => {
     expect(posted).toBe(false)
   })
 
+  it('H1: vượt 24 giờ trong ngày → lỗi hiện ngay dưới ô Số giờ, form giữ nguyên', async () => {
+    mockAll()
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-1/time-logs`, () =>
+        HttpResponse.json(
+          { error: { code: 'TIME_LOG_DAILY_LIMIT', message: 'vượt 24 giờ' } },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { user, form } = await openLogDialog()
+    await user.type(within(form).getByLabelText(tl.hours), '20')
+    await user.type(within(form).getByLabelText(tl.note), 'Sửa lỗi')
+    await user.click(within(form).getByRole('button', { name: tl.submit }))
+    expect(await within(form).findByText(tl.dailyLimit)).toBeInTheDocument()
+    expect(within(form).getByLabelText(tl.hours)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('dialog', { name: tl.dialogTitle })).toBeInTheDocument()
+  })
+
   it('ghi 1,5 giờ = 90 phút, báo toast và trở về chi tiết', async () => {
     mockAll()
     let body: unknown
@@ -312,6 +331,20 @@ describe('Log giờ — báo trước khi không ghi được (R3) [CF-08]', () 
     const logButton = within(dialog).getByRole('button', { name: tl.log })
     expect(logButton).toBeDisabled()
     expect(logButton).toHaveAccessibleDescription(tl.closedReason)
+    const list = await within(dialog).findByRole('list', { name: tl.listLabel })
+    expect(within(list).getByRole('button', { name: /^Xóa log giờ/ })).toBeDisabled()
+  })
+
+  it('K1/H6: mở từ Công việc của tôi, dự án đã hoàn thành → ghi chú dự án đóng, Log giờ và Xóa bị khóa kèm lý do', async () => {
+    const task = { ...parent, projectStatus: 'completed' as const }
+    mockAll({ task, logs: [makeTimeLog()] })
+    const { dialog } = await openDetail()
+    const status = messages.projects.status.completed
+    expect(await within(dialog).findByText(t.detail.projectClosed(status))).toBeInTheDocument()
+    const reason = tl.projectClosedReason(status)
+    const logButton = within(dialog).getByRole('button', { name: tl.log })
+    expect(logButton).toBeDisabled()
+    expect(logButton).toHaveAccessibleDescription(reason)
     const list = await within(dialog).findByRole('list', { name: tl.listLabel })
     expect(within(list).getByRole('button', { name: /^Xóa log giờ/ })).toBeDisabled()
   })

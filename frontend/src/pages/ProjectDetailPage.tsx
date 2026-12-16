@@ -13,7 +13,9 @@ export function ProjectDetailPage() {
         projectId={projectId}
         renderBoard={(p, canManage) => <KanbanBoard project={p} canManage={canManage} />}
         renderTasks={(p, canManage) => <ProjectTasksPanel project={p} canManage={canManage} />}
-        renderLabels={(p) => <ProjectLabelsPanel projectId={p.id} />}
+        renderLabels={(p, canConfigure) => (
+          <ProjectLabelsPanel projectId={p.id} canEdit={canConfigure} />
+        )}
       />
     </div>
   )

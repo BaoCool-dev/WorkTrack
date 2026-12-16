@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import type { Role, Session } from '@/features/auth'
 import type { Project } from '@/features/projects'
-import { formatNumber, overdueDays } from '@/shared/lib/format'
+import { formatDate, formatNumber, overdueDays } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 import { makeBoard, makeProject, MEMBERS } from '../../projects/test-data'
+import { todayValue } from '../model/timeLogForm'
 import type { Task, TaskInput } from '../model/types'
 import { LABELS, makeTask, page, PROJECT_LABELS } from '../test-data'
 
@@ -330,6 +331,11 @@ describe('Dự án đã đóng (Hoàn thành / Đã hủy)', () => {
       const dialog = await screen.findByRole('dialog', { name: task.title })
       expect(await within(dialog).findByText(note)).toBeInTheDocument()
       expect(within(dialog).queryByRole('button', { name: t.detail.edit })).not.toBeInTheDocument()
+      // H6: log giờ bị khóa kèm lý do nêu trạng thái dự án (không đợi server trả PROJECT_CLOSED).
+      const reason = t.timeLog.projectClosedReason(messages.projects.status[status])
+      const logButton = within(dialog).getByRole('button', { name: t.timeLog.log })
+      expect(logButton).toBeDisabled()
+      expect(logButton).toHaveAccessibleDescription(reason)
     },
   )
 })
@@ -478,15 +484,101 @@ describe('Chi tiết công việc (CF-06)', () => {
       await user.click(await within(detail).findByRole('button', { name: t.detail.edit }))
       const form = await screen.findByRole('dialog', { name: t.form.editTitle })
       const sp = within(form).getByLabelText(t.form.storyPoint)
+      const assignee = within(form).getByLabelText(t.form.assignee)
+      const due = within(form).getByLabelText(t.form.dueDate)
       if (locked) {
         expect(sp).toBeDisabled()
         expect(within(form).getByText(t.form.storyPointLocked)).toBeInTheDocument()
+        // GV7/GV8: người nhận và hạn chót khóa kèm lý do.
+        expect(assignee).toBeDisabled()
+        expect(assignee).toHaveAccessibleDescription(t.form.assigneeLocked)
+        expect(due).toHaveAttribute('readonly')
+        expect(due).toHaveAccessibleDescription(t.form.dueDateLocked)
       } else {
         expect(sp).toBeEnabled()
         expect(within(form).queryByText(t.form.storyPointLocked)).not.toBeInTheDocument()
+        expect(assignee).toBeEnabled()
+        expect(due).not.toHaveAttribute('readonly')
+        expect(within(form).queryByText(t.form.assigneeLocked)).not.toBeInTheDocument()
+        expect(within(form).queryByText(t.form.dueDateLocked)).not.toBeInTheDocument()
       }
     },
   )
+
+  it('server trả TASK_ASSIGNEE_LOCKED thì lỗi hiện dưới ô người nhận', async () => {
+    const task = makeTask()
+    mockProject([task])
+    mockDetail(task)
+    server.use(
+      mock.put(`${API}/api/v1/tasks/t-1`, () =>
+        HttpResponse.json(
+          { error: { code: 'TASK_ASSIGNEE_LOCKED', message: 'Không đổi được người nhận.' } },
+          { status: 409 },
+        ),
+      ),
+    )
+    setup('manager')
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: t.list.open('Thiết kế API đăng nhập') }),
+    )
+    const detail = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    await user.click(await within(detail).findByRole('button', { name: t.detail.edit }))
+    const form = await screen.findByRole('dialog', { name: t.form.editTitle })
+    await user.click(within(form).getByRole('button', { name: t.form.save }))
+    expect(await within(form).findByText('Không đổi được người nhận.')).toBeInTheDocument()
+    expect(within(form).getByLabelText(t.form.assignee)).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  describe('Cảnh báo hạn bất thường, không chặn (H2/H3)', () => {
+    async function openEdit(project: Partial<Project>, onPut: (b: TaskInput) => void) {
+      const task = makeTask()
+      mockProject([task], [], project)
+      mockDetail(task)
+      server.use(
+        mock.put(`${API}/api/v1/tasks/t-1`, async ({ request }) => {
+          onPut((await request.json()) as TaskInput)
+          return HttpResponse.json(task)
+        }),
+      )
+      setup('manager')
+      const user = userEvent.setup()
+      await user.click(
+        await screen.findByRole('button', { name: t.list.open('Thiết kế API đăng nhập') }),
+      )
+      const detail = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+      await user.click(await within(detail).findByRole('button', { name: t.detail.edit }))
+      const form = await screen.findByRole('dialog', { name: t.form.editTitle })
+      return { user, form, due: within(form).getByLabelText(t.form.dueDate) }
+    }
+
+    it('hạn đã qua: hiện cảnh báo nêu hôm nay, vẫn lưu được', async () => {
+      let body: TaskInput | undefined
+      const { user, form, due } = await openEdit({ endDate: null }, (b) => {
+        body = b
+      })
+      await user.clear(due)
+      await user.type(due, '2020-01-06')
+      const today = formatDate(todayValue()) ?? ''
+      expect(due).toHaveAccessibleDescription(t.form.duePast(today))
+      await user.click(within(form).getByRole('button', { name: t.form.save }))
+      await waitFor(() => {
+        expect(body?.dueDate).toBe('2020-01-06')
+      })
+    })
+
+    it('hạn sau ngày kết thúc dự án: cảnh báo nêu ngày kết thúc', async () => {
+      const { user, due } = await openEdit({ endDate: '2099-01-31' }, () => {})
+      await user.clear(due)
+      await user.type(due, '2099-02-15')
+      expect(due).toHaveAccessibleDescription(t.form.dueAfterProjectEnd('31/01/2099'))
+    })
+
+    it('không đổi hạn thì không cảnh báo', async () => {
+      const { form } = await openEdit({ endDate: '2000-01-01' }, () => {})
+      expect(within(form).queryByText(/Hạn chót sau ngày kết thúc/)).not.toBeInTheDocument()
+    })
+  })
 
   describe('Gia hạn bắt buộc lý do (CF-06)', () => {
     async function openEdit(onPut: (b: TaskInput) => Response) {
