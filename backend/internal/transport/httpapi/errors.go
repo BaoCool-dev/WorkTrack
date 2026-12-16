@@ -124,8 +124,8 @@ var domainErrors = []struct {
 	{domain.ErrLabelInUse, httpError{http.StatusConflict, "LABEL_IN_USE", "Nhãn đang được gắn vào công việc. Hãy gỡ nhãn khỏi các công việc đó trước rồi xóa."}},
 	{domain.ErrLabelOtherProject, httpError{http.StatusUnprocessableEntity, "LABEL_OTHER_PROJECT", "Nhãn thuộc dự án khác, không gắn được vào công việc này"}},
 	{domain.ErrInvalidAssignee, httpError{http.StatusUnprocessableEntity, "TASK_ASSIGNEE_INVALID", "Người nhận việc phải là thành viên đang hoạt động của dự án. Thêm người đó vào dự án trước rồi giao việc."}},
-	{domain.ErrTaskAlreadyAssigned, httpError{http.StatusConflict, "TASK_ALREADY_ASSIGNED", "Công việc đã có người nhận"}},
-	{domain.ErrTaskNotClaimable, httpError{http.StatusConflict, "TASK_NOT_CLAIMABLE", "Chỉ nhận được công việc chưa giao đang ở nhóm Cần làm"}},
+	{domain.ErrTaskAlreadyAssigned, httpError{http.StatusConflict, "TASK_ALREADY_ASSIGNED", "Công việc vừa có người khác nhận trước. Tải lại để xem việc khác."}},
+	{domain.ErrTaskNotClaimable, httpError{http.StatusConflict, "TASK_NOT_CLAIMABLE", "Việc này không còn ở nhóm Cần làm (có thể vừa được chuyển cột) nên không nhận được. Tải lại danh sách để xem việc còn nhận được."}},
 	{domain.ErrBoardNeedsTodoColumn, httpError{http.StatusConflict, "BOARD_NEEDS_TODO_COLUMN", "Bảng Kanban cần ít nhất một cột nhóm Cần làm để tạo công việc"}},
 	{domain.ErrInvalidSetting, httpError{http.StatusUnprocessableEntity, "SETTING_INVALID", "Số giờ cho 1 Story Point phải từ 1 đến 40"}},
 	{domain.ErrSettingProjectsRunning, httpError{http.StatusConflict, "SETTING_PROJECTS_RUNNING", "Đang có dự án chạy dở nên chưa đổi được số giờ cho 1 Story Point. Hãy đổi sau khi các dự án đó đã hoàn thành hoặc hủy."}},
@@ -134,7 +134,7 @@ var domainErrors = []struct {
 	{domain.ErrReopenReasonRequired, httpError{http.StatusUnprocessableEntity, "TASK_REOPEN_REASON_REQUIRED", "Cần nhập lý do (tối đa 500 ký tự) khi đưa công việc đã hoàn thành về cột đang làm"}},
 	{domain.ErrTaskNotAssignee, httpError{http.StatusForbidden, "TASK_NOT_ASSIGNEE", "Bạn chỉ được kéo công việc đang giao cho chính mình." + forbiddenHint}},
 	{domain.ErrTaskVersionConflict, httpError{http.StatusConflict, "TASK_VERSION_CONFLICT", "Công việc vừa được người khác thay đổi, bảng đã tải lại bản mới nhất"}},
-	{domain.ErrWIPLimitReached, httpError{http.StatusConflict, "TASK_WIP_LIMIT", "Người nhận việc đã đủ số việc đang làm theo giới hạn WIP của dự án"}},
+	{domain.ErrWIPLimitReached, httpError{http.StatusConflict, "TASK_WIP_LIMIT", "Người nhận việc đã đủ số việc đang làm theo giới hạn WIP của dự án. Hoàn thành hoặc chuyển bớt việc đang làm trước."}},
 	{domain.ErrInvalidWIPLimit, httpError{http.StatusUnprocessableEntity, "WIP_LIMIT_INVALID", "Giới hạn WIP phải từ 1 đến 20"}},
 	// CF-07 — việc con, bình luận, thông báo.
 	{domain.ErrSubtaskNotAllowed, httpError{http.StatusForbidden, "SUBTASK_NOT_ALLOWED", "Chỉ người nhận công việc cha hoặc Manager của dự án được thao tác việc con." + forbiddenHint}},
@@ -145,8 +145,8 @@ var domainErrors = []struct {
 	// CF-08: Log time.
 	{domain.ErrInvalidLogMinutes, httpError{http.StatusUnprocessableEntity, "TIME_LOG_MINUTES_INVALID", "Số phút phải từ 1 đến 1440"}},
 	{domain.ErrInvalidLogNote, httpError{http.StatusUnprocessableEntity, "TIME_LOG_NOTE_INVALID", "Mô tả công việc đã làm là bắt buộc, tối đa 500 ký tự"}},
-	{domain.ErrInvalidLogDate, httpError{http.StatusUnprocessableEntity, "TIME_LOG_DATE_INVALID", "Ngày làm việc không được ở tương lai hoặc trước ngày tạo công việc"}},
-	{domain.ErrTimeLogClosed, httpError{http.StatusConflict, "TIME_LOG_CLOSED", "Công việc đã hoàn thành quá 24 giờ, không thể log thêm hoặc xóa giờ"}},
+	{domain.ErrInvalidLogDate, httpError{http.StatusUnprocessableEntity, "TIME_LOG_DATE_INVALID", "Ngày làm việc phải nằm trong khoảng từ ngày tạo công việc tới hôm nay. Chọn lại ngày trong khoảng đó."}},
+	{domain.ErrTimeLogClosed, httpError{http.StatusConflict, "TIME_LOG_CLOSED", "Công việc đã hoàn thành quá 24 giờ, không thể log thêm hoặc xóa giờ. Nhờ Manager mở lại việc nếu cần ghi bổ sung."}},
 	{domain.ErrTimeLogNotAllowed, httpError{http.StatusForbidden, "TIME_LOG_NOT_ALLOWED", "Bạn không có quyền log giờ hoặc xóa log này." + forbiddenHint}},
 	{domain.ErrTimeLogNotFound, httpError{http.StatusNotFound, "TIME_LOG_NOT_FOUND", "Không tìm thấy log giờ"}},
 	// CF-09: nghiệm thu.

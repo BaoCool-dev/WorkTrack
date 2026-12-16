@@ -59,6 +59,28 @@ func (s *Service) List(ctx context.Context, actor authz.Principal, taskID uuid.U
 	return domain.Page[domain.TimeLog]{Items: items, Page: p.Page, PageSize: p.PageSize, Total: total}, nil
 }
 
+// WindowClosed cho biết công việc đã khóa Log time chưa: chính nó hoặc việc cha đã Done quá 24 giờ.
+// Chỉ để giao diện khóa nút và nêu lý do TRƯỚC khi người dùng gửi (nguyên tắc 16/12);
+// Create/Delete vẫn kiểm lại trong giao dịch đã khóa, vì trạng thái có thể đổi ngay sau lúc đọc.
+func (s *Service) WindowClosed(ctx context.Context, actor authz.Principal, taskID uuid.UUID) (bool, error) {
+	t, _, err := s.view(ctx, actor, taskID)
+	if err != nil {
+		return false, err
+	}
+	root, err := rootOf(ctx, s.store, t)
+	if err != nil {
+		return false, err
+	}
+	err = checkWindows(ctx, s.store, s.now(), t, root)
+	if errors.Is(err, domain.ErrTimeLogClosed) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return false, nil
+}
+
 // Create ghi giờ lên công việc (cha hoặc con).
 // Kiểm quyền hai lần: trước giao dịch để trả lỗi sớm, và trong giao dịch đã khóa
 // để không lệch khi Manager vừa giao lại việc hoặc vừa kéo việc sang Done.

@@ -20,7 +20,7 @@ import {
   Skeleton,
   useToast,
 } from '@/shared/ui'
-import { useDeleteTimeLog, useTimeLogs } from '../api/queries'
+import { useDeleteTimeLog, useTimeLogs, useTimeLogWindow } from '../api/queries'
 import { TIME_LOG_PAGE_SIZE, type Task, type TimeLog } from '../model/types'
 
 const t = messages.tasks.timeLog
@@ -40,6 +40,9 @@ export function TimeLogSection({ task, canLog, onLog }: TimeLogSectionProps) {
   const actual = task.actualMinutes / 60
   const hasEstimate = task.estimatedMinutes !== null
   const est = (task.estimatedMinutes ?? 0) / 60
+  // Báo trước khi việc đã khóa Log time (R09) thay vì để người dùng điền form rồi mới bị từ chối.
+  const logWindow = useTimeLogWindow(task.id, canLog)
+  const closed = logWindow.data?.closed === true
 
   return (
     <section className="flex flex-col gap-2">
@@ -63,19 +66,36 @@ export function TimeLogSection({ task, canLog, onLog }: TimeLogSectionProps) {
             variant="secondary"
             className="ml-auto"
             icon={<Clock aria-hidden className="size-4" />}
+            disabled={closed}
+            aria-describedby={closed ? closedReasonId(task.id) : undefined}
             onClick={onLog}
           >
             {t.log}
           </Button>
         )}
       </div>
+      {canLog && closed && (
+        <p id={closedReasonId(task.id)} className="text-sm text-ink-muted">
+          {t.closedReason}
+        </p>
+      )}
       {task.subtaskCount > 0 && <p className="text-sm text-ink-faint">{t.includesSubtasks}</p>}
-      <TimeLogHistory task={task} canLog={canLog} />
+      <TimeLogHistory task={task} canLog={canLog} closed={closed} />
     </section>
   )
 }
 
-function TimeLogHistory({ task, canLog }: { task: Task; canLog: boolean }) {
+const closedReasonId = (taskId: string) => `time-log-closed-${taskId}`
+
+function TimeLogHistory({
+  task,
+  canLog,
+  closed,
+}: {
+  task: Task
+  canLog: boolean
+  closed: boolean
+}) {
   const [page, setPage] = useState(1)
   const query = useTimeLogs(task.id, page)
 
@@ -105,7 +125,7 @@ function TimeLogHistory({ task, canLog }: { task: Task; canLog: boolean }) {
         className="flex flex-col divide-y divide-line rounded-md border border-line"
       >
         {query.data.items.map((log) => (
-          <TimeLogRow key={log.id} task={task} log={log} />
+          <TimeLogRow key={log.id} task={task} log={log} closed={closed} />
         ))}
       </ul>
       {query.data.total > TIME_LOG_PAGE_SIZE && (
@@ -120,7 +140,7 @@ function TimeLogHistory({ task, canLog }: { task: Task; canLog: boolean }) {
   )
 }
 
-function TimeLogRow({ task, log }: { task: Task; log: TimeLog }) {
+function TimeLogRow({ task, log, closed }: { task: Task; log: TimeLog; closed: boolean }) {
   const { user } = useAuth()
   const remove = useDeleteTimeLog(task)
   const toast = useToast()
@@ -174,9 +194,12 @@ function TimeLogRow({ task, log }: { task: Task; log: TimeLog }) {
             </div>
           ) : (
             <div>
+              {/* Lý do khóa đã hiện một lần ở đầu mục, nút trỏ tới đó qua aria-describedby. */}
               <Button
                 variant="ghost"
                 aria-label={t.deleteLabel(log.user.name, date)}
+                disabled={closed}
+                aria-describedby={closed ? closedReasonId(task.id) : undefined}
                 onClick={() => {
                   setConfirming(true)
                 }}

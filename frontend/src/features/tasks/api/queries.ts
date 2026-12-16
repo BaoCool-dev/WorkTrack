@@ -29,6 +29,7 @@ export const taskKeys = {
   commentPage: (taskId: string, page: number) => [...taskKeys.comments(taskId), page] as const,
   timeLogs: (taskId: string) => [...taskKeys.detail(taskId), 'timeLogs'] as const,
   timeLogPage: (taskId: string, page: number) => [...taskKeys.timeLogs(taskId), page] as const,
+  timeLogWindow: (taskId: string) => [...taskKeys.detail(taskId), 'timeLogWindow'] as const,
   reviews: (taskId: string) => [...taskKeys.detail(taskId), 'reviews'] as const,
   mine: () => [...taskKeys.all, 'mine'] as const,
   mineList: (p: MyTaskListParams) => [...taskKeys.mine(), 'list', p] as const,
@@ -255,6 +256,19 @@ export function useTimeLogs(taskId: string, page: number) {
     queryKey: taskKeys.timeLogPage(taskId, page),
     queryFn: () => tasksApi.timeLogs(taskId, page, TIME_LOG_PAGE_SIZE),
     placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * Hỏi server việc đã khóa Log time chưa (Done quá 24 giờ, tính theo việc gốc — R09) để tắt nút
+ * Log giờ/Xóa và nêu lý do TRƯỚC khi người dùng thao tác. Server vẫn là nơi chặn thật.
+ * Khóa nằm dưới detail(taskId) nên tự làm mới khi chi tiết việc bị invalidate (chuyển cột, mở lại).
+ */
+export function useTimeLogWindow(taskId: string, enabled = true) {
+  return useQuery({
+    queryKey: taskKeys.timeLogWindow(taskId),
+    queryFn: () => tasksApi.timeLogWindow(taskId),
+    enabled,
   })
 }
 

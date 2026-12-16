@@ -21,6 +21,7 @@ Vòng R0 (chỉ rà, chưa sửa code): rà validation và hộp xác nhận c�
 > Vòng R0, chế độ tự chạy: chỉ RÀ, không sửa code sản phẩm. Phần A: liệt kê mọi thao tác CRUD của Manager/Member/CEO. Phần B: rà các trường (chữ, số, ngày giờ, bấm hai lần, dữ liệu cũ, dự án đã đóng, việc đã Done, việc của người khác) và xếp AUTO/HOI. Phần C: kiểm lại 7 mục giảng viên yêu cầu. Ghi kết quả vào docs/review/kiem-tra/audit-validation-role-khac.md theo bảng 9 cột, chia vòng r1–r4, tối đa 20 AUTO mỗi vòng, kèm mục "Cần anh quyết" và "Kiểm tra tay tối nay". Mỗi dòng có file:dòng làm chứng cứ, không bịa. [rút gọn]
 > Vòng R1 — Manager — BACKEND, chế độ tự chạy: làm tất cả mục AUTO vòng r1 còn trống trong audit (NFC tên dự án/cột/tiêu đề việc, API thành viên trả số việc, câu lỗi 12 mã nói "vì sao + làm gì tiếp"). Mỗi chặn mới có test service + API (+ tích hợp nếu là ràng buộc CSDL). Không commit/push/đổi nhánh, không sửa sqlcgen tay, không làm yếu test; ghi Trạng thái ✅/❌ vào audit, việc nghiệp vụ chưa chốt ghi "Cần anh quyết". [rút gọn]
 > Vòng R2 — Manager — FRONTEND, chế độ tự chạy: làm tất cả mục AUTO vòng r2 còn trống trong audit (không làm HOI). Dùng lại cách của Admin; component ở features/admin chuyển lên src/shared/ui. Mỗi hành vi FE mới có test Vitest/RTL; chữ mới đặt trong messages.ts. Không commit/push/đổi nhánh, không làm yếu test; ghi Trạng thái ✅/❌ vào audit, việc nghiệp vụ chưa chốt ghi "Cần anh quyết". [rút gọn]
+> Vòng R3 — Member — backend và frontend, chế độ tự chạy: làm tất cả mục AUTO vòng r3 còn trống trong audit (min ngày log giờ, báo trước khi log đã khóa sau 24 giờ, V5 cho hộp log giờ và hộp lý do mở lại, câu lỗi 5 mã). Chặn mới ở BE có test service + API; hành vi FE mới có test Vitest/RTL; chữ mới trong messages.ts. Không commit/push/đổi nhánh, không làm yếu test; ghi Trạng thái ✅/❌ vào audit, việc nghiệp vụ chưa chốt ghi "Cần anh quyết". [rút gọn]
 
 ## Nội dung AI tạo ra
 <!-- Liệt kê theo file/phần: AI viết gì. Có thể kèm git diff --stat của commit AI. -->
@@ -71,6 +72,14 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - Test mới/sửa: `ProjectTasksPanel.test.tsx`, `KanbanBoard.test.tsx`, `ProjectList.test.tsx`, `ProjectDetail.test.tsx`, `Review.test.tsx`, `ProjectLabelsPanel.test.tsx`, `TaskCollab.test.tsx`.
 - "Cần anh quyết" thêm 2 dòng: xóa hai file cũ trong `features/admin`; thêm trạng thái dự án vào DTO việc để màn "Công việc của tôi" cũng báo trước.
 
+**Vòng R3 — Member — backend + frontend (audit dòng 64–72, tất cả ✅):**
+- Backend: `GET /api/v1/tasks/{taskID}/time-log-window` trả `{closed}`. `timelog.Service.WindowClosed` dùng cùng `rootOf` + `checkWindows` với lúc ghi/xóa, nên FE và BE có cùng một câu trả lời. Người ngoài dự án nhận 404 như các route giờ khác. Test service (`TestWindowClosed_CF08`, `…OutsiderNotFound…`) và API (`TestTimeLogAPI_Window_CF08`, `…WindowErrors…` cho 401/400/404).
+- Câu lỗi 5 mã (`TASK_ALREADY_ASSIGNED`, `TASK_NOT_CLAIMABLE`, `TASK_WIP_LIMIT`, `TIME_LOG_DATE_INVALID`, `TIME_LOG_CLOSED`) thêm phần làm gì tiếp. Test `TestMemberErrorMessages_IncludeNextStep_CF04_CF06_CF08`.
+- Frontend `TimeLogSection.tsx`: khi cửa sổ đã đóng thì khóa nút Log giờ và nút Xóa, hiện lý do ngay dưới (`aria-describedby`). Chỉ hỏi server khi người xem được log giờ.
+- `LogTimeDialog.tsx`: ô ngày có `min` theo ngày tạo của việc đang chọn (cha hoặc con), tính theo giờ Việt Nam (`createdDayValue`), kèm gợi ý khoảng ngày. Validate chặn ngày trước ngày tạo, câu lỗi nêu ngày. Hộp này và `ReopenReasonDialog.tsx` hỏi "Bỏ thay đổi chưa lưu?" khi đã nhập.
+- Lựa chọn kỹ thuật: thêm endpoint riêng thay vì thêm trường vào DTO chi tiết việc, để không đụng truy vấn sqlc của task. Không có câu hỏi nghiệp vụ mới.
+- Test mới: `timeLogForm.test.ts` (ngày tối thiểu, `createdDayValue`), `TimeLog.test.tsx` (khóa nút + lý do, ngày trước ngày tạo không gửi, hỏi bỏ thay đổi), `ReopenReasonDialog.test.tsx`.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -87,6 +96,8 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 | R2: test "hỏi bỏ thay đổi" ở danh sách việc tìm thấy hai nút "Tạo công việc" | Danh sách rỗng có thêm nút ở trạng thái rỗng | Test đỏ | Cho danh sách sẵn một việc |
 | R2: ESLint báo `no-unnecessary-condition` ở `TaskDetailDialog.tsx` (`closed && projectStatus`) | TS đã thu hẹp kiểu qua biến `closed` | `eslint` đỏ | Bỏ vế thừa |
 | R2: lệnh `rm` hai file cũ trong `features/admin` bị chặn | Phiên tự chạy không cho xóa | Hệ thống từ chối | Để lại, ghi "Cần anh quyết" |
+| R3: đặt tên biến cục bộ `window` cho kết quả `useTimeLogWindow`, che biến toàn cục `window` của trình duyệt | Đặt tên theo tên endpoint, không để ý trùng | Tự rà lại khi viết | Đổi thành `logWindow` |
+| R3: lệnh Bash ghép bằng `;` bị chặn quyền | Phiên tự chạy chỉ cho lệnh đơn | Hệ thống từ chối | Tách từng lệnh, dùng Grep/Read |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
@@ -95,3 +106,4 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - Mục `removeHint` nói ngược backend đã được đối chiếu ở cả hai phía: `messages.ts:490` và `project_repo.go:220-230`.
 - R1 (16/12): `gofmt -l ./internal/` rỗng; `go vet` các gói domain, transport/httpapi, application/project, infrastructure/postgres (cả `-tags=integration`) sạch; `go test ./internal/domain/ ./internal/transport/httpapi/ ./internal/application/...` ok; `go test -tags=integration ./internal/infrastructure/postgres/` ok (toàn gói). Không sửa frontend ở vòng này.
 - R2 (16/12): `npx vitest run src/features/tasks src/features/projects src/features/kanban src/features/admin src/shared` → 28 file, 405 test đạt. `npm run typecheck` đạt. `npx eslint` và `npx prettier --check` trên các thư mục đó sạch. Không sửa backend ở vòng này.
+- R3 (16/12): backend `go test ./internal/application/timelog/... ./internal/transport/httpapi/...` ok; `gofmt -l ./internal` rỗng; `go vet` hai gói sạch. Frontend `npx vitest run src/features/tasks src/features/kanban` → 18 file, 271 test đạt; `npm run typecheck` đạt; `npx eslint` và `npx prettier --check` trên `src/features/tasks`, `ReopenReasonDialog*`, `messages.ts` sạch.

@@ -286,6 +286,44 @@ func TestCreateDoneWindow_CF08(t *testing.T) {
 	}
 }
 
+// WindowClosed dùng đúng luật 24 giờ như Create để giao diện báo trước (audit r3 dòng 65).
+func TestWindowClosed_CF08(t *testing.T) {
+	cases := []struct {
+		name       string
+		task       string
+		closeWho   string // "" = không việc nào Done
+		doneBefore time.Duration
+		want       bool
+	}{
+		{"chưa Done → mở", "parent", "", 0, false},
+		{"cha Done đúng 24 giờ → còn mở", "parent", "parent", 24 * time.Hour, false},
+		{"cha Done 25 giờ → khóa", "parent", "parent", 25 * time.Hour, true},
+		{"con Done 25 giờ → khóa", "child", "child", 25 * time.Hour, true},
+		{"con khi cha Done 25 giờ → khóa", "child", "parent", 25 * time.Hour, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := setup()
+			ids := map[string]uuid.UUID{"parent": f.parentID, "child": f.childID}
+			if c.closeWho != "" {
+				f.setGroup(ids[c.closeWho], domain.GroupDone, now.Add(-c.doneBefore))
+			}
+			got, err := f.svc.WindowClosed(context.Background(), f.assignee, ids[c.task])
+			if err != nil || got != c.want {
+				t.Fatalf("got %v, %v; want %v", got, err, c.want)
+			}
+		})
+	}
+}
+
+// Người không xem được dự án không dò được trạng thái việc: 404 như các route khác.
+func TestWindowClosed_OutsiderNotFound_CF08(t *testing.T) {
+	f := setup()
+	if _, err := f.svc.WindowClosed(context.Background(), f.outsider, f.parentID); !errors.Is(err, domain.ErrTaskNotFound) {
+		t.Fatalf("err = %v, want ErrTaskNotFound", err)
+	}
+}
+
 func TestCreateDoneWithoutHistoryUsesUpdatedAt_CF08(t *testing.T) {
 	f := setup()
 	p := f.st.tasks[f.parentID]

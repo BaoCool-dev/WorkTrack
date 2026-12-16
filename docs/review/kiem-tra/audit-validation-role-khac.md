@@ -61,15 +61,15 @@ Cột "Trạng thái" để trống cho vòng sau điền.
 
 | Phần | Màn | Thao tác | Hiện có (backend/frontend) | Lệch | Đề xuất | Loại | Vòng | Trạng thái |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| B | Log time | Chọn ngày trước ngày tạo việc | BE chặn ở `BE/domain/timelog.go:64-76` (dòng 72). FE: `LogTimeDialog.tsx:103` chỉ có `max={today}`, thiếu `min`. Task có `createdAt` (`FE/features/tasks/model/types.ts:52`) | V1 | Thêm `min` = ngày tạo việc. Hiện gợi ý dưới ô ngày | AUTO | r3 | |
-| B | Log time | Log hoặc xóa log vào việc Done quá 24 giờ | BE kiểm ở `BE/application/timelog/service.go:188-203`. FE chỉ biết sau khi gửi (`LogTimeDialog.tsx:40,62`: `setClosed(true)` trong catch) | V1 | BE trả `doneAt` (hoặc cờ `timeLogClosed`) trong chi tiết việc. FE khóa nút log/xóa và nêu lý do | AUTO | r3 | |
-| A | Log time | Đóng hộp log giờ đang nhập | `LogTimeDialog.tsx` không có useDiscardGuard | V5 | Dùng hook đã chuyển lên shared ở r2 | AUTO | r3 | |
-| A | Kanban | Đóng hộp lý do mở lại | `ReopenReasonDialog.tsx` không có useDiscardGuard | V5 | Như trên | AUTO | r3 | |
-| B | Log time | Câu lỗi ngày không hợp lệ | `errors.go:148` TIME_LOG_DATE_INVALID | V3 | Nêu khoảng ngày được phép (từ ngày tạo việc tới hôm nay) | AUTO | r3 | |
-| B | Log time | Câu lỗi đã khóa log | `errors.go:149` TIME_LOG_CLOSED | V3 | Thêm câu: "Nhờ Manager mở lại việc nếu cần ghi bổ sung" | AUTO | r3 | |
-| A | Kanban | Vượt WIP | `errors.go:137` TASK_WIP_LIMIT | V3 | Thêm câu: "Hoàn thành hoặc chuyển bớt việc đang làm trước" | AUTO | r3 | |
-| A | Việc chưa giao | Nhận việc không nhận được | `errors.go:128` TASK_NOT_CLAIMABLE | V3 | Nói vì sao và gợi ý tải lại danh sách | AUTO | r3 | |
-| A | Việc chưa giao | Nhận việc người khác vừa nhận (dữ liệu cũ) | `errors.go:127` TASK_ALREADY_ASSIGNED | V3 | Thêm câu: "Tải lại để xem việc khác" | AUTO | r3 | |
+| B | Log time | Chọn ngày trước ngày tạo việc | BE chặn ở `BE/domain/timelog.go:64-76` (dòng 72). FE: `LogTimeDialog.tsx:103` chỉ có `max={today}`, thiếu `min`. Task có `createdAt` (`FE/features/tasks/model/types.ts:52`) | V1 | Thêm `min` = ngày tạo việc. Hiện gợi ý dưới ô ngày | AUTO | r3 | ✅ `LogTimeDialog.tsx` (min + gợi ý theo ngày tạo của việc đang chọn), `timeLogForm.ts` (`createdDayValue`, chặn ngày trước), `messages.ts`; test `timeLogForm.test.ts`, `TimeLog.test.tsx` |
+| B | Log time | Log hoặc xóa log vào việc Done quá 24 giờ | BE kiểm ở `BE/application/timelog/service.go:188-203`. FE chỉ biết sau khi gửi (`LogTimeDialog.tsx:40,62`: `setClosed(true)` trong catch) | V1 | BE trả `doneAt` (hoặc cờ `timeLogClosed`) trong chi tiết việc. FE khóa nút log/xóa và nêu lý do | AUTO | r3 | ✅ BE thêm `GET /api/v1/tasks/{id}/time-log-window` → `{closed}` (`timelog/service.go` `WindowClosed`, `timelog_handler.go`, `router.go`); FE `queries.ts` `useTimeLogWindow`, `TimeLogSection.tsx` vô hiệu Log giờ/Xóa + lý do, `LogTimeDialog.tsx`; test `service_test.go`, `timelog_api_test.go`, `TimeLog.test.tsx` |
+| A | Log time | Đóng hộp log giờ đang nhập | `LogTimeDialog.tsx` không có useDiscardGuard | V5 | Dùng hook đã chuyển lên shared ở r2 | AUTO | r3 | ✅ `LogTimeDialog.tsx` (`useDiscardGuard` + `DiscardButtons`); test `TimeLog.test.tsx` |
+| A | Kanban | Đóng hộp lý do mở lại | `ReopenReasonDialog.tsx` không có useDiscardGuard | V5 | Như trên | AUTO | r3 | ✅ `ReopenReasonDialog.tsx`; test `ReopenReasonDialog.test.tsx` |
+| B | Log time | Câu lỗi ngày không hợp lệ | `errors.go:148` TIME_LOG_DATE_INVALID | V3 | Nêu khoảng ngày được phép (từ ngày tạo việc tới hôm nay) | AUTO | r3 | ✅ `errors.go`; test `errors_guidance_test.go` |
+| B | Log time | Câu lỗi đã khóa log | `errors.go:149` TIME_LOG_CLOSED | V3 | Thêm câu: "Nhờ Manager mở lại việc nếu cần ghi bổ sung" | AUTO | r3 | ✅ `errors.go`; test `errors_guidance_test.go` |
+| A | Kanban | Vượt WIP | `errors.go:137` TASK_WIP_LIMIT | V3 | Thêm câu: "Hoàn thành hoặc chuyển bớt việc đang làm trước" | AUTO | r3 | ✅ `errors.go`; test `errors_guidance_test.go` |
+| A | Việc chưa giao | Nhận việc không nhận được | `errors.go:128` TASK_NOT_CLAIMABLE | V3 | Nói vì sao và gợi ý tải lại danh sách | AUTO | r3 | ✅ `errors.go`; test `errors_guidance_test.go` |
+| A | Việc chưa giao | Nhận việc người khác vừa nhận (dữ liệu cũ) | `errors.go:127` TASK_ALREADY_ASSIGNED | V3 | Thêm câu: "Tải lại để xem việc khác" | AUTO | r3 | ✅ `errors.go`; test `errors_guidance_test.go` |
 | B | Log time | Số phút, ghi chú | `timeLogForm.ts`: 1..1440 phút, ghi chú 500, khớp `BE/domain/timelog.go:13-14` | — | Đạt | — | r3 | |
 | A | Log time | Xóa log | `TimeLogSection.tsx:159-170` có xác nhận tại chỗ, chỉ hiện với log của mình (130). BE: `timelog.go:101-105` chỉ người ghi mới xóa được | — | Đạt | — | r3 | |
 | A | Việc con | Xóa, đổi cột việc con | `SubtasksSection.tsx:285-298` xóa có xác nhận. Ô chọn cột ở 222, không cần lý do, đúng R4 | — | Đạt | — | r3 | |

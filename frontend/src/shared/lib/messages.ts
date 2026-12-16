@@ -717,11 +717,17 @@ export const messages = {
       tooMany: 'Tối đa 24 giờ cho một lần log.',
       dateRequired: 'Vui lòng chọn ngày làm.',
       dateFuture: 'Không log giờ cho ngày trong tương lai.',
+      dateBeforeCreated: (date: string) =>
+        `Công việc được tạo ngày ${date}, không log giờ cho ngày trước đó. Chọn ngày từ ${date} tới hôm nay.`,
+      dateRangeHint: (date: string) => `Chọn ngày từ ${date} (ngày tạo công việc) tới hôm nay.`,
       noteRequired: 'Vui lòng nhập ghi chú.',
       noteTooLong: (max: string) => `Ghi chú tối đa ${max} ký tự.`,
       closedTitle: 'Không thể log giờ',
       closedHint:
         'Công việc đã hoàn thành quá 24 giờ nên không nhận thêm giờ. Liên hệ Quản lý dự án nếu cần điều chỉnh.',
+      // Lý do hiện ngay cạnh nút Log giờ/Xóa bị tắt (design-system §5 "Nút vô hiệu").
+      closedReason:
+        'Việc đã hoàn thành quá 24 giờ nên không log thêm hoặc xóa giờ được. Nhờ Manager mở lại việc nếu cần ghi bổ sung.',
     },
     comments: {
       title: 'Bình luận',
