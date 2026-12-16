@@ -1,3 +1,6 @@
+/** Tên đã bắt đầu bằng "Phòng" thì không thêm nữa, tránh "Xóa phòng Phòng Backend". */
+const withDepartmentPrefix = (name: string) => (/^phòng\s/i.test(name) ? name : `phòng ${name}`)
+
 // Mọi chữ hiển thị cho người dùng đặt ở đây (tiếng Việt).
 export const messages = {
   appName: 'WorkTrack',
@@ -238,16 +241,18 @@ export const messages = {
       filterJobTitle: 'Chức danh',
       all: 'Tất cả',
       clearFilters: 'Xóa bộ lọc',
+      toolbarLabel: 'Tìm kiếm và lọc nhân sự',
+      clearFiltersCount: (n: string) => `Xóa lọc (${n})`,
       tableLabel: 'Danh sách nhân sự',
       colName: 'Họ tên',
       colRole: 'Vai trò',
       colDepartment: 'Phòng ban',
-      colJobTitle: 'Chức danh',
       colSkills: 'Kỹ năng',
       colStatus: 'Trạng thái',
       colActions: 'Thao tác',
       none: '—',
       edit: 'Sửa',
+      moreActions: 'Thao tác khác',
       editSkills: 'Kỹ năng',
       resend: 'Gửi lại email kích hoạt',
       resent: 'Đã gửi lại email kích hoạt',
@@ -273,6 +278,8 @@ export const messages = {
       noMatchHint: 'Thử đổi từ khóa hoặc xóa bớt bộ lọc.',
       total: (n: string) => `${n} nhân sự`,
       moreSkills: (n: string) => `+${n}`,
+      moreSkillsLabel: (n: string, name: string) => `+${n} kỹ năng khác của ${name}`,
+      skillsOf: (name: string) => `Kỹ năng của ${name}`,
     },
     userForm: {
       createTitle: 'Thêm nhân sự',
@@ -330,7 +337,9 @@ export const messages = {
     },
     departments: {
       add: 'Thêm phòng ban',
-      addChild: 'Thêm phòng con',
+      addChildTo: (name: string) => `Thêm phòng con cho ${name}`,
+      renameOf: (name: string) => `Đổi tên ${withDepartmentPrefix(name)}`,
+      removeOf: (name: string) => `Xóa ${withDepartmentPrefix(name)}`,
       createTitle: 'Thêm phòng ban',
       editTitle: 'Sửa phòng ban',
       parent: 'Phòng ban cha',

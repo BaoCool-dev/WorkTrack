@@ -1,4 +1,4 @@
-import { Plus, Tags } from 'lucide-react'
+import { Pencil, Plus, Tags, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
@@ -10,6 +10,7 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
+  IconButton,
   TableSkeleton,
   PageHeaderActions,
 } from '@/shared/ui'
@@ -50,7 +51,15 @@ export function LabelsPanel() {
         head={[
           { label: t.colName },
           { label: t.colTasks, numeric: true, className: 'w-32' },
-          ...(canManage ? [{ label: t.colActions, className: 'w-48' }] : []),
+          ...(canManage
+            ? [
+                {
+                  label: t.colActions,
+                  align: 'right' as const,
+                  className: 'w-px whitespace-nowrap',
+                },
+              ]
+            : []),
         ]}
       >
         {query.data.map((label) => (
@@ -59,23 +68,24 @@ export function LabelsPanel() {
             <td className={`${cellClass} num text-right`}>{formatNumber(label.taskCount)}</td>
             {canManage && (
               <td className={cellClass}>
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
+                <div className="flex justify-end gap-1">
+                  <IconButton
+                    icon={Pencil}
+                    label={`${t.edit} ${label.name}`}
+                    tooltip={`${t.edit} ${label.name}`}
                     onClick={() => {
                       setEditing({ mode: 'edit', label })
                     }}
-                  >
-                    {t.edit}
-                  </Button>
-                  <Button
-                    variant="ghost"
+                  />
+                  <IconButton
+                    icon={Trash2}
+                    tone="danger"
+                    label={`${t.remove} ${label.name}`}
+                    tooltip={`${t.remove} ${label.name}`}
                     onClick={() => {
                       setDeleting(label)
                     }}
-                  >
-                    {t.remove}
-                  </Button>
+                  />
                 </div>
               </td>
             )}

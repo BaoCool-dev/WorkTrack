@@ -1,4 +1,4 @@
-import { Building2, ChevronDown, ChevronRight, Plus, Users } from 'lucide-react'
+import { Building2, ChevronDown, ChevronRight, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
@@ -10,6 +10,7 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
+  IconButton,
   PageHeaderActions,
   type SelectOption,
   TableSkeleton,
@@ -146,7 +147,15 @@ export function DepartmentsPanel() {
         label={t.departments.tableLabel}
         head={[
           { label: t.org.name },
-          ...(canManage ? [{ label: t.org.actions, className: 'w-80' }] : []),
+          ...(canManage
+            ? [
+                {
+                  label: t.org.actions,
+                  align: 'right' as const,
+                  className: 'w-px whitespace-nowrap',
+                },
+              ]
+            : []),
         ]}
       >
         {visibleRows.map((d) => (
@@ -190,31 +199,32 @@ export function DepartmentsPanel() {
             </td>
             {canManage && (
               <td className="border-t border-line px-3 py-0.5 align-middle">
-                <div className="flex gap-1 whitespace-nowrap">
-                  <Button
-                    variant="ghost"
+                <div className="flex justify-end gap-1">
+                  <IconButton
+                    icon={Plus}
+                    label={t.departments.addChildTo(d.name)}
+                    tooltip={t.departments.addChildTo(d.name)}
                     onClick={() => {
                       open({ mode: 'create', parentId: d.id })
                     }}
-                  >
-                    {t.departments.addChild}
-                  </Button>
-                  <Button
-                    variant="ghost"
+                  />
+                  <IconButton
+                    icon={Pencil}
+                    label={t.departments.renameOf(d.name)}
+                    tooltip={t.departments.renameOf(d.name)}
                     onClick={() => {
                       open({ mode: 'edit', item: d })
                     }}
-                  >
-                    {t.org.rename}
-                  </Button>
-                  <Button
-                    variant="ghost"
+                  />
+                  <IconButton
+                    icon={Trash2}
+                    tone="danger"
+                    label={t.departments.removeOf(d.name)}
+                    tooltip={t.departments.removeOf(d.name)}
                     onClick={() => {
                       setDeleting(d)
                     }}
-                  >
-                    {t.org.remove}
-                  </Button>
+                  />
                 </div>
               </td>
             )}

@@ -13,11 +13,12 @@ Kế hoạch gốc 6 buổi: Claude Doc "Kế hoạch kiểm tra WorkTrack theo 
 - Quy trình nhánh: ./scripts/fix.sh moi <ten> → làm → git commit (trailer AI-Assisted + AI-Log) → ./scripts/fix.sh chot → git push origin release/v1.
 - Làm xong từng vai trò rồi mới sang vai trò khác. Chỗ code khác báo cáo: nêu cách làm + thời gian, anh quyết Làm / Sửa quyển / Mở rộng, ghi bang-chot-pham-vi.md.
 - Nguyên tắc giao diện đã chốt ở Admin: hỏi anh trước khi áp dụng cho vai trò khác (nguyen-tac-giao-dien.md).
+- Phiên Claude Code làm frontend: tắt MCP không dùng bằng /mcp (trước đó MCP chiếm 71k/150k gây autocompact thrashing); kiểm kiểu bằng npm run typecheck (npx tsc --noEmit không kiểm gì).
 
 ## 2. Tiến độ
 - [x] Buổi 0: môi trường. Lỗi Postgres sập do collation macOS → đã tạo lại DB dev: createdb -O worktrack --template=template0 --encoding=UTF8 --lc-collate=C --lc-ctype=en_US.UTF-8 worktrack (nếu DB test worktrack_it_testcases cũng sập thì làm tương tự).
 - [x] Admin A: đăng nhập, khóa 5 lần/15 phút, email không phân biệt hoa thường, F5 giữ phiên, URL không quyền.
-- [~] Admin B: sửa giao diện quản trị trên nhánh fix/giao-dien-admin. Đã commit 1886f9d (Vòng 1–5). Vòng 6 (focus-visible ở sidebar, nút hành động cùng hàng tiêu đề, chip số người phòng cha = tổng đệ quy) đã chạy, CHƯA commit tới 16/12 trưa — chờ anh xem trên trình duyệt. Nhật ký AI: docs/ai-log/entries/2026-12-15-01-giao-dien-admin.md. Chưa chốt (fix.sh chot) vì còn chỉnh.
+- [~] Admin B: sửa giao diện quản trị trên nhánh fix/giao-dien-admin. Vòng 1–7a đã commit (1886f9d, 999fa4e, 4fa0191); Vòng 7b+7c (menu ⋯, gộp cột Phòng ban, kỹ năng 1 chip + popover, bảng co giãn 1280/1024, hàng lọc, Xóa lọc (N)) chờ commit. Nhật ký AI: docs/ai-log/entries/2026-12-15-01-giao-dien-admin.md. Chưa chốt (fix.sh chot) vì còn chỉnh.
 - [ ] Admin B2: trang cấu hình Trợ lý AI tối thiểu (Lõi CF-12, UC16) trên nhánh mới fix/cau-hinh-ai — prompt đã soạn trong luồng cũ (bật/tắt, model trong danh sách, timeout 5–29s, key chỉ ở env, API GET/PUT /api/v1/settings/ai, lỗi AI_DISABLED, mục sidebar Cấu hình → Trợ lý AI).
 - [ ] Admin C: test 1.5–1.11 (phòng ban cha con & xóa bị chặn bởi FK RESTRICT, trùng tên hoa thường, tạo nhân viên + Mailpit, kích hoạt mật khẩu yếu/link dùng lại, Admin không gán CEO, khóa người đang online bị đẩy ra ngay nhờ refreshPrincipal đọc CSDL mỗi request).
 - [ ] Admin D: chốt release/v1, push.

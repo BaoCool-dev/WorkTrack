@@ -49,6 +49,6 @@ Feature không import sâu vào feature khác; chỉ qua `features/<x>/index.ts`
 npm run dev
 npm run test         # vitest run
 npm run lint         # eslint
-npx tsc --noEmit
+npm run typecheck    # tsc -b --noEmit
 npx playwright test
 ```

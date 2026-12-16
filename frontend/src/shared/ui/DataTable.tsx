@@ -9,7 +9,7 @@ export function DataTable({
   children,
 }: {
   label: string
-  head: { label: string; numeric?: boolean; className?: string }[]
+  head: { label: string; numeric?: boolean; align?: 'right'; className?: string }[]
   children: ReactNode
 }) {
   return (
@@ -17,13 +17,14 @@ export function DataTable({
       <table aria-label={label} className="w-full border-collapse text-base">
         <thead className="bg-subtle">
           <tr>
-            {head.map((h) => (
+            {head.map((h, i) => (
               <th
-                key={h.label}
+                // Kèm vị trí cột: nhãn có thể rỗng hoặc trùng nhau nên không đủ làm key.
+                key={`${String(i)}-${h.label}`}
                 scope="col"
                 className={cn(
                   'px-3 py-2 text-sm font-semibold text-ink-faint',
-                  h.numeric ? 'text-right' : 'text-left',
+                  h.numeric || h.align === 'right' ? 'text-right' : 'text-left',
                   h.className,
                 )}
               >

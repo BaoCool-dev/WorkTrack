@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
@@ -10,6 +10,7 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
+  IconButton,
   PageHeaderActions,
   TableSkeleton,
 } from '@/shared/ui'
@@ -60,7 +61,15 @@ export function CatalogPanel({ kind }: { kind: CatalogKind }) {
         head={[
           { label: t.org.name },
           { label: t.org.members, numeric: true, className: 'w-32' },
-          ...(canManage ? [{ label: t.org.actions, className: 'w-48' }] : []),
+          ...(canManage
+            ? [
+                {
+                  label: t.org.actions,
+                  align: 'right' as const,
+                  className: 'w-px whitespace-nowrap',
+                },
+              ]
+            : []),
         ]}
       >
         {query.data.map((item) => (
@@ -69,23 +78,24 @@ export function CatalogPanel({ kind }: { kind: CatalogKind }) {
             <td className={`${cellClass} num text-right`}>{formatNumber(item.memberCount)}</td>
             {canManage && (
               <td className={cellClass}>
-                <div className="flex gap-1">
-                  <Button
-                    variant="ghost"
+                <div className="flex justify-end gap-1">
+                  <IconButton
+                    icon={Pencil}
+                    label={`${t.org.rename} ${item.name}`}
+                    tooltip={`${t.org.rename} ${item.name}`}
                     onClick={() => {
                       open({ mode: 'edit', item })
                     }}
-                  >
-                    {t.org.rename}
-                  </Button>
-                  <Button
-                    variant="ghost"
+                  />
+                  <IconButton
+                    icon={Trash2}
+                    tone="danger"
+                    label={`${t.org.remove} ${item.name}`}
+                    tooltip={`${t.org.remove} ${item.name}`}
                     onClick={() => {
                       setDeleting(item)
                     }}
-                  >
-                    {t.org.remove}
-                  </Button>
+                  />
                 </div>
               </td>
             )}

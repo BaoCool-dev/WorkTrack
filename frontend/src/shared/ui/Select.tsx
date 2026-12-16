@@ -15,6 +15,8 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   hint?: string
   /** Ẩn nhãn khỏi giao diện nhưng giữ cho trình đọc màn hình (ô trong bảng). */
   hideLabel?: boolean
+  /** Ô lọc đang có giá trị khác mặc định: viền accent nhạt, nền accent-subtle. */
+  active?: boolean
   ref?: Ref<HTMLSelectElement>
 }
 
@@ -25,6 +27,7 @@ export function Select({
   error,
   hint,
   hideLabel = false,
+  active = false,
   id,
   className,
   ...rest
@@ -47,12 +50,14 @@ export function Select({
           aria-invalid={error ? true : false}
           aria-describedby={note ? noteId : undefined}
           className={cn(
-            'w-full appearance-none rounded-md border bg-surface pr-8 pl-3 text-ink',
+            'w-full appearance-none rounded-md border pr-8 pl-3 text-ink',
+            active ? 'bg-accent-subtle' : 'bg-surface',
             'h-10 text-base',
             'focus:outline-none focus:ring-1',
             error
               ? 'border-bad focus:border-bad focus:ring-bad'
-              : 'border-line-strong focus:border-accent focus:ring-accent',
+              : 'focus:border-accent focus:ring-accent',
+            !error && (active ? 'border-accent/60' : 'border-line-strong'),
             'disabled:cursor-not-allowed disabled:bg-subtle disabled:text-disabled',
             className,
           )}
