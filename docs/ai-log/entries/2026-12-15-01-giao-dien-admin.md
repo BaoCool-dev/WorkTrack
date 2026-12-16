@@ -125,6 +125,11 @@ Liên quan CF-02 (tổ chức) và CF-06 (nhãn, quy đổi Story Point).
 
 <!-- human-edits:start -->
 <!-- human-edits:end -->
+
+(Câu chữ do Claude tổng hợp từ các góp ý của tôi ngày 15–16/12/2026; tôi đã đọc và duyệt.)
+- Tôi xem từng vòng trên trình duyệt (Mac 13", thử thu hẹp cửa sổ) rồi góp ý cho vòng sau; không tự sửa code tay, mọi thay đổi do Claude Code làm theo prompt.
+- Quyết định khác với bản AI làm ban đầu: bảng Danh sách nhân sự phải vừa một màn hình (vòng 7a–7b); nút thao tác dạng chữ chiếm chỗ → đổi thành icon có tooltip, thao tác phụ gom vào menu ⋯ (7a–7b), áp dụng cho mọi trang quản trị (7d); kỹ năng chỉ hiện 1 chip + "+N" bấm xem đủ (7b); nút "Thêm nhân sự" phải cùng hàng bộ lọc, không đứng riêng một dòng; "Xóa bộ lọc" trông rời rạc → đổi thành nút "Xóa lọc (N)" cao bằng ô lọc (7c).
+- Lý do: trang quản trị dùng hằng ngày trên laptop nên cần gọn, không cuộn ngang, thao tác dễ nhận biết; các nguyên tắc này ghi thành N14–N16 trong docs/review/kiem-tra/nguyen-tac-giao-dien.md để áp dụng cho các vai trò sau.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
