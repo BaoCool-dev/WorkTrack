@@ -80,6 +80,11 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - Lựa chọn kỹ thuật: thêm endpoint riêng thay vì thêm trường vào DTO chi tiết việc, để không đụng truy vấn sqlc của task. Không có câu hỏi nghiệp vụ mới.
 - Test mới: `timeLogForm.test.ts` (ngày tối thiểu, `createdDayValue`), `TimeLog.test.tsx` (khóa nút + lý do, ngày trước ngày tạo không gửi, hỏi bỏ thay đổi), `ReopenReasonDialog.test.tsx`.
 
+**Vòng R4 — CEO — backend + frontend (audit dòng 84–88):**
+- Prompt: chế độ tự chạy, làm mọi mục AUTO của vòng r4 còn trống Trạng thái.
+- Kết quả rà: cả 5 dòng r4 (khóa tài khoản, gán vai trò CEO, tự đổi vai trò, CEO ghi giờ, câu lỗi 403) đều là "Đạt", Loại "—". **Không có mục AUTO**, nên không sửa code.
+- Đã kiểm lại từng tham chiếu file:dòng bằng Grep/Read (vẫn đúng sau r1–r3) và ghi vào cột Trạng thái. Không có câu hỏi nghiệp vụ mới.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -107,3 +112,4 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - R1 (16/12): `gofmt -l ./internal/` rỗng; `go vet` các gói domain, transport/httpapi, application/project, infrastructure/postgres (cả `-tags=integration`) sạch; `go test ./internal/domain/ ./internal/transport/httpapi/ ./internal/application/...` ok; `go test -tags=integration ./internal/infrastructure/postgres/` ok (toàn gói). Không sửa frontend ở vòng này.
 - R2 (16/12): `npx vitest run src/features/tasks src/features/projects src/features/kanban src/features/admin src/shared` → 28 file, 405 test đạt. `npm run typecheck` đạt. `npx eslint` và `npx prettier --check` trên các thư mục đó sạch. Không sửa backend ở vòng này.
 - R3 (16/12): backend `go test ./internal/application/timelog/... ./internal/transport/httpapi/...` ok; `gofmt -l ./internal` rỗng; `go vet` hai gói sạch. Frontend `npx vitest run src/features/tasks src/features/kanban` → 18 file, 271 test đạt; `npm run typecheck` đạt; `npx eslint` và `npx prettier --check` trên `src/features/tasks`, `ReopenReasonDialog*`, `messages.ts` sạch.
+- R4 (16/12): không sửa code backend hay frontend, nên không chạy gofmt/vet/test/eslint/vitest. Chỉ đối chiếu tham chiếu: `account/service.go:77,200,215,238,393,443`, `authz.go:36,52`, `domain/timelog.go:88-91`, `errors.go:47,55,135,140,150` đều khớp với audit.

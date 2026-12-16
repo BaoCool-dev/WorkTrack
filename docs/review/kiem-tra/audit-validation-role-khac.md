@@ -81,11 +81,11 @@ Cột "Trạng thái" để trống cho vòng sau điền.
 
 | Phần | Màn | Thao tác | Hiện có (backend/frontend) | Lệch | Đề xuất | Loại | Vòng | Trạng thái |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A | Nhân sự | Khóa tài khoản | BE: `BE/application/account/service.go:381-409` (không tự khóa mình 385-386; Admin active cuối cùng 399-400); `requireLockableRole` 443-451 (CEO khóa được mọi vai trò). FE khớp: `FE/features/admin/model/lockRules.ts:6-7`, `UsersPanel.tsx:167-172` | — | Đạt | — | r4 | |
-| A | Nhân sự | Gán vai trò CEO | BE: `account/service.go:199-203` cần quyền AssignCEORole (`BE/application/authz/authz.go:35-36,52`). FE: `UserFormDialog.tsx:118` | — | Đạt | — | r4 | |
-| A | Nhân sự | Đổi vai trò của chính mình | `account/service.go:238-252` checkRoleChange chặn | — | Đạt | — | r4 | |
-| A | Log time | CEO ghi giờ | `BE/domain/timelog.go:88-98` trả ErrForbidden cho CEO/Admin | — | Đạt | — | r4 | |
-| B | (chung) | Câu lỗi 403 | `errors.go:45-47` forbiddenHint nối vào mọi 403 về quyền (55, 135, 140, 150) | — | Đạt | — | r4 | |
+| A | Nhân sự | Khóa tài khoản | BE: `BE/application/account/service.go:381-409` (không tự khóa mình 385-386; Admin active cuối cùng 399-400); `requireLockableRole` 443-451 (CEO khóa được mọi vai trò). FE khớp: `FE/features/admin/model/lockRules.ts:6-7`, `UsersPanel.tsx:167-172` | — | Đạt | — | r4 | Không có việc AUTO. r4 kiểm lại: `requireLockableRole` vẫn ở `account/service.go:443`, gọi ở 393 |
+| A | Nhân sự | Gán vai trò CEO | BE: `account/service.go:199-203` cần quyền AssignCEORole (`BE/application/authz/authz.go:35-36,52`). FE: `UserFormDialog.tsx:118` | — | Đạt | — | r4 | Không có việc AUTO. r4 kiểm lại: `AssignCEORole` ở `authz.go:36,52`; service kiểm ở 77, 200, 292, 338 |
+| A | Nhân sự | Đổi vai trò của chính mình | `account/service.go:238-252` checkRoleChange chặn | — | Đạt | — | r4 | Không có việc AUTO. r4 kiểm lại: `checkRoleChange` ở `account/service.go:238`, gọi ở 215 |
+| A | Log time | CEO ghi giờ | `BE/domain/timelog.go:88-98` trả ErrForbidden cho CEO/Admin | — | Đạt | — | r4 | Không có việc AUTO. r4 kiểm lại: `CheckTimeLogActor` (`domain/timelog.go:88-91`) chỉ nhận Manager, Member |
+| B | (chung) | Câu lỗi 403 | `errors.go:45-47` forbiddenHint nối vào mọi 403 về quyền (55, 135, 140, 150) | — | Đạt | — | r4 | Không có việc AUTO. r4 kiểm lại: `forbiddenHint` ở `transport/httpapi/errors.go:47`, dùng ở 55, 135, 140, 150 |
 
 ## Cần anh quyết
 
