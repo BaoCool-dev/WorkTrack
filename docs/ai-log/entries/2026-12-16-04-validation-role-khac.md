@@ -22,6 +22,7 @@ Vòng R0 (chỉ rà, chưa sửa code): rà validation và hộp xác nhận c�
 > Vòng R1 — Manager — BACKEND, chế độ tự chạy: làm tất cả mục AUTO vòng r1 còn trống trong audit (NFC tên dự án/cột/tiêu đề việc, API thành viên trả số việc, câu lỗi 12 mã nói "vì sao + làm gì tiếp"). Mỗi chặn mới có test service + API (+ tích hợp nếu là ràng buộc CSDL). Không commit/push/đổi nhánh, không sửa sqlcgen tay, không làm yếu test; ghi Trạng thái ✅/❌ vào audit, việc nghiệp vụ chưa chốt ghi "Cần anh quyết". [rút gọn]
 > Vòng R2 — Manager — FRONTEND, chế độ tự chạy: làm tất cả mục AUTO vòng r2 còn trống trong audit (không làm HOI). Dùng lại cách của Admin; component ở features/admin chuyển lên src/shared/ui. Mỗi hành vi FE mới có test Vitest/RTL; chữ mới đặt trong messages.ts. Không commit/push/đổi nhánh, không làm yếu test; ghi Trạng thái ✅/❌ vào audit, việc nghiệp vụ chưa chốt ghi "Cần anh quyết". [rút gọn]
 > Vòng R3 — Member — backend và frontend, chế độ tự chạy: làm tất cả mục AUTO vòng r3 còn trống trong audit (min ngày log giờ, báo trước khi log đã khóa sau 24 giờ, V5 cho hộp log giờ và hộp lý do mở lại, câu lỗi 5 mã). Chặn mới ở BE có test service + API; hành vi FE mới có test Vitest/RTL; chữ mới trong messages.ts. Không commit/push/đổi nhánh, không làm yếu test; ghi Trạng thái ✅/❌ vào audit, việc nghiệp vụ chưa chốt ghi "Cần anh quyết". [rút gọn]
+> Vòng GV, chế độ tự chạy: 12 nhận xét của giảng viên. A. Viết docs/review/kiem-tra/tra-loi-nhan-xet-gv.md, mỗi mục gồm hiện trạng file:dòng, commit, câu trả lời ngắn. B. Mục 5, 7 (SP qua 2 sprint, đổi người và tính SP cho lương): không code, đưa 2–3 phương án, ghi H-GV5, H-GV7. C. Mục 8: đối chiếu gia hạn với báo cáo tuân thủ (HOI). D. Mục 10: giới hạn ứng viên AI khi 50+ người (HOI). E. Mục 11: deploy.yml chỉ chạy từ main (AUTO), thêm dòng vào docs/deploy.md. F. Mục 12: liệt kê việc anh phải tự chuẩn bị để deploy. [rút gọn]
 
 ## Nội dung AI tạo ra
 <!-- Liệt kê theo file/phần: AI viết gì. Có thể kèm git diff --stat của commit AI. -->
@@ -85,6 +86,19 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - Kết quả rà: cả 5 dòng r4 (khóa tài khoản, gán vai trò CEO, tự đổi vai trò, CEO ghi giờ, câu lỗi 403) đều là "Đạt", Loại "—". **Không có mục AUTO**, nên không sửa code.
 - Đã kiểm lại từng tham chiếu file:dòng bằng Grep/Read (vẫn đúng sau r1–r3) và ghi vào cột Trạng thái. Không có câu hỏi nghiệp vụ mới.
 
+**Vòng GV — 12 nhận xét giảng viên (16/12):**
+- `docs/review/kiem-tra/tra-loi-nhan-xet-gv.md` (mới): bảng tóm tắt 12 mục. Mỗi mục có hiện trạng (file:dòng đã Grep/Read), commit 13/12 (1→`3c4104c`, 2→`f04cc4f`, 3→`d8bae64`, 4→`d7dfd60`, 6→`2f7fac9`, 8→`e8a6c67`, 9→`5611589`) và câu trả lời ngắn cho giảng viên.
+- Mục 11 (AUTO): điều kiện `if:` của job Deploy trong `.github/workflows/deploy.yml` giờ chỉ chạy khi:
+  - chạy tay với `github.ref == 'refs/heads/main'`;
+  - hoặc `workflow_run` có `head_branch == 'main'`, `event == 'push'`, `conclusion == 'success'`.
+  `ci.yml` không deploy (Docker `push: false`) nên giữ nguyên. `docs/deploy.md` Bước 4 thêm dòng "Deploy chỉ chạy từ main".
+- Audit, mục "Cần anh quyết": thêm H-GV5, H-GV7, H-GV8 và H-GV10, mỗi dòng có phương án và thay đổi CSDL/API/giao diện tương ứng.
+  - H-GV5: không có khái niệm sprint.
+  - H-GV7: SP và giờ thực tế tính cho người nhận hiện tại. Việc đã Done vẫn đổi được người nhận.
+  - H-GV8: báo cáo tuân thủ so với hạn sau gia hạn, nên mất dấu trễ. Việc đã Done vẫn gia hạn được.
+  - H-GV10: ứng viên AI không có LIMIT, toàn bộ đưa vào prompt.
+- Không sửa code sản phẩm. Mục 5, 7, 8, 10 chờ anh chốt. Mục 12 cần VPS, domain và secret, anh phải tự chuẩn bị.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -103,6 +117,8 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 | R2: lệnh `rm` hai file cũ trong `features/admin` bị chặn | Phiên tự chạy không cho xóa | Hệ thống từ chối | Để lại, ghi "Cần anh quyết" |
 | R3: đặt tên biến cục bộ `window` cho kết quả `useTimeLogWindow`, che biến toàn cục `window` của trình duyệt | Đặt tên theo tên endpoint, không để ý trùng | Tự rà lại khi viết | Đổi thành `logWindow` |
 | R3: lệnh Bash ghép bằng `;` bị chặn quyền | Phiên tự chạy chỉ cho lệnh đơn | Hệ thống từ chối | Tách từng lệnh, dùng Grep/Read |
+| GV: lần đầu ghi số dòng `deploy.yml:43-44` cho lệnh `checkout origin/main`, nhưng sau khi thêm điều kiện `if:` nhiều dòng thì số dòng đã dịch | Lấy số dòng từ bản trước khi sửa | Grep lại `origin/main` | Đổi thành `deploy.yml:44-45` |
+| GV: chạy python/ruby để parse YAML bị chặn quyền | Phiên tự chạy không cho chạy trình thông dịch | Hệ thống từ chối | Đọc lại đoạn YAML bằng Read để kiểm thụt lề. Chưa kiểm bằng actionlint |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
@@ -113,3 +129,7 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - R2 (16/12): `npx vitest run src/features/tasks src/features/projects src/features/kanban src/features/admin src/shared` → 28 file, 405 test đạt. `npm run typecheck` đạt. `npx eslint` và `npx prettier --check` trên các thư mục đó sạch. Không sửa backend ở vòng này.
 - R3 (16/12): backend `go test ./internal/application/timelog/... ./internal/transport/httpapi/...` ok; `gofmt -l ./internal` rỗng; `go vet` hai gói sạch. Frontend `npx vitest run src/features/tasks src/features/kanban` → 18 file, 271 test đạt; `npm run typecheck` đạt; `npx eslint` và `npx prettier --check` trên `src/features/tasks`, `ReopenReasonDialog*`, `messages.ts` sạch.
 - R4 (16/12): không sửa code backend hay frontend, nên không chạy gofmt/vet/test/eslint/vitest. Chỉ đối chiếu tham chiếu: `account/service.go:77,200,215,238,393,443`, `authz.go:36,52`, `domain/timelog.go:88-91`, `errors.go:47,55,135,140,150` đều khớp với audit.
+- GV (16/12): không sửa Go hay TypeScript, nên không chạy test. Các thay đổi chỉ nằm ở tài liệu và `deploy.yml`.
+  - Đọc lại khối `if:` của `deploy.yml` (dòng 21–29): folded scalar `>-`, thụt lề đúng. Chưa chạy actionlint hay parser YAML (bị chặn).
+  - Mọi tham chiếu file:dòng trong file trả lời và 4 dòng H-GV đều lấy từ Grep/Read trong phiên, gồm `report.go`, `report.sql`, `task/service.go`, `activity.go`, `ai_usage_log.sql`, `prompt.go`, `ai/service.go`, `kanban.go`, `errors.go`, `TaskFormDialog.tsx`, `TaskCard.tsx`, `SubtasksSection.tsx` và `ProjectList.tsx`.
+  - Workflow chỉ kiểm được khi lên GitHub: chạy tay Deploy từ một nhánh khác main thì job phải ở trạng thái "skipped".

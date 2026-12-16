@@ -18,7 +18,15 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Deploy chỉ chạy từ main (nhận xét GV số 11):
+    # - chạy tay: chỉ khi chọn nhánh main ở ô "Use workflow from";
+    # - tự động: CI phải chạy trên nhánh main (không phải PR từ fork) và xanh.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
