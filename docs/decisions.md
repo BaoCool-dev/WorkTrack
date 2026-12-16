@@ -75,6 +75,7 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-16 | `GEMINI_MODEL` và `AI_TIMEOUT` (env) chỉ là giá trị ban đầu khi CSDL chưa có giá trị; giá trị lưu trên giao diện có hiệu lực ngay ở lần gọi AI kế tiếp, không cần khởi động lại server |
 | 2026-12-16 | Timeout gọi AI: số nguyên giây, từ 5 đến 29 (route AI có timeout 30s, phải nhỏ hơn để kịp trả `AI_TIMEOUT`) |
 | 2026-12-16 | API key chỉ ở env `GEMINI_API_KEY`; API không bao giờ trả key, chỉ trả `apiKeyConfigured`. Không có key thì dùng adapter giả lập |
+| 2026-12-16 | Trang cấu hình ở `/admin/settings/ai`, là mục con thứ ba của nhóm "Cấu hình" trên sidebar (sau "Story Point" và "Nhãn"), nhãn "Trợ lý AI", cần `settings.manage`. Khi AI tắt, nút AI ở màn Manager vẫn hiện; bấm thì báo "Trợ lý AI đang tắt. Liên hệ Quản trị viên để bật lại." |
 
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { AdminOrgView, AdminPageShell } from '@/features/admin'
+import { AiSettingsPanel } from '@/features/ai'
 import { LabelsPanel, SettingsPanel } from '@/features/tasks'
 
 const OLD_TABS = ['departments', 'job-titles', 'skills', 'labels', 'settings']
@@ -55,6 +56,17 @@ export function AdminSettingsPage() {
     <Page>
       <AdminPageShell section="settings">
         <SettingsPanel />
+      </AdminPageShell>
+    </Page>
+  )
+}
+
+/** /admin/settings/ai — Bật/tắt, mô hình và thời gian chờ của Trợ lý AI (CF-12, UC16). */
+export function AdminAiSettingsPage() {
+  return (
+    <Page>
+      <AdminPageShell section="ai-settings">
+        <AiSettingsPanel />
       </AdminPageShell>
     </Page>
   )

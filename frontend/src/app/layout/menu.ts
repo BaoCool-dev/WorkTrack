@@ -8,6 +8,7 @@ import {
   ListChecks,
   Network,
   Settings2,
+  Sparkles,
   Tag,
   Users,
   type LucideIcon,
@@ -100,7 +101,7 @@ export const MENU: readonly MenuItem[] = [
       },
     ],
   },
-  // Nhóm thả xuống "Cấu hình" (15/12/2026): hai trang riêng, mỗi trang một quyền.
+  // Nhóm thả xuống "Cấu hình" (15/12/2026, thêm Trợ lý AI 16/12): mỗi mục một trang, một quyền.
   // Nhóm hiện khi người dùng vào được ít nhất một mục con.
   {
     path: '/admin/settings',
@@ -122,6 +123,13 @@ export const MENU: readonly MenuItem[] = [
         icon: Tag,
         group: 'admin',
         access: { permission: 'org.manage' },
+      },
+      {
+        path: '/admin/settings/ai',
+        label: nav.aiSettings,
+        icon: Sparkles,
+        group: 'admin',
+        access: { permission: 'settings.manage' },
       },
     ],
   },

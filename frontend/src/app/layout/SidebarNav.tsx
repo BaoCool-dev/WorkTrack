@@ -46,7 +46,8 @@ export function NavItem({ item, collapsed, nested = false }: NavItemProps) {
   return (
     <NavLink
       to={path}
-      end={path === '/'}
+      // Mục con khớp chính xác: /admin/settings/ai không được làm sáng luôn /admin/settings.
+      end={path === '/' || nested}
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
       className={({ isActive }) =>

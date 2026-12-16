@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
-import type { Session } from '@/features/auth'
+import type { Role, Session } from '@/features/auth'
 import { makeSession } from '@/test/fixtures'
 import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
@@ -154,14 +154,34 @@ describe('Sidebar theo vai trò [CF-01]', () => {
     ).toBeInTheDocument()
   })
 
-  it('nhóm Cấu hình mở ra hai trang Story Point và Nhãn', async () => {
-    const user = userEvent.setup()
-    setup('/', 'admin')
-    const toggle = await screen.findByRole('button', { name: 'Cấu hình' })
-    expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await user.click(toggle)
+  it.each<Role>(['admin', 'ceo'])(
+    '%s: nhóm Cấu hình mở ra Story Point, Nhãn, Trợ lý AI đúng thứ tự',
+    async (role) => {
+      const user = userEvent.setup()
+      setup('/', role)
+      const toggle = await screen.findByRole('button', { name: 'Cấu hình' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await user.click(toggle)
+      const names = ['Story Point', 'Nhãn', 'Trợ lý AI']
+      const links = await sidebarLinks()
+      expect(links.filter((l) => names.includes(l))).toEqual(names)
+    },
+  )
+
+  it.each<Role>(['manager', 'member'])('%s không có nhóm Cấu hình và Trợ lý AI', async (role) => {
+    setup('/', role)
     const links = await sidebarLinks()
-    expect(links).toEqual(expect.arrayContaining(['Story Point', 'Nhãn']))
+    expect(links).not.toContain('Trợ lý AI')
+    expect(screen.queryByRole('button', { name: 'Cấu hình' })).not.toBeInTheDocument()
+  })
+
+  it('ở /admin/settings/ai chỉ mục Trợ lý AI sáng, Story Point thì không', async () => {
+    setup('/admin/settings/ai', 'admin')
+    expect(await screen.findByRole('link', { name: 'Trợ lý AI' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Story Point' })).not.toHaveAttribute('aria-current')
   })
 
   it('nhóm Cấu hình ẩn mục con không có quyền (chỉ org.manage → không có Story Point)', async () => {
@@ -180,6 +200,7 @@ describe('Sidebar theo vai trò [CF-01]', () => {
     const links = await sidebarLinks()
     expect(links).toContain('Nhãn')
     expect(links).not.toContain('Story Point')
+    expect(links).not.toContain('Trợ lý AI')
   })
 
   it('nút thu gọn nổi ở mép phải thanh bên, nhãn đổi theo trạng thái', async () => {

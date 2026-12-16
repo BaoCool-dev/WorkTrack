@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 import { RequireAccess, RequireAuth } from '@/features/auth'
 import { ActivatePage } from '@/pages/ActivatePage'
 import {
+  AdminAiSettingsPage,
   AdminDepartmentsPage,
   AdminJobTitlesPage,
   AdminLabelsPage,
@@ -30,6 +31,7 @@ const PAGES: Record<string, ReactNode> = {
   '/admin/skills': <AdminSkillsPage />,
   '/admin/settings': <AdminSettingsPage />,
   '/admin/labels': <AdminLabelsPage />,
+  '/admin/settings/ai': <AdminAiSettingsPage />,
   '/projects': <ProjectsPage />,
   '/my-tasks': <MyTasksPage />,
   '/reports': <ReportsPage />,

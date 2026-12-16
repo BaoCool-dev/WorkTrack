@@ -1,6 +1,24 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { aiApi } from './aiApi'
+
+export const aiKeys = {
+  settings: ['ai', 'settings'] as const,
+}
+
+export function useAiSettings() {
+  return useQuery({ queryKey: aiKeys.settings, queryFn: aiApi.settings })
+}
+
+export function useUpdateAiSettings() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: aiApi.updateSettings,
+    onSuccess: (s) => {
+      qc.setQueryData(aiKeys.settings, s)
+    },
+  })
+}
 
 /** Kết quả AI kèm thời gian phản hồi đo ở trình duyệt (hiện dưới khối gợi ý — §6). */
 export interface Timed<T> {
