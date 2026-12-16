@@ -228,6 +228,7 @@ type TaskView struct {
 	ActualMinutes    int32              `json:"actualMinutes"`
 	SubtaskCount     int32              `json:"subtaskCount"`
 	SubtaskDoneCount int32              `json:"subtaskDoneCount"`
+	ProjectStatus    string             `json:"projectStatus"`
 }
 
 type TimeLog struct {

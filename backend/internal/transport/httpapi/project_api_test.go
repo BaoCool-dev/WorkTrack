@@ -378,6 +378,11 @@ func TestProjectAPI_ErrorMapping(t *testing.T) {
 		{domain.ErrInvalidProjectStatus, http.StatusUnprocessableEntity, "PROJECT_STATUS_INVALID"},
 		{domain.ErrProjectClosed, http.StatusConflict, "PROJECT_CLOSED"},
 		{domain.ErrStoryPointLocked, http.StatusConflict, "TASK_STORY_POINT_LOCKED"},
+		// Vòng D1: H5 (cấu hình dự án đã đóng), H1 (24 giờ/ngày), GV7-d, GV8-d.
+		{fmt.Errorf("bọc: %w", domain.ErrProjectConfigClosed), http.StatusConflict, "PROJECT_CLOSED"},
+		{domain.ErrDailyLogLimit, http.StatusConflict, "TIME_LOG_DAILY_LIMIT"},
+		{domain.ErrAssigneeLocked, http.StatusConflict, "TASK_ASSIGNEE_LOCKED"},
+		{domain.ErrDueDateLocked, http.StatusConflict, "TASK_DUE_DATE_LOCKED"},
 		{domain.ErrInvalidProjectManager, http.StatusUnprocessableEntity, "PROJECT_MANAGER_INVALID"},
 		{domain.ErrInvalidProjectMember, http.StatusUnprocessableEntity, "PROJECT_MEMBER_INVALID"},
 		{domain.ErrCannotRemoveProjectManager, http.StatusUnprocessableEntity, "PROJECT_CANNOT_REMOVE_MANAGER"},

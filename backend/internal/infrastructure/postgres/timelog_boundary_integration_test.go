@@ -144,7 +144,14 @@ func TestTimeLog_BoundaryValuesStored_DB_CF08(t *testing.T) {
 			if err != nil || got.Minutes != c.minutes || got.Note != c.note {
 				t.Fatalf("lưu sai: %+v %v", got, err)
 			}
+			// H1: các ca cùng người, cùng ngày — xóa sau khi kiểm để ca sau không vượt 1440 phút/ngày.
+			if err := f.logs.Delete(ctx, f.mem, l.ID); err != nil {
+				t.Fatal(err)
+			}
 		})
+	}
+	if _, err := f.logs.Create(ctx, f.mem, f.parentID, timelog.Input{Minutes: 60, Note: "Dòng để kiểm CHECK"}); err != nil {
+		t.Fatal(err)
 	}
 	// CHECK ở CSDL: 1441 phút và mô tả rỗng bị chặn kể cả khi ghi thẳng.
 	_, err := f.pool.Exec(ctx, `UPDATE time_log SET minutes = 1441`)

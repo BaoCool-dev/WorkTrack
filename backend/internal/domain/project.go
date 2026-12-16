@@ -51,6 +51,31 @@ func (s ProjectStatus) Closed() bool {
 	return s == ProjectCompleted || s == ProjectCancelled
 }
 
+// EnsureConfigOpen chặn sửa cấu hình (thông tin, cột, thành viên, WIP, luật chuyển, nhãn dự án)
+// khi dự án đã hoàn thành hoặc đã hủy (H5, quyết định 16/12). Vì sao chặn cả cấu hình: số liệu
+// báo cáo của dự án đã chốt; đổi cột/thành viên lúc này làm báo cáo cũ không còn khớp.
+func (s ProjectStatus) EnsureConfigOpen() error {
+	if s.Closed() {
+		return ErrProjectConfigClosed
+	}
+	return nil
+}
+
+// CheckStatusUpdate quyết định một lần sửa thông tin dự án có được phép không (H5).
+// Dự án còn mở: được sửa tự do. Dự án đã đóng: chỉ được đổi trạng thái để MỞ LẠI
+// (sang new/in_progress/paused); giữ nguyên trạng thái đóng hoặc đổi qua lại giữa
+// completed và cancelled đều là sửa cấu hình của dự án đã đóng → chặn.
+// reopen = true báo cho tầng gọi biết phải giữ nguyên mọi trường khác.
+func CheckStatusUpdate(cur, next ProjectStatus) (reopen bool, err error) {
+	if !cur.Closed() {
+		return false, nil
+	}
+	if next.Closed() {
+		return false, ErrProjectConfigClosed
+	}
+	return true, nil
+}
+
 // Project là một dự án. ManagerID là Manager phụ trách (người duy nhất được sửa cấu hình).
 type Project struct {
 	ID          uuid.UUID

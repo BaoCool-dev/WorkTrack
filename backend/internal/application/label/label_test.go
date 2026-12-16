@@ -303,6 +303,32 @@ func TestProjectLabels_OnlyOwningManagerWrites_CF06(t *testing.T) {
 	}
 }
 
+// H5: dự án đã đóng → khóa thêm/sửa/xóa nhãn riêng; vẫn xem được danh sách nhãn.
+func TestProjectLabels_ClosedProjectLocked_H5(t *testing.T) {
+	ctx := context.Background()
+	for _, status := range []domain.ProjectStatus{domain.ProjectCompleted, domain.ProjectCancelled} {
+		pid := uuid.New()
+		projects := fakeProjects{pid: {ID: pid, ManagerID: manager.UserID, Status: status}}
+		st := newStore()
+		s := newSvc(st, projects)
+		if _, err := s.CreateForProject(ctx, manager, pid, "Thanh toán"); !errors.Is(err, domain.ErrProjectConfigClosed) {
+			t.Fatalf("Create %s: %v", status, err)
+		}
+		if _, err := s.UpdateForProject(ctx, manager, pid, uuid.New(), "X"); !errors.Is(err, domain.ErrProjectConfigClosed) {
+			t.Fatalf("Update %s: %v", status, err)
+		}
+		if err := s.DeleteForProject(ctx, manager, pid, uuid.New()); !errors.Is(err, domain.ErrProjectConfigClosed) {
+			t.Fatalf("Delete %s: %v", status, err)
+		}
+		if st.calls != 0 {
+			t.Fatalf("%s: store bị ghi dù dự án đã đóng", status)
+		}
+		if _, err := s.ListForProject(ctx, manager, pid); err != nil {
+			t.Fatalf("List %s: %v", status, err)
+		}
+	}
+}
+
 func TestProjectLabels_UnknownProject_CF06(t *testing.T) {
 	ctx := context.Background()
 	st := newStore()

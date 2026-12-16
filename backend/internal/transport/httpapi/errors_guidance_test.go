@@ -3,6 +3,8 @@ package httpapi
 import (
 	"strings"
 	"testing"
+
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
 // Nguyên tắc 16/12: câu lỗi nghiệp vụ Manager gặp phải nói vì sao VÀ làm gì tiếp.
@@ -21,7 +23,23 @@ func TestManagerErrorMessages_IncludeNextStep_CF03(t *testing.T) {
 		"TRANSITION_NOT_ALLOWED":        "Cấu hình dự án",
 		"TASK_HAS_TIME_LOGS":            "Hãy giữ lại việc",
 		"AI_NO_CANDIDATES":              "Thêm thành viên vào dự án",
+		"TASK_ASSIGNEE_LOCKED":          "Mở lại công việc",
+		"TASK_DUE_DATE_LOCKED":          "Mở lại công việc",
 	})
+}
+
+// Vòng D1 (H5): sửa cấu hình dự án đã đóng có câu lỗi riêng, nói rõ cách mở lại.
+func TestProjectConfigClosedMessage_H5(t *testing.T) {
+	for _, row := range domainErrors {
+		if row.err == domain.ErrProjectConfigClosed {
+			if row.he.code != "PROJECT_CLOSED" || !strings.Contains(row.he.msg, "mở lại dự án") ||
+				!strings.Contains(row.he.msg, "cột") {
+				t.Fatalf("ErrProjectConfigClosed ánh xạ sai: %+v", row.he)
+			}
+			return
+		}
+	}
+	t.Fatal("thiếu ánh xạ ErrProjectConfigClosed")
 }
 
 // Câu lỗi Member gặp khi log giờ, kéo thẻ, nhận việc (audit r3 dòng 68–72).
@@ -32,6 +50,7 @@ func TestMemberErrorMessages_IncludeNextStep_CF04_CF06_CF08(t *testing.T) {
 		"TASK_WIP_LIMIT":        "Hoàn thành hoặc chuyển bớt việc đang làm trước",
 		"TASK_NOT_CLAIMABLE":    "Tải lại danh sách",
 		"TASK_ALREADY_ASSIGNED": "Tải lại để xem việc khác",
+		"TIME_LOG_DAILY_LIMIT":  "giảm số phút hoặc chọn đúng ngày làm việc",
 	})
 }
 

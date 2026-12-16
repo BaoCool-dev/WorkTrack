@@ -125,6 +125,13 @@ func TestTaskRepo_ServiceFlow_CF06(t *testing.T) {
 	if err != nil || mine.Total != 1 || mine.Items[0].ProjectName != "Cổng thông tin" {
 		t.Fatalf("việc của tôi: %+v %v", mine, err)
 	}
+	// K1: task_view mang trạng thái dự án cho cả danh sách và chi tiết.
+	if mine.Items[0].ProjectStatus != p.Status || p.Status == "" {
+		t.Fatalf("projectStatus việc của tôi = %q, dự án = %q", mine.Items[0].ProjectStatus, p.Status)
+	}
+	if one, err := tasks.Get(ctx, mem, mine.Items[0].ID); err != nil || one.ProjectStatus != p.Status {
+		t.Fatalf("projectStatus chi tiết = %q %v", one.ProjectStatus, err)
+	}
 	// Nhận việc không đổi cột (CF-06 chưa có chuyển cột) → việc còn ở nhóm todo, WIP = 0.
 	if n, err := tasks.MyWIP(ctx, mem); err != nil || n != 0 {
 		t.Fatalf("WIP khi còn ở todo: %d %v", n, err)

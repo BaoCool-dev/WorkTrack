@@ -5,6 +5,18 @@ INSERT INTO time_log (task_id, user_id, minutes, note, work_date)
 VALUES (@task_id, @user_id, @minutes, @note, @work_date)
 RETURNING id;
 
+-- name: LockUserLogDay :exec
+-- H1: khóa tư vấn theo (người, ngày log) tới hết transaction — hai lần ghi song song của cùng một
+-- người trong cùng một ngày phải xếp hàng, để tổng phút kiểm sau khóa không lọt quá 1440.
+-- Dùng khóa tư vấn thay vì khóa dòng vì chưa có dòng nào đại diện cho "một ngày của một người".
+SELECT pg_advisory_xact_lock(hashtextextended(concat(CAST(sqlc.arg(user_id) AS uuid), ':', CAST(sqlc.arg(work_date) AS date)), 0));
+
+-- name: SumUserLogMinutesOnDate :one
+-- H1: tổng phút một người đã log trong một ngày (theo work_date), trên mọi dự án.
+SELECT COALESCE(sum(minutes), 0)::integer AS total
+FROM time_log
+WHERE user_id = @user_id AND work_date = @work_date::date;
+
 -- name: GetTimeLog :one
 SELECT l.id, l.task_id, t.title AS task_title, t.parent_task_id, t.project_id,
        l.user_id, u.full_name AS user_name, l.minutes, l.note, l.work_date, l.created_at

@@ -359,5 +359,35 @@ func TestProjectStatusClosed_6(t *testing.T) {
 		if (err != nil) != want || (want && !errors.Is(err, domain.ErrProjectClosed)) {
 			t.Errorf("%s.EnsureOpen() = %v", st, err)
 		}
+		// H5: khóa cấu hình dùng lỗi riêng nhưng vẫn là một ErrProjectClosed (cùng mã PROJECT_CLOSED).
+		err = st.EnsureConfigOpen()
+		if (err != nil) != want || (want && (!errors.Is(err, domain.ErrProjectConfigClosed) || !errors.Is(err, domain.ErrProjectClosed))) {
+			t.Errorf("%s.EnsureConfigOpen() = %v", st, err)
+		}
+	}
+}
+
+func TestCheckStatusUpdate_H5(t *testing.T) {
+	open := []domain.ProjectStatus{domain.ProjectNew, domain.ProjectInProgress, domain.ProjectPaused}
+	closed := []domain.ProjectStatus{domain.ProjectCompleted, domain.ProjectCancelled}
+	all := append(append([]domain.ProjectStatus{}, open...), closed...)
+	for _, cur := range open { // dự án đang mở: đổi gì cũng được, không phải "mở lại"
+		for _, next := range all {
+			if reopen, err := domain.CheckStatusUpdate(cur, next); err != nil || reopen {
+				t.Errorf("%s→%s = %v, %v", cur, next, reopen, err)
+			}
+		}
+	}
+	for _, cur := range closed {
+		for _, next := range open { // mở lại: được, đánh dấu reopen
+			if reopen, err := domain.CheckStatusUpdate(cur, next); err != nil || !reopen {
+				t.Errorf("%s→%s = %v, %v", cur, next, reopen, err)
+			}
+		}
+		for _, next := range closed { // vẫn đóng (kể cả giữ nguyên) → khóa
+			if _, err := domain.CheckStatusUpdate(cur, next); !errors.Is(err, domain.ErrProjectConfigClosed) {
+				t.Errorf("%s→%s err = %v", cur, next, err)
+			}
+		}
 	}
 }

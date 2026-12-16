@@ -11,6 +11,27 @@ import (
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
+// H1: phân vùng tương đương + giá trị biên quanh 1440 phút/ngày.
+func TestCheckDailyLogTotal_H1(t *testing.T) {
+	cases := []struct {
+		logged, adding int
+		want           error
+	}{
+		{0, 1, nil},
+		{0, 1440, nil},
+		{1439, 1, nil},
+		{1000, 440, nil},
+		{1440, 1, domain.ErrDailyLogLimit},
+		{1000, 441, domain.ErrDailyLogLimit},
+		{1, 1440, domain.ErrDailyLogLimit},
+	}
+	for _, c := range cases {
+		if err := domain.CheckDailyLogTotal(c.logged, c.adding); !errors.Is(err, c.want) {
+			t.Errorf("CheckDailyLogTotal(%d, %d) = %v, muốn %v", c.logged, c.adding, err, c.want)
+		}
+	}
+}
+
 func TestNormalizeTimeLog_CF08(t *testing.T) {
 	tests := []struct {
 		name     string

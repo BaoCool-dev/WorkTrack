@@ -193,3 +193,39 @@ func (q *Queries) ListTaskTimeLogs(ctx context.Context, arg ListTaskTimeLogsPara
 	}
 	return items, nil
 }
+
+const lockUserLogDay = `-- name: LockUserLogDay :exec
+SELECT pg_advisory_xact_lock(hashtextextended(concat(CAST($1 AS uuid), ':', CAST($2 AS date)), 0))
+`
+
+type LockUserLogDayParams struct {
+	UserID   uuid.UUID   `json:"userId"`
+	WorkDate pgtype.Date `json:"workDate"`
+}
+
+// H1: khóa tư vấn theo (người, ngày log) tới hết transaction — hai lần ghi song song của cùng một
+// người trong cùng một ngày phải xếp hàng, để tổng phút kiểm sau khóa không lọt quá 1440.
+// Dùng khóa tư vấn thay vì khóa dòng vì chưa có dòng nào đại diện cho "một ngày của một người".
+func (q *Queries) LockUserLogDay(ctx context.Context, arg LockUserLogDayParams) error {
+	_, err := q.db.Exec(ctx, lockUserLogDay, arg.UserID, arg.WorkDate)
+	return err
+}
+
+const sumUserLogMinutesOnDate = `-- name: SumUserLogMinutesOnDate :one
+SELECT COALESCE(sum(minutes), 0)::integer AS total
+FROM time_log
+WHERE user_id = $1 AND work_date = $2::date
+`
+
+type SumUserLogMinutesOnDateParams struct {
+	UserID   uuid.UUID   `json:"userId"`
+	WorkDate pgtype.Date `json:"workDate"`
+}
+
+// H1: tổng phút một người đã log trong một ngày (theo work_date), trên mọi dự án.
+func (q *Queries) SumUserLogMinutesOnDate(ctx context.Context, arg SumUserLogMinutesOnDateParams) (int32, error) {
+	row := q.db.QueryRow(ctx, sumUserLogMinutesOnDate, arg.UserID, arg.WorkDate)
+	var total int32
+	err := row.Scan(&total)
+	return total, err
+}

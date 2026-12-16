@@ -41,6 +41,22 @@ type fakeStore struct {
 	onLock func()
 	// acts là nhật ký thao tác đã ghi (YCPCN-15); rollback cùng logs.
 	acts []activity.Entry
+	// projectStatus là trạng thái dự án trả về khi khóa (H6); rỗng = dự án đang mở.
+	projectStatus domain.ProjectStatus
+	// dayLocks đếm số lần khóa (người, ngày) — H1.
+	dayLocks int
+}
+
+// LockUserDay cộng phút đã log của người đó trong ngày (H1), như truy vấn thật.
+func (f *fakeStore) LockUserDay(_ context.Context, userID uuid.UUID, workDate time.Time) (int, error) {
+	f.dayLocks++
+	total := 0
+	for _, l := range f.logs {
+		if l.UserID == userID && l.WorkDate.Equal(workDate) {
+			total += l.Minutes
+		}
+	}
+	return total, nil
 }
 
 func (f *fakeStore) InTx(_ context.Context, fn func(timelog.Store) error) error {
@@ -64,7 +80,7 @@ func (f *fakeStore) Get(_ context.Context, id uuid.UUID) (domain.Task, error) {
 
 func (f *fakeStore) LockProject(_ context.Context, _ uuid.UUID) (domain.LockedProject, error) {
 	f.locks = append(f.locks, "project")
-	return domain.LockedProject{}, nil
+	return domain.LockedProject{Status: f.projectStatus}, nil
 }
 
 func (f *fakeStore) Lock(_ context.Context, id uuid.UUID) error {
@@ -614,5 +630,86 @@ func TestListChildOnlyOwnLogs_CF08(t *testing.T) {
 	}
 	if page.Total != 1 || page.Items[0].Note != "Con" {
 		t.Fatalf("lịch sử con = %+v", page)
+	}
+}
+
+// ---- H1: tổng phút một người trong một ngày tối đa 1440 ----
+
+func TestCreate_DailyLimit_H1(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	otherDay := day.AddDate(0, 0, -1)
+	f := setup()
+	// 1000 phút trên việc cha + 440 phút trên việc con = đúng 1440 (biên trên) → được.
+	if _, err := f.svc.Create(ctx, f.assignee, f.parentID, timelog.Input{Minutes: 1000, Note: "a", WorkDate: &day}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Create(ctx, f.assignee, f.childID, timelog.Input{Minutes: 440, Note: "b", WorkDate: &day}); err != nil {
+		t.Fatalf("đúng 1440 phải được: %v", err)
+	}
+	// Thêm 1 phút cùng ngày → vượt (1441) → chặn, không ghi.
+	_, err := f.svc.Create(ctx, f.assignee, f.parentID, timelog.Input{Minutes: 1, Note: "c", WorkDate: &day})
+	if !errors.Is(err, domain.ErrDailyLogLimit) {
+		t.Fatalf("1441 phút trong ngày: err = %v", err)
+	}
+	if len(f.st.logs) != 2 {
+		t.Fatalf("lần vượt giới hạn vẫn bị ghi: %d log", len(f.st.logs))
+	}
+	// Ngày khác của cùng người → được; cùng ngày nhưng người khác (Manager ghi bù) → được.
+	if _, err := f.svc.Create(ctx, f.assignee, f.parentID, timelog.Input{Minutes: 1440, Note: "d", WorkDate: &otherDay}); err != nil {
+		t.Fatalf("ngày khác: %v", err)
+	}
+	if _, err := f.svc.Create(ctx, f.pm, f.parentID, timelog.Input{Minutes: 60, Note: "e", WorkDate: &day}); err != nil {
+		t.Fatalf("người khác cùng ngày: %v", err)
+	}
+	// Kiểm diễn ra trong transaction, sau khi khóa (người, ngày): mỗi lần ghi khóa đúng một lần.
+	if f.st.dayLocks != 5 {
+		t.Fatalf("dayLocks = %d, muốn 5", f.st.dayLocks)
+	}
+}
+
+// Xóa bớt log trong ngày thì lại log thêm được (tổng tính lại từ dữ liệu, không cộng dồn mãi).
+func TestCreate_DailyLimitAfterDelete_H1(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	f := setup()
+	l, err := f.svc.Create(ctx, f.assignee, f.parentID, timelog.Input{Minutes: 1440, Note: "a", WorkDate: &day})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Delete(ctx, f.assignee, l.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Create(ctx, f.assignee, f.parentID, timelog.Input{Minutes: 30, Note: "b", WorkDate: &day}); err != nil {
+		t.Fatalf("sau khi xóa phải log lại được: %v", err)
+	}
+}
+
+// ---- H6: dự án đã đóng thì khóa ghi/xóa log giờ ----
+
+func TestClosedProject_TimeLogLocked_H6(t *testing.T) {
+	ctx := context.Background()
+	for _, status := range []domain.ProjectStatus{domain.ProjectCompleted, domain.ProjectCancelled} {
+		t.Run(string(status), func(t *testing.T) {
+			f := setup()
+			l, err := f.svc.Create(ctx, f.assignee, f.parentID, timelog.Input{Minutes: 30, Note: "trước khi đóng"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.st.projectStatus = status // Manager vừa đóng dự án
+			if _, err := f.svc.Create(ctx, f.assignee, f.childID, timelog.Input{Minutes: 10, Note: "x"}); !errors.Is(err, domain.ErrProjectClosed) {
+				t.Fatalf("ghi log: err = %v", err)
+			}
+			if err := f.svc.Delete(ctx, f.assignee, l.ID); !errors.Is(err, domain.ErrProjectClosed) {
+				t.Fatalf("xóa log: err = %v", err)
+			}
+			if len(f.st.logs) != 1 {
+				t.Fatalf("log bị đổi khi dự án đã đóng: %d", len(f.st.logs))
+			}
+			// Xem lịch sử vẫn được.
+			if _, err := f.svc.List(ctx, f.assignee, f.parentID, domain.PageRequest{Page: 1, PageSize: 20}); err != nil {
+				t.Fatalf("xem log: %v", err)
+			}
+		})
 	}
 }

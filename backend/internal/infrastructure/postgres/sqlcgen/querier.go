@@ -206,6 +206,10 @@ type Querier interface {
 	LockProjectBoard(ctx context.Context, id uuid.UUID) (LockProjectBoardRow, error)
 	// Khóa dòng công việc tới hết transaction (nhận việc / sửa chạy tuần tự).
 	LockTask(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// H1: khóa tư vấn theo (người, ngày log) tới hết transaction — hai lần ghi song song của cùng một
+	// người trong cùng một ngày phải xếp hàng, để tổng phút kiểm sau khóa không lọt quá 1440.
+	// Dùng khóa tư vấn thay vì khóa dòng vì chưa có dòng nào đại diện cho "một ngày của một người".
+	LockUserLogDay(ctx context.Context, arg LockUserLogDayParams) error
 	MarkAllNotificationsRead(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Điều kiện user_id chống IDOR: thông báo của người khác → 0 dòng → 404.
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error)
@@ -239,6 +243,8 @@ type Querier interface {
 	SetTaskPositions(ctx context.Context, arg SetTaskPositionsParams) error
 	// CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
 	SetUserStatus(ctx context.Context, arg SetUserStatusParams) (int64, error)
+	// H1: tổng phút một người đã log trong một ngày (theo work_date), trên mọi dự án.
+	SumUserLogMinutesOnDate(ctx context.Context, arg SumUserLogMinutesOnDateParams) (int32, error)
 	// Tổng phút người dùng đã ghi trong khoảng ngày làm việc [from, to] — khối "Giờ của tôi tuần này".
 	SumUserMinutesBetween(ctx context.Context, arg SumUserMinutesBetweenParams) (int32, error)
 	// Lỗi A8: việc đã có giờ log thì không được xóa (giữ dữ liệu bảng công).

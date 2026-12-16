@@ -85,7 +85,9 @@ var domainErrors = []struct {
 	{domain.ErrInvalidSearch, httpError{http.StatusBadRequest, "SEARCH_INVALID", "Từ khóa tìm kiếm tối đa 100 ký tự"}},
 	{domain.ErrInvalidUserStatus, httpError{http.StatusBadRequest, "USER_STATUS_INVALID", "Trạng thái không hợp lệ"}},
 	// CF-03 — dự án và cấu hình Kanban.
-	{domain.ErrProjectClosed, httpError{http.StatusConflict, "PROJECT_CLOSED", "Dự án đã hoàn thành hoặc đã hủy, không thể thay đổi công việc. Nhờ Manager phụ trách mở lại dự án nếu cần sửa."}},
+	// ErrProjectConfigClosed bọc ErrProjectClosed nên phải đứng TRƯỚC để lấy câu lỗi riêng cho cấu hình (H5).
+	{domain.ErrProjectConfigClosed, httpError{http.StatusConflict, "PROJECT_CLOSED", "Dự án đã hoàn thành hoặc đã hủy nên thông tin, cột, thành viên, WIP, luật chuyển cột và nhãn của dự án đã khóa. Chỉ đổi được trạng thái để mở lại dự án, rồi sửa tiếp."}},
+	{domain.ErrProjectClosed, httpError{http.StatusConflict, "PROJECT_CLOSED", "Dự án đã hoàn thành hoặc đã hủy nên công việc, log giờ và nghiệm thu đã khóa. Nhờ Manager phụ trách mở lại dự án nếu cần sửa."}},
 	{domain.ErrProjectNotFound, httpError{http.StatusNotFound, "PROJECT_NOT_FOUND", "Không tìm thấy dự án hoặc bạn không tham gia dự án này"}},
 	{domain.ErrProjectNameTaken, httpError{http.StatusConflict, "PROJECT_NAME_TAKEN", "Tên dự án đã được dùng (không phân biệt hoa thường, tính cả dự án đã hoàn thành hoặc đã hủy). Hãy đặt tên khác."}},
 	{domain.ErrInvalidProjectName, httpError{http.StatusUnprocessableEntity, "PROJECT_NAME_INVALID", "Tên dự án không được để trống và tối đa 150 ký tự"}},
@@ -117,6 +119,8 @@ var domainErrors = []struct {
 	{domain.ErrInvalidTaskDescription, httpError{http.StatusUnprocessableEntity, "TASK_DESCRIPTION_INVALID", "Mô tả công việc tối đa 5000 ký tự"}},
 	{domain.ErrInvalidStoryPoint, httpError{http.StatusUnprocessableEntity, "TASK_STORY_POINT_INVALID", "Story Point phải là 1, 2, 3, 5, 8, 13 hoặc 21"}},
 	{domain.ErrStoryPointLocked, httpError{http.StatusConflict, "TASK_STORY_POINT_LOCKED", "Công việc đã hoàn thành, không thể đổi Story Point. Mở lại công việc (đưa về cột đang làm) nếu cần đổi."}},
+	{domain.ErrAssigneeLocked, httpError{http.StatusConflict, "TASK_ASSIGNEE_LOCKED", "Công việc đã hoàn thành nên không đổi được người nhận, vì Story Point đã ghi nhận cho người làm. Mở lại công việc (đưa về cột đang làm) nếu cần giao lại."}},
+	{domain.ErrDueDateLocked, httpError{http.StatusConflict, "TASK_DUE_DATE_LOCKED", "Công việc đã hoàn thành nên không đổi được hạn chót, để giữ đúng số liệu đúng hạn/trễ hạn. Mở lại công việc (đưa về cột đang làm) nếu cần đổi hạn."}},
 	{domain.ErrDueDateReasonRequired, httpError{http.StatusUnprocessableEntity, "TASK_DUE_DATE_REASON_REQUIRED", "Cần nhập lý do (tối đa 500 ký tự) khi gia hạn hoặc bỏ hạn hoàn thành"}},
 	{domain.ErrTooManyLabels, httpError{http.StatusUnprocessableEntity, "TASK_TOO_MANY_LABELS", "Một công việc tối đa 10 nhãn"}},
 	{domain.ErrLabelNotFound, httpError{http.StatusNotFound, "LABEL_NOT_FOUND", "Không tìm thấy nhãn"}},
@@ -147,6 +151,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidLogNote, httpError{http.StatusUnprocessableEntity, "TIME_LOG_NOTE_INVALID", "Mô tả công việc đã làm là bắt buộc, tối đa 500 ký tự"}},
 	{domain.ErrInvalidLogDate, httpError{http.StatusUnprocessableEntity, "TIME_LOG_DATE_INVALID", "Ngày làm việc phải nằm trong khoảng từ ngày tạo công việc tới hôm nay. Chọn lại ngày trong khoảng đó."}},
 	{domain.ErrTimeLogClosed, httpError{http.StatusConflict, "TIME_LOG_CLOSED", "Công việc đã hoàn thành quá 24 giờ, không thể log thêm hoặc xóa giờ. Nhờ Manager mở lại việc nếu cần ghi bổ sung."}},
+	{domain.ErrDailyLogLimit, httpError{http.StatusConflict, "TIME_LOG_DAILY_LIMIT", "Tổng giờ bạn đã log trong ngày này sẽ vượt 24 giờ. Xem lại các log của ngày đó, giảm số phút hoặc chọn đúng ngày làm việc."}},
 	{domain.ErrTimeLogNotAllowed, httpError{http.StatusForbidden, "TIME_LOG_NOT_ALLOWED", "Bạn không có quyền log giờ hoặc xóa log này." + forbiddenHint}},
 	{domain.ErrTimeLogNotFound, httpError{http.StatusNotFound, "TIME_LOG_NOT_FOUND", "Không tìm thấy log giờ"}},
 	// CF-09: nghiệm thu.

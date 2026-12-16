@@ -42,9 +42,11 @@ func (l Label) IsShared() bool { return l.ProjectID == nil }
 
 // Task là công việc (CF-06 chỉ dùng công việc cha: ParentID == nil).
 type Task struct {
-	ID               uuid.UUID
-	ProjectID        uuid.UUID
-	ProjectName      string
+	ID          uuid.UUID
+	ProjectID   uuid.UUID
+	ProjectName string
+	// ProjectStatus để giao diện báo trước khi dự án đã đóng (K1); backend vẫn tự chặn.
+	ProjectStatus    ProjectStatus
 	ParentID         *uuid.UUID
 	ColumnID         uuid.UUID
 	ColumnName       string
@@ -108,6 +110,31 @@ func CheckStoryPointChange(group StatusGroup, old, next *int) error {
 	}
 	if (old == nil) != (next == nil) || (old != nil && *old != *next) {
 		return ErrStoryPointLocked
+	}
+	return nil
+}
+
+// CheckAssigneeChange (GV7-d): việc ở nhóm done thì không đổi người nhận.
+// Vì sao: Story Point của việc đã xong được tính cho người làm; đổi người nhận sau đó làm báo cáo
+// năng suất chuyển công sang người khác. Muốn giao lại thì mở lại việc trước.
+func CheckAssigneeChange(group StatusGroup, old, next *uuid.UUID) error {
+	if group != GroupDone {
+		return nil
+	}
+	if (old == nil) != (next == nil) || (old != nil && *old != *next) {
+		return ErrAssigneeLocked
+	}
+	return nil
+}
+
+// CheckDueDateLocked (GV8-d): việc ở nhóm done thì không đổi hạn chót.
+// Vì sao: tỷ lệ đúng hạn so ngày hoàn thành với hạn; đổi hạn sau khi xong sẽ biến việc trễ thành đúng hạn.
+func CheckDueDateLocked(group StatusGroup, old, next *time.Time) error {
+	if group != GroupDone {
+		return nil
+	}
+	if (old == nil) != (next == nil) || (old != nil && !old.Equal(*next)) {
+		return ErrDueDateLocked
 	}
 	return nil
 }

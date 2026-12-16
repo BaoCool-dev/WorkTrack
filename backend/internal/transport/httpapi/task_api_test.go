@@ -33,7 +33,8 @@ func sampleTask(id uuid.UUID) domain.Task {
 	sp, est := 3, 720
 	a := uuid.New()
 	return domain.Task{
-		ID: id, ProjectID: uuid.New(), ProjectName: "Cổng thông tin", ColumnID: uuid.New(), ColumnName: "Cần làm",
+		ID: id, ProjectID: uuid.New(), ProjectName: "Cổng thông tin", ProjectStatus: domain.ProjectCompleted,
+		ColumnID: uuid.New(), ColumnName: "Cần làm",
 		StatusGroup: domain.GroupTodo, Title: "Thiết kế CSDL", StoryPoint: &sp, EstimatedMinutes: &est,
 		AssigneeID: &a, AssigneeName: "Nguyễn Văn A", DueDate: &testProjectStart,
 		Labels:    []domain.TaskLabel{{ID: uuid.New(), Name: "backend"}},
@@ -260,7 +261,11 @@ func TestTaskAPI_ResponseShape(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &m); err != nil {
 		t.Fatal(err)
 	}
-	for _, k := range []string{"id", "projectId", "projectName", "title", "description", "storyPoint", "estimatedMinutes",
+	// K1: projectStatus đi kèm để UI báo trước "dự án đã đóng".
+	if m["projectStatus"] != "completed" {
+		t.Errorf("projectStatus = %v, muốn completed", m["projectStatus"])
+	}
+	for _, k := range []string{"id", "projectId", "projectName", "projectStatus", "title", "description", "storyPoint", "estimatedMinutes",
 		"column", "assignee", "dueDate", "labels", "createdBy", "createdAt", "updatedAt"} {
 		if _, ok := m[k]; !ok {
 			t.Errorf("thiếu trường %s", k)

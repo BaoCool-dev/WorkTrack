@@ -96,7 +96,8 @@ func search(q string) pgtype.Text {
 
 func toTask(v sqlcgen.TaskView) domain.Task {
 	return domain.Task{
-		ID: v.ID, ProjectID: v.ProjectID, ProjectName: v.ProjectName, ParentID: uuidPtr(v.ParentTaskID),
+		ID: v.ID, ProjectID: v.ProjectID, ProjectName: v.ProjectName, ProjectStatus: domain.ProjectStatus(v.ProjectStatus),
+		ParentID: uuidPtr(v.ParentTaskID),
 		ColumnID: v.ColumnID, ColumnName: v.ColumnName, StatusGroup: domain.StatusGroup(v.StatusGroup),
 		Title: v.Title, Description: v.Description,
 		StoryPoint: int2Ptr(v.StoryPoint), EstimatedMinutes: int4Ptr(v.EstimatedMinutes),

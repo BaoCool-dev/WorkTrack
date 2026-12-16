@@ -114,6 +114,15 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, taskID uuid
 		if err := checkWindows(ctx, st, now, locked, root); err != nil {
 			return err
 		}
+		// H1: khóa (người, ngày log) rồi mới cộng tổng — hai lần ghi song song không cùng lọt.
+		// Khóa này lấy SAU khóa dự án/công việc; mọi lối ghi log đều theo cùng thứ tự nên không deadlock.
+		logged, err := st.LockUserDay(ctx, actor.UserID, workDate)
+		if err != nil {
+			return fmt.Errorf("lock user day: %w", err)
+		}
+		if err := domain.CheckDailyLogTotal(logged, in.Minutes); err != nil {
+			return err
+		}
 		rootID = root.ID
 		id, err = st.Create(ctx, NewLog{
 			TaskID: taskID, ProjectID: locked.ProjectID, UserID: actor.UserID,
@@ -227,9 +236,15 @@ func checkWindows(ctx context.Context, st Store, now time.Time, tasks ...domain.
 }
 
 // lockTask khóa dự án rồi công việc (thứ tự cố định như kanban.Service.Move) và đọc bản đã khóa.
+// H6: dự án đã hoàn thành/hủy thì không ghi hay xóa log giờ — số giờ của dự án đã chốt.
+// Kiểm trên bản đã khóa nên không lọt khi Manager vừa đóng dự án cùng lúc.
 func lockTask(ctx context.Context, st Store, projectID, id uuid.UUID) (domain.Task, error) {
-	if _, err := st.LockProject(ctx, projectID); err != nil {
+	lp, err := st.LockProject(ctx, projectID)
+	if err != nil {
 		return domain.Task{}, fmt.Errorf("lock project: %w", err)
+	}
+	if err := lp.EnsureOpen(); err != nil {
+		return domain.Task{}, err
 	}
 	if err := st.Lock(ctx, id); err != nil {
 		return domain.Task{}, fmt.Errorf("lock task: %w", err)

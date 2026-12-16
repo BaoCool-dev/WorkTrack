@@ -3,6 +3,7 @@ package project_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -904,5 +905,79 @@ func TestRemoveMember_DisconnectsRealtime_CF04(t *testing.T) {
 	}
 	if len(closer.calls) != 1 || closer.calls[0] != [2]uuid.UUID{p.ID, member.UserID} {
 		t.Fatalf("calls = %v, muốn đúng 1 lần (dự án, người bị gỡ)", closer.calls)
+	}
+}
+
+// ---- H5: dự án đã đóng thì khóa cấu hình, chỉ cho mở lại ----
+
+func TestClosedProject_ConfigLocked_H5(t *testing.T) {
+	for _, closed := range []string{"completed", "cancelled"} {
+		t.Run(closed, func(t *testing.T) {
+			svc, st, p := setup(t)
+			ctx := context.Background()
+			st.users[member.UserID] = domain.MemberCandidate{UserID: member.UserID, Role: domain.RoleMember, Status: domain.UserStatusActive}
+			if err := svc.AddMember(ctx, mgrA, p.ID, member.UserID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := svc.Update(ctx, mgrA, p.ID, project.Input{Name: p.Name, Status: closed}); err != nil {
+				t.Fatalf("đóng dự án: %v", err)
+			}
+			todo := colID(t, st, p.ID, st.columns[p.ID][0].Name)
+			before := st.snapshot()
+
+			_, err := svc.Update(ctx, mgrA, p.ID, project.Input{Name: "Tên mới", Status: closed})
+			expectErr(t, err, domain.ErrProjectConfigClosed)
+			_, err = svc.SetWIPLimit(ctx, mgrA, p.ID, 7)
+			expectErr(t, err, domain.ErrProjectConfigClosed)
+			expectErr(t, svc.AddMember(ctx, mgrA, p.ID, uuid.New()), domain.ErrInvalidProjectMember) // ứng viên không hợp lệ báo trước
+			st.users[mgrB.UserID] = domain.MemberCandidate{UserID: mgrB.UserID, Role: domain.RoleManager, Status: domain.UserStatusActive}
+			expectErr(t, svc.AddMember(ctx, mgrA, p.ID, mgrB.UserID), domain.ErrProjectConfigClosed)
+			expectErr(t, svc.RemoveMember(ctx, mgrA, p.ID, member.UserID), domain.ErrProjectConfigClosed)
+			_, err = svc.AddColumn(ctx, mgrA, p.ID, "Cột mới", "todo")
+			expectErr(t, err, domain.ErrProjectConfigClosed)
+			_, err = svc.UpdateColumn(ctx, mgrA, p.ID, todo, "Đổi tên", "todo")
+			expectErr(t, err, domain.ErrProjectConfigClosed)
+			_, err = svc.DeleteColumn(ctx, mgrA, p.ID, todo)
+			expectErr(t, err, domain.ErrProjectConfigClosed)
+			ids := make([]uuid.UUID, 0, len(st.columns[p.ID]))
+			for _, c := range slices.Backward(st.columns[p.ID]) {
+				ids = append(ids, c.ID)
+			}
+			_, err = svc.ReorderColumns(ctx, mgrA, p.ID, ids)
+			expectErr(t, err, domain.ErrProjectConfigClosed)
+			_, err = svc.ReplaceTransitions(ctx, mgrA, p.ID, nil)
+			expectErr(t, err, domain.ErrProjectConfigClosed)
+
+			// Không thao tác nào lọt: dữ liệu giữ nguyên.
+			if st.projects[p.ID].Name != before.projects[p.ID].Name || st.projects[p.ID].WIPLimit != before.projects[p.ID].WIPLimit {
+				t.Fatalf("dự án đã đóng bị sửa: %+v", st.projects[p.ID])
+			}
+			if len(st.columns[p.ID]) != len(before.columns[p.ID]) || len(st.members[p.ID]) != len(before.members[p.ID]) {
+				t.Fatalf("cột/thành viên bị đổi khi dự án đã đóng")
+			}
+		})
+	}
+}
+
+func TestClosedProject_ReopenKeepsOtherFields_H5(t *testing.T) {
+	svc, st, p := setup(t)
+	ctx := context.Background()
+	if _, err := svc.Update(ctx, mgrA, p.ID, project.Input{Name: p.Name, Description: "Mô tả gốc", Status: "completed"}); err != nil {
+		t.Fatal(err)
+	}
+	// Client gửi kèm tên/mô tả khác lúc mở lại → chỉ trạng thái đổi, trường khác giữ nguyên.
+	got, err := svc.Update(ctx, mgrA, p.ID, project.Input{Name: "Lén đổi tên", Description: "Lén đổi mô tả", Status: "in_progress"})
+	if err != nil {
+		t.Fatalf("mở lại: %v", err)
+	}
+	if got.Status != domain.ProjectInProgress || got.Name != p.Name || got.Description != "Mô tả gốc" {
+		t.Fatalf("mở lại phải giữ nguyên trường khác: %+v", got)
+	}
+	// Đã mở lại → sửa cấu hình bình thường.
+	if _, err := svc.SetWIPLimit(ctx, mgrA, p.ID, 4); err != nil {
+		t.Fatalf("sau khi mở lại vẫn bị khóa: %v", err)
+	}
+	if st.projects[p.ID].WIPLimit != 4 {
+		t.Fatalf("wip = %d", st.projects[p.ID].WIPLimit)
 	}
 }

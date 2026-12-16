@@ -495,3 +495,29 @@ func TestActivityLog_Review_YCPCN15(t *testing.T) {
 		t.Fatalf("reject logs = %+v", e.st.logs)
 	}
 }
+
+// H6: dự án đã đóng (hoàn thành/hủy) thì không duyệt, không từ chối nghiệm thu; lịch sử vẫn xem được.
+func TestReview_ClosedProjectLocked_H6(t *testing.T) {
+	for _, st := range []domain.ProjectStatus{domain.ProjectCompleted, domain.ProjectCancelled} {
+		t.Run(string(st), func(t *testing.T) {
+			e := setupReview(t)
+			tk := e.addReview()
+			p := e.st.projects[e.project.ID]
+			p.Status = st
+			e.st.projects[e.project.ID] = p
+
+			if _, err := e.approve(e.mgr, tk); !errors.Is(err, domain.ErrProjectClosed) {
+				t.Fatalf("duyệt: got %v, want ErrProjectClosed", err)
+			}
+			if _, err := e.reject(e.mgr, tk, "Thiếu test"); !errors.Is(err, domain.ErrProjectClosed) {
+				t.Fatalf("từ chối: got %v, want ErrProjectClosed", err)
+			}
+			if len(e.rs.reviews) != 0 || len(e.rs.notes) != 0 || len(e.pub.events) != 0 {
+				t.Fatal("không được ghi nghiệm thu, thông báo hay phát sự kiện")
+			}
+			if _, err := e.svc.Reviews(context.Background(), e.mgr, tk.ID); err != nil {
+				t.Fatalf("xem lịch sử nghiệm thu phải được: %v", err)
+			}
+		})
+	}
+}

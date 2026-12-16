@@ -160,6 +160,58 @@ func TestCheckStoryPointChange_CF06(t *testing.T) {
 	}
 }
 
+// GV7-d: bảng quyết định nhóm cột × thay đổi người nhận.
+func TestCheckAssigneeChange_GV7(t *testing.T) {
+	a, b := uuid.New(), uuid.New()
+	a2 := a // cùng giá trị, khác con trỏ
+	tests := []struct {
+		name      string
+		group     domain.StatusGroup
+		old, next *uuid.UUID
+		want      error
+	}{
+		{"todo đổi người", domain.GroupTodo, &a, &b, nil},
+		{"in_progress đổi người", domain.GroupInProgress, &a, &b, nil},
+		{"done giữ nguyên", domain.GroupDone, &a, &a2, nil},
+		{"done cả hai rỗng", domain.GroupDone, nil, nil, nil},
+		{"done đổi người", domain.GroupDone, &a, &b, domain.ErrAssigneeLocked},
+		{"done bỏ giao", domain.GroupDone, &a, nil, domain.ErrAssigneeLocked},
+		{"done giao mới", domain.GroupDone, nil, &b, domain.ErrAssigneeLocked},
+	}
+	for _, tt := range tests {
+		if got := domain.CheckAssigneeChange(tt.group, tt.old, tt.next); !errors.Is(got, tt.want) {
+			t.Errorf("%s: got %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+// GV8-d: bảng quyết định nhóm cột × thay đổi hạn chót.
+func TestCheckDueDateLocked_GV8(t *testing.T) {
+	d := func(day int) *time.Time { v := time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC); return &v }
+	sameInstantOtherZone := d(20).In(time.FixedZone("ICT", 7*3600))
+	tests := []struct {
+		name      string
+		group     domain.StatusGroup
+		old, next *time.Time
+		want      error
+	}{
+		{"todo đổi hạn", domain.GroupTodo, d(20), d(25), nil},
+		{"in_progress bỏ hạn", domain.GroupInProgress, d(20), nil, nil},
+		{"done giữ nguyên", domain.GroupDone, d(20), d(20), nil},
+		{"done cùng thời điểm khác múi giờ", domain.GroupDone, d(20), &sameInstantOtherZone, nil},
+		{"done cả hai rỗng", domain.GroupDone, nil, nil, nil},
+		{"done lùi hạn", domain.GroupDone, d(20), d(25), domain.ErrDueDateLocked},
+		{"done kéo hạn sớm", domain.GroupDone, d(20), d(19), domain.ErrDueDateLocked},
+		{"done bỏ hạn", domain.GroupDone, d(20), nil, domain.ErrDueDateLocked},
+		{"done đặt hạn mới", domain.GroupDone, nil, d(20), domain.ErrDueDateLocked},
+	}
+	for _, tt := range tests {
+		if got := domain.CheckDueDateLocked(tt.group, tt.old, tt.next); !errors.Is(got, tt.want) {
+			t.Errorf("%s: got %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
 func TestCheckDueDateChange_CF06(t *testing.T) {
 	d := func(day int) *time.Time { v := time.Date(2026, 12, day, 0, 0, 0, 0, time.UTC); return &v }
 	long := strings.Repeat("ạ", domain.DueDateReasonMaxLen+1)
