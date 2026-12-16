@@ -140,3 +140,60 @@ Ghi chú: dự án này đang "Mới tạo" nên không có nút "Tạo việc" 
 - Dự án AUTO-DA1: app không có nút xóa dự án nên đã chuyển sang "Đã hủy". Lúc kiểm, danh sách dự án không còn dự án AUTO nào khác.
 - AUTO-Manager Một, AUTO-Member Một: đã khóa (không xóa được người dùng).
 - 4 tài khoản mẫu không bị đổi gì.
+
+## Đợt 2 (quyết định 23:30)
+
+Vòng UI2, chạy đêm 16–17/12/2026 trên nhánh `fix/validation-role-khac`, Playwright headless 1280×720, mỗi vai trò một ngữ cảnh trình duyệt riêng. Ảnh nằm ở `.ai-log/role-run/20261216-2331-dot2/ui/` (thư mục không commit). Dữ liệu thử là dự án **AUTO-DOT2** (01–31/12/2026, thành viên Phạm Thu Trang và Cao Thế Anh) gồm:
+- AUTO-Việc cha 1: 5 SP, 20h, hạn 20/12 gia hạn sang 28/12; có AUTO-Việc con 1.
+- AUTO-Việc cha 2: 3 SP.
+
+| Vai trò | Mục | Bước | Mong đợi | Thực tế | ĐẠT/LỖI | Ảnh |
+|---|---|---|---|---|---|---|
+| Manager | H2(c) | Tạo việc, hạn chót trước hôm nay | Chỉ cảnh báo trên UI, vẫn lưu được | Có dòng cảnh báo hạn đã qua, không chặn lưu | ĐẠT | mgr-01-H2-han-qua-khu.png |
+| Manager | H3(c) | Hạn việc sau ngày kết thúc dự án | Cảnh báo, không chặn | Cảnh báo nêu ngày kết thúc 31/12/2026 | ĐẠT | mgr-02-H3-han-sau-ket-thuc-du-an.png |
+| Manager | H3(c) | Hạn việc con sau hạn việc cha | Cảnh báo, không chặn | Không kiểm được: form việc con không có ô hạn chót (đưa vào "Cần anh quyết") | — | — |
+| Manager | GV8(b) | Sửa việc, dời hạn 20/12 → 28/12 | Bắt nhập lý do gia hạn, đếm số lần gia hạn | Bắt buộc ô "Lý do gia hạn"; lưu xong số lần gia hạn = 1 | ĐẠT | mgr-04-GV8-gia-han-can-ly-do.png |
+| Manager | GV7(b)/GV8(d) | Mở Sửa trên việc đã Done | Khóa người nhận, hạn chót, SP, có lý do | Ba ô bị vô hiệu, mỗi ô có câu lý do | ĐẠT | mgr-05-GV7d-GV8d-viec-done-khoa-nguoi-nhan-han.png |
+| Manager | GV7(b)/GV8(b) | Báo cáo hiệu suất | Có cột "SP được ghi nhận", "Đúng hạn theo hạn gốc", "Số lần gia hạn" | Có đủ ba cột. Trang: 2 việc, 1 xong, 3 SP, 100%, 100%, 1 lần gia hạn | ĐẠT | mgr-07, mgr-08 |
+| Manager | GV5(a) | Báo cáo dự án, lọc Từ ngày/Đến ngày | Chỉ đếm việc Done trong khoảng | Việc Done 16/12 chỉ được đếm khi khoảng có ngày 16/12 | ĐẠT | mgr-09, mgr-10 |
+| Manager | GV5(a) | Lọc 01–10/12 (không có việc Done nào) | Trạng thái rỗng nói đúng lý do (không có việc xong trong khoảng) | Hiện "Dự án chưa có công việc / Báo cáo được tính khi dự án có công việc cha" dù dự án có 2 việc cha | LỖI | mgr-09 |
+| Manager | GV10(b) | "Gợi ý người nhận" (adapter giả lập) | Xếp hạng ứng viên, bản xem trước, có thời gian phản hồi | Xếp theo tải, có "(Bản giả lập)", "Bản xem trước…", "Phản hồi trong 0 giây". Không tái hiện được nhánh dự phòng trên app thật vì adapter giả lập luôn trả lời; câu "Xếp hạng tự động do Trợ lý AI không phản hồi" có unit test ở `AiAssistant.test.tsx:375` | ĐẠT | mgr-11-GV10-goi-y-nguoi-nhan.png |
+| Manager | GV10(b) | Đọc lý do xếp hạng | Số liệu định dạng vi-VN, cùng đơn vị với chỗ khác | "đã ghi 2283 phút tuần này": phút thô, không có dấu chấm nghìn, lệch với "38,1h" ngay bên cạnh | LỖI | mgr-11 |
+| Manager | H7(b) | Đổi trạng thái dự án → Hoàn thành | Hỏi lại và nêu hậu quả | Hộp "Chuyển dự án sang "Hoàn thành"?" liệt kê hậu quả, nút Quay lại / Chuyển sang "Hoàn thành"; xong có toast | ĐẠT | mgr-12-H7-xac-nhan-dong-du-an.png |
+| Manager | H5(b) | Các tab cấu hình khi dự án đã đóng | Khóa sửa cấu hình, có lý do | Có dải khóa ở Thành viên, Cột Kanban, Luật chuyển, Nhãn; ô tích Luật chuyển bị vô hiệu | ĐẠT | mgr-13-H5-*.png |
+| Manager | H5(b) | Sửa thông tin dự án khi đã đóng | Chỉ còn đổi trạng thái để mở lại | Tên, mô tả, ngày bắt đầu/kết thúc bị vô hiệu, chỉ ô trạng thái sửa được, có câu giải thích; chọn trạng thái mở thì các ô mở lại | ĐẠT | mgr-14-H5-sua-thong-tin-khi-dong.png |
+| Manager | K1(a)/H6(b) | Mở chi tiết việc khi dự án đã đóng | Nút ghi bị khóa ngay khi mở, bình luận vẫn dùng được | Chỉ còn "Log giờ" (vô hiệu), "Gửi bình luận", "Đóng"; hai dải khóa nêu lý do và cách mở lại | ĐẠT | mgr-15-K1-H6-chi-tiet-viec-khi-du-an-dong.png |
+| Manager | H6(b)/H8(a) | Gửi bình luận khi dự án đã đóng | Gửi được; không có sửa/xóa bình luận | Toast "Đã gửi bình luận"; bình luận không có nút sửa/xóa | ĐẠT | mgr-16-H6-H8-binh-luan-khi-dong.png |
+| Manager | H4(b) | Mở lại dự án → Đang tiến hành | Hỏi lại trước khi mở | Hộp "Mở lại dự án sang "Đang tiến hành"?" có giải thích; sau khi mở, các nút trong chi tiết việc hiện lại | ĐẠT | mgr-17-H4-xac-nhan-mo-lai.png, mgr-18-H4-sau-mo-lai-mo-khoa.png |
+| Manager | Nghiệm thu | Nghiệm thu AUTO-Việc cha 1 (việc con chưa xong) | Cho nghiệm thu, chỉ nhắc | Việc sang cột Hoàn thành | ĐẠT | mgr-19-nghiem-thu.png |
+| Manager | H7(b) | Đổi trạng thái dự án → Đã hủy | Hỏi lại và nêu hậu quả | Cùng nội dung hậu quả, nút Chuyển sang "Đã hủy"; có toast | ĐẠT | mgr-20-H7-xac-nhan-huy-du-an.png |
+| Member | H1(b) | Log 20h rồi thêm 5h cùng ngày 17/12 | Backend chặn khi tổng vượt 24h/ngày | Bị chặn với câu "Tổng giờ bạn đã log trong ngày này sẽ vượt 24 giờ…"; log 4h (tổng 24h) thì lưu được | ĐẠT | mem-01-H1-vuot-24h-ngay.png |
+| Member | K1(a)/H6(b) | Mở AUTO-Việc cha 1 từ "Công việc của tôi" khi dự án đã đóng | Khóa Log giờ, khóa xóa log, bình luận vẫn dùng được | "Log giờ", hai nút "Xóa log giờ của Phạm Thu Trang ngày 17/12/2026" đều vô hiệu; có "Gửi bình luận"; có hai dải khóa | ĐẠT | mem-02-cong-viec-cua-toi.png, mem-03-K1-H6-tu-cong-viec-cua-toi.png |
+| Member | H6(b) | Gửi bình luận khi dự án đã đóng | Gửi được | Gửi được | ĐẠT | mem-04-H6-binh-luan-member-khi-dong.png |
+| CEO | GV5(a) | Mở Dashboard toàn công ty | Có khoảng ngày, chỉ xem | Có khối "Màn hình này chỉ để theo dõi" và ô Từ ngày / Đến ngày, không có nút thao tác | ĐẠT | ceo-01-GV5-dashboard-cong-ty.png |
+| CEO | GV5(a) | Lọc 15–31/12 | Số liệu đổi theo khoảng, có nút bỏ lọc | Tuân thủ 40,5% → 79,2%, tiến độ 190/431 → 156/156 SP; có "Xóa bộ lọc ngày" | ĐẠT | ceo-02-GV5-loc-ngay-15-31-12.png |
+| CEO | GV5(a) | Từ ngày sau Đến ngày | Báo lỗi rõ | "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Chọn lại một trong hai ngày." | ĐẠT | ceo-03-GV5-tu-ngay-sau-den-ngay.png |
+| Admin | S1(a) | Mở Cấu hình → số giờ cho 1 SP | Nói rõ hệ số mới chỉ áp dụng cho việc đặt SP sau khi đổi | Có câu "Đổi hệ số chỉ áp dụng cho công việc đặt Story Point sau đó." Ô và nút Lưu bị khóa vì còn 15 dự án chạy dở, đúng quyết định 2026-12-16 ở `docs/decisions.md:88`. Hộp hỏi lại khi lưu chưa thử được vì dữ liệu mẫu luôn có dự án chạy dở | ĐẠT (một phần) | adm-01-S1-cai-dat-story-point.png |
+| Admin | S2(a) | Sửa Lê Minh Khoa: Quản lý dự án → Thành viên, dừng ở hộp xác nhận | Hạ vai trò thì nút xác nhận màu đỏ, nêu ảnh hưởng | Hộp nêu "đang ở 10 dự án còn hoạt động" kèm tên các dự án phụ trách; nút "Đổi vai trò" chữ và viền màu `bad`. Đã bấm Quay lại; khi thử đã chặn mọi request ghi `/users/` ở mức mạng; vai trò không đổi | ĐẠT | adm-02-S2-ha-vai-tro-mau-do.png |
+| Admin | S2(a) | Đổi vai trò người không ở dự án nào | Theo thiết kế 16/12: lưu thẳng, không hỏi | AUTO-Manager Một bị lưu thẳng thành Thành viên. Đúng thiết kế, nhưng do tôi thử nhầm; đã đổi lại thành Quản lý dự án ngay | ĐẠT | adm-02-S2-menu-*.png |
+
+### LỖI đợt 2
+
+**LỖI 4 — Báo cáo dự án: lọc theo ngày ra rỗng nhưng câu báo nói "Dự án chưa có công việc"**
+- Mô tả: Dự án có việc cha, chỉ là không việc nào Done trong khoảng ngày đang lọc. Trạng thái rỗng vẫn hiện "Dự án chưa có công việc / Báo cáo được tính khi dự án có công việc cha", dễ hiểu nhầm. Đúng ra phải nói không có việc hoàn thành trong khoảng ngày này và gợi ý đổi khoảng hoặc xóa bộ lọc.
+- Tái hiện: Manager mở AUTO-DOT2 → Báo cáo → Từ ngày 01/12, Đến ngày 10/12.
+- File nghi ngờ: trạng thái rỗng của báo cáo dự án trong `frontend/src/features/reports/` (chưa xét trường hợp đang lọc ngày). Chưa mở code để xác nhận.
+
+**LỖI 5 — Gợi ý người nhận: lý do ghi "2283 phút" thô**
+- Mô tả: Câu lý do xếp hạng viết "đã ghi 2283 phút tuần này". Số không có dấu chấm nghìn, lại dùng phút trong khi chỗ khác hiện giờ ("38,1h"). Câu này do backend sinh ra.
+- Tái hiện: Manager mở một việc chưa giao → "Gợi ý người nhận".
+- File nghi ngờ: chỗ dựng chuỗi lý do xếp hạng ở backend (`backend/internal/application/` phần AI/xếp hạng ứng viên). Chưa mở code để xác nhận.
+
+### Ghi chú đợt 2 (không tính là LỖI)
+- Dự án đã đóng: nút Nghiệm thu, Từ chối, Sửa bị ẩn hẳn chứ không vô hiệu kèm lý do. Lý do đã nằm ở dải khóa nên dùng được; ghi vào "Cần anh quyết" để anh chọn.
+- Dự án ở "Hoàn thành" thì ô trạng thái không có "Đã hủy" → "Cần anh quyết".
+- CEO bấm lối tắt "Thêm nhân sự" thì vào /admin/users và thấy nút "Thêm nhân sự", "Sửa". Quyền khóa/mở đã có ở quyết định B2 12/12; quyền thêm/sửa → "Cần anh quyết".
+- Dọn dữ liệu đợt 2:
+  - AUTO-DOT2 để ở "Đã hủy" (app không có nút xóa dự án), có 2 bình luận AUTO và 24h log của Phạm Thu Trang ngày 17/12.
+  - AUTO-Manager Một đã về đúng vai trò "Quản lý dự án", vẫn khóa.
+  - 4 tài khoản mẫu không bị đổi.

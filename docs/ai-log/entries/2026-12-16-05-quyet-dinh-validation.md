@@ -75,6 +75,8 @@ Vòng D3 (frontend):
 | (D3) Kiểu helper mock MSW `() => Response` không nhận `request` | Khai báo kiểu quá hẹp | typecheck lỗi | Đổi thành `(info: { request: Request }) => Response` |
 | (D3) Test xóa bộ lọc kiểm `urls.at(-1)` không ổn định | TanStack Query trả cache, không gửi lại request | Test đỏ | Kiểm nút xóa biến mất, có request mang `from`, request đầu không có `from` |
 | (D3) `PeriodFilter.tsx` export cả hook lẫn component, ESLint `react-refresh/only-export-components` báo lỗi | Gộp cho gọn | `npx eslint` | Tách `usePeriod`, `isPeriodInvalid` sang `reports/model/period.ts` |
+| (UI2) Test S2 trên AUTO-Manager Một: đổi vai trò sang Thành viên rồi bấm Lưu, đinh ninh sẽ có hộp xác nhận. Người này không ở dự án nào nên theo thiết kế lưu thẳng, vai trò bị đổi thật | Giả định hộp xác nhận luôn hiện, không đọc lại điều kiện trong `UserFormDialog.tsx` (chỉ hỏi khi đang ở dự án còn hoạt động) | Bảng nhân sự hiện vai trò mới, không có hộp thoại | Đổi lại Quản lý dự án và kiểm hàng. Sau đó test hạ quyền trên manager@ với route chặn mọi request ghi `/users/`, bấm Quay lại, kiểm manager@ vẫn là Quản lý dự án. Chỉ ảnh hưởng dữ liệu AUTO |
+| (UI2) Một số locator Playwright mơ hồ (ô mật khẩu, tab Kanban, tiêu đề trang) và timeout ở ô Log giờ | Dùng tên vai trò không `exact`, không giới hạn trong hộp thoại | Playwright báo strict mode / timeout | Dùng `input[name]`, `exact: true`, tìm textbox trong `getByRole('dialog').last()` |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
@@ -97,3 +99,10 @@ Vòng D3 (17/12):
 - `npx eslint` và `npx prettier --check` cho `src/features/{kanban,projects,reports,tasks}`, `src/pages/ProjectDetailPage.tsx`, `src/shared/lib/messages.ts`: sạch (sau khi tách `model/period.ts`).
 - `npx vitest run src/features/projects src/features/kanban src/features/tasks src/features/reports src/features/ai src/pages`: 25 file, 353 test qua; chạy lại `src/features/reports` sau khi tách file: 4 file, 25 test qua.
 - Chưa chạy `make lint`/`make test` toàn repo (script chạy sau phiên). Bảy lựa chọn UX D3-1..D3-7 ghi ở "Cần anh quyết".
+
+Vòng UI2 (17/12) — test giao diện thật các quyết định đợt 2 (23:30):
+- Prompt (tóm tắt): chế độ tự chạy, dùng Playwright headless mở web dev, đăng nhập 4 vai trò (Admin, CEO, Manager, Member), kiểm từng quyết định đợt 2 đúng vai trò, chụp ảnh, ghi kết quả vào cuối `docs/review/kiem-tra/ket-qua-test-giao-dien-2026-12-16.md`. Không sửa code sản phẩm, không ghi mật khẩu, dữ liệu test đặt tên AUTO-….
+- Đã làm: tạo dữ liệu AUTO-DOT2; kiểm H1, H2, H3, H4, H5, H6/K1, H7, H8, GV5 (Manager + CEO), GV7, GV8, GV10 (Gemini giả lập lỗi để ra danh sách dự phòng), nghiệm thu khi dự án đóng, S1, S2. Ghi bảng 27 dòng ở mục "Đợt 2 (quyết định 23:30)"; thêm UI2-1..UI2-4 vào "Cần anh quyết" của `audit-validation-role-khac.md`.
+- Kết quả (27 dòng): 24 dòng ĐẠT (S1 đạt một phần: khóa khi còn dự án chạy là đúng decisions B1), 1 dòng N/A (H3 con/cha: việc con không có hạn), 2 LỖI: (4) báo cáo dự án lọc theo ngày không có việc Done hiện "Dự án chưa có công việc" — sai nghĩa; (5) lý do xếp hạng GV10 hiện "2283 phút" thô.
+- Ảnh: `.ai-log/role-run/20261216-2331-dot2/ui/` (không commit). Bốn tài khoản mẫu không bị đổi; manager@ chỉ mở hộp hạ quyền với request ghi bị chặn.
+- Không chạy lại `make lint`/`make test` vì vòng này không sửa code.

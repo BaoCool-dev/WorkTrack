@@ -118,6 +118,10 @@ Cột "Trạng thái" để trống cho vòng sau điền.
 | D3-5 | Manager, CEO | Báo cáo (GV5) | FE kiểm from ≤ to trước khi gọi API; lỗi đặt dưới ô "Đến ngày"; khoảng ngày sai thì ẩn vùng số liệu thay vì giữ số cũ | (a) Giữ; (b) Giữ số liệu cũ, chỉ báo lỗi | (a): tránh đọc nhầm số của khoảng ngày khác |
 | D3-6 | Manager | Báo cáo theo người (GV7/GV8) | Cột "SP được ghi nhận", "Đúng hạn gốc", "Số lần gia hạn" chỉ thêm vào bảng theo người, không thêm thẻ chỉ số | (a) Giữ; (b) Thêm thẻ chỉ số "Đúng hạn gốc" cấp dự án | (a): bám thiết kế artboard 08 |
 | D3-7 | Manager | Gợi ý người nhận (GV10) | API không có cờ "dự phòng"; FE chỉ hiện câu lý do server gửi, không đổi kiểu hiển thị | (a) Giữ; (b) Thêm trường `fallback: true` ở API, FE hiện dải thông tin riêng | (a): đủ rõ; (b) nếu anh muốn nhấn mạnh |
+| UI2-1 | Manager, Member | Việc con (H3) | Test UI đợt 2 (17/12): việc con không có ô hạn chót, nên không có cảnh báo "hạn con sau hạn cha" | (a) Giữ, việc con không có hạn; (b) Thêm hạn cho việc con (migration + form) rồi mới cảnh báo | (a): ngoài phạm vi Lõi, đỡ một migration |
+| UI2-2 | CEO | Nhân sự (/admin/users) | Test UI đợt 2: CEO vào bằng lối tắt "Thêm nhân sự" thấy nút Thêm nhân sự và Sửa. B2 chỉ nói CEO được khóa/mở khóa | (a) Giữ; (b) Ẩn Thêm/Sửa với CEO (BE chặn theo vai trò) | Cần anh chốt: CEO "chỉ xem" theo quy tắc cứng 2, nhưng B2 cho CEO khóa người |
+| UI2-3 | Admin | Cấu hình › Story Point (S1) | Test UI đợt 2: ô "giờ cho 1 SP" vẫn khóa khi còn dự án đang chạy (409 `SETTING_PROJECTS_RUNNING`, decisions B1 16/12), dù S1(a) đã chốt số mới chỉ áp dụng cho SP đặt sau đó | (a) Giữ cả hai (khóa + chỉ áp dụng việc mới); (b) Bỏ khóa vì S1(a) đã không đụng việc cũ | Cần anh chốt: hai quyết định chồng nhau, (b) bớt một chặn khó hiểu với Admin |
+| UI2-4 | Manager | Gợi ý người nhận (GV10) | Test UI đợt 2 (LỖI 5): lý do xếp hạng hiện "2283 phút" thô do BE ghép chuỗi | (a) BE trả số liệu thô, FE định dạng bằng `formatHours`; (b) BE tự đổi sang giờ | (a): đúng quy tắc "định dạng số qua `format.ts`" |
 
 ## Phần C — kiểm lại 7 mục giảng viên yêu cầu
 
