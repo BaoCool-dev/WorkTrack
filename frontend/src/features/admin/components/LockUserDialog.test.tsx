@@ -69,37 +69,40 @@ async function rowOf(name: string) {
   return within(row)
 }
 
+/** Mở menu "⋯" của một hàng; menu nằm ngoài bảng (portal) nên tìm trên toàn màn hình. */
+async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click((await rowOf(name)).getByRole('button', { name: `Thao tác khác ${name}` }))
+  return within(screen.getByRole('menu'))
+}
+
 describe('Khóa / mở khóa tài khoản (CF-01)', () => {
-  it('hiện Khóa cho tài khoản active, Mở khóa cho disabled; ẩn với pending và chính mình', async () => {
+  it.each([
+    ['active', 'Nguyễn Văn An', ['Kỹ năng', 'Khóa']],
+    ['disabled', 'Lê Thị Cúc', ['Kỹ năng', 'Mở khóa']],
+    ['pending', 'Trần Bình', ['Kỹ năng', 'Gửi lại email kích hoạt']],
+    ['chính mình', 'Trần Thị Mai', ['Kỹ năng']],
+  ])('menu của tài khoản %s có đúng các mục', async (_, name, labels) => {
+    const user = userEvent.setup()
     mockApi()
     setup()
-    expect(
-      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
-    ).toBeVisible()
-    expect(
-      (await rowOf('Lê Thị Cúc')).getByRole('button', { name: 'Mở khóa Lê Thị Cúc' }),
-    ).toBeVisible()
-    const binh = await rowOf('Trần Bình')
-    expect(binh.queryByRole('button', { name: /Khóa|Mở khóa/ })).toBeNull()
-    const me = await rowOf('Trần Thị Mai')
-    expect(me.queryByRole('button', { name: /Khóa|Mở khóa/ })).toBeNull()
+    const menu = await openMenu(user, name)
+    expect(menu.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(labels)
   })
 
-  it('CEO cũng thấy nút Khóa', async () => {
+  it('CEO cũng thấy mục Khóa', async () => {
+    const user = userEvent.setup()
     mockApi()
     setup('ceo')
-    expect(
-      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
-    ).toBeVisible()
+    const menu = await openMenu(user, 'Nguyễn Văn An')
+    expect(menu.getByRole('menuitem', { name: 'Khóa' })).toBeVisible()
   })
 
   it('xác nhận khóa → gọi POST /lock và hiện toast', async () => {
     const user = userEvent.setup()
     const calls = mockApi()
     setup()
-    await user.click(
-      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
-    )
+    const menu = await openMenu(user, 'Nguyễn Văn An')
+    await user.click(menu.getByRole('menuitem', { name: 'Khóa' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Khóa tài khoản Nguyễn Văn An?')).toBeVisible()
     await user.click(within(dialog).getByRole('button', { name: 'Khóa' }))
@@ -111,9 +114,8 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     const user = userEvent.setup()
     const calls = mockApi()
     setup()
-    await user.click(
-      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
-    )
+    const menu = await openMenu(user, 'Nguyễn Văn An')
+    await user.click(menu.getByRole('menuitem', { name: 'Khóa' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Hủy' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(calls).toEqual([])
@@ -123,9 +125,8 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     const user = userEvent.setup()
     const calls = mockApi()
     setup()
-    await user.click(
-      (await rowOf('Lê Thị Cúc')).getByRole('button', { name: 'Mở khóa Lê Thị Cúc' }),
-    )
+    const menu = await openMenu(user, 'Lê Thị Cúc')
+    await user.click(menu.getByRole('menuitem', { name: 'Mở khóa' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Mở khóa' }))
     expect(await screen.findByText('Đã mở khóa tài khoản')).toBeInTheDocument()
@@ -143,9 +144,8 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     const user = userEvent.setup()
     mockApi({ code, status, message: 'server message' })
     setup()
-    await user.click(
-      (await rowOf('Nguyễn Văn An')).getByRole('button', { name: 'Khóa Nguyễn Văn An' }),
-    )
+    const menu = await openMenu(user, 'Nguyễn Văn An')
+    await user.click(menu.getByRole('menuitem', { name: 'Khóa' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: 'Khóa' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(text)

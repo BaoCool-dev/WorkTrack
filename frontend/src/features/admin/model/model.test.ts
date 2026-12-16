@@ -1,4 +1,4 @@
-import { descendantsOf, flattenDepartments } from './departmentTree'
+import { departmentHeadcounts, descendantsOf, flattenDepartments } from './departmentTree'
 import { nameSchema, userFormSchema } from './schemas'
 import type { Department } from './types'
 
@@ -90,5 +90,37 @@ describe('cây phòng ban [CF-02]', () => {
   it('con cháu gồm chính nó', () => {
     expect([...descendantsOf(items, 'kt')].sort()).toEqual(['be', 'fe', 'go', 'kt'])
     expect([...descendantsOf(items, 'fe')]).toEqual(['fe'])
+  })
+})
+
+describe('departmentHeadcounts — tổng nhân sự theo cây [CF-02]', () => {
+  const m = (id: string, parentId: string | null, memberCount: number): Department => ({
+    ...d(id, id, parentId),
+    memberCount,
+  })
+  const items = [
+    m('kt', null, 2),
+    m('be', 'kt', 3),
+    m('go', 'be', 4),
+    m('fe', 'kt', 5),
+    m('kd', null, 6),
+  ]
+
+  it('phòng có con cộng đệ quy mọi phòng con cháu', () => {
+    const h = departmentHeadcounts(items)
+    expect(h.get('kt')).toEqual({ direct: 2, descendants: 12, total: 14 })
+    expect(h.get('be')).toEqual({ direct: 3, descendants: 4, total: 7 })
+  })
+
+  it('phòng lá: tổng = trực tiếp', () => {
+    const h = departmentHeadcounts(items)
+    expect(h.get('go')).toEqual({ direct: 4, descendants: 0, total: 4 })
+    expect(h.get('kd')).toEqual({ direct: 6, descendants: 0, total: 6 })
+  })
+
+  it('parentId trỏ vòng → không treo, không cộng lặp', () => {
+    const h = departmentHeadcounts([m('a', 'b', 1), m('b', 'a', 2)])
+    expect(h.get('a')?.total).toBeLessThanOrEqual(3)
+    expect(h.get('b')?.total).toBeLessThanOrEqual(3)
   })
 })

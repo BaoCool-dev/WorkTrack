@@ -19,7 +19,7 @@ function isLevel(v: string): v is SkillLevel {
   return (SKILL_LEVELS as readonly string[]).includes(v)
 }
 
-/** Hồ sơ kỹ năng một nhân sự: chọn kỹ năng + mức Beginner/Intermediate/Senior (CF-02). */
+/** Hồ sơ kỹ năng một nhân sự: chọn kỹ năng + mức Cơ bản/Trung cấp/Cao cấp (CF-02). */
 export function SkillsDialog({ user, onClose }: { user: AdminUser; onClose: () => void }) {
   const toast = useToast()
   const catalog = useCatalog('skills')

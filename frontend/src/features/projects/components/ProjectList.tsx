@@ -151,7 +151,7 @@ export function ProjectList() {
   return (
     <div className="flex flex-col gap-3">
       <header className="flex items-baseline gap-3">
-        <h1 className="text-lg font-semibold text-ink">{t.title}</h1>
+        <h1 className="text-lg font-bold text-ink">{t.title}</h1>
         <p className="text-sm text-ink-muted">{viewAll ? t.metaAll : t.meta}</p>
       </header>
       <div className="flex flex-wrap items-end gap-3">

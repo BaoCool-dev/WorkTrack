@@ -46,21 +46,26 @@ export function AdminSkillsPage() {
 }
 
 // Danh mục nhãn và tham số B1 thuộc feature tasks (CF-06) nhưng nằm trong nhóm Quản trị.
-export function AdminLabelsPage() {
-  return (
-    <Page>
-      <AdminPageShell section="labels">
-        <LabelsPanel />
-      </AdminPageShell>
-    </Page>
-  )
-}
+// 15/12/2026: "Cấu hình" là nhóm hai trang riêng — Story Point (settings.manage)
+// và Nhãn (org.manage). Backend vẫn kiểm tra quyền thật ở từng API.
 
+/** /admin/settings — Quy đổi Story Point sang giờ dự kiến. */
 export function AdminSettingsPage() {
   return (
     <Page>
       <AdminPageShell section="settings">
         <SettingsPanel />
+      </AdminPageShell>
+    </Page>
+  )
+}
+
+/** /admin/labels — Nhãn dùng chung toàn công ty. */
+export function AdminLabelsPage() {
+  return (
+    <Page>
+      <AdminPageShell section="labels">
+        <LabelsPanel />
       </AdminPageShell>
     </Page>
   )

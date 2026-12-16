@@ -31,7 +31,10 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     mockLabels()
     setup()
     expect(
-      await screen.findByRole('heading', { level: 1, name: messages.admin.sections.labels.title }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: messages.admin.sections.labels.title,
+      }),
     ).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: t.tableLabel })
     expect(within(table).getByText('Backend')).toBeInTheDocument()
@@ -91,7 +94,7 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     const table = await screen.findByRole('table', { name: t.tableLabel })
     const row = within(table).getByText('Backend').closest('tr')
     if (!row) throw new Error('row')
-    await user.click(within(row).getByRole('button', { name: t.edit }))
+    await user.click(within(row).getByRole('button', { name: `${t.edit} Backend` }))
     const dialog = await screen.findByRole('dialog', { name: t.editTitle })
     const input = within(dialog).getByLabelText(t.name)
     expect(input).toHaveValue('Backend')
@@ -109,7 +112,7 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     const table = await screen.findByRole('table', { name: t.tableLabel })
     const row = within(table).getByText('Backend').closest('tr')
     if (!row) throw new Error('row')
-    await user.click(within(row).getByRole('button', { name: t.remove }))
+    await user.click(within(row).getByRole('button', { name: `${t.remove} Backend` }))
     const dialog = await screen.findByRole('dialog', { name: t.removeTitle('Backend') })
     expect(within(dialog).getByText(t.removeInUse('2'))).toBeInTheDocument()
     expect(within(dialog).getByText(t.removeBlocked)).toBeInTheDocument()
@@ -131,7 +134,7 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     const table = await screen.findByRole('table', { name: t.tableLabel })
     const row = within(table).getByText('Frontend').closest('tr')
     if (!row) throw new Error('row')
-    await user.click(within(row).getByRole('button', { name: t.remove }))
+    await user.click(within(row).getByRole('button', { name: `${t.remove} Frontend` }))
     const dialog = await screen.findByRole('dialog', { name: t.removeTitle('Frontend') })
     await user.click(within(dialog).getByRole('button', { name: t.remove }))
     expect(await within(dialog).findByText('Nhãn đang được dùng')).toBeInTheDocument()
@@ -151,7 +154,7 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     const table = await screen.findByRole('table', { name: t.tableLabel })
     const row = within(table).getByText('Frontend').closest('tr')
     if (!row) throw new Error('row')
-    await user.click(within(row).getByRole('button', { name: t.remove }))
+    await user.click(within(row).getByRole('button', { name: `${t.remove} Frontend` }))
     const dialog = await screen.findByRole('dialog', { name: t.removeTitle('Frontend') })
     await user.click(within(dialog).getByRole('button', { name: t.remove }))
     expect(await screen.findByText(t.removed)).toBeInTheDocument()

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import type { Role, Session } from '@/features/auth'
+import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 import type { AdminUser, CatalogItem, Department } from '../model/types'
@@ -159,6 +160,11 @@ const rowOf = async (name: string) => {
   if (!row) throw new Error(`không thấy dòng ${name}`)
   return within(row)
 }
+/** Mở menu "⋯" của một hàng; menu nằm ngoài bảng (portal) nên tìm trên toàn màn hình. */
+const openMenu = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  await user.click((await rowOf(name)).getByRole('button', { name: `Thao tác khác ${name}` }))
+  return within(screen.getByRole('menu'))
+}
 
 describe('Danh sách nhân sự [CF-02][B9]', () => {
   it('hiện họ tên, email, vai trò, phòng ban, chức danh, kỹ năng, trạng thái và tổng số', async () => {
@@ -170,7 +176,7 @@ describe('Danh sách nhân sự [CF-02][B9]', () => {
     expect(an.getByText('Thành viên')).toBeInTheDocument()
     expect(an.getByText('Phòng Backend')).toBeInTheDocument()
     expect(an.getByText('Lập trình viên')).toBeInTheDocument()
-    expect(an.getByText(/Go · Senior/)).toBeInTheDocument()
+    expect(an.getByText(/Go · Cao cấp/)).toBeInTheDocument()
     expect(an.getByText('Đang hoạt động')).toBeInTheDocument()
     const binh = await rowOf('Trần Bình')
     expect(binh.getByText('Chờ kích hoạt')).toBeInTheDocument()
@@ -232,6 +238,50 @@ describe('Danh sách nhân sự [CF-02][B9]', () => {
     expect(within(alert).getByText('Không tải được danh sách nhân sự')).toBeInTheDocument()
     expect(within(alert).getByText(/INTERNAL/)).toBeInTheDocument()
     expect(within(alert).getByRole('button', { name: 'Thử lại' })).toBeInTheDocument()
+  })
+
+  it('gộp Phòng ban và Chức danh vào một cột', async () => {
+    mockAdminApi()
+    setup('/admin/users')
+    const an = await rowOf('Nguyễn Văn An')
+    const headers = within(await table()).getAllByRole('columnheader')
+    expect(headers.map((h) => h.textContent)).not.toContain('Chức danh')
+    const cell = an.getByText('Phòng Backend').closest('td')
+    expect(cell).toContainElement(an.getByText('Lập trình viên'))
+  })
+
+  it('kỹ năng: hiện 1 chip, bấm "+N" mở popover đủ danh sách, Esc đóng và trả focus', async () => {
+    const user = userEvent.setup()
+    mockAdminApi({
+      users: [
+        makeAdminUser({
+          skills: [
+            { skillId: 's-1', name: 'Go', level: 'senior' },
+            { skillId: 's-2', name: 'React', level: 'senior' },
+            { skillId: 's-3', name: 'SQL', level: 'senior' },
+            { skillId: 's-4', name: 'Docker', level: 'senior' },
+          ],
+        }),
+      ],
+      total: 1,
+    })
+    setup('/admin/users')
+    const an = await rowOf('Nguyễn Văn An')
+    expect(an.getByText(/Go · Cao cấp/)).toBeInTheDocument()
+    expect(an.queryByText(/React · Cao cấp/)).not.toBeInTheDocument()
+    const more = an.getByRole('button', { name: '+3 kỹ năng khác của Nguyễn Văn An' })
+    expect(more).toHaveTextContent('+3')
+    await user.click(more)
+    const popover = screen.getByRole('dialog', { name: 'Kỹ năng của Nguyễn Văn An' })
+    expect(
+      within(popover)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Go · Cao cấp', 'React · Cao cấp', 'SQL · Cao cấp', 'Docker · Cao cấp'])
+    expect(await table()).not.toContainElement(popover)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(more).toHaveFocus()
   })
 })
 
@@ -349,6 +399,97 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     ])
   })
 
+  it('cột Thao tác: chỉ có nút Sửa và "Thao tác khác", tooltip hiện ngay khi rê chuột', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    setup('/admin/users', 'admin')
+    const an = await rowOf('Nguyễn Văn An')
+    expect(an.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Sửa Nguyễn Văn An',
+      'Thao tác khác Nguyễn Văn An',
+    ])
+    const edit = an.getByRole('button', { name: 'Sửa Nguyễn Văn An' })
+    expect(edit).not.toHaveAttribute('title')
+    await user.hover(edit)
+    expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Sửa')
+    await user.unhover(edit)
+    expect(screen.queryByRole('tooltip', { hidden: true })).not.toBeInTheDocument()
+  })
+
+  it('hàng không có thao tác nào: ẩn cả hai nút nhưng vẫn giữ đủ 2 ô trống', async () => {
+    mockAdminApi()
+    setup('/admin/users', 'admin')
+    const ceo = await rowOf('Phạm Quốc Hùng')
+    expect(ceo.queryByRole('button', { name: /^(Sửa|Thao tác khác)/ })).not.toBeInTheDocument()
+    const slots = ceo.getAllByRole('cell').at(-1)?.firstElementChild
+    expect(slots?.children).toHaveLength(2)
+  })
+
+  it('menu "⋯": đi bằng phím mũi tên, Esc hoặc bấm ra ngoài thì đóng và trả focus về nút', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    setup('/admin/users', 'admin')
+    const more = (await rowOf('Nguyễn Văn An')).getByRole('button', { name: /^Thao tác khác/ })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    const menu = await openMenu(user, 'Nguyễn Văn An')
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+    expect(await table()).not.toContainElement(screen.getByRole('menu'))
+    expect(menu.getByRole('menuitem', { name: 'Kỹ năng' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(menu.getByRole('menuitem', { name: 'Khóa' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(menu.getByRole('menuitem', { name: 'Kỹ năng' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(more).toHaveFocus()
+
+    await openMenu(user, 'Nguyễn Văn An')
+    await user.click(document.body)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(more).toHaveFocus()
+  })
+
+  it('nút Thêm nhân sự nằm cùng hàng với ô tìm kiếm và bộ lọc', async () => {
+    mockAdminApi()
+    setup('/admin/users')
+    await table()
+    const toolbar = screen.getByRole('group', { name: 'Tìm kiếm và lọc nhân sự' })
+    const add = screen.getByRole('button', { name: 'Thêm nhân sự' })
+    expect(toolbar).toContainElement(screen.getByRole('searchbox'))
+    expect(toolbar).toContainElement(add)
+    // Cùng nhóm với các ô lọc: màn hẹp thì xuống dòng cùng nhau, nút không đứng riêng.
+    expect(add.parentElement).toContainElement(screen.getByLabelText('Vai trò'))
+    expect(add).toHaveClass('ml-auto')
+  })
+
+  it('nút "Xóa lọc (N)": ẩn khi chưa lọc, đếm cả ô tìm kiếm, bấm thì về mặc định', async () => {
+    const user = userEvent.setup()
+    const cap = mockAdminApi()
+    setup('/admin/users')
+    await table()
+    const clearButton = () => screen.queryByRole('button', { name: /^Xóa lọc/ })
+    const role = screen.getByLabelText('Vai trò')
+    expect(clearButton()).not.toBeInTheDocument()
+    expect(role).not.toHaveClass('bg-accent-subtle')
+
+    await user.selectOptions(role, 'manager')
+    expect(clearButton()).toHaveAccessibleName('Xóa lọc (1)')
+    expect(role).toHaveClass('bg-accent-subtle', 'border-accent/60')
+    expect(role).toHaveAttribute('title', messages.roles.manager)
+
+    await user.type(screen.getByRole('searchbox'), 'bình')
+    expect(clearButton()).toHaveAccessibleName('Xóa lọc (2)')
+    await user.selectOptions(role, '')
+    expect(clearButton()).toHaveAccessibleName('Xóa lọc (1)')
+
+    await user.click(screen.getByRole('button', { name: 'Xóa lọc (1)' }))
+    expect(clearButton()).not.toBeInTheDocument()
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    await waitFor(() => {
+      expect(cap.userQueries.at(-1)?.get('search') ?? '').toBe('')
+    })
+  })
+
   it('Admin không có nút Sửa ở dòng của CEO', async () => {
     mockAdminApi()
     setup('/admin/users', 'admin')
@@ -360,11 +501,9 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     const user = userEvent.setup()
     const cap = mockAdminApi()
     setup('/admin/users')
-    const binh = await rowOf('Trần Bình')
-    expect(
-      (await rowOf('Nguyễn Văn An')).queryByRole('button', { name: /^Gửi lại email kích hoạt/ }),
-    ).toBeNull()
-    await user.click(binh.getByRole('button', { name: 'Gửi lại email kích hoạt Trần Bình' }))
+    const menu = await openMenu(user, 'Trần Bình')
+    await user.click(menu.getByRole('menuitem', { name: 'Gửi lại email kích hoạt' }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(await screen.findByText('Đã gửi lại email kích hoạt')).toBeInTheDocument()
     expect(cap.bodies[0]?.path).toBe('/users/u-2/activation-email')
   })
@@ -386,8 +525,8 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
       ),
     )
     setup('/admin/users')
-    const binh = await rowOf('Trần Bình')
-    await user.click(binh.getByRole('button', { name: 'Gửi lại email kích hoạt Trần Bình' }))
+    const menu = await openMenu(user, 'Trần Bình')
+    await user.click(menu.getByRole('menuitem', { name: 'Gửi lại email kích hoạt' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Không gửi được email')
   })
 })
@@ -397,8 +536,8 @@ describe('Hồ sơ kỹ năng [CF-02]', () => {
     const user = userEvent.setup()
     const cap = mockAdminApi()
     setup('/admin/users')
-    const an = await rowOf('Nguyễn Văn An')
-    await user.click(an.getByRole('button', { name: 'Kỹ năng Nguyễn Văn An' }))
+    const menu = await openMenu(user, 'Nguyễn Văn An')
+    await user.click(menu.getByRole('menuitem', { name: 'Kỹ năng' }))
     const dialog = within(
       await screen.findByRole('dialog', { name: 'Hồ sơ kỹ năng — Nguyễn Văn An' }),
     )
@@ -426,6 +565,38 @@ describe('Hồ sơ kỹ năng [CF-02]', () => {
 })
 
 describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
+  it('cây phòng ban: cấp 1 mở sẵn; nút mũi tên thu gọn / mở phòng ban con (aria-expanded)', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    setup('/admin/users?tab=departments')
+    const tree = within(await screen.findByRole('table', { name: 'Cây phòng ban' }))
+    expect(tree.getByText('Phòng Backend')).toBeInTheDocument()
+    const collapse = tree.getByRole('button', { name: 'Thu gọn phòng ban con của Khối Kỹ thuật' })
+    expect(collapse).toHaveAttribute('aria-expanded', 'true')
+    await user.click(collapse)
+    expect(tree.queryByText('Phòng Backend')).not.toBeInTheDocument()
+    const expand = tree.getByRole('button', { name: 'Mở phòng ban con của Khối Kỹ thuật' })
+    expect(expand).toHaveAttribute('aria-expanded', 'false')
+    await user.click(expand)
+    expect(tree.getByText('Phòng Backend')).toBeInTheDocument()
+    // Phòng ban không có con thì không có nút mũi tên.
+    expect(tree.queryByRole('button', { name: /phòng ban con của Phòng Kinh doanh/ })).toBeNull()
+    // Phòng ban lá có icon Users không nền; phòng ban có con có icon Building2 trong ô nền accent.
+    const row = (name: string) => within(tree.getByText(name).closest('tr') as HTMLElement)
+    expect(row('Phòng Kinh doanh').getByTestId('leaf-icon')).toBeInTheDocument()
+    expect(row('Khối Kỹ thuật').queryByTestId('leaf-icon')).toBeNull()
+    expect(row('Khối Kỹ thuật').getByTestId('parent-icon')).toBeInTheDocument()
+    // Chip "N người": phòng có con hiện TỔNG (3 trực tiếp + 2 ở Phòng Backend), title tách rõ.
+    expect(row('Khối Kỹ thuật').getByText('5 người')).toHaveAttribute(
+      'title',
+      '3 người trực tiếp, 2 người ở các phòng con',
+    )
+    expect(row('Phòng Backend').getByText('2 người')).toBeInTheDocument()
+    expect(row('Phòng Kinh doanh').getByText('0 người')).toBeInTheDocument()
+    // Phòng ban con (cấp 2) có một đường dẫn dọc nối lên cha; cấp 1 thì không.
+    expect(row('Phòng Backend').getAllByTestId('tree-guide')).toHaveLength(1)
+    expect(row('Khối Kỹ thuật').queryByTestId('tree-guide')).toBeNull()
+  })
   it('cây phòng ban: con nằm dưới cha; thêm phòng ban con gửi parentId', async () => {
     const user = userEvent.setup()
     const cap = mockAdminApi()
@@ -435,9 +606,22 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
       .getAllByRole('row')
       .slice(1)
       .map((r) => within(r).getAllByRole('cell')[0]?.textContent)
-    expect(names).toEqual(['Khối Kỹ thuật', 'Phòng Backend', 'Phòng Kinh doanh'])
+    // Ô đầu gồm tên phòng + chip số người.
+    expect(names).toEqual([
+      'Khối Kỹ thuật5 người',
+      'Phòng Backend2 người',
+      'Phòng Kinh doanh0 người',
+    ])
     const row = within(within(tree).getByText('Khối Kỹ thuật').closest('tr') as HTMLElement)
-    await user.click(row.getByRole('button', { name: 'Thêm phòng ban con' }))
+    expect(row.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Thu gọn phòng ban con của Khối Kỹ thuật',
+      'Thêm phòng con cho Khối Kỹ thuật',
+      'Đổi tên phòng Khối Kỹ thuật',
+      'Xóa phòng Khối Kỹ thuật',
+    ])
+    // Tên đã có chữ "Phòng" thì không lặp lại.
+    expect(within(tree).getByRole('button', { name: 'Xóa Phòng Backend' })).toBeInTheDocument()
+    await user.click(row.getByRole('button', { name: 'Thêm phòng con cho Khối Kỹ thuật' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Thêm phòng ban' }))
     expect(dialog.getByLabelText('Phòng ban cha')).toHaveValue('d-1')
     await user.type(dialog.getByLabelText('Tên'), 'Phòng Frontend')
@@ -454,7 +638,7 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     setup('/admin/users?tab=departments')
     const tree = await screen.findByRole('table', { name: 'Cây phòng ban' })
     const row = within(within(tree).getByText('Khối Kỹ thuật').closest('tr') as HTMLElement)
-    await user.click(row.getByRole('button', { name: 'Xóa' }))
+    await user.click(row.getByRole('button', { name: 'Xóa phòng Khối Kỹ thuật' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Xóa “Khối Kỹ thuật”?' }))
     await user.click(dialog.getByRole('button', { name: 'Xóa' }))
     expect(await dialog.findByText('Phòng ban còn phòng ban con')).toBeInTheDocument()
@@ -466,7 +650,7 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     setup('/admin/users?tab=departments')
     const tree = await screen.findByRole('table', { name: 'Cây phòng ban' })
     const row = within(within(tree).getByText('Khối Kỹ thuật').closest('tr') as HTMLElement)
-    await user.click(row.getByRole('button', { name: 'Đổi tên' }))
+    await user.click(row.getByRole('button', { name: 'Đổi tên phòng Khối Kỹ thuật' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Sửa phòng ban' }))
     const parent = within(dialog.getByLabelText('Phòng ban cha'))
     expect(parent.queryByRole('option', { name: /Khối Kỹ thuật/ })).not.toBeInTheDocument()
@@ -511,7 +695,11 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     setup('/admin/users?tab=skills')
     const list = await screen.findByRole('table', { name: 'Danh mục kỹ năng' })
     const row = within(within(list).getByText('React').closest('tr') as HTMLElement)
-    await user.click(row.getByRole('button', { name: 'Xóa' }))
+    expect(row.getByRole('button', { name: 'Đổi tên React' })).toBeInTheDocument()
+    const removeButton = row.getByRole('button', { name: 'Xóa React' })
+    await user.hover(removeButton)
+    expect(screen.getByRole('tooltip', { hidden: true })).toHaveTextContent('Xóa React')
+    await user.click(removeButton)
     const dialog = within(await screen.findByRole('dialog', { name: 'Xóa “React”?' }))
     await user.click(dialog.getByRole('button', { name: 'Xóa' }))
     expect(await screen.findByText('Đã xóa')).toBeInTheDocument()
@@ -534,5 +722,19 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     const { router } = setup('/admin/users?tab=departments')
     expect(await screen.findByRole('table', { name: 'Cây phòng ban' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/departments')
+  })
+
+  it.each([
+    ['/admin/users', 'Nhân sự'],
+    ['/admin/departments', 'Phòng ban'],
+    ['/admin/job-titles', 'Chức danh'],
+    ['/admin/skills', 'Kỹ năng'],
+    ['/admin/labels', 'Nhãn'],
+    ['/admin/settings', 'Story Point'],
+  ])('trang %s chỉ có tiêu đề "%s", không có dòng mô tả', async (path, title) => {
+    mockAdminApi()
+    setup(path)
+    const heading = await screen.findByRole('heading', { level: 1, name: title })
+    expect(heading.closest('header')?.querySelector('p')).toBeNull()
   })
 })
