@@ -10,12 +10,12 @@ Tóm tắt:
 | 2 | Cập nhật Story Point khi phát sinh thêm | Đã sửa 13/12 (`f04cc4f`) |
 | 3 | Tên cột không trùng | Đã sửa 13/12 (`d8bae64`) |
 | 4 | Member gặp lỗi thì liên hệ Admin | Đã sửa 13/12 (`d7dfd60`) |
-| 5 | SP khi task nằm ở 2 sprint | **Chưa làm**. Đây là quyết định nghiệp vụ, em ghi ở `H-GV5` |
+| 5 | SP khi task nằm ở 2 sprint | Đã làm theo phương án anh chốt `H-GV5(a)` (`502d830`, `e3f12eb`) |
 | 6 | Việc con thành checklist | Đã sửa 13/12 (`2f7fac9`) |
-| 7 | Đổi người giữa chừng, tính SP cho lương | **Chưa làm**. Đây là quyết định nghiệp vụ, em ghi ở `H-GV7` |
-| 8 | Trễ deadline xử lý thế nào | Đã sửa 13/12 (`e8a6c67`). Còn 2 lỗ hổng trong báo cáo, em ghi ở `H-GV8` |
+| 7 | Đổi người giữa chừng, tính SP cho lương | Đã làm theo phương án anh chốt `H-GV7(b)+(d)` (`d0c5cc1`, `502d830`, `e3f12eb`) |
+| 8 | Trễ deadline xử lý thế nào | Đã sửa 13/12 (`e8a6c67`). 2 lỗ hổng đã làm theo phương án anh chốt `H-GV8(b)+(d)` (`d0c5cc1`, `502d830`, `e3f12eb`) |
 | 9 | Lưu trữ dự án | Đã sửa 13/12 (`5611589`) |
-| 10 | 50+ nhân sự, AI phân bổ thế nào | Chạy được nhưng chưa giới hạn số ứng viên. Phương án ở `H-GV10` |
+| 10 | 50+ nhân sự, AI phân bổ thế nào | Đã làm theo phương án anh chốt `H-GV10(b)`, N = 15 (`502d830`, `e3f12eb`) |
 | 11 | Deploy chỉ trên main | **Đã sửa hôm nay** (`.github/workflows/deploy.yml`, `docs/deploy.md`) |
 | 12 | Đưa lên internet có domain, host | Code và script đã sẵn. Anh cần tự chuẩn bị VPS, domain và secret (mục 12) |
 
@@ -84,7 +84,12 @@ Các mã `H-GV*` nằm trong mục "Cần anh quyết" của `docs/review/kiem-t
 
 Em đề xuất **(a)**.
 
-**Câu trả lời:** "WorkTrack dùng Kanban liên tục, không chia sprint. Theo cách làm của Scrum, task kéo dài qua 2 sprint thì sprint đầu không được tính điểm. Toàn bộ SP được ghi cho sprint mà task Done, nên không có chuyện tính 2 lần hay chia nhỏ. Nếu cần báo cáo theo kỳ, em lọc theo ngày Done."
+**Cập nhật 16/12 (đợt 2): đã làm theo phương án anh chốt `H-GV5(a)`.** Commit `502d830` (API) và `e3f12eb` (giao diện).
+- Báo cáo dự án và Dashboard CEO nhận tham số `from`/`to` (`parsePeriod`, `BE/transport/httpapi/report_handler.go:28`). SP và việc Done được lọc theo ngày Done (`done_at`).
+- Nếu "từ" lớn hơn "đến", API trả 422 `PERIOD_INVALID` và form báo lỗi ngay.
+- Vẫn không có bảng sprint.
+
+**Câu trả lời:** "WorkTrack dùng Kanban liên tục, không chia sprint. Theo cách làm của Scrum, task kéo dài qua 2 sprint thì sprint đầu không được tính điểm. Toàn bộ SP được ghi cho kỳ mà task Done, nên không có chuyện tính 2 lần hay chia nhỏ. Báo cáo có bộ lọc từ ngày đến ngày theo ngày Done, nên thầy chọn kỳ nào thì SP hiện đúng kỳ đó."
 
 ## 6. "Đổi việc con thành một checklist"
 
@@ -115,7 +120,11 @@ Em đề xuất **(a)**.
 
 Em đề xuất **(b)** và khóa người nhận sau Done.
 
-**Câu trả lời:** "Hệ thống không tính lương. Nó cung cấp dữ liệu minh bạch để người quản lý quyết định. Khi thay người giữa chừng, lịch sử đổi người nhận và giờ log của từng người đều được lưu. Phương án em đề xuất là chia SP theo tỷ lệ giờ thực tế mỗi người đã log trên task. Sau khi task Done thì khóa người nhận để số liệu không bị đổi."
+**Cập nhật 16/12 (đợt 2): đã làm theo phương án anh chốt `H-GV7(b)` và `H-GV7(d)`.**
+- (d) Sau khi việc Done thì không đổi được người nhận. API trả 422 `TASK_ASSIGNEE_LOCKED`, form khóa ô người nhận và ghi lý do. Commit `d0c5cc1` (API), `e3f12eb` (giao diện).
+- (b) Bảng theo người trong báo cáo có thêm cột "SP được ghi nhận". SP của việc gốc đã Done được chia theo tỷ lệ phút mỗi người đã log trên việc đó. Không đổi CSDL. Commit `502d830` (API), `e3f12eb` (giao diện).
+
+**Câu trả lời:** "Hệ thống không tính lương. Nó cung cấp dữ liệu minh bạch để người quản lý quyết định. Khi thay người giữa chừng, SP của task được chia theo tỷ lệ giờ thực tế mỗi người đã log, và báo cáo hiện cột 'SP được ghi nhận' cho từng người. Sau khi task Done thì người nhận bị khóa, nên số liệu đã chốt không đổi được."
 
 ## 8. "Khi một người làm task mà trễ deadline thì giải quyết như nào cho hợp lý"
 
@@ -130,14 +139,18 @@ Em đề xuất **(b)** và khóa người nhận sau Done.
 
 Ngoài ra hệ thống chưa có cảnh báo trễ hạn chủ động (không có thông báo hay AI cảnh báo). Trợ lý AI hiện chỉ có phân rã và gợi ý nhân sự (`BE/domain/ai.go:20-21`).
 
-**Đã làm:** commit `e8a6c67` (quá hạn N ngày, gia hạn bắt buộc lý do). Hai lỗ hổng trên chưa sửa, em chờ anh chốt `H-GV8`.
+**Đã làm:** commit `e8a6c67` (quá hạn N ngày, gia hạn bắt buộc lý do).
+
+**Cập nhật 16/12 (đợt 2): đã làm theo phương án anh chốt `H-GV8(b)` và `H-GV8(d)`.**
+- (d) Việc đã Done không đổi được hạn. API trả 422 `TASK_DUE_DATE_LOCKED`, form khóa ô hạn và ghi lý do. Commit `d0c5cc1` (API), `e3f12eb` (giao diện).
+- (b) Migration mới thêm `original_due_date` (hạn gốc, giữ nguyên khi gia hạn) và `extension_count` (số lần gia hạn). Báo cáo có thêm cột "Đúng hạn theo hạn gốc" và "Số lần gia hạn", bên cạnh tỷ lệ đúng hạn theo hạn hiện tại. Commit `502d830` (API), `e3f12eb` (giao diện).
 
 **Câu trả lời:** "Trễ hạn được xử lý qua 3 bước:
 1. Thẻ đỏ 'Quá hạn N ngày' để Manager thấy ngay.
 2. Manager quyết định giao lại cho người khác hoặc gia hạn, và gia hạn bắt buộc ghi lý do.
 3. Báo cáo tuân thủ thời hạn tính tỷ lệ đúng hạn cho từng người.
 
-Em sẽ lưu thêm hạn ban đầu để báo cáo phân biệt 'đúng hạn gốc' với 'đúng hạn sau gia hạn'. Như vậy việc gia hạn không xóa mất lần trễ."
+Hệ thống lưu hạn gốc và đếm số lần gia hạn, nên báo cáo phân biệt 'đúng hạn theo hạn gốc' với 'đúng hạn sau gia hạn'. Gia hạn không xóa mất lần trễ. Sau khi task Done thì hạn bị khóa, không sửa ngược được."
 
 ## 9. "Khi một dự án mà mình lưu trữ"
 
@@ -172,6 +185,11 @@ Em sẽ lưu thêm hạn ban đầu để báo cáo phân biệt 'đúng hạn g
 1. Một hàm thuần trong `domain` chấm điểm, gồm điểm khớp kỹ năng với nhãn/tiêu đề trừ điểm tải.
 2. Chỉ gửi **tối đa 15 người** điểm cao nhất cho Gemini.
 3. Nếu Gemini lỗi thì vẫn trả danh sách đã xếp hạng làm gợi ý dự phòng.
+
+**Cập nhật 16/12 (đợt 2): đã làm theo phương án anh chốt `H-GV10(b)`, N = 15.** Commit `502d830` (API), `e3f12eb` (giao diện).
+- Hàm thuần `domain.RankCandidates` chấm điểm khớp kỹ năng trừ điểm tải, có unit test.
+- Chỉ 15 người điểm cao nhất được đưa vào prompt.
+- Nếu Gemini lỗi hoặc hết thời gian, API trả Top 3 theo xếp hạng, kèm lý do "Xếp hạng tự động do Trợ lý AI không phản hồi". Phần dự phòng mới kiểm bằng unit test (`AiAssistant.test.tsx`), chưa tái hiện trên app thật vì adapter giả luôn trả lời.
 
 **Câu trả lời:** "AI không đoán tải công việc. Backend tính sẵn số việc đang làm và giờ đã log tuần này của từng người rồi đưa vào prompt. Với 50 người trở lên, em lọc trước bằng code: xếp hạng theo kỹ năng khớp và tải thấp, rồi chỉ gửi khoảng 15 người tốt nhất cho AI chọn Top 3. Như vậy prompt ngắn, nhanh và rẻ. Quyết định giao việc vẫn do Manager."
 

@@ -1,5 +1,124 @@
 # Báo cáo phiên tự chạy 16/12/2026 — validation và hộp xác nhận
 
+## Đợt 2 — các quyết định anh chốt 23:30
+
+Phần này tổng kết đợt 2. Các mục 1–7 bên dưới là đợt 1, em giữ nguyên.
+
+### Trước khi kiểm tay
+
+Đợt 2 có **2 migration mới**:
+- `20261216212923_add_project_status_to_task_view.sql`
+- `20261216213358_task_original_due_date.sql`
+
+Anh chạy theo thứ tự:
+1. `make migrate-up`
+2. Tắt rồi chạy lại `make dev-local`. Nếu không chạy lại thì API cũ chưa đọc được cột mới.
+
+Mật khẩu các tài khoản mẫu ở `.ai-log/role-run/20261216-2331-dot2/seed.txt` (file không commit). Em không chép mật khẩu vào đây.
+
+### Commit của đợt 2
+
+Mới nhất ở trên cùng:
+
+| Commit | Nội dung |
+| --- | --- |
+| `e0b2752` | test(ui): kết quả test giao diện đợt 2 |
+| `e3f12eb` | feat(ui): giao diện cho các quyết định validation đợt 2 (vòng D3) |
+| `502d830` | feat(api): hạn gốc và số lần gia hạn, lọc báo cáo theo ngày, SP ghi nhận theo giờ log, xếp hạng ứng viên AI (vòng D2) |
+| `d0c5cc1` | fix(api): khóa thao tác khi dự án đã đóng, giới hạn 24 giờ log/ngày, khóa người nhận và hạn sau Done (vòng D1) |
+| `c691dec` | chore(ui): xóa bản trùng `useDiscardGuard`, `DiscardButtons` ở `features/admin` |
+
+### Mỗi quyết định nằm ở đâu
+
+| Mã | Anh chốt | Backend | Giao diện |
+| --- | --- | --- | --- |
+| S1 | (a) đổi hệ số SP chỉ áp dụng cho việc đặt SP sau đó; sửa câu hộp xác nhận | — | `e3f12eb` |
+| S2 | (a) thứ bậc Admin > Manager > Member = CEO, hạ quyền thì nút xác nhận màu đỏ | — | `e3f12eb` |
+| H1 | (b) tối đa 24 giờ log/người/ngày, 422 `TIME_LOG_DAILY_LIMIT` | `d0c5cc1` (advisory lock khi ghi) | `e3f12eb` |
+| H2 | (c) chỉ cảnh báo | — | `e3f12eb` |
+| H3 | (c) cảnh báo hạn việc sau ngày kết thúc dự án | — | `e3f12eb` |
+| H4 | (b) xác nhận khi mở lại dự án | — | `e3f12eb` |
+| H5, H6 | (b) dự án đã đóng thì khóa thao tác, 422 `PROJECT_CLOSED`; bình luận vẫn được | `d0c5cc1` | `e3f12eb` |
+| H7 | (c) xác nhận khi đóng dự án | — | `e3f12eb` |
+| K1 | (a) thêm `projectStatus` vào việc | `d0c5cc1`, migration `…212923` | `e3f12eb` |
+| GV5 | (a) lọc `from`/`to` theo ngày Done, 422 `PERIOD_INVALID` | `502d830` | `e3f12eb` |
+| GV7 | (d) khóa người nhận sau Done (`TASK_ASSIGNEE_LOCKED`); (b) "SP được ghi nhận" chia theo tỷ lệ phút log | (d) `d0c5cc1`, (b) `502d830` | `e3f12eb` |
+| GV8 | (d) khóa hạn sau Done (`TASK_DUE_DATE_LOCKED`); (b) `original_due_date` + `extension_count`, cột "Đúng hạn theo hạn gốc" | (d) `d0c5cc1`, (b) `502d830` + migration `…213358` | `e3f12eb` |
+| GV10 | (b) `domain.RankCandidates`, N = 15, Gemini lỗi thì trả Top 3 theo xếp hạng | `502d830` | `e3f12eb` |
+
+Nếu cần đường dẫn file của từng mục, xem bảng "Cần anh quyết" ở `audit-validation-role-khac.md`. Câu trả lời cho giảng viên về GV5, GV7, GV8 và GV10 đã cập nhật ở `tra-loi-nhan-xet-gv.md`.
+
+### Kết quả test giao diện đợt 2
+
+Chi tiết ở `ket-qua-test-giao-dien-2026-12-16.md`, mục đợt 2.
+
+Có **27 dòng test**:
+- **24 ĐẠT**. Trong đó S1 chỉ đạt một phần.
+- **1 "—"**: H3 phần việc con/cha không áp dụng, vì việc con không có hạn.
+- **2 LỖI**:
+  - **LỖI 4**: Báo cáo dự án lọc khoảng ngày không có việc Done nào thì hiện "Dự án chưa có công việc". Câu này sai nghĩa vì dự án vẫn có việc, chỉ là kỳ đó không có việc Done. Tái hiện: Manager → AUTO-DOT2 → Báo cáo → chọn 01/12–10/12. Nghi chỗ chọn trạng thái rỗng ở `FE/features/reports/`.
+  - **LỖI 5**: Lý do xếp hạng của GV10 hiện thô "2283 phút" thay vì đổi ra giờ. Chuỗi này do backend ghép.
+
+Ghi chú khác, không tính là lỗi:
+- Dự án đã đóng thì nút Nghiệm thu, Từ chối, Sửa bị **ẩn**, không hiện dạng vô hiệu kèm lý do.
+- Dự án ở trạng thái "Hoàn thành" không có lựa chọn "Đã hủy".
+- CEO vẫn thấy nút Thêm/Sửa ở trang nhân sự.
+
+Dữ liệu test còn lại:
+- Dự án AUTO-DOT2 đang ở "Đã hủy", còn 24 giờ log của Phạm Thu Trang ngày 17/12.
+- Tài khoản AUTO-Manager Một đã trả về vai trò "Quản lý dự án" nhưng vẫn đang bị khóa.
+- 4 tài khoản mẫu không bị đổi.
+
+### Chưa làm được và lý do
+
+| Mục | Lý do |
+| --- | --- |
+| Sửa LỖI 4, LỖI 5 | Vòng TK chỉ tổng kết, không sửa code. Cách hiển thị LỖI 5 (giờ hay phút, làm tròn ra sao) là lựa chọn UX, em ghi ở `UI2-4` |
+| H3 phần việc con/cha | Việc con không có hạn nên không có gì để so. Ghi ở `UI2-1` |
+| Hộp xác nhận S1 trên app thật | Dữ liệu mẫu luôn có dự án đang chạy, nên ô "giờ cho 1 SP" bị khóa B1 (409 `SETTING_PROJECTS_RUNNING`) chặn trước. Ghi ở `UI2-3` |
+| GV10 phần dự phòng trên app thật | Adapter AI giả luôn trả lời, nên không làm Gemini lỗi được. Phần này mới kiểm bằng unit test (`AiAssistant.test.tsx:375`) |
+| CEO thấy nút Thêm/Sửa ở trang nhân sự | Cần anh quyết, ghi ở `UI2-2` |
+| H9 (ô WIP dùng bong bóng lỗi của trình duyệt), LỖI 1–3 của đợt 1 | Không nằm trong các quyết định đợt 2 |
+| D2-1..3, D3-1..7, UI2-1..4 | Đang chờ anh quyết trong `audit-validation-role-khac.md` mục "Cần anh quyết" |
+
+### Kiểm tra tay sáng mai
+
+Trước khi bắt đầu, anh chạy `make migrate-up` rồi chạy lại `make dev-local`. Đăng nhập bằng tài khoản trong `seed.txt` ở trên.
+
+Với các bước đóng hoặc hủy dự án, anh nên tạo một dự án thử riêng. Đừng đóng dự án mẫu.
+
+**Admin**
+1. Nhân sự → Sửa một tài khoản Manager → đổi vai trò sang CEO → Lưu. Phải hiện hộp xác nhận với nút màu đỏ, vì đây là hạ quyền theo thứ bậc Admin > Manager > Member = CEO (S2). Bấm Hủy thì vai trò giữ nguyên.
+2. Cấu hình › Story Point:
+   - Khi còn dự án đang chạy, ô "giờ cho 1 SP" bị khóa kèm lý do (B1). Hộp xác nhận S1 vì thế chưa kiểm được trên dữ liệu mẫu (`UI2-3`).
+   - Nếu anh muốn xem hộp S1, cần một CSDL không có dự án đang chạy. Khi đó hộp phải ghi "Số mới chỉ áp dụng cho công việc đặt Story Point sau khi đổi…".
+
+**Manager**
+1. Mở một dự án → Tạo việc → đặt hạn sau ngày kết thúc dự án. Phải hiện cảnh báo màu vàng nhưng vẫn lưu được (H3). Làm tương tự với cảnh báo H2.
+2. Sửa một việc có hạn → đổi hạn sang ngày khác → nhập lý do → Lưu. Báo cáo dự án phải có cột "Số lần gia hạn" tăng 1 (GV8).
+3. Mở một việc đã Done → Sửa. Ô người nhận và ô hạn bị khóa, có dòng lý do bên cạnh (GV7d, GV8d).
+4. Báo cáo dự án:
+   - Có cột "SP được ghi nhận" và "Đúng hạn theo hạn gốc".
+   - Chọn "Từ ngày" lớn hơn "Đến ngày" thì phải hiện lỗi dưới ô "Đến ngày" (GV5).
+   - Chọn một kỳ không có việc Done. Hiện tại sẽ thấy "Dự án chưa có công việc" (LỖI 4).
+5. Một việc → Gợi ý nhân sự bằng AI. Phải có Top 3 kèm lý do. Lý do còn hiện phút thô (LỖI 5).
+6. Tạo dự án thử → Đóng dự án. Phải hiện hộp xác nhận (H7). Sau khi đóng:
+   - Kanban không kéo được, không tạo việc, không log giờ được (H5, H6).
+   - Bình luận vẫn gửi được.
+   - Thẻ việc có trạng thái dự án (K1).
+7. Mở lại dự án thử. Phải hiện hộp xác nhận (H4).
+
+**Member**
+1. Log time → ghi tổng hơn 24 giờ trong một ngày, ví dụ 20 giờ rồi thêm 5 giờ. Lần sau phải bị chặn với câu báo vượt 24 giờ/ngày (H1).
+2. Công việc của tôi → mở một việc thuộc dự án đã đóng. Các nút sửa, log giờ, chuyển cột bị khóa và có lý do (H5, K1). Bình luận vẫn gửi được.
+
+**CEO**
+1. Dashboard → chọn Từ ngày–Đến ngày. Số SP và số việc Done phải đổi theo kỳ (GV5).
+2. Chọn "Từ" lớn hơn "Đến". Phải hiện lỗi dưới ô "Đến ngày", không gọi ra dữ liệu sai.
+3. Kiểm tra Dashboard không có nút ghi nào.
+
+---
+
 Anh đọc file này trước khi kiểm tay. Chi tiết từng mục nằm ở `audit-validation-role-khac.md` và `ket-qua-test-giao-dien-2026-12-16.md`. Đường dẫn rút gọn: `BE/` = `backend/internal/`, `FE/` = `frontend/src/`.
 
 ## 1. Tóm tắt

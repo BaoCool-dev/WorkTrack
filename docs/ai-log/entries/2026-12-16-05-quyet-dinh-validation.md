@@ -106,3 +106,34 @@ Vòng UI2 (17/12) — test giao diện thật các quyết định đợt 2 (23:
 - Kết quả (27 dòng): 24 dòng ĐẠT (S1 đạt một phần: khóa khi còn dự án chạy là đúng decisions B1), 1 dòng N/A (H3 con/cha: việc con không có hạn), 2 LỖI: (4) báo cáo dự án lọc theo ngày không có việc Done hiện "Dự án chưa có công việc" — sai nghĩa; (5) lý do xếp hạng GV10 hiện "2283 phút" thô.
 - Ảnh: `.ai-log/role-run/20261216-2331-dot2/ui/` (không commit). Bốn tài khoản mẫu không bị đổi; manager@ chỉ mở hộp hạ quyền với request ghi bị chặn.
 - Không chạy lại `make lint`/`make test` vì vòng này không sửa code.
+
+Vòng TK (17/12) — tổng kết đợt 2, không sửa code sản phẩm:
+- Prompt (tóm tắt): chế độ tự chạy. Viết mục "Đợt 2 — các quyết định anh chốt 23:30" ở đầu `bao-cao-tu-chay-2026-12-16.md`, gồm:
+  - các commit;
+  - nơi làm từng quyết định;
+  - kết quả test UI;
+  - những gì chưa làm được;
+  - bước kiểm tay theo vai trò;
+  - nhắc `make migrate-up` và khởi động lại `make dev-local`;
+  - đường dẫn seed.txt (chỉ đường dẫn, không đọc nội dung).
+
+  Cũng trong vòng này: cập nhật mục 5, 7, 8, 10 của `tra-loi-nhan-xet-gv.md`, thêm dòng `- [ ]` đợt 2 vào `ban-giao-tien-do.md`, và append nhật ký này.
+- Đã làm: sửa đúng ba file docs trên, chỉ dùng Edit; không đụng code, `scripts/` hay cấu hình. Câu trả lời GV mục 5, 7, 8, 10 ghi "đã làm theo phương án anh chốt" kèm commit `d0c5cc1`, `502d830`, `e3f12eb` (mục 8 thêm `e8a6c67`).
+- Lỗi / ảo giác của AI trong vòng này (đều đã tự sửa trước khi kết thúc):
+  - Bản nháp `tra-loi-nhan-xet-gv.md` có 4 ý chưa kiểm:
+    - lọc from/to áp dụng cho "báo cáo nhân sự";
+    - "cột SP theo người nhận cũ vẫn giữ";
+    - "chi tiết việc hiện hạn gốc";
+    - "giao diện ghi rõ gợi ý dự phòng".
+
+    Grep code cho thấy `parsePeriod` chỉ dùng ở báo cáo dự án và báo cáo công ty. Cột thật là "SP được ghi nhận", "Đúng hạn theo hạn gốc" và "Số lần gia hạn". Lý do dự phòng là "Xếp hạng tự động do Trợ lý AI không phản hồi". Đã viết lại cả 4 ý cho khớp code.
+  - Bước kiểm tay Admin ban đầu hiểu S1 là "khóa tài khoản Manager". Đối chiếu `audit-validation-role-khac.md` dòng 94 thì S1 là hệ số "giờ cho 1 SP" ở Cấu hình › Story Point. Đã sửa bước kiểm tay và mô tả S1, S2 trong bảng quyết định.
+  - Phát hiện nhật ký vòng UI2 (dòng trên) ghi "Gemini giả lập lỗi để ra danh sách dự phòng". Nhưng file kết quả test ghi rằng dự phòng GV10 không tái hiện được trên app thật, vì adapter giả luôn trả lời, và mới được kiểm bằng unit test. Báo cáo tổng kết ghi theo file kết quả test. Dòng UI2 phía trên giữ nguyên để lưu vết.
+- Kiểm chứng: mọi khẳng định về code đều đã grep lại:
+  - `messages.ts` có nhãn cột GV7, GV8 và lý do dự phòng GV10;
+  - `TaskFormDialog.tsx` ánh xạ `TASK_ASSIGNEE_LOCKED` và `TASK_DUE_DATE_LOCKED`;
+  - `report_handler.go` có `parsePeriod` và `PERIOD_INVALID`;
+  - `ai_rank.go` có `RankCandidates`, kèm test;
+  - migration `20261216213358_task_original_due_date.sql` có `ALTER TABLE task`.
+
+  Không chạy `make lint`/`make test` vì vòng này chỉ sửa tài liệu.

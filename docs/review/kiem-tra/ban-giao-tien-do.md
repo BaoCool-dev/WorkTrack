@@ -25,6 +25,7 @@ Kế hoạch gốc 6 buổi: Claude Doc "Kế hoạch kiểm tra WorkTrack theo 
 - [ ] Admin D: chốt release/v1, push.
 - [ ] Manager (lưu ý: chu kỳ/sprint CF-13 là Lõi nhưng chưa có — cần anh chốt), Member, CEO.
 - [ ] Validation CRUD các role khác — nhánh fix/validation-role-khac, chờ anh kiểm tay và chốt.
+- [ ] Đợt 2 validation (quyết định 23:30 16/12: S1, S2, H1–H7, K1, GV5, GV7, GV8, GV10) — commit d0c5cc1, 502d830, e3f12eb, e0b2752; test UI 24 ĐẠT / 2 LỖI (LỖI 4, 5). Chờ anh `make migrate-up` + kiểm tay theo `bao-cao-tu-chay-2026-12-16.md` mục "Đợt 2".
 - [ ] Sửa quyển một lần ở cuối theo cột "Ghi vào quyển" của bảng chốt.
 
 ## 3. Tóm tắt kế hoạch 6 buổi (mỗi buổi: tình huống thực tế → lần theo code trang→API→service→domain→SQL → câu giảng viên hỏi)
