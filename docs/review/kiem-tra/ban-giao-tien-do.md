@@ -1,0 +1,33 @@
+# Bàn giao tiến độ kiểm tra WorkTrack (cập nhật 16/12/2026)
+
+> Vị trí trong repo: docs/review/kiem-tra/. Claude Code ở bất kỳ tài khoản nào: đọc file này trước khi làm. Khi xong một bước, cập nhật mục 2 (tiến độ) của file này trong cùng commit.
+
+Dùng file này để một luồng/tài khoản/dự án Claude khác tiếp tục mà không cần lịch sử chat.
+Các file đi kèm (cùng thư mục docs/review/kiem-tra/): bang-chot-pham-vi.md, nguyen-tac-giao-dien.md, doi-chieu-bao-cao-admin.md.
+Kế hoạch gốc 6 buổi: Claude Doc "Kế hoạch kiểm tra WorkTrack theo tình huống thực tế" (chỉ tài khoản cũ mở được) — tóm tắt ở mục 3.
+
+## 1. Cách làm việc
+- Tiếng Việt, xưng em/anh; lệnh dán từng dòng, không kèm "#".
+- Claude (luồng hướng dẫn) soạn prompt; anh Hậu chạy bằng Claude Code trên máy (~/projects/worktrack).
+- Prompt cho Claude Code luôn kèm: không đọc file quá 80 dòng/lần, lệnh thêm 2>&1 | tail -30, chạy prettier/lint/tsc/test, không commit.
+- Quy trình nhánh: ./scripts/fix.sh moi <ten> → làm → git commit (trailer AI-Assisted + AI-Log) → ./scripts/fix.sh chot → git push origin release/v1.
+- Làm xong từng vai trò rồi mới sang vai trò khác. Chỗ code khác báo cáo: nêu cách làm + thời gian, anh quyết Làm / Sửa quyển / Mở rộng, ghi bang-chot-pham-vi.md.
+- Nguyên tắc giao diện đã chốt ở Admin: hỏi anh trước khi áp dụng cho vai trò khác (nguyen-tac-giao-dien.md).
+
+## 2. Tiến độ
+- [x] Buổi 0: môi trường. Lỗi Postgres sập do collation macOS → đã tạo lại DB dev: createdb -O worktrack --template=template0 --encoding=UTF8 --lc-collate=C --lc-ctype=en_US.UTF-8 worktrack (nếu DB test worktrack_it_testcases cũng sập thì làm tương tự).
+- [x] Admin A: đăng nhập, khóa 5 lần/15 phút, email không phân biệt hoa thường, F5 giữ phiên, URL không quyền.
+- [~] Admin B: sửa giao diện quản trị trên nhánh fix/giao-dien-admin. Đã commit 1886f9d (Vòng 1–5). Vòng 6 (focus-visible ở sidebar, nút hành động cùng hàng tiêu đề, chip số người phòng cha = tổng đệ quy) đã chạy, CHƯA commit tới 16/12 trưa — chờ anh xem trên trình duyệt. Nhật ký AI: docs/ai-log/entries/2026-12-15-01-giao-dien-admin.md. Chưa chốt (fix.sh chot) vì còn chỉnh.
+- [ ] Admin B2: trang cấu hình Trợ lý AI tối thiểu (Lõi CF-12, UC16) trên nhánh mới fix/cau-hinh-ai — prompt đã soạn trong luồng cũ (bật/tắt, model trong danh sách, timeout 5–29s, key chỉ ở env, API GET/PUT /api/v1/settings/ai, lỗi AI_DISABLED, mục sidebar Cấu hình → Trợ lý AI).
+- [ ] Admin C: test 1.5–1.11 (phòng ban cha con & xóa bị chặn bởi FK RESTRICT, trùng tên hoa thường, tạo nhân viên + Mailpit, kích hoạt mật khẩu yếu/link dùng lại, Admin không gán CEO, khóa người đang online bị đẩy ra ngay nhờ refreshPrincipal đọc CSDL mỗi request).
+- [ ] Admin D: chốt release/v1, push.
+- [ ] Manager (lưu ý: chu kỳ/sprint CF-13 là Lõi nhưng chưa có — cần anh chốt), Member, CEO.
+- [ ] Sửa quyển một lần ở cuối theo cột "Ghi vào quyển" của bảng chốt.
+
+## 3. Tóm tắt kế hoạch 6 buổi (mỗi buổi: tình huống thực tế → lần theo code trang→API→service→domain→SQL → câu giảng viên hỏi)
+1. Đăng nhập, tài khoản, tổ chức (Admin/CEO).
+2. Dự án, thành viên, cột (tối đa 8, không xóa Done cuối, trùng tên), luật chuyển, WIP (Manager).
+3. Công việc, Story Point, lùi hạn cần lý do, giao lại khi WIP đầy, nhận việc (2 người cùng nhận), nhãn dự án, AI phân rã/gợi ý, form Sửa không so version (điểm yếu đã biết: task.sql UpdateTask chỉ WHERE id).
+4. Kanban: quyền kéo, Member không vào Done, WIP 2 người cùng kéo, mở lại Done cần lý do, 409 version, mất mạng, dự án đã đóng. Sợi chỉ: kanban/service.go Move → moveLocked → lockTask → checkRules → MoveColumn → logMove → Publish sau commit.
+5. Việc con 1 cấp, bình luận/thông báo, log giờ (0/âm/tương lai/24h sau Done/người khác), nghiệm thu từ chối cần lý do, Công việc của tôi.
+6. Báo cáo (tự tính tay so công thức domain/report.go), Dashboard CEO, nhật ký dự án, đóng dự án, đổi hệ số SP.
