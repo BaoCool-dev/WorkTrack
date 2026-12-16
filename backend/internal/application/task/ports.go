@@ -41,6 +41,9 @@ type Fields struct {
 	AssigneeID       *uuid.UUID
 	DueDate          *time.Time
 	LabelIDs         []uuid.UUID
+	// DeadlineExtended do use case Update đặt (domain.IsDeadlineExtension so với hạn đang lưu)
+	// — repository tăng task.extension_count khi true (GV8). Bỏ qua khi tạo mới.
+	DeadlineExtended bool
 }
 
 // Assignable là vai trò + trạng thái của một thành viên dự án.

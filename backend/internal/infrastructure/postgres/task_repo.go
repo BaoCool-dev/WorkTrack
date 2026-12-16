@@ -262,6 +262,7 @@ func (r *TaskRepo) Update(ctx context.Context, id uuid.UUID, f task.Fields) erro
 		ID: id, Title: f.Title, Description: f.Description,
 		StoryPoint: int2(f.StoryPoint), EstimatedMinutes: int4(f.EstimatedMinutes),
 		AssigneeID: nullUUID(f.AssigneeID), DueDate: date(f.DueDate),
+		DeadlineExtended: f.DeadlineExtended,
 	})
 	if err != nil {
 		if fkViolation(err) == fkTaskAssigneeMember { // lọt qua checkAssignee (vd. vừa bị gỡ khỏi dự án)

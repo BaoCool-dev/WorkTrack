@@ -20,6 +20,7 @@ Vòng D1 (backend, chế độ tự chạy 16–17/12): cài các quyết địn
      Mỗi prompt một dòng bắt đầu bằng ">". Dài quá thì rút gọn và ghi [rút gọn]. Không dán secret. -->
 > Chế độ tự chạy (CLAUDE.md §7c): anh không có mặt, KHÔNG hỏi, không chờ xác nhận. Script lo commit/nhánh: KHÔNG commit, KHÔNG push, KHÔNG đổi nhánh, KHÔNG merge. [rút gọn: cách làm bắt buộc — Edit/Write, Read ≤ 40 dòng, không sed/cat/find, không sửa sqlcgen bằng tay, không làm yếu test]
 > Vòng D1 — BACKEND, nhóm "dự án đã đóng và khóa sau Done". Làm: H1, H5, H6, K1 (phần backend), khóa đổi người nhận khi Done (GV7 d), khóa đổi hạn khi Done (GV8 d). Mỗi luật: test domain/service + test API + test tích hợp nếu là ràng buộc CSDL hoặc khóa transaction. Câu lỗi tiếng Việt "vì sao + làm gì" trong httpapi/errors.go. [rút gọn]
+> Vòng D2 — BACKEND, nhóm "báo cáo và AI". GV8 (b): migration `task.original_due_date`, `task.extension_count`, báo cáo thêm "Đúng hạn theo hạn gốc" và số lần gia hạn, giữ công thức cũ. GV5 (a): không sprint, SP tính vào kỳ việc Done, API báo cáo dự án/công ty nhận `from`/`to`. GV7 (b): "SP được ghi nhận" chia theo tỷ lệ phút log, làm tròn 1 chữ số. GV10 (b): hàm xếp hạng thuần ở domain, tối đa 15 người vào prompt, AI lỗi → top 3 với lý do "Xếp hạng tự động do Trợ lý AI không phản hồi". Test KPI 3 phải khớp bảng tính tay 100%. [rút gọn]
 
 ## Nội dung AI tạo ra
 <!-- Liệt kê theo file/phần: AI viết gì. Có thể kèm git diff --stat của commit AI. -->
@@ -31,6 +32,13 @@ Vòng D1 (backend):
 - **GV7(d)/GV8(d)**: `domain.CheckAssigneeChange`, `domain.CheckDueDateLocked`, gọi trong `task.Service.Update` cạnh `CheckStoryPointChange`.
 - **K1**: migration `20261216212923_add_project_status_to_task_view.sql` (CREATE OR REPLACE VIEW, thêm `project_status` cuối view), `domain.Task.ProjectStatus`, DTO `projectStatus` cho danh sách Công việc của tôi và chi tiết.
 - **Test**: bảng biên H1, bảng quyết định GV7/GV8, test service H1/H5/H6/GV7/GV8, hàng test HTTP cho 4 mã lỗi mới, test tích hợp `validation_d1_integration_test.go` (2 log song song 400 phút sau khi đã có 840 → đúng 1 thành công; đóng dự án khóa log và cấu hình, mở lại giữ tên), kiểm `projectStatus` trong `task_integration_test.go`, `task_api_test.go`.
+
+Vòng D2 (backend, báo cáo và AI):
+- **GV8 (b)**: migration `20261216213358_task_original_due_date.sql` (thêm `original_due_date` backfill = `due_date`, `extension_count` mặc định 0). `CreateTask` ghi hạn gốc; `UpdateTask` chỉ ghi hạn gốc lần đầu (COALESCE) và tăng `extension_count` khi `domain.IsDeadlineExtension`. Báo cáo thêm `OriginalCompliance` ("Đúng hạn theo hạn gốc", cùng mẫu số) và `Extensions` theo người; công thức cũ giữ nguyên.
+- **GV5 (a)**: `report.Period{From,To}`; `domain.FilterDoneBetween` lọc việc theo ngày Done (giờ VN). API báo cáo dự án/công ty nhận `from`/`to`, thiếu = như cũ, sai định dạng hoặc `from` > `to` → 400 `PERIOD_INVALID`.
+- **GV7 (b)**: query `ListProjectLogShares` (phút log theo việc gốc × người, gồm việc con); `domain.CreditStoryPoints` chia SP việc gốc Done theo tỷ lệ phút, làm tròn 1 chữ số, không ai log → trọn cho người nhận; cột `creditedStoryPoints` trong báo cáo theo người.
+- **GV10 (b)**: hàm thuần `domain.RankCandidates` (`domain/ai_rank.go`): điểm = 10 × số kỹ năng khớp (từ nguyên, không phân biệt hoa thường với tiêu đề + nhãn) − tải (3 × việc đang làm + việc todo + SP còn mở + phút tuần này/240). Query ứng viên thêm `todo_tasks`, `open_story_points`. `ai.Service.SuggestAssignees` gửi tối đa 15 người vào prompt; Gemini timeout/không phản hồi/sai định dạng → top 3 xếp hạng với lý do "Xếp hạng tự động do Trợ lý AI không phản hồi", vẫn ghi `ai_usage_log`. Prompt Gemini thêm số việc chưa bắt đầu và SP còn mở.
+- **Test**: domain (GV5/GV7/GV8/GV10, KPI 3 giữ nguyên), service báo cáo theo kỳ và SP ghi nhận, service AI dự phòng + top 15, API `from`/`to` và trường mới, tích hợp (GV8 hạn gốc/số lần gia hạn, log shares, lọc kỳ, `todo_tasks`/`open_story_points`).
 
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
@@ -45,6 +53,8 @@ Vòng D1 (backend):
 | Test biên CF08 có sẵn (1440 + 1 + 60 phút cùng ngày) vỡ sau khi thêm H1 | Luật mới H1 chặn tổng > 1440/ngày; việc tạo hôm nay nên không lùi ngày log được | Đọc test trước khi chạy | Xóa log sau mỗi ca biên rồi tạo lại log 60 phút trước bước kiểm CHECK; giữ nguyên các giá trị biên, không làm yếu test |
 | Lỡ dùng `sed -n` để xem import một lần, trái quy định phiên | Thói quen dùng shell | Tự rà lại lệnh đã chạy | Chỉ dùng Read/Grep từ đó về sau |
 | gopls báo `v.ProjectStatus undefined` sau `make sqlc` | Chẩn đoán cũ, gopls chưa nạp lại code sinh | Đọc `sqlcgen/models.go` thấy đã có trường; `go vet` sạch | Không cần sửa |
+| (D2) Đổi chữ ký `ProjectReport`/`CompanyReport`/`BuildProjectReport` nhưng chưa sửa hết nơi gọi (test, repo, handler) | Sửa từng tầng, quên rà nơi gọi | `go vet` / `go test` báo lỗi biên dịch | Cập nhật mọi nơi gọi, truyền `report.Period{}` khi không lọc kỳ |
+| (D2) Test tích hợp AI dùng `task.CreateInput` mà thiếu import gói `application/task` | Thêm ca test mà quên import | `go vet -tags=integration` lỗi | Thêm import |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
@@ -54,3 +64,10 @@ Vòng D1 (17/12):
 - `go test -count=1 ./internal/transport/httpapi/ ./internal/domain/ ./internal/application/...`: tất cả ok.
 - `go test -tags=integration -count=1 ./internal/infrastructure/postgres/`: ok; `-v` xác nhận PASS thật (không skip) cho `TestTimeLog_DailyLimitConcurrent_DB_H1`, `TestClosedProject_LocksLogAndConfig_DB_H5_H6`, `TestTaskRepo_ServiceFlow_CF06` (kiểm `projectStatus`).
 - Chưa chạy `make lint`/`make test` toàn repo và typecheck frontend (script chạy sau phiên). Phần FE của K1 (truyền `projectStatus` vào `TaskDetailDialog`) thuộc vòng sau.
+
+Vòng D2 (17/12):
+- `make sqlc`, `make migrate-up` (DB dev lên 20261216213358): OK.
+- `gofmt -l ./internal ./cmd`: rỗng. `go vet ./...`: sạch. `go vet -tags=integration ./internal/infrastructure/postgres/`: sạch.
+- `go test ./internal/domain/ ./internal/application/... ./internal/transport/... ./internal/infrastructure/gemini/`: tất cả ok, gồm test KPI 3 (khớp bảng tính tay 100%, số liệu cũ không đổi).
+- `go test -tags=integration ./internal/infrastructure/postgres/...`: ok.
+- Chưa có: bộ chọn khoảng ngày và các cột mới ở Dashboard (vòng FE). Ba lựa chọn nghiệp vụ D2-1..D2-3 ghi ở "Cần anh quyết" trong `audit-validation-role-khac.md`.

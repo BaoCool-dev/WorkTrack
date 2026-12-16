@@ -347,6 +347,8 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if err := domain.CheckDueDateChange(locked.DueDate, f.DueDate, in.DueDateReason); err != nil {
 			return err
 		}
+		// GV8: đếm số lần gia hạn cho báo cáo "số lần gia hạn theo người".
+		f.DeadlineExtended = domain.IsDeadlineExtension(locked.DueDate, f.DueDate)
 		switch {
 		case f.StoryPoint == nil:
 		case locked.StoryPoint != nil && *locked.StoryPoint == *f.StoryPoint && locked.EstimatedMinutes != nil:

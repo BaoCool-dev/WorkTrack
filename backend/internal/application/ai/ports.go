@@ -60,10 +60,12 @@ type SuggestInput struct {
 
 // PromptCandidate là một ứng viên trong prompt.
 type PromptCandidate struct {
-	Ref         string
-	Skills      []CandidateSkill
-	ActiveTasks int // số công việc gốc đang làm ở mọi dự án
-	WeekMinutes int // số phút đã ghi tuần này
+	Ref             string
+	Skills          []CandidateSkill
+	ActiveTasks     int // số công việc gốc đang làm ở mọi dự án
+	TodoTasks       int // số công việc gốc chưa bắt đầu ở mọi dự án (GV10)
+	OpenStoryPoints int // tổng SP các việc gốc chưa Done (GV10)
+	WeekMinutes     int // số phút đã ghi tuần này
 }
 
 // CandidateSkill là kỹ năng + cấp độ của một ứng viên.
@@ -74,11 +76,13 @@ type CandidateSkill struct {
 
 // Candidate là thành viên dự án có thể nhận việc (Manager/Member còn hoạt động).
 type Candidate struct {
-	UserID      uuid.UUID
-	FullName    string
-	Skills      []CandidateSkill
-	ActiveTasks int
-	WeekMinutes int
+	UserID          uuid.UUID
+	FullName        string
+	Skills          []CandidateSkill
+	ActiveTasks     int
+	TodoTasks       int
+	OpenStoryPoints int
+	WeekMinutes     int
 }
 
 // UsageLog là một dòng ai_usage_log. Không lưu prompt hay kết quả (giả định mục C).

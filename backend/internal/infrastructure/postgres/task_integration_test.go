@@ -186,6 +186,35 @@ func TestTaskRepo_ServiceFlow_CF06(t *testing.T) {
 		t.Fatalf("xóa nhãn: %v", err)
 	}
 
+	// GV8 (b): hạn gốc ghi lần đầu có hạn rồi giữ nguyên; mỗi lần lùi hạn tăng extension_count,
+	// kéo hạn sớm hơn thì không tăng.
+	gv8 := func(want time.Time, wantCount int) {
+		t.Helper()
+		var orig time.Time
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT original_due_date, extension_count FROM task WHERE id = $1`, tk3.ID).
+			Scan(&orig, &n); err != nil {
+			t.Fatal(err)
+		}
+		if !orig.Equal(want) || n != wantCount {
+			t.Fatalf("hạn gốc %v (muốn %v), số lần gia hạn %d (muốn %d)", orig, want, n, wantCount)
+		}
+	}
+	if _, err := tasks.Update(ctx, mgr, tk3.ID, task.Input{Title: "Có nhãn", DueDate: &due}); err != nil {
+		t.Fatal(err)
+	}
+	gv8(due, 0)
+	later := due.AddDate(0, 0, 3)
+	if _, err := tasks.Update(ctx, mgr, tk3.ID, task.Input{Title: "Có nhãn", DueDate: &later, DueDateReason: "Khách đổi lịch"}); err != nil {
+		t.Fatal(err)
+	}
+	gv8(due, 1)
+	earlier := due.AddDate(0, 0, 1)
+	if _, err := tasks.Update(ctx, mgr, tk3.ID, task.Input{Title: "Có nhãn", DueDate: &earlier}); err != nil {
+		t.Fatal(err)
+	}
+	gv8(due, 1)
+
 	// Cột còn việc không xóa được.
 	b, err := projects.GetBoard(ctx, mgr, p.ID)
 	if err != nil {

@@ -167,6 +167,8 @@ type Task struct {
 	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt        pgtype.Timestamptz `json:"updatedAt"`
 	Version          int32              `json:"version"`
+	OriginalDueDate  pgtype.Date        `json:"originalDueDate"`
+	ExtensionCount   int32              `json:"extensionCount"`
 }
 
 type TaskComment struct {

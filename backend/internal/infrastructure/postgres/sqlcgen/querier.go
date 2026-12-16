@@ -48,6 +48,7 @@ type Querier interface {
 	CreateSkill(ctx context.Context, name string) (uuid.UUID, error)
 	// Con kế thừa dự án và người nhận của cha; story_point luôn NULL (ck_task_story_point_parent_only).
 	CreateSubtask(ctx context.Context, arg CreateSubtaskParams) (uuid.UUID, error)
+	// GV8: hạn đặt lúc tạo cũng là hạn gốc (original_due_date).
 	CreateTask(ctx context.Context, arg CreateTaskParams) (uuid.UUID, error)
 	CreateTaskComment(ctx context.Context, arg CreateTaskCommentParams) (CreateTaskCommentRow, error)
 	// CF-08 — Log time trên công việc cha và con.
@@ -158,6 +159,9 @@ type Querier interface {
 	// task_count chỉ đếm công việc của dự án này (nhãn chung dùng ở nhiều dự án; người xem
 	// dự án này không được biết số công việc ở dự án khác).
 	ListProjectLabels(ctx context.Context, projectID uuid.UUID) ([]ListProjectLabelsRow, error)
+	// GV7 (b): phút mỗi người đã ghi trên từng công việc gốc của dự án (giờ ghi trên con cộng về cha)
+	// — dữ liệu cho "SP được ghi nhận". Công thức chia nằm ở domain.CreditStoryPoints.
+	ListProjectLogShares(ctx context.Context, projectID uuid.UUID) ([]ListProjectLogSharesRow, error)
 	// assigned_task_count: mọi việc (cha + con, kể cả đã xong) đang giao cho người này trong dự án —
 	//   đúng tập mà FK fk_task_assignee_member (RESTRICT) dùng để chặn gỡ thành viên,
 	//   nên giao diện biết trước được nút "Gỡ" sẽ bị chặn.
@@ -260,6 +264,8 @@ type Querier interface {
 	// CF-05: giới hạn WIP mỗi người trong dự án (1–20, CHECK ở CSDL).
 	UpdateProjectWIPLimit(ctx context.Context, arg UpdateProjectWIPLimitParams) (int64, error)
 	UpdateSkill(ctx context.Context, arg UpdateSkillParams) (int64, error)
+	// GV8: original_due_date chỉ ghi lần đầu có hạn (COALESCE giữ giá trị cũ); extension_count tăng
+	// khi use case xác định đây là lần gia hạn (domain.IsDeadlineExtension, so trên dòng đã khóa).
 	UpdateTask(ctx context.Context, arg UpdateTaskParams) (int64, error)
 	// CF-02: email không sửa được sau khi tạo (mục C).
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (int64, error)
