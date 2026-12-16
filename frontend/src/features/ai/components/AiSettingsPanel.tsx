@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CircleCheck, Info } from 'lucide-react'
+import { CircleCheck, Info, PowerOff } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { ApiError } from '@/shared/api/http'
@@ -7,6 +7,7 @@ import { formatTimestampDate } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import {
   Button,
+  Dialog,
   ErrorState,
   FormAlert,
   Input,
@@ -57,6 +58,8 @@ function AiSettingsForm({ settings }: { settings: AiSettings }) {
   const update = useUpdateAiSettings()
   const toast = useToast()
   const [serverError, setServerError] = useState<string | null>(null)
+  /** Giá trị đang chờ xác nhận tắt AI; null = không hỏi. */
+  const [pendingDisable, setPendingDisable] = useState<AiSettingsFormOutput | null>(null)
   const {
     register,
     handleSubmit,
@@ -68,8 +71,9 @@ function AiSettingsForm({ settings }: { settings: AiSettings }) {
     defaultValues: toForm(settings),
   })
 
-  const onSubmit = handleSubmit(async (v) => {
+  const save = async (v: AiSettingsFormOutput) => {
     setServerError(null)
+    setPendingDisable(null)
     try {
       reset(toForm(await update.mutateAsync(v)))
       toast.show(t.saved)
@@ -81,45 +85,84 @@ function AiSettingsForm({ settings }: { settings: AiSettings }) {
         setError('timeoutSeconds', { message: err.message }, { shouldFocus: true })
       else setServerError(err.message)
     }
+  }
+
+  // Tắt AI là đổi cấu hình dùng chung cho cả công ty → hỏi lại (nguyên tắc 16/12/2026).
+  // Đổi mô hình/thời gian chờ không làm mất chức năng của ai nên lưu thẳng.
+  const onSubmit = handleSubmit(async (v) => {
+    if (settings.enabled && !v.enabled) {
+      setPendingDisable(v)
+      return
+    }
+    await save(v)
   })
 
   return (
-    <form
-      aria-label={t.form}
-      noValidate
-      onSubmit={(e) => void onSubmit(e)}
-      className="flex max-w-md flex-col gap-4"
-    >
-      <p className="text-base text-ink-muted">{t.intro}</p>
-      <FormAlert message={serverError} />
-      <Switch label={t.enabled} hint={t.enabledHint} {...register('enabled')} />
-      <Select
-        label={t.model}
-        options={settings.models.map((m) => ({ value: m, label: m }))}
-        error={errors.model?.message}
-        {...register('model')}
-      />
-      <Input
-        type="number"
-        inputMode="numeric"
-        min={AI_TIMEOUT_MIN}
-        max={AI_TIMEOUT_MAX}
-        step={1}
-        label={t.timeout}
-        hint={t.timeoutHint}
-        error={errors.timeoutSeconds?.message}
-        {...register('timeoutSeconds')}
-      />
-      <KeyStatus configured={settings.apiKeyConfigured} />
-      <p className="num text-sm text-ink-faint">
-        {t.updatedAt(formatTimestampDate(settings.updatedAt))}
-      </p>
-      <div>
-        <Button type="submit" loading={isSubmitting}>
-          {t.save}
-        </Button>
-      </div>
-    </form>
+    <>
+      {pendingDisable && (
+        <Dialog
+          open
+          onClose={() => {
+            setPendingDisable(null)
+          }}
+          title={t.disableTitle}
+          description={t.disableHint}
+          icon={<PowerOff size={16} strokeWidth={2} aria-hidden className="text-bad" />}
+        >
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setPendingDisable(null)
+            }}
+          >
+            {messages.common.cancel}
+          </Button>
+          <Button
+            variant="danger"
+            loading={update.isPending}
+            onClick={() => void save(pendingDisable)}
+          >
+            {t.disableConfirm}
+          </Button>
+        </Dialog>
+      )}
+      <form
+        aria-label={t.form}
+        noValidate
+        onSubmit={(e) => void onSubmit(e)}
+        className="flex max-w-md flex-col gap-4"
+      >
+        <p className="text-base text-ink-muted">{t.intro}</p>
+        <FormAlert message={serverError} />
+        <Switch label={t.enabled} hint={t.enabledHint} {...register('enabled')} />
+        <Select
+          label={t.model}
+          options={settings.models.map((m) => ({ value: m, label: m }))}
+          error={errors.model?.message}
+          {...register('model')}
+        />
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={AI_TIMEOUT_MIN}
+          max={AI_TIMEOUT_MAX}
+          step={1}
+          label={t.timeout}
+          hint={t.timeoutHint}
+          error={errors.timeoutSeconds?.message}
+          {...register('timeoutSeconds')}
+        />
+        <KeyStatus configured={settings.apiKeyConfigured} />
+        <p className="num text-sm text-ink-faint">
+          {t.updatedAt(formatTimestampDate(settings.updatedAt))}
+        </p>
+        <div>
+          <Button type="submit" loading={isSubmitting}>
+            {t.save}
+          </Button>
+        </div>
+      </form>
+    </>
   )
 }
 

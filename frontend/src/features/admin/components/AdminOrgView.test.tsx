@@ -7,6 +7,9 @@ import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 import type { AdminUser, CatalogItem, Department } from '../model/types'
 
+const org = messages.admin.org
+const common = messages.common
+
 let current: Session | undefined
 function setup(path: string, role: Role = 'admin') {
   const r = renderApp(path, role)
@@ -302,13 +305,19 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     expect(cap.bodies).toHaveLength(0)
   })
 
-  it('email trùng (409) → báo "Email đã tồn tại" ngay dưới ô email', async () => {
+  it('email trùng (409 USER_EMAIL_TAKEN) → báo vì sao + làm gì ngay dưới ô email', async () => {
     const user = userEvent.setup()
     mockAdminApi()
     server.use(
       mock.post(`${API}/api/v1/users`, () =>
         HttpResponse.json(
-          { error: { code: 'EMAIL_TAKEN', message: 'Email đã được sử dụng' } },
+          {
+            error: {
+              code: 'USER_EMAIL_TAKEN',
+              message:
+                'Email này đã có tài khoản. Hãy tìm người đó trong Danh sách nhân sự hoặc dùng email khác.',
+            },
+          },
           { status: 409 },
         ),
       ),
@@ -322,7 +331,9 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     await user.click(dialog.getByRole('button', { name: 'Tạo tài khoản' }))
     const email = dialog.getByLabelText('Email')
     await waitFor(() => {
-      expect(email).toHaveAccessibleDescription('Email đã tồn tại')
+      expect(email).toHaveAccessibleDescription(
+        'Email này đã có tài khoản. Hãy tìm người đó trong Danh sách nhân sự hoặc dùng email khác.',
+      )
     })
     expect(email).toHaveAttribute('aria-invalid', 'true')
   })
@@ -632,14 +643,48 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     ])
   })
 
-  it('xóa phòng ban còn phòng ban con → hiện lý do từ server, không đóng hộp thoại', async () => {
+  it('xóa phòng ban còn phòng ban con → khóa nút Xóa và nêu lý do, không gửi request', async () => {
     const user = userEvent.setup()
     mockAdminApi()
+    const deletes: string[] = []
+    server.use(
+      mock.delete(`${API}/api/v1/departments/:id`, ({ params }) => {
+        deletes.push(String(params.id))
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
     setup('/admin/users?tab=departments')
     const tree = await screen.findByRole('table', { name: 'Cây phòng ban' })
     const row = within(within(tree).getByText('Khối Kỹ thuật').closest('tr') as HTMLElement)
     await user.click(row.getByRole('button', { name: 'Xóa phòng Khối Kỹ thuật' }))
     const dialog = within(await screen.findByRole('dialog', { name: 'Xóa “Khối Kỹ thuật”?' }))
+    expect(dialog.getByText(org.departmentHasChildren('1'))).toBeVisible()
+    expect(dialog.queryByText(org.confirmDelete)).toBeNull()
+    expect(dialog.getByRole('button', { name: 'Xóa' })).toBeDisabled()
+    expect(deletes).toEqual([])
+  })
+
+  it('xóa phòng ban không có con nhưng còn nhân sự → khóa nút Xóa và nêu số người', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    setup('/admin/users?tab=departments')
+    const tree = await screen.findByRole('table', { name: 'Cây phòng ban' })
+    const row = within(within(tree).getByText('Phòng Backend').closest('tr') as HTMLElement)
+    await user.click(row.getByRole('button', { name: 'Xóa Phòng Backend' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Xóa “Phòng Backend”?' }))
+    expect(dialog.getByText(org.departmentHasMembers('2'))).toBeVisible()
+    expect(dialog.getByRole('button', { name: 'Xóa' })).toBeDisabled()
+  })
+
+  it('xóa phòng ban trống: hỏi "không hoàn tác"; server vẫn từ chối (dữ liệu cũ) thì hiện lý do, giữ hộp', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    setup('/admin/users?tab=departments')
+    const tree = await screen.findByRole('table', { name: 'Cây phòng ban' })
+    const row = within(within(tree).getByText('Phòng Kinh doanh').closest('tr') as HTMLElement)
+    await user.click(row.getByRole('button', { name: 'Xóa Phòng Kinh doanh' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Xóa “Phòng Kinh doanh”?' }))
+    expect(dialog.getByText(org.confirmDelete)).toBeVisible()
     await user.click(dialog.getByRole('button', { name: 'Xóa' }))
     expect(await dialog.findByText('Phòng ban còn phòng ban con')).toBeInTheDocument()
   })
@@ -675,7 +720,12 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     server.use(
       mock.post(`${API}/api/v1/job-titles`, () =>
         HttpResponse.json(
-          { error: { code: 'JOB_TITLE_NAME_TAKEN', message: 'Chức danh đã tồn tại' } },
+          {
+            error: {
+              code: 'JOB_TITLE_NAME_TAKEN',
+              message: 'Đã có chức danh này (không phân biệt hoa thường). Hãy dùng tên khác.',
+            },
+          },
           { status: 409 },
         ),
       ),
@@ -685,7 +735,9 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     await user.type(again.getByLabelText('Tên'), 'Lập trình viên')
     await user.click(again.getByRole('button', { name: 'Lưu' }))
     await waitFor(() => {
-      expect(again.getByLabelText('Tên')).toHaveAccessibleDescription('Chức danh đã tồn tại')
+      expect(again.getByLabelText('Tên')).toHaveAccessibleDescription(
+        'Đã có chức danh này (không phân biệt hoa thường). Hãy dùng tên khác.',
+      )
     })
   })
 
@@ -736,5 +788,215 @@ describe('Phòng ban, chức danh, kỹ năng [CF-02]', () => {
     setup(path)
     const heading = await screen.findByRole('heading', { level: 1, name: title })
     expect(heading.closest('header')?.querySelector('p')).toBeNull()
+  })
+})
+
+describe('Validation và hộp xác nhận (chốt 16/12/2026)', () => {
+  it('xóa chức danh đang gán cho người → khóa nút Xóa và nêu số người', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    setup('/admin/job-titles')
+    const list = await screen.findByRole('table', { name: 'Danh sách chức danh' })
+    const row = within(within(list).getByText('Lập trình viên').closest('tr') as HTMLElement)
+    await user.click(row.getByRole('button', { name: 'Xóa Lập trình viên' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Xóa “Lập trình viên”?' }))
+    expect(dialog.getByText(org.jobTitleInUse('2'))).toBeVisible()
+    expect(dialog.getByRole('button', { name: 'Xóa' })).toBeDisabled()
+  })
+
+  it('xóa kỹ năng đang có trong hồ sơ → khóa nút Xóa và nêu số người', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    setup('/admin/skills')
+    const list = await screen.findByRole('table', { name: 'Danh mục kỹ năng' })
+    const row = within(within(list).getByText('Go').closest('tr') as HTMLElement)
+    await user.click(row.getByRole('button', { name: 'Xóa Go' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Xóa “Go”?' }))
+    expect(dialog.getByText(org.skillInUse('1'))).toBeVisible()
+    expect(dialog.getByRole('button', { name: 'Xóa' })).toBeDisabled()
+  })
+
+  it('tên 101 ký tự bị chặn ở client; 100 ký tự có dấu (đếm theo ký tự) thì gửi được', async () => {
+    const user = userEvent.setup()
+    const cap = mockAdminApi()
+    setup('/admin/job-titles')
+    await screen.findByRole('table', { name: 'Danh sách chức danh' })
+    await user.click(screen.getByRole('button', { name: 'Thêm chức danh' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Thêm chức danh' }))
+    const input = dialog.getByLabelText('Tên')
+    await user.type(input, 'a'.repeat(101))
+    await user.click(dialog.getByRole('button', { name: 'Lưu' }))
+    expect(await dialog.findByText(org.nameTooLong)).toBeInTheDocument()
+    expect(cap.bodies).toEqual([])
+
+    await user.clear(input)
+    await user.type(input, 'ệ'.repeat(100))
+    await user.click(dialog.getByRole('button', { name: 'Lưu' }))
+    expect(await screen.findByText('Đã thêm')).toBeInTheDocument()
+    expect(cap.bodies).toEqual([
+      { method: 'POST', path: '/job-titles', body: { name: 'ệ'.repeat(100) } },
+    ])
+  })
+
+  it('NameDialog: chưa sửa thì Hủy đóng ngay; đã sửa thì hỏi "Bỏ thay đổi chưa lưu?"', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    setup('/admin/job-titles')
+    await screen.findByRole('table', { name: 'Danh sách chức danh' })
+
+    await user.click(screen.getByRole('button', { name: 'Thêm chức danh' }))
+    let dialog = within(await screen.findByRole('dialog', { name: 'Thêm chức danh' }))
+    await user.click(dialog.getByRole('button', { name: common.cancel }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Thêm chức danh' }))
+    dialog = within(await screen.findByRole('dialog', { name: 'Thêm chức danh' }))
+    await user.type(dialog.getByLabelText('Tên'), 'Tester')
+    await user.click(dialog.getByRole('button', { name: common.cancel }))
+    const ask = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await user.click(ask.getByRole('button', { name: common.keepEditing }))
+    dialog = within(await screen.findByRole('dialog', { name: 'Thêm chức danh' }))
+    expect(dialog.getByLabelText('Tên')).toHaveValue('Tester')
+
+    await user.keyboard('{Escape}')
+    const again = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await user.click(again.getByRole('button', { name: common.discard }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('UserForm: sửa dở bấm Hủy thì hỏi; "Bỏ thay đổi" đóng mà không gửi gì', async () => {
+    const user = userEvent.setup()
+    const cap = mockAdminApi()
+    setup('/admin/users')
+    const an = await rowOf('Nguyễn Văn An')
+    await user.click(an.getByRole('button', { name: 'Sửa Nguyễn Văn An' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Sửa thông tin nhân sự' }))
+    await user.type(dialog.getByLabelText('Họ tên'), ' B')
+    await user.click(dialog.getByRole('button', { name: common.cancel }))
+    const ask = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await user.click(ask.getByRole('button', { name: common.discard }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(cap.bodies).toEqual([])
+  })
+
+  function mockImpact(impact: {
+    managedProjects: { id: string; name: string }[]
+    memberProjectCount: number
+    openTaskCount: number
+  }) {
+    const calls: string[] = []
+    server.use(
+      mock.get(`${API}/api/v1/users/:id/impact`, ({ params }) => {
+        calls.push(String(params.id))
+        return HttpResponse.json(impact)
+      }),
+    )
+    return calls
+  }
+
+  it('đổi vai trò người đang ở dự án → hỏi xác nhận, "Quay lại" không gửi, "Đổi vai trò" thì lưu', async () => {
+    const user = userEvent.setup()
+    const cap = mockAdminApi()
+    const calls = mockImpact({ managedProjects: [], memberProjectCount: 2, openTaskCount: 1 })
+    setup('/admin/users')
+    const an = await rowOf('Nguyễn Văn An')
+    await user.click(an.getByRole('button', { name: 'Sửa Nguyễn Văn An' }))
+    const form = within(await screen.findByRole('dialog', { name: 'Sửa thông tin nhân sự' }))
+    await user.selectOptions(form.getByLabelText('Vai trò'), 'manager')
+    await user.click(form.getByRole('button', { name: 'Lưu thay đổi' }))
+
+    const title = messages.admin.userForm.roleChangeTitle(
+      'Nguyễn Văn An',
+      messages.roles.member,
+      messages.roles.manager,
+    )
+    let ask = within(await screen.findByRole('dialog', { name: title }))
+    expect(calls).toEqual(['u-1'])
+    expect(ask.getByText(messages.admin.userForm.roleChangeProjects('2'))).toBeVisible()
+    await user.click(ask.getByRole('button', { name: messages.admin.userForm.roleChangeBack }))
+    expect(await screen.findByRole('dialog', { name: 'Sửa thông tin nhân sự' })).toBeVisible()
+    expect(cap.bodies).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    ask = within(await screen.findByRole('dialog', { name: title }))
+    await user.click(ask.getByRole('button', { name: messages.admin.userForm.roleChangeConfirm }))
+    expect(await screen.findByText('Đã lưu thông tin nhân sự')).toBeInTheDocument()
+    expect(cap.bodies).toEqual([
+      {
+        method: 'PUT',
+        path: '/users/u-1',
+        body: {
+          fullName: 'Nguyễn Văn An',
+          role: 'manager',
+          departmentId: 'd-2',
+          jobTitleId: 'j-1',
+        },
+      },
+    ])
+  })
+
+  it('đổi vai trò người không ở dự án nào → lưu thẳng, không hỏi', async () => {
+    const user = userEvent.setup()
+    const cap = mockAdminApi()
+    const calls = mockImpact({ managedProjects: [], memberProjectCount: 0, openTaskCount: 0 })
+    setup('/admin/users')
+    const an = await rowOf('Nguyễn Văn An')
+    await user.click(an.getByRole('button', { name: 'Sửa Nguyễn Văn An' }))
+    const form = within(await screen.findByRole('dialog', { name: 'Sửa thông tin nhân sự' }))
+    await user.selectOptions(form.getByLabelText('Vai trò'), 'manager')
+    await user.click(form.getByRole('button', { name: 'Lưu thay đổi' }))
+    expect(await screen.findByText('Đã lưu thông tin nhân sự')).toBeInTheDocument()
+    expect(calls).toEqual(['u-1'])
+    expect(cap.bodies).toHaveLength(1)
+  })
+
+  it('không đổi vai trò → không gọi API ảnh hưởng, lưu thẳng', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    const calls = mockImpact({ managedProjects: [], memberProjectCount: 5, openTaskCount: 0 })
+    setup('/admin/users')
+    const an = await rowOf('Nguyễn Văn An')
+    await user.click(an.getByRole('button', { name: 'Sửa Nguyễn Văn An' }))
+    const form = within(await screen.findByRole('dialog', { name: 'Sửa thông tin nhân sự' }))
+    await user.type(form.getByLabelText('Họ tên'), ' B')
+    await user.click(form.getByRole('button', { name: 'Lưu thay đổi' }))
+    expect(await screen.findByText('Đã lưu thông tin nhân sự')).toBeInTheDocument()
+    expect(calls).toEqual([])
+  })
+
+  it('hạ Manager đang phụ trách dự án → nêu tên dự án, vẫn cho đổi', async () => {
+    const user = userEvent.setup()
+    const cap = mockAdminApi()
+    mockImpact({
+      managedProjects: [
+        { id: 'p-1', name: 'Cổng thông tin khách hàng' },
+        { id: 'p-2', name: 'Tích hợp VNPay' },
+      ],
+      memberProjectCount: 2,
+      openTaskCount: 0,
+    })
+    setup('/admin/users')
+    const binh = await rowOf('Trần Bình')
+    await user.click(binh.getByRole('button', { name: 'Sửa Trần Bình' }))
+    const form = within(await screen.findByRole('dialog', { name: 'Sửa thông tin nhân sự' }))
+    await user.selectOptions(form.getByLabelText('Vai trò'), 'member')
+    await user.click(form.getByRole('button', { name: 'Lưu thay đổi' }))
+    const ask = within(
+      await screen.findByRole('dialog', {
+        name: messages.admin.userForm.roleChangeTitle(
+          'Trần Bình',
+          messages.roles.manager,
+          messages.roles.member,
+        ),
+      }),
+    )
+    expect(
+      ask.getByText(
+        messages.admin.userForm.roleChangeManaged('Cổng thông tin khách hàng, Tích hợp VNPay'),
+      ),
+    ).toBeVisible()
+    await user.click(ask.getByRole('button', { name: messages.admin.userForm.roleChangeConfirm }))
+    expect(await screen.findByText('Đã lưu thông tin nhân sự')).toBeInTheDocument()
+    expect(cap.bodies).toHaveLength(1)
   })
 })

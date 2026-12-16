@@ -105,4 +105,48 @@ Chạy trong `backend/`, ngày 2026-12-16:
 - `go test -tags=integration -run 'Org|Impact|User|Setting' ./internal/infrastructure/postgres/...` trên CSDL `worktrack_it_testcases`: `ok`. Chạy lại với `-v -count=1`: 8 test PASS, không test nào bị bỏ qua.
 - `golangci-lint run ./...`: `0 issues.`
 - Chữ có dấu: `lower()` của Postgres hạ được chữ tiếng Việt. "ĐIỆN TỬ", "  điện   tử " và "Kế toán" dạng NFD đều bị chặn với `ErrJobTitleNameTaken`; không cần đổi index hay migration.
+
+## Vòng C2 — frontend (16/12/2026)
+
+### Prompt vòng C2 (tóm tắt)
+> Chế độ tự chạy, chỉ sửa frontend trên nhánh `fix/validation-admin`, không commit/push. Làm theo 5 nguyên tắc chốt 16/12/2026 (backend chặn thật, giao diện khóa nút kèm lý do; giới hạn form theo backend; lỗi gồm vì sao và làm gì; hỏi lại khi xóa, khóa, đổi quyền, đổi cấu hình dùng chung; form sửa dở thì hỏi "Bỏ thay đổi chưa lưu?"). Việc cần làm: 0 đổi câu email trùng; V1 tên tối đa 100 ký tự; V2 hộp xóa bị khóa kèm lý do; V4 hỏi bỏ thay đổi; Q1/Q2 hỏi khi đổi vai trò (dùng API impact); Q2/Q3 hộp khóa nêu dự án phụ trách và số việc chưa xong; Q4 hỏi khi tắt AI; Q5 hỏi khi đổi giờ Story Point và khóa khi còn dự án chạy dở; thêm test; cập nhật tài liệu. Không dùng window.confirm, dùng Dialog trong `@/shared/ui`. Lựa chọn nghiệp vụ chưa có thì ghi vào "Cần anh quyết".
+
+### Nội dung AI tạo ra
+Đường dẫn tính từ `frontend/src/`.
+- **Câu chữ**: `shared/lib/messages.ts`, gồm các nhóm `common.discard*`, `admin.users.lock*`, `admin.userForm.roleChange*`, `admin.org` (nameTooLong, jobTitleInUse, skillInUse, departmentHasChildren, departmentHasMembers), `ai.settings.disable*`, và nhóm mới `tasks.settings`. Câu email trùng cũng được đổi.
+- **Tên 100 ký tự**: `admin/model/schemas.ts`, gồm `ORG_NAME_MAX`, `normalizeOrgName` (NFC, cắt, gộp khoảng trắng). Đếm ký tự bằng `Array.from` sau khi chuẩn hóa.
+- **Hỏi bỏ thay đổi**: file mới `admin/hooks/useDiscardGuard.ts` và `admin/components/DiscardButtons.tsx`. Đã gắn vào `NameDialog.tsx` và `UserFormDialog.tsx`.
+- **Xóa bị khóa kèm lý do**: thêm prop `blockedReason` cho `ConfirmDeleteDialog.tsx`, `childCountOf` cho `departmentTree.ts`. Lý do lấy từ `DepartmentsPanel.tsx` (xét phòng con trước, rồi nhân sự) và `CatalogPanel.tsx`.
+- **API ảnh hưởng**: `getUserImpact` (`admin/api/adminApi.ts`), type `UserImpact`, `useUserImpact` và `useFetchUserImpact` (`admin/api/queries.ts`).
+- **Đổi vai trò**: `UserFormDialog.tsx` có thêm bước xác nhận trong cùng hộp, nêu số dự án và tên dự án đang phụ trách. Hạ quyền thì nút màu đỏ.
+- **Khóa tài khoản**: `LockUserDialog.tsx` nêu dự án đang phụ trách và số việc chưa xong.
+- **Tắt AI**: `ai/components/AiSettingsPanel.tsx` hỏi lại khi chuyển từ bật sang tắt.
+- **Story Point**: thêm `runningProjectCount` vào `tasks/model/types.ts`. `tasks/components/SettingsPanel.tsx` hỏi khi đổi số giờ, và khóa ô cùng nút Lưu kèm lý do khi còn dự án chạy dở. Lỗi `SETTING_PROJECTS_RUNNING` hiện bằng FormAlert.
+- **Test**: `AdminOrgView.test.tsx` (khóa xóa phòng ban/chức danh/kỹ năng, 100/101 ký tự, bỏ thay đổi, đổi vai trò), `LockUserDialog.test.tsx`, `AiSettingsPanel.test.tsx`, `SettingsPanel.test.tsx`, `model.test.ts` (NFC, gộp khoảng trắng). `LabelsPanel.test.tsx` được cập nhật theo câu mới.
+- **Tài liệu**: thêm mục "Validation và hộp xác nhận" vào `docs/review/kiem-tra/nguyen-tac-giao-dien.md`. Sửa dòng Admin C trong `ban-giao-tien-do.md`. Tạo mới `audit-validation-role-khac.md` với 2 dòng "Cần anh quyết".
+
+Chỗ AI tự chọn (kỹ thuật):
+- Mở rộng `ConfirmDeleteDialog` bằng prop `blockedReason`, không tạo hộp mới.
+- Không dùng `maxLength` cho ô tên: thuộc tính này đếm theo đơn vị UTF-16 trước khi chuẩn hóa và cắt chữ mà không báo, nên chữ có dấu dạng tách (NFD) có thể bị chặn sai.
+- Dialog không mở chồng lên nhau được, nên bước "Bỏ thay đổi?" và "Đổi vai trò?" đổi tiêu đề và nút ngay trong cùng hộp. Form được ẩn bằng `hidden` để giữ giá trị đã nhập. Bấm Esc ở bước hỏi thì quay lại form.
+- Tải impact bị lỗi: đổi vai trò vẫn hỏi xác nhận, khóa tài khoản vẫn cho làm (vì backend là nơi chặn thật). Mở khóa thì không gọi impact.
+- Giữ nguyên số giờ Story Point cũ mà bấm Lưu thì lưu luôn, không hỏi.
+- Nút xác nhận ghi "Tắt Trợ lý AI" và "Đổi số giờ".
+
+### Lỗi / ảo giác của AI (vòng C2)
+| Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
+|---|---|---|---|
+| Lỗi có sẵn: frontend so mã `EMAIL_TAKEN` trong khi backend trả `USER_EMAIL_TAKEN`, nên câu email trùng không bao giờ hiện dưới ô | Mã lỗi viết tay ở frontend không khớp `httpapi/errors.go` | Đối chiếu khi đổi câu báo email trùng | Sửa so khớp thành `USER_EMAIL_TAKEN`, có test |
+| Hai lần định nghĩa component bên trong component (AiSettingsPanel, SettingsPanel) để bọc Dialog và form | AI viết vội | Tự soát lại code trước khi chạy test | Bỏ component lồng, trả về fragment `<>…</>` |
+| `let hint = t.hint` bị TypeScript suy ra kiểu literal, gán câu khác thì lỗi | Suy kiểu của `as const` trong messages | `npm run typecheck` | Khai báo `let hint: string` |
+| Import `Role` từ đường dẫn sâu | Đoán đường dẫn | Typecheck và quy tắc chỉ import qua `features/<x>/index.ts` | Đổi sang `@/features/auth` |
+| Test dùng tên nút "Xóa phòng Phòng Backend", trong khi nhãn đã bỏ chữ "phòng" lặp | Không đọc helper đặt nhãn trước khi viết test | vitest báo không tìm thấy nút | Sửa thành "Xóa Phòng Backend" / "Xóa Phòng Kinh doanh" |
+| Dùng `qc.fetchQuery`, hàm đã bị đánh dấu deprecated | Theo thói quen API cũ của TanStack Query | eslint `no-deprecated` | Đổi sang `qc.query(options)` theo gợi ý của lint |
+
+### Kiểm chứng (vòng C2)
+Chạy trong `frontend/`, ngày 2026-12-16:
+- `npx prettier --check src/features/admin src/features/tasks src/features/ai src/shared/lib/messages.ts`: All matched files use Prettier code style.
+- `npx eslint src/features/admin src/features/tasks src/features/ai`: sạch, sau khi sửa 3 lỗi (fetchQuery deprecated, 2 arrow trả về void).
+- `npm run typecheck`: sạch.
+- `npx vitest run src/features/admin src/features/tasks/components src/features/ai`: 14 file, 223 test đều pass.
 - Chưa chạy `make lint`, `make test` toàn bộ và chưa kiểm thử tay trên giao diện (frontend làm ở vòng C2).

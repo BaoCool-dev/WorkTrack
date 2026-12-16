@@ -50,6 +50,11 @@ export function descendantsOf(items: readonly Department[], id: string): Set<str
   return out
 }
 
+/** Số phòng ban con trực tiếp — backend chặn xóa phòng còn con, nên giao diện báo trước. */
+export function childCountOf(items: readonly Department[], id: string): number {
+  return items.filter((d) => d.parentId === id).length
+}
+
 /** Nhãn ô chọn có thụt lề theo cấp (dùng chung cho bộ lọc và form). */
 export function departmentOptions(
   rows: readonly DepartmentRow[],

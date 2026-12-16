@@ -24,6 +24,13 @@ const t = messages.admin
 
 const TEXT = { 'job-titles': t.jobTitles, skills: t.skills } as const
 
+/** Câu "đang dùng" theo loại danh mục — backend chặn xóa khi còn người gắn mục này. */
+const IN_USE = { 'job-titles': t.org.jobTitleInUse, skills: t.org.skillInUse } as const
+
+function deleteBlockedReason(kind: CatalogKind, item: CatalogItem): string | undefined {
+  return item.memberCount > 0 ? IN_USE[kind](formatNumber(item.memberCount)) : undefined
+}
+
 type Editing = { mode: 'create' } | { mode: 'edit'; item: CatalogItem }
 
 /** Danh mục phẳng: chức danh hoặc kỹ năng (CF-02). */
@@ -139,6 +146,7 @@ export function CatalogPanel({ kind }: { kind: CatalogKind }) {
       {deleting && (
         <ConfirmDeleteDialog
           name={deleting.name}
+          blockedReason={deleteBlockedReason(kind, deleting)}
           onConfirm={() => remove.mutateAsync(deleting.id)}
           onClose={() => {
             setDeleting(null)

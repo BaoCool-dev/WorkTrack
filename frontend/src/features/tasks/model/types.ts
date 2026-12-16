@@ -93,6 +93,8 @@ export interface Label {
 export interface Settings {
   storyPointHours: number
   updatedAt: string
+  /** Số dự án in_progress/paused; > 0 thì backend chặn đổi storyPointHours. */
+  runningProjectCount: number
 }
 
 /** Body POST công việc con — không có Story Point (CHECK ở CSDL). */

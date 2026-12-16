@@ -43,15 +43,23 @@ describe('userFormSchema [CF-02]', () => {
 })
 
 describe('nameSchema', () => {
-  it('tên rỗng hoặc quá 200 ký tự bị từ chối', () => {
+  it('tên rỗng hoặc quá 100 ký tự bị từ chối', () => {
     expect(nameSchema.safeParse({ name: ' ' }).error?.issues[0]?.message).toBe('Vui lòng nhập tên.')
-    expect(nameSchema.safeParse({ name: 'a'.repeat(201) }).error?.issues[0]?.message).toBe(
-      'Tên tối đa 200 ký tự.',
+    expect(nameSchema.safeParse({ name: 'a'.repeat(101) }).error?.issues[0]?.message).toBe(
+      'Tên tối đa 100 ký tự.',
     )
+    expect(nameSchema.safeParse({ name: 'a'.repeat(100) }).success).toBe(true)
     expect(nameSchema.parse({ name: ' Kỹ thuật ', parentId: '' })).toEqual({
       name: 'Kỹ thuật',
       parentId: null,
     })
+  })
+
+  it('chuẩn hóa NFC rồi mới đếm ký tự; gộp khoảng trắng thừa', () => {
+    // "ệ" dạng tách (e + dấu nặng + dấu mũ) = 3 code unit, sau NFC còn 1 ký tự.
+    const decomposed = 'ệ'.repeat(100)
+    expect(nameSchema.parse({ name: decomposed }).name).toBe('ệ'.repeat(100))
+    expect(nameSchema.parse({ name: '  Phòng   Kỹ  thuật ' }).name).toBe('Phòng Kỹ thuật')
   })
 })
 

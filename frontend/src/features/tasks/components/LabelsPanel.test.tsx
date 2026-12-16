@@ -84,7 +84,13 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     server.use(
       mock.put(`${API}/api/v1/labels/l-1`, () =>
         HttpResponse.json(
-          { error: { code: 'LABEL_NAME_TAKEN', message: 'Tên nhãn đã tồn tại' } },
+          {
+            error: {
+              code: 'LABEL_NAME_TAKEN',
+              message:
+                'Nhãn này đã có trong danh mục (không phân biệt hoa thường). Hãy dùng tên khác.',
+            },
+          },
           { status: 409 },
         ),
       ),
@@ -101,7 +107,11 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     await user.clear(input)
     await user.type(input, 'Frontend')
     await user.click(within(dialog).getByRole('button', { name: t.save }))
-    expect(await within(dialog).findByText('Tên nhãn đã tồn tại')).toBeInTheDocument()
+    expect(
+      await within(dialog).findByText(
+        'Nhãn này đã có trong danh mục (không phân biệt hoa thường). Hãy dùng tên khác.',
+      ),
+    ).toBeInTheDocument()
     expect(input).toHaveAttribute('aria-invalid', 'true')
   })
 
@@ -124,7 +134,13 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     server.use(
       mock.delete(`${API}/api/v1/labels/l-2`, () =>
         HttpResponse.json(
-          { error: { code: 'LABEL_IN_USE', message: 'Nhãn đang được dùng' } },
+          {
+            error: {
+              code: 'LABEL_IN_USE',
+              message:
+                'Nhãn đang được gắn vào công việc. Hãy gỡ nhãn khỏi các công việc đó trước rồi xóa.',
+            },
+          },
           { status: 409 },
         ),
       ),
@@ -137,7 +153,11 @@ describe('Tab Nhãn trong Quản trị (CF-06)', () => {
     await user.click(within(row).getByRole('button', { name: `${t.remove} Frontend` }))
     const dialog = await screen.findByRole('dialog', { name: t.removeTitle('Frontend') })
     await user.click(within(dialog).getByRole('button', { name: t.remove }))
-    expect(await within(dialog).findByText('Nhãn đang được dùng')).toBeInTheDocument()
+    expect(
+      await within(dialog).findByText(
+        'Nhãn đang được gắn vào công việc. Hãy gỡ nhãn khỏi các công việc đó trước rồi xóa.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('xóa nhãn chưa dùng gửi DELETE và hiện toast', async () => {

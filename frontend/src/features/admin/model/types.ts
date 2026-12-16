@@ -81,6 +81,13 @@ export interface CreateUserInput {
 
 export type UpdateUserInput = Omit<CreateUserInput, 'email'>
 
+/** GET /users/{id}/impact — chỉ tính dự án còn hoạt động. */
+export interface UserImpact {
+  managedProjects: { id: string; name: string }[]
+  memberProjectCount: number
+  openTaskCount: number
+}
+
 export interface CreateUserResult {
   user: AdminUser
   emailSent: boolean

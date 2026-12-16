@@ -23,3 +23,15 @@ Khi sang vai trò khác (Manager, Member, CEO), chỗ nào giống trường h�
 | N17 | Sidebar một danh sách phẳng, không tiêu đề nhóm; mục cấp 1 cao 40px, icon trong ô 28px, trang đang mở tô ô icon màu nhấn                                                                                                                 | Sidebar Admin                                                                                                 |
 
 Layout chung đổi min-width 1195→1024px ở vòng 7b — kiểm Kanban và Chi tiết dự án khi làm vai trò Manager.
+
+## Validation và hộp xác nhận (chốt 16/12/2026)
+
+Đã áp dụng cho Admin (nhánh `fix/validation-admin`). Khi sang vai trò khác thì áp dụng sau, nhưng **hỏi anh trước** cho từng chỗ giống trường hợp dưới.
+
+| #   | Nguyên tắc                                                                                                                        | Ví dụ đã áp dụng ở Admin                                                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| V1  | Backend chặn thật. Giao diện báo trước bằng cách khóa nút và nêu lý do ngay tại chỗ                                               | Hộp xóa phòng ban còn phòng con/nhân sự, chức danh/kỹ năng đang dùng: nút Xóa bị khóa kèm lý do; ô Story Point khi còn dự án chạy dở |
+| V2  | Giới hạn của form lấy theo giới hạn của backend. Tên được cắt và gộp khoảng trắng. Trùng tên không phân biệt hoa thường             | Tên tối đa 100 ký tự (đếm sau khi chuẩn hóa NFC)                                                                             |
+| V3  | Câu lỗi gồm hai phần: vì sao, và làm gì tiếp                                                                                      | "Phòng ban còn 2 nhân sự. Chuyển họ sang phòng ban khác trước."                                                              |
+| V4  | Hỏi lại khi xóa, khóa, đổi quyền, đổi cấu hình dùng chung. Không hỏi khi tạo mới hoặc đổi tên                                     | Đổi vai trò (chỉ hỏi khi người đó đang ở dự án hoạt động), khóa tài khoản (nêu dự án phụ trách, số việc chưa xong), tắt Trợ lý AI, đổi giờ Story Point |
+| V5  | Form đang sửa dở mà bị đóng (Hủy, Esc, dấu ×) thì hỏi "Bỏ thay đổi chưa lưu?"                                                     | Hộp tên phòng ban/chức danh/kỹ năng, form nhân sự                                                                            |
