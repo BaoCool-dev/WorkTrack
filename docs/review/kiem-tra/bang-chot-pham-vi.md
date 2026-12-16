@@ -4,7 +4,7 @@ Mỗi chỗ code khác báo cáo / Bản cam kết: Claude nêu cách làm + ư�
 
 | # | Vai trò | Hạng mục (mã) | Báo cáo / cam kết nói | Code hiện tại | Quyết định | Ước lượng | Trạng thái | Ghi vào quyển |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Admin | Sidebar thu gọn, nhóm Nhân sự, nhóm Cấu hình công việc, một font (Bảng 4.39, 4.40, 4.42) | Sidebar 240px cố định; S16/S17 | Đã đổi theo góp ý 15/12 | Làm (code) + Sửa quyển | 1 buổi tối | Đang làm | Sửa Bảng 4.39, 4.40, thêm câu font ở 4.3.6 |
+| 1 | Admin | Sidebar thu gọn, nhóm Nhân sự, nhóm Cấu hình công việc, một font (Bảng 4.39, 4.40, 4.42) | Sidebar 240px cố định; S16/S17 | Đã đổi theo góp ý 15/12; 16/12 bỏ tiêu đề nhóm, menu một danh sách phẳng, icon trong ô nền | Làm (code) + Sửa quyển | 1 buổi tối | Xong 16/12 (fix/sidebar-noi-bat) | Sửa Bảng 4.39, 4.40 (menu một danh sách, không chia nhóm), thêm câu font ở 4.3.6 |
 | 2 | Admin | Mức kỹ năng tiếng Việt (Bảng 4.54 mục 8) | 3 mức | Đã đổi: Cơ bản / Trung cấp / Cao cấp | Làm | 10 phút | Xong (chờ commit) | — |
 | 3 | Admin | Cấu hình tham số AI (CF-12 Lõi, UC16, YCCN-14) | Lõi | Chưa có | Làm bản tối thiểu (bật/tắt, model, timeout; key ở env) | ~1 buổi | Xong 16/12 (fix/cau-hinh-ai) | Mô tả UC16 bản tối thiểu, key ở biến môi trường vì là bí mật |
 | 4 | Manager | Quản lý chu kỳ / sprint (CF-13 Lõi, UC13, YCCN-21) | Lõi | Chưa có | **Chưa chốt** — hỏi ở luồng Manager | ? | — | — |
