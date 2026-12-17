@@ -66,7 +66,7 @@ describe('Trang Cấu hình → Trợ lý AI (CF-12, UC16)', () => {
     expect(screen.getByText(t.updatedAt('16/12/2026'))).toBeInTheDocument()
   })
 
-  it('lưu gửi đúng body và hiện toast', async () => {
+  it('tắt AI: hỏi lại, xác nhận thì gửi đúng body và hiện toast', async () => {
     mockSettings()
     const bodies = mockSave()
     const { user } = setup()
@@ -76,9 +76,48 @@ describe('Trang Cấu hình → Trợ lý AI (CF-12, UC16)', () => {
     await user.clear(timeout)
     await user.type(timeout, '20')
     await user.click(screen.getByRole('button', { name: t.save }))
+    const dialog = await screen.findByRole('dialog', { name: t.disableTitle })
+    expect(within(dialog).getByText(t.disableHint)).toBeVisible()
+    expect(bodies).toEqual([])
+    await user.click(within(dialog).getByRole('button', { name: t.disableConfirm }))
     expect(await screen.findByText(t.saved)).toBeInTheDocument()
     expect(bodies).toEqual([{ enabled: false, model: 'model-b', timeoutSeconds: 20 }])
     expect(screen.getByRole('switch', { name: t.enabled })).not.toBeChecked()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('tắt AI rồi bấm Hủy trong hộp hỏi → không gửi request', async () => {
+    mockSettings()
+    const bodies = mockSave()
+    const { user } = setup()
+    await user.click(await screen.findByRole('switch', { name: t.enabled }))
+    await user.click(screen.getByRole('button', { name: t.save }))
+    const dialog = await screen.findByRole('dialog', { name: t.disableTitle })
+    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(bodies).toEqual([])
+  })
+
+  it('chỉ đổi mô hình (AI vẫn bật) → lưu thẳng, không hỏi', async () => {
+    mockSettings()
+    const bodies = mockSave()
+    const { user } = setup()
+    await user.selectOptions(await screen.findByLabelText(t.model), 'model-b')
+    await user.click(screen.getByRole('button', { name: t.save }))
+    expect(await screen.findByText(t.saved)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(bodies).toEqual([{ enabled: true, model: 'model-b', timeoutSeconds: 15 }])
+  })
+
+  it('đang tắt mà bật lên → lưu thẳng, không hỏi', async () => {
+    mockSettings({ enabled: false })
+    const bodies = mockSave()
+    const { user } = setup()
+    await user.click(await screen.findByRole('switch', { name: t.enabled }))
+    await user.click(screen.getByRole('button', { name: t.save }))
+    expect(await screen.findByText(t.saved)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(bodies).toEqual([{ enabled: true, model: 'model-a', timeoutSeconds: 15 }])
   })
 
   it.each(['4', '30'])('chặn timeout %s giây, không gửi request', async (value) => {

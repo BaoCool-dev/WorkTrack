@@ -448,3 +448,12 @@ func (r *SettingRepo) SetInt(ctx context.Context, key string, v int, by uuid.UUI
 	}
 	return affected(n, domain.ErrInvalidSetting)
 }
+
+// CountRunningProjects đếm dự án đang thực hiện hoặc tạm dừng.
+func (r *SettingRepo) CountRunningProjects(ctx context.Context) (int, error) {
+	n, err := r.q.CountRunningProjects(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("postgres.SettingRepo count running projects: %w", err)
+	}
+	return int(n), nil
+}

@@ -125,6 +125,8 @@ const (
 type settingsResponse struct {
 	StoryPointHours int       `json:"storyPointHours"`
 	UpdatedAt       time.Time `json:"updatedAt"`
+	// RunningProjectCount > 0: chưa đổi được StoryPointHours.
+	RunningProjectCount int `json:"runningProjectCount"`
 }
 
 type wipResponse struct {
@@ -378,7 +380,9 @@ func writeSettings(w http.ResponseWriter, r *http.Request, s setting.Settings, e
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, settingsResponse{StoryPointHours: s.HoursPerStoryPoint, UpdatedAt: s.UpdatedAt})
+	writeJSON(w, http.StatusOK, settingsResponse{
+		StoryPointHours: s.HoursPerStoryPoint, UpdatedAt: s.UpdatedAt, RunningProjectCount: s.RunningProjectCount,
+	})
 }
 
 func (h *taskHandler) getSettings(w http.ResponseWriter, r *http.Request) {

@@ -27,6 +27,12 @@ WHERE (sqlc.narg(visible_to)::uuid IS NULL
   -- @archived: true = chỉ dự án đã lưu trữ (hoàn thành/đã hủy); false = ẩn chúng; NULL = không lọc.
   AND (sqlc.narg(archived)::boolean IS NULL OR (p.status IN ('completed', 'cancelled')) = sqlc.narg(archived)::boolean);
 
+-- name: CountRunningProjects :one
+-- Dự án chạy dở: còn thì chưa được đổi số giờ cho 1 Story Point (B1).
+SELECT count(*)
+FROM project
+WHERE status IN ('in_progress', 'paused');
+
 -- name: GetProject :one
 SELECT p.id, p.name, p.description, p.status, p.start_date, p.end_date, p.manager_id,
        m.full_name AS manager_name, p.created_at, p.updated_at,

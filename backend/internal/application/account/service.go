@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/activity"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
@@ -157,6 +158,19 @@ func (s *Service) GetUser(ctx context.Context, actor authz.Principal, id uuid.UU
 	return one[0], nil
 }
 
+// GetUserImpact cho biết người này đang giữ bao nhiêu việc, để giao diện cảnh báo trước khi
+// đổi vai trò hoặc khóa. Chỉ cung cấp số liệu: UpdateUser và LockUser không chặn theo kết quả này.
+func (s *Service) GetUserImpact(ctx context.Context, actor authz.Principal, id uuid.UUID) (UserImpact, error) {
+	if err := authz.Require(actor, authz.ManageUsers); err != nil {
+		return UserImpact{}, err
+	}
+	impact, err := s.users.GetImpact(ctx, id)
+	if err != nil {
+		return UserImpact{}, fmt.Errorf("get user impact: %w", err)
+	}
+	return impact, nil
+}
+
 // UpdateUserInput là phần hồ sơ Admin được sửa. Email không đổi được.
 type UpdateUserInput struct {
 	FullName     string
@@ -302,8 +316,9 @@ func (s *Service) attachSkills(ctx context.Context, users []domain.User) error {
 	return nil
 }
 
+// normalizeFullName đưa về Unicode NFC rồi gộp khoảng trắng, cùng cách với domain.NormalizeOrgName.
 func normalizeFullName(raw string) (string, error) {
-	name := strings.TrimSpace(raw)
+	name := strings.Join(strings.Fields(norm.NFC.String(raw)), " ")
 	if name == "" || utf8.RuneCountInString(name) > FullNameMaxRunes {
 		return "", domain.ErrInvalidFullName
 	}

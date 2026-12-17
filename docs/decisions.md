@@ -78,6 +78,16 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-16 | API key chỉ ở env `GEMINI_API_KEY`; API không bao giờ trả key, chỉ trả `apiKeyConfigured`. Không có key thì dùng adapter giả lập |
 | 2026-12-16 | Trang cấu hình ở `/admin/settings/ai`, là mục con thứ ba của nhóm "Cấu hình" trên sidebar (sau "Story Point" và "Nhãn"), nhãn "Trợ lý AI", cần `settings.manage`. Khi AI tắt, nút AI ở màn Manager vẫn hiện; bấm thì báo "Trợ lý AI đang tắt. Liên hệ Quản trị viên để bật lại." |
 
+### Validation thao tác Admin (người dùng chốt 2026-12-16)
+
+| Ngày       | Quyết định |
+| ---------- | ---------- |
+| 2026-12-16 | Backend là nơi chặn thật. Giữ nguyên các chặn hiện có: trùng tên không phân biệt hoa thường, xóa phòng ban còn con/còn nhân sự, xóa chức danh/kỹ năng/nhãn đang dùng, tự khóa, tự đổi vai trò, Admin active cuối cùng |
+| 2026-12-16 | Đổi vai trò hoặc khóa người đang tham gia dự án còn hoạt động (`new`, `in_progress`, `paused`): vẫn cho làm, không chặn; giao diện phải hỏi lại và cảnh báo. Backend cấp số liệu qua `GET /users/{userID}/impact` (quyền `ManageUsers`): `managedProjects`, `memberProjectCount`, `openTaskCount` |
+| 2026-12-16 | Thông báo lỗi tiếng Việt theo mẫu "vì sao + làm gì tiếp"; mã lỗi và HTTP status không đổi |
+| 2026-12-16 | Chỉ đổi được số giờ cho 1 Story Point khi không còn dự án chạy dở (`in_progress`, `paused`): backend trả 409 `SETTING_PROJECTS_RUNNING`, giao diện hỏi lại trước khi lưu. Gửi đúng giá trị hiện tại thì không lỗi. `GET /settings` trả thêm `runningProjectCount`. Cấu hình Trợ lý AI không bị khóa kiểu này |
+| 2026-12-16 | Họ tên và tên danh mục (phòng ban, chức danh, kỹ năng, nhãn) được chuẩn hóa Unicode NFC trước khi gộp khoảng trắng và đếm ký tự, để chữ có dấu gõ kiểu tổ hợp (NFD) không lọt qua kiểm tra trùng tên |
+
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 
 | #   | Chủ đề                    | Mặc định                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Ảnh hưởng nhánh |

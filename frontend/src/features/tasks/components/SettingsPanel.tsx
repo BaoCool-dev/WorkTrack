@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { TriangleAlert } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
-import { formatTimestampDate } from '@/shared/lib/format'
+import { formatNumber, formatTimestampDate } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, ErrorState, FormAlert, Input, Skeleton, useToast } from '@/shared/ui'
+import { Button, Dialog, ErrorState, FormAlert, Input, Skeleton, useToast } from '@/shared/ui'
 import { useSettings, useUpdateSettings } from '../api/queries'
 import {
   settingsFormSchema,
@@ -43,6 +44,8 @@ function SettingsForm({ settings }: { settings: Settings }) {
   const toast = useToast()
   const titleId = useId()
   const [serverError, setServerError] = useState<string | null>(null)
+  // Giá trị chờ người dùng xác nhận trong hộp "Đổi 1 Story Point…?".
+  const [pending, setPending] = useState<SettingsFormOutput | null>(null)
   const {
     register,
     handleSubmit,
@@ -53,8 +56,13 @@ function SettingsForm({ settings }: { settings: Settings }) {
     resolver: zodResolver(settingsFormSchema),
     defaultValues: { storyPointHours: String(settings.storyPointHours) },
   })
+  // Backend chặn đổi khi còn dự án in_progress/paused (SETTING_PROJECTS_RUNNING);
+  // giao diện báo trước bằng cách khóa ô + nút và nêu lý do.
+  const running = settings.runningProjectCount > 0
+  const editable = canManage && !running
 
-  const onSubmit = handleSubmit(async (v) => {
+  async function save(v: SettingsFormOutput) {
+    setPending(null)
     setServerError(null)
     try {
       const saved = await update.mutateAsync(v)
@@ -66,42 +74,80 @@ function SettingsForm({ settings }: { settings: Settings }) {
         setError('storyPointHours', { message: err.message }, { shouldFocus: true })
       else setServerError(err.message)
     }
+  }
+
+  // Đổi cấu hình dùng chung → hỏi lại; giữ nguyên số cũ thì lưu thẳng.
+  const onSubmit = handleSubmit(async (v) => {
+    if (v.storyPointHours !== settings.storyPointHours) setPending(v)
+    else await save(v)
   })
 
+  let hint: string = t.hint
+  if (!canManage) hint = t.readOnly
+  else if (running) hint = t.projectsRunning(formatNumber(settings.runningProjectCount))
+
   return (
-    <form
-      aria-labelledby={titleId}
-      noValidate
-      onSubmit={(e) => void onSubmit(e)}
-      className="flex max-w-md flex-col gap-3"
-    >
-      <h2 id={titleId} className="text-base font-semibold text-ink">
-        {t.title}
-      </h2>
-      <p className="text-base text-ink-muted">{t.intro}</p>
-      <FormAlert message={serverError} />
-      <Input
-        type="number"
-        inputMode="numeric"
-        min={SP_HOURS_MIN}
-        max={SP_HOURS_MAX}
-        step={1}
-        label={t.hours}
-        hint={canManage ? t.hint : t.readOnly}
-        error={errors.storyPointHours?.message}
-        disabled={!canManage}
-        {...register('storyPointHours')}
-      />
-      <p className="num text-sm text-ink-faint">
-        {t.updatedAt(formatTimestampDate(settings.updatedAt))}
-      </p>
-      {canManage && (
-        <div>
-          <Button type="submit" loading={isSubmitting}>
-            {t.save}
+    <>
+      {pending && (
+        <Dialog
+          open
+          onClose={() => {
+            setPending(null)
+          }}
+          title={t.confirmTitle(
+            formatNumber(settings.storyPointHours),
+            formatNumber(pending.storyPointHours),
+          )}
+          description={t.confirmHint}
+          icon={<TriangleAlert size={16} strokeWidth={2} aria-hidden className="text-warn" />}
+        >
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setPending(null)
+            }}
+          >
+            {messages.common.cancel}
           </Button>
-        </div>
+          <Button loading={update.isPending} onClick={() => void save(pending)}>
+            {t.confirm}
+          </Button>
+        </Dialog>
       )}
-    </form>
+      <form
+        aria-labelledby={titleId}
+        noValidate
+        onSubmit={(e) => void onSubmit(e)}
+        className="flex max-w-md flex-col gap-3"
+      >
+        <h2 id={titleId} className="text-base font-semibold text-ink">
+          {t.title}
+        </h2>
+        <p className="text-base text-ink-muted">{t.intro}</p>
+        <FormAlert message={serverError} />
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={SP_HOURS_MIN}
+          max={SP_HOURS_MAX}
+          step={1}
+          label={t.hours}
+          hint={hint}
+          error={errors.storyPointHours?.message}
+          disabled={!editable}
+          {...register('storyPointHours')}
+        />
+        <p className="num text-sm text-ink-faint">
+          {t.updatedAt(formatTimestampDate(settings.updatedAt))}
+        </p>
+        {canManage && (
+          <div>
+            <Button type="submit" loading={isSubmitting} disabled={running}>
+              {t.save}
+            </Button>
+          </div>
+        )}
+      </form>
+    </>
   )
 }

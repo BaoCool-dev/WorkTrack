@@ -30,6 +30,10 @@ export const messages = {
     staleData: 'Dữ liệu bạn đang xem có thể đã cũ.',
     showPassword: 'Hiện mật khẩu',
     hidePassword: 'Ẩn mật khẩu',
+    discardTitle: 'Bỏ thay đổi chưa lưu?',
+    discardHint: 'Những gì bạn vừa nhập sẽ mất. Chọn "Tiếp tục sửa" để quay lại form.',
+    keepEditing: 'Tiếp tục sửa',
+    discard: 'Bỏ thay đổi',
   },
   roles: {
     admin: 'Quản trị viên',
@@ -262,6 +266,9 @@ export const messages = {
       lockTitle: (name: string) => `Khóa tài khoản ${name}?`,
       unlockTitle: (name: string) => `Mở khóa tài khoản ${name}?`,
       lockHint: 'Người này sẽ không đăng nhập được cho tới khi được mở khóa.',
+      lockManaged: (names: string) =>
+        `Đang phụ trách: ${names}. Sau khi khóa, hãy giao dự án cho Manager khác.`,
+      lockOpenTasks: (n: string) => `Người này đang có ${n} việc chưa xong.`,
       unlockHint: 'Người này sẽ đăng nhập và làm việc lại bình thường.',
       locked: 'Đã khóa tài khoản',
       unlocked: 'Đã mở khóa tài khoản',
@@ -299,7 +306,15 @@ export const messages = {
       emailRequired: 'Vui lòng nhập email.',
       emailInvalid: 'Email chưa đúng định dạng.',
       emailTooLong: 'Email tối đa 254 ký tự.',
-      emailTaken: 'Email đã tồn tại',
+      emailTaken:
+        'Email này đã có tài khoản. Hãy tìm người đó trong Danh sách nhân sự hoặc dùng email khác.',
+      roleChangeTitle: (name: string, from: string, to: string) =>
+        `Đổi vai trò ${name} từ ${from} sang ${to}?`,
+      roleChangeProjects: (m: string) => `Người này đang ở ${m} dự án còn hoạt động.`,
+      roleChangeManaged: (names: string) =>
+        `Đang phụ trách: ${names}. Sau khi đổi, hãy giao dự án cho Manager khác.`,
+      roleChangeConfirm: 'Đổi vai trò',
+      roleChangeBack: 'Quay lại',
       fullNameRequired: 'Vui lòng nhập họ tên.',
       fullNameTooLong: 'Họ tên tối đa 100 ký tự.',
       created: 'Đã tạo tài khoản và gửi email kích hoạt',
@@ -327,13 +342,22 @@ export const messages = {
       rename: 'Đổi tên',
       remove: 'Xóa',
       nameRequired: 'Vui lòng nhập tên.',
-      nameTooLong: 'Tên tối đa 200 ký tự.',
+      nameTooLong: 'Tên tối đa 100 ký tự.',
       save: 'Lưu',
       created: 'Đã thêm',
       updated: 'Đã lưu thay đổi',
       deleted: 'Đã xóa',
       confirmDeleteTitle: (name: string) => `Xóa “${name}”?`,
-      confirmDelete: 'Không xóa được nếu còn nhân sự hoặc mục con đang dùng.',
+      confirmDelete: 'Thao tác này không hoàn tác được.',
+      /** Số đã qua formatNumber. */
+      jobTitleInUse: (n: string) =>
+        `Chức danh đang gán cho ${n} người. Đổi chức danh của họ trước rồi xóa.`,
+      skillInUse: (n: string) =>
+        `Kỹ năng đang có trong hồ sơ của ${n} người. Gỡ kỹ năng khỏi hồ sơ của họ trước rồi xóa.`,
+      departmentHasChildren: (k: string) =>
+        `Phòng ban còn ${k} phòng ban con. Chuyển hoặc xóa các phòng ban con trước.`,
+      departmentHasMembers: (n: string) =>
+        `Phòng ban còn ${n} nhân sự. Chuyển họ sang phòng ban khác trước.`,
       loadError: 'Không tải được danh mục',
     },
     departments: {
@@ -790,6 +814,12 @@ export const messages = {
       readOnly: 'Chỉ Admin và CEO được sửa cấu hình này.',
       loadError: 'Không tải được cấu hình',
       updatedAt: (d: string) => `Cập nhật lần cuối ${d}`,
+      projectsRunning: (n: string) =>
+        `Đang có ${n} dự án chạy dở. Chỉ đổi được khi các dự án đã hoàn thành hoặc hủy.`,
+      confirmTitle: (from: string, to: string) =>
+        `Đổi 1 Story Point từ ${from} giờ thành ${to} giờ?`,
+      confirmHint: 'Giờ ước tính của mọi công việc và báo cáo sẽ tính lại theo số mới.',
+      confirm: 'Đổi số giờ',
     },
   },
   notifications: {
@@ -1031,6 +1061,10 @@ export const messages = {
       saved: 'Đã lưu cấu hình',
       loadError: 'Không tải được cấu hình',
       updatedAt: (d: string) => `Cập nhật lần cuối ${d}`,
+      disableTitle: 'Tắt Trợ lý AI?',
+      disableHint:
+        'Mọi người sẽ không dùng được nút AI (chia việc, gợi ý người nhận) cho tới khi bật lại.',
+      disableConfirm: 'Tắt Trợ lý AI',
     },
     decompose: {
       open: 'Phân rã bằng AI',

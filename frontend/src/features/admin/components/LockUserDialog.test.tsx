@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import type { Role, Session } from '@/features/auth'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
-import type { AdminUser } from '../model/types'
+import type { AdminUser, UserImpact } from '../model/types'
 
 let current: Session | undefined
 function setup(role: Role = 'admin') {
@@ -40,10 +40,23 @@ const USERS: AdminUser[] = [
   makeAdminUser({ id: 'u-admin', fullName: 'Trần Thị Mai', role: 'admin' }),
 ]
 
-/** Backend giả: danh sách nhân sự + ghi lại đường dẫn khóa/mở khóa đã gọi. */
-function mockApi(lockError?: { code: string; message: string; status: number }) {
+const NO_IMPACT: UserImpact = { managedProjects: [], memberProjectCount: 0, openTaskCount: 0 }
+
+/**
+ * Backend giả: danh sách nhân sự + ảnh hưởng khi khóa + ghi lại đường dẫn khóa/mở khóa đã gọi.
+ * `impact: 'error'` giả lập không tải được số liệu ảnh hưởng.
+ */
+function mockApi(
+  lockError?: { code: string; message: string; status: number },
+  impact: UserImpact | 'error' = NO_IMPACT,
+) {
   const calls: string[] = []
   server.use(
+    mock.get(`${API}/api/v1/users/:id/impact`, () =>
+      impact === 'error'
+        ? HttpResponse.json({ error: { code: 'INTERNAL', message: 'x' } }, { status: 500 })
+        : HttpResponse.json(impact),
+    ),
     mock.get(`${API}/api/v1/users`, () =>
       HttpResponse.json({ items: USERS, page: 1, pageSize: 20, total: USERS.length }),
     ),
@@ -75,6 +88,17 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) 
   return within(screen.getByRole('menu'))
 }
 
+/** Mở hộp Khóa của một người và chờ tải xong số liệu ảnh hưởng (nút Khóa hết loading). */
+async function openLockDialog(user: ReturnType<typeof userEvent.setup>, name: string) {
+  const menu = await openMenu(user, name)
+  await user.click(menu.getByRole('menuitem', { name: 'Khóa' }))
+  const dialog = await screen.findByRole('dialog')
+  await waitFor(() => {
+    expect(within(dialog).getByRole('button', { name: 'Khóa' })).toBeEnabled()
+  })
+  return dialog
+}
+
 describe('Khóa / mở khóa tài khoản (CF-01)', () => {
   it.each([
     ['active', 'Nguyễn Văn An', ['Kỹ năng', 'Khóa']],
@@ -101,9 +125,7 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     const user = userEvent.setup()
     const calls = mockApi()
     setup()
-    const menu = await openMenu(user, 'Nguyễn Văn An')
-    await user.click(menu.getByRole('menuitem', { name: 'Khóa' }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await openLockDialog(user, 'Nguyễn Văn An')
     expect(within(dialog).getByText('Khóa tài khoản Nguyễn Văn An?')).toBeVisible()
     await user.click(within(dialog).getByRole('button', { name: 'Khóa' }))
     expect(await screen.findByText('Đã khóa tài khoản')).toBeInTheDocument()
@@ -144,10 +166,55 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     const user = userEvent.setup()
     mockApi({ code, status, message: 'server message' })
     setup()
-    const menu = await openMenu(user, 'Nguyễn Văn An')
-    await user.click(menu.getByRole('menuitem', { name: 'Khóa' }))
-    const dialog = await screen.findByRole('dialog')
+    const dialog = await openLockDialog(user, 'Nguyễn Văn An')
     await user.click(within(dialog).getByRole('button', { name: 'Khóa' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(text)
+  })
+
+  it('khóa Manager đang phụ trách dự án và có việc chưa xong → nêu tên dự án và số việc', async () => {
+    const user = userEvent.setup()
+    mockApi(undefined, {
+      managedProjects: [
+        { id: 'p-1', name: 'Cổng thông tin khách hàng' },
+        { id: 'p-2', name: 'Tích hợp cổng thanh toán VNPay' },
+      ],
+      memberProjectCount: 2,
+      openTaskCount: 4,
+    })
+    setup()
+    const dialog = await openLockDialog(user, 'Nguyễn Văn An')
+    expect(
+      within(dialog).getByText(
+        'Đang phụ trách: Cổng thông tin khách hàng, Tích hợp cổng thanh toán VNPay. Sau khi khóa, hãy giao dự án cho Manager khác.',
+      ),
+    ).toBeVisible()
+    expect(within(dialog).getByText('Người này đang có 4 việc chưa xong.')).toBeVisible()
+    // Vẫn cho khóa (nguyên tắc 16/12/2026: cảnh báo, không chặn).
+    expect(within(dialog).getByRole('button', { name: 'Khóa' })).toBeEnabled()
+  })
+
+  it('người không có việc chưa xong → chỉ câu mặc định', async () => {
+    const user = userEvent.setup()
+    mockApi()
+    setup()
+    const dialog = await openLockDialog(user, 'Nguyễn Văn An')
+    expect(
+      within(dialog).getByText('Người này sẽ không đăng nhập được cho tới khi được mở khóa.'),
+    ).toBeVisible()
+    expect(within(dialog).queryByText(/việc chưa xong/)).toBeNull()
+    expect(within(dialog).queryByText(/Đang phụ trách/)).toBeNull()
+  })
+
+  it('không tải được số liệu ảnh hưởng → vẫn khóa được với câu mặc định', async () => {
+    const user = userEvent.setup()
+    const calls = mockApi(undefined, 'error')
+    setup()
+    const dialog = await openLockDialog(user, 'Nguyễn Văn An')
+    expect(
+      within(dialog).getByText('Người này sẽ không đăng nhập được cho tới khi được mở khóa.'),
+    ).toBeVisible()
+    await user.click(within(dialog).getByRole('button', { name: 'Khóa' }))
+    expect(await screen.findByText('Đã khóa tài khoản')).toBeInTheDocument()
+    expect(calls).toEqual(['/users/u-1/lock'])
   })
 })

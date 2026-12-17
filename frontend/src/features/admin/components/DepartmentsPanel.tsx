@@ -17,6 +17,7 @@ import {
 } from '@/shared/ui'
 import { useDeleteDepartment, useDepartments, useSaveDepartment } from '../api/queries'
 import {
+  childCountOf,
   departmentHeadcounts,
   departmentOptions,
   descendantsOf,
@@ -278,6 +279,7 @@ export function DepartmentsPanel() {
       {deleting && (
         <ConfirmDeleteDialog
           name={deleting.name}
+          blockedReason={deleteBlockedReason(query.data ?? [], deleting)}
           onConfirm={() => remove.mutateAsync(deleting.id)}
           onClose={() => {
             setDeleting(null)
@@ -286,6 +288,17 @@ export function DepartmentsPanel() {
       )}
     </div>
   )
+}
+
+/**
+ * Lý do không xóa được (khớp luật backend): còn phòng ban con trước, rồi còn nhân sự trực tiếp.
+ * Trả undefined khi xóa được — hộp thoại chỉ cảnh báo "không hoàn tác được".
+ */
+function deleteBlockedReason(items: readonly Department[], target: Department): string | undefined {
+  const children = childCountOf(items, target.id)
+  if (children > 0) return t.org.departmentHasChildren(formatNumber(children))
+  if (target.memberCount > 0) return t.org.departmentHasMembers(formatNumber(target.memberCount))
+  return undefined
 }
 
 /**

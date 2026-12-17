@@ -94,6 +94,7 @@ var (
 	ErrTaskNotClaimable       = errors.New("only unassigned tasks in a todo column can be claimed")
 	ErrBoardNeedsTodoColumn   = errors.New("board needs a todo column to create tasks")
 	ErrInvalidSetting         = errors.New("invalid setting value")
+	ErrSettingProjectsRunning = errors.New("setting is locked while projects are running")
 
 	// CF-04, CF-05 — kéo thả Kanban, giới hạn WIP.
 	ErrTransitionNotAllowed = errors.New("transition not allowed for this role")

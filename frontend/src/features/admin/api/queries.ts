@@ -6,6 +6,7 @@ export const adminKeys = {
   all: ['admin'] as const,
   users: () => [...adminKeys.all, 'users'] as const,
   userList: (p: UserListParams) => [...adminKeys.users(), 'list', p] as const,
+  userImpact: (id: string) => [...adminKeys.users(), 'impact', id] as const,
   departments: () => [...adminKeys.all, 'departments'] as const,
   catalog: (kind: CatalogKind) => [...adminKeys.all, kind] as const,
 }
@@ -72,6 +73,32 @@ export function useResendActivation() {
 }
 
 /** Khóa (`lock: true`) hoặc mở khóa tài khoản; xong thì làm mới danh sách để badge trạng thái đổi. */
+/**
+ * Ảnh hưởng khi khóa/đổi vai trò một người (dự án phụ trách, số dự án, việc chưa xong).
+ * staleTime 0: số liệu phải mới tại lúc hỏi xác nhận, không dùng bản cũ.
+ */
+export function useUserImpact(userId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: adminKeys.userImpact(userId),
+    queryFn: () => adminApi.getUserImpact(userId),
+    enabled,
+    staleTime: 0,
+    retry: false,
+  })
+}
+
+/** Lấy ảnh hưởng theo yêu cầu (lúc bấm Lưu), dùng chung cache với useUserImpact. */
+export function useFetchUserImpact() {
+  const qc = useQueryClient()
+  return (userId: string) =>
+    qc.query({
+      queryKey: adminKeys.userImpact(userId),
+      queryFn: () => adminApi.getUserImpact(userId),
+      staleTime: 0,
+      retry: false,
+    })
+}
+
 export function useSetUserLocked() {
   const invalidate = useInvalidateAdmin()
   return useMutation({

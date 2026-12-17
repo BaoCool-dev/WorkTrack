@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -16,6 +17,11 @@ import (
 func (f *fakeAccounts) GetUser(_ context.Context, _ authz.Principal, id uuid.UUID) (domain.User, error) {
 	f.calls++
 	return domain.User{ID: id, Email: "a@worktrack.local", FullName: "Nguyễn Văn An", Role: domain.RoleMember, Status: domain.UserStatusActive}, nil
+}
+
+func (f *fakeAccounts) GetUserImpact(context.Context, authz.Principal, uuid.UUID) (account.UserImpact, error) {
+	f.calls++
+	return f.impact, f.impactErr
 }
 
 func (f *fakeAccounts) UpdateUser(_ context.Context, _ authz.Principal, id uuid.UUID, in account.UpdateUserInput) (domain.User, error) {
@@ -131,6 +137,7 @@ func TestOrgAPI_RoleMatrix_CF02(t *testing.T) {
 		{http.MethodPut, "/api/v1/skills/" + id, `{"name":"React"}`, 200},
 		{http.MethodDelete, "/api/v1/skills/" + id, "", 204},
 		{http.MethodGet, "/api/v1/users/" + id, "", 200},
+		{http.MethodGet, "/api/v1/users/" + id + "/impact", "", 200},
 		{http.MethodPut, "/api/v1/users/" + id, `{"fullName":"Nguyễn Văn An","role":"member"}`, 200},
 		{http.MethodPut, "/api/v1/users/" + id + "/skills", `{"skills":[]}`, 200},
 	}
@@ -261,6 +268,40 @@ func TestUserAPI_UpdateErrors_CF02(t *testing.T) {
 			rec := a.do(t, http.MethodPut, "/api/v1/users/"+uuid.NewString(), `{"fullName":"A","role":"ceo"}`, withToken("valid-admin"))
 			if rec.Code != tt.status || errCode(t, rec) != tt.code {
 				t.Fatalf("got %d %s", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestUserAPI_Impact_CF02(t *testing.T) {
+	pid := uuid.New()
+	tests := []struct {
+		name, id string
+		acc      *fakeAccounts
+		status   int
+		want     string // body khi 200, mã lỗi khi khác
+	}{
+		{"có dữ liệu", uuid.NewString(), &fakeAccounts{impact: account.UserImpact{
+			ManagedProjects: []account.ProjectRef{{ID: pid, Name: "Cổng khách hàng"}}, MemberProjectCount: 2, OpenTaskCount: 3,
+		}}, 200, `{"managedProjects":[{"id":"` + pid.String() + `","name":"Cổng khách hàng"}],"memberProjectCount":2,"openTaskCount":3}`},
+		{"không phụ trách dự án trả mảng rỗng", uuid.NewString(), &fakeAccounts{}, 200,
+			`{"managedProjects":[],"memberProjectCount":0,"openTaskCount":0}`},
+		{"không có người đó", uuid.NewString(), &fakeAccounts{impactErr: domain.ErrUserNotFound}, 404, "USER_NOT_FOUND"},
+		{"mã sai định dạng", "abc", &fakeAccounts{}, 400, "USER_ID_INVALID"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := newTestAPI(t, func(d *Deps) { d.Accounts = tt.acc })
+			rec := a.do(t, http.MethodGet, "/api/v1/users/"+tt.id+"/impact", "", withToken("valid-admin"))
+			if rec.Code != tt.status {
+				t.Fatalf("got %d %s", rec.Code, rec.Body.String())
+			}
+			got := strings.TrimSpace(rec.Body.String())
+			if tt.status != 200 {
+				got = errCode(t, rec)
+			}
+			if got != tt.want {
+				t.Fatalf("got %s, muốn %s", got, tt.want)
 			}
 		})
 	}

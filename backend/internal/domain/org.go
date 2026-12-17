@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"golang.org/x/text/unicode/norm"
 )
 
 // CF-02: cơ cấu tổ chức — phòng ban dạng cây, chức danh, danh mục kỹ năng, hồ sơ kỹ năng.
@@ -70,9 +71,10 @@ type UserSkillInput struct {
 	Level   string
 }
 
-// NormalizeOrgName cắt và gộp khoảng trắng; tên phải có 1..100 ký tự.
+// NormalizeOrgName đưa về Unicode NFC, cắt và gộp khoảng trắng; tên phải có 1..100 ký tự.
+// Phải NFC trước: "ế" gõ bằng dấu tổ hợp (NFD) là 3 ký tự, vừa đếm sai vừa lọt qua kiểm tra trùng tên.
 func NormalizeOrgName(s string) (string, error) {
-	name := strings.Join(strings.Fields(s), " ")
+	name := strings.Join(strings.Fields(norm.NFC.String(s)), " ")
 	if name == "" || utf8.RuneCountInString(name) > OrgNameMaxRunes {
 		return "", ErrInvalidOrgName
 	}
