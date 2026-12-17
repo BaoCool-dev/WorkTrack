@@ -35,19 +35,20 @@ function open() {
 }
 
 describe('Báo cáo dự án (CF-10)', () => {
-  it('một dự án thì chọn sẵn và hiện thẻ tổng, bảng theo người, bảng từng việc', async () => {
+  it('một dự án thì chọn sẵn và hiện thẻ tổng, hai biểu đồ, bảng theo người; không còn bảng từng việc', async () => {
     mockProjects()
     mockReport(() => HttpResponse.json(makeProjectReport()))
     open()
     const people = await screen.findByRole('table', { name: t.assigneesTable })
     expect(within(people).getByText('Đỗ Thu Hà')).toBeInTheDocument()
     expect(within(people).getByText(t.unassigned)).toBeInTheDocument()
-    const tasks = screen.getByRole('table', { name: t.tasksTable })
-    expect(within(tasks).getByText('Trang đăng nhập')).toBeInTheDocument()
-    expect(within(tasks).getByText(t.overdueBadge)).toBeInTheDocument()
-    expect(within(tasks).getByText(t.rejectedBadge)).toBeInTheDocument()
+    expect(screen.getAllByRole('table')).toHaveLength(1)
+    expect(screen.queryByText('Trang đăng nhập')).not.toBeInTheDocument()
     expect(screen.getByText(t.cards.compliance)).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: new RegExp(`^${t.hoursChart}`) })).toBeInTheDocument()
+    const hours = screen.getByRole('img', { name: new RegExp(`^${t.hoursChart}`) })
+    expect(hours.getAttribute('aria-label')).toContain('Đỗ Thu Hà')
+    const donut = screen.getByRole('img', { name: new RegExp(`^${t.complianceChart}`) })
+    expect(donut.getAttribute('aria-label')).toContain(t.deadline.on_time)
   })
 
   it('nhiều dự án thì yêu cầu chọn dự án', async () => {

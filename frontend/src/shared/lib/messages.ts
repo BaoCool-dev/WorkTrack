@@ -399,8 +399,6 @@ export const messages = {
   },
   projects: {
     title: 'Dự án',
-    meta: 'Danh sách dự án bạn quản lý hoặc tham gia',
-    metaAll: 'Toàn bộ dự án của công ty (chỉ xem)',
     status: {
       new: 'Mới tạo',
       in_progress: 'Đang tiến hành',
@@ -778,7 +776,6 @@ export const messages = {
     },
     mine: {
       title: 'Công việc của tôi',
-      meta: 'Công việc cha được giao cho bạn ở mọi dự án',
       loadError: 'Không tải được công việc của bạn',
       emptyTitle: 'Bạn chưa có công việc nào',
       emptyHint: 'Mở một dự án và nhận việc ở cột Backlog, hoặc chờ Quản lý dự án giao việc.',
@@ -992,7 +989,6 @@ export const messages = {
   reports: {
     // Cùng chữ với mục menu và breadcrumb (#21) để người dùng thấy một tên cho một màn.
     title: 'Báo cáo hiệu suất',
-    meta: 'Tuân thủ thời hạn và độ lệch giờ — chỉ tính công việc gốc, giờ việc con đã cộng lên cha',
     projectSelect: 'Dự án',
     projectPlaceholder: 'Chọn dự án',
     noProjectsTitle: 'Chưa có dự án để báo cáo',
@@ -1023,14 +1019,15 @@ export const messages = {
     hoursChart: 'Giờ dự kiến và thực tế theo người',
     seriesEstimated: 'Dự kiến',
     seriesActual: 'Thực tế',
+    // D4: biểu đồ vòng tuân thủ thời hạn, từ summary.compliance.
+    complianceChart: 'Tuân thủ thời hạn công việc gốc',
+    chartTotal: 'Tổng',
+    chartDetail: (label: string, value: string) => `${label}: ${value}`,
     assigneesTitle: 'Theo người thực hiện',
     assigneesTable: 'Báo cáo theo người thực hiện',
-    tasksTitle: 'Từng công việc',
-    tasksTable: 'Báo cáo từng công việc',
     unassigned: 'Chưa giao',
     col: {
       person: 'Người thực hiện',
-      task: 'Công việc',
       status: 'Trạng thái',
       tasks: 'Việc',
       done: 'Xong',
@@ -1039,11 +1036,7 @@ export const messages = {
       actual: 'Thực tế',
       deviation: 'Lệch',
       level: 'Mức giờ',
-      due: 'Hạn',
-      deadline: 'Thời hạn',
-      storyPoint: 'SP',
       manager: 'Manager',
-      project: 'Dự án',
       endDate: 'Kết thúc',
       // GV7: SP của việc gốc đã Done chia theo tỷ lệ giờ mỗi người đã log.
       creditedStoryPoints: 'SP được ghi nhận',
@@ -1065,17 +1058,13 @@ export const messages = {
       no_due: 'Không đặt hạn',
       open: 'Chưa xong',
     },
-    overdueBadge: 'Quá hạn',
-    rejectedBadge: 'Bị trả lại',
     company: {
       title: 'Dashboard công ty',
-      meta: 'Toàn bộ dự án của công ty',
       readOnly: 'Màn hình này chỉ để theo dõi',
       readOnlyDetail:
         'Số liệu tính trên công việc gốc của mọi dự án. Mọi thay đổi do Manager thực hiện trong dự án.',
       statusTitle: 'Dự án theo trạng thái',
-      projectsTitle: 'Các dự án',
-      projectsTable: 'Báo cáo các dự án',
+      hoursChart: 'Giờ dự kiến và thực tế theo dự án',
       emptyTitle: 'Công ty chưa có dự án',
       emptyDescription: 'Dashboard hiển thị khi Manager tạo dự án đầu tiên.',
       forbiddenDescription: 'Dashboard toàn công ty chỉ dành cho CEO.',

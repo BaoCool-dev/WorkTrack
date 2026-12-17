@@ -5,8 +5,8 @@ import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
 import { EmptyState, ErrorState, Select, TableSkeleton } from '@/shared/ui'
 import { useProjectReport } from '../api/queries'
-import { HoursByAssignee } from './HoursByAssignee'
-import { AssigneeTable, TaskReportTable } from './ReportTables'
+import { AssigneeHoursChart, ComplianceDonut } from './ReportCharts'
+import { AssigneeTable } from './ReportTables'
 import { isPeriodInvalid, usePeriod } from '../model/period'
 import { PeriodFilter } from './PeriodFilter'
 import { SummaryCards } from './SummaryCards'
@@ -55,7 +55,6 @@ export function ProjectReportView() {
     <div className="flex flex-col gap-4">
       <header className="flex items-baseline gap-3">
         <h1 className="text-lg font-bold text-ink">{t.title}</h1>
-        <p className="text-sm text-ink-muted">{t.meta}</p>
       </header>
       {items.length > 0 && (
         <div className="flex items-start gap-3">
@@ -109,14 +108,13 @@ function ReportBody({
   return (
     <div className="flex flex-col gap-4">
       <SummaryCards summary={summary} />
-      <HoursByAssignee assignees={assignees} />
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
+        <ComplianceDonut compliance={summary.compliance} />
+        <AssigneeHoursChart assignees={assignees} />
+      </div>
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-semibold text-ink">{t.assigneesTitle}</h2>
         <AssigneeTable assignees={assignees} />
-      </section>
-      <section className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold text-ink">{t.tasksTitle}</h2>
-        <TaskReportTable tasks={tasks} />
       </section>
     </div>
   )

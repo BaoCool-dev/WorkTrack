@@ -2,7 +2,7 @@
 title: Validation thao tác cho Manager, Member, CEO
 date: 2026-12-16
 tool: Claude Code
-model: 
+model: claude-opus-5-5
 surface: terminal (tự chạy role-run.sh)
 type: code
 scope: CF-03..CF-12
@@ -119,7 +119,11 @@ Vòng R0 — `docs/review/kiem-tra/audit-validation-role-khac.md` (viết lại,
 - Việc đã làm: đủ ba việc trên. Số liệu báo cáo đếm từ bảng audit: 35 ✅, 1 ❌, 4 HOI. Test giao diện: 70 ĐẠT, 3 LỖI, 2 dòng chưa có nguyên tắc. 3 LỖI chưa sửa. Báo cáo không chép mật khẩu, chỉ trỏ tới `seed.txt`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Claude soạn theo trao đổi trong luồng ngày 17/12/2026; anh đọc lại và sửa nếu cần trước khi chốt.)
+- Vì đi vắng, yêu cầu chạy tự động (scripts/role-run.sh) để áp nguyên tắc Admin cho Manager, Member, CEO; đặt ràng buộc lỗi rõ ràng thì tự sửa, quyết định nghiệp vụ mới thì ghi vào "Cần anh quyết".
+- Bổ sung yêu cầu rà validation từng trường trong thao tác hằng ngày, và chép nguyên văn 12 nhận xét của giảng viên để đối chiếu.
+- Tự khởi động script, theo dõi log, sửa lệnh khi lần đầu bị hook từ chối commit.
+- Đọc kết quả test giao diện (70 ĐẠT, 3 LỖI) và danh sách H1–H8, các mục GV.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

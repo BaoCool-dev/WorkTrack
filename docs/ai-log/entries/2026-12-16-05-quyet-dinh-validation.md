@@ -2,7 +2,7 @@
 title: Làm các quyết định validation anh chốt 16/12
 date: 2026-12-16
 tool: Claude Code
-model: 
+model: claude-opus-5-5
 surface: terminal (tự chạy role-run.sh)
 type: code
 scope: CF-03, CF-06, CF-08, CF-09, CF-10, CF-12
@@ -22,6 +22,7 @@ Vòng D1 (backend, chế độ tự chạy 16–17/12): cài các quyết địn
 > Vòng D1 — BACKEND, nhóm "dự án đã đóng và khóa sau Done". Làm: H1, H5, H6, K1 (phần backend), khóa đổi người nhận khi Done (GV7 d), khóa đổi hạn khi Done (GV8 d). Mỗi luật: test domain/service + test API + test tích hợp nếu là ràng buộc CSDL hoặc khóa transaction. Câu lỗi tiếng Việt "vì sao + làm gì" trong httpapi/errors.go. [rút gọn]
 > Vòng D2 — BACKEND, nhóm "báo cáo và AI". GV8 (b): migration `task.original_due_date`, `task.extension_count`, báo cáo thêm "Đúng hạn theo hạn gốc" và số lần gia hạn, giữ công thức cũ. GV5 (a): không sprint, SP tính vào kỳ việc Done, API báo cáo dự án/công ty nhận `from`/`to`. GV7 (b): "SP được ghi nhận" chia theo tỷ lệ phút log, làm tròn 1 chữ số. GV10 (b): hàm xếp hạng thuần ở domain, tối đa 15 người vào prompt, AI lỗi → top 3 với lý do "Xếp hạng tự động do Trợ lý AI không phản hồi". Test KPI 3 phải khớp bảng tính tay 100%. [rút gọn]
 > Vòng D3 — FRONTEND cho các mục đã chốt: S1, H1, H2/H3, H4/H7, H5/H6, K1, GV7/GV8, GV5, GV10. Tái dùng `src/shared/ui`, câu chữ trong `messages.ts`, mỗi hành vi mới có test Vitest/RTL, cột Trạng thái trong audit nối thêm "✅ D3 (frontend)". Lựa chọn UX chưa có trong nguyên tắc thì ghi "Cần anh quyết". [rút gọn]
+> Vòng D4 — FRONTEND: Dashboard dạng biểu đồ + bỏ dòng chú thích dưới tiêu đề [CF-10][CF-11]. Bỏ `TaskReportTable` khỏi Báo cáo dự án; thay bảng số bằng donut (đúng hạn/trễ/không hạn; công ty thêm donut dự án theo trạng thái) và cột nhóm giờ dự kiến/thực tế (theo người; theo dự án thay `ProjectsTable`), có chú giải, > 10 mục cuộn ngang hoặc gom "Khác", `aria-label` liệt kê số, tooltip khi hover/focus. Giữ `SummaryCards` và bộ lọc ngày, không đổi API/công thức. Bỏ `<p>` meta dưới `<h1>` ở ProjectList, MyTasksView (giữ chip WIP), ProjectReport, CompanyDashboard; xóa key không dùng. Không thư viện biểu đồ, màu lấy từ token, không commit/push. [rút gọn]
 
 ## Nội dung AI tạo ra
 <!-- Liệt kê theo file/phần: AI viết gì. Có thể kèm git diff --stat của commit AI. -->
@@ -52,8 +53,23 @@ Vòng D3 (frontend):
 - **GV10**: `messages.ai.suggest.fallbackReason` trùng câu của server; test giao diện hiện lý do dự phòng cho cả 3 người và vẫn giao được.
 - **Audit**: nối "✅ D3 (frontend)" vào 13 dòng; thêm D3-1..D3-7 vào "Cần anh quyết".
 
+Vòng D4 (17/12) — Dashboard dạng biểu đồ:
+- **`src/shared/ui/charts/`** (mới, không thư viện): `DonutChart` (SVG, `strokeDasharray`, chú giải) và `GroupedBarChart` (cột nhóm bằng div, cuộn ngang khi nhiều mục). Mỗi biểu đồ là một phần tử `role="img"` focus được, `aria-label` liệt kê mọi số; mũi tên trái/phải và hover đổi mục đang xem, tooltip `aria-hidden` (`useChartCursor`). Màu qua `chartTone.ts` từ token: Dự kiến `accent-soft`, Thực tế `accent`, tuân thủ `ok`/`bad`/`draft`, trạng thái dự án theo `projectStatusTone`.
+- **`reports/components/ReportCharts.tsx`** (mới): `ComplianceDonut`, `StatusDonut`, `AssigneeHoursChart`, `ProjectHoursChart` (tooltip giữ thông tin cũ của `ProjectsTable`: trạng thái, quản lý, ngày kết thúc, xong/tổng, tuân thủ).
+- **`ProjectReport`**: bỏ bảng từng việc; thẻ tổng → donut tuân thủ + cột giờ theo người → bảng theo người (giữ vì có SP được ghi nhận, đúng hạn gốc, số lần gia hạn).
+- **`CompanyDashboard`**: bỏ `ProjectsTable` và danh sách chip trạng thái; thẻ tổng → donut tuân thủ + donut trạng thái → cột giờ theo dự án. Vẫn không có nút nào trong vùng nội dung.
+- **Xóa**: `TaskReportTable` (trong `ReportTables.tsx`), file `HoursByAssignee.tsx` (không còn ai dùng, có `text-[12px]`).
+- **Bỏ dòng meta dưới `<h1>`**: `ProjectList` (bỏ luôn `viewAll` thừa), `MyTasksView` (giữ chip WIP và gợi ý WIP), `ProjectReport`, `CompanyDashboard`. Trang Admin không đổi.
+- **`messages.ts`**: thêm `reports.complianceChart`, `chartTotal`, `chartDetail`, `company.hoursChart`; xóa `projects.meta`, `projects.metaAll`, `tasks.mine.meta`, `reports.meta`, `tasksTitle`, `tasksTable`, `overdueBadge`, `rejectedBadge`, `col.task/due/deadline/storyPoint/project`, `company.meta`, `company.projectsTitle`, `company.projectsTable`.
+- **Test**: `ProjectReport.test.tsx` kiểm không còn bảng từng việc, hai biểu đồ có `aria-label` chứa số liệu; `CompanyDashboard.test.tsx` chờ biểu đồ giờ theo dự án thay cho bảng, kiểm đủ ba biểu đồ và không còn bảng.
+- Tự chọn (chưa có trong yêu cầu): > 10 mục dùng cuộn ngang thay vì gom "Khác" (không mất số liệu từng mục); biểu đồ một điểm focus + phím mũi tên thay vì mỗi cột một nút (giữ luật "không nút" trên Dashboard CEO); giữ `formatOptionalMinutes` và `deadline.open` dù chưa dùng.
+
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Claude soạn theo trao đổi trong luồng ngày 17/12/2026; anh đọc lại và sửa nếu cần trước khi chốt.)
+- Đọc 14 mục cần quyết và chốt theo phương án đề xuất; riêng S1 hỏi lại cho rõ rồi chọn (a), nếu khi test có sự cố thì điều chỉnh lại.
+- Vòng D4: thấy Báo cáo dự án lặp lại danh sách công việc của trang dự án nên yêu cầu bỏ; yêu cầu đổi bảng số sang biểu đồ cột và tròn để CEO dễ theo dõi; bỏ dòng chú thích cạnh tiêu đề các trang cho giống Admin. Kiểm các nút cùng chức năng và quyết định giữ nguyên.
+- Xem giao diện D4 trên trình duyệt: ổn.
+- Quyết định đi chậm lại: chỉnh nghiệp vụ bằng tay từ Admin, script chỉ dùng cho việc lặp lại.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
@@ -137,3 +153,11 @@ Vòng TK (17/12) — tổng kết đợt 2, không sửa code sản phẩm:
   - migration `20261216213358_task_original_due_date.sql` có `ALTER TABLE task`.
 
   Không chạy `make lint`/`make test` vì vòng này chỉ sửa tài liệu.
+
+Vòng D4 (17/12) — Dashboard dạng biểu đồ (chạy trong `frontend/`, đường dẫn `src/features/{reports,projects,tasks}` và `src/shared`):
+- `npx prettier --check`: sạch.
+- `npx eslint`: lần đầu báo 1 lỗi `react-hooks/immutability` ở `DonutChart.tsx` (gán lại biến `offset` trong `map`); sửa thành tính `offset` thuần bằng tổng độ dài các cung trước; chạy lại sạch.
+- `npm run typecheck`: lần đầu đỏ ở hai file test còn dùng key đã xóa (`projectsTable`, `tasksTable`, `overdueBadge`, `rejectedBadge`); sửa test xong thì sạch.
+- `npx vitest run`: 21 file, 303 test qua.
+- `grep` không còn tham chiếu `HoursByAssignee`, `TaskReportTable`, các key meta đã xóa trong `src/`.
+- Chưa chạy `make lint`/`make test` toàn repo; chưa xem bằng mắt trên trình duyệt.
