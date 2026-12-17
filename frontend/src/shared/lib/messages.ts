@@ -399,8 +399,6 @@ export const messages = {
   },
   projects: {
     title: 'Dự án',
-    meta: 'Danh sách dự án bạn quản lý hoặc tham gia',
-    metaAll: 'Toàn bộ dự án của công ty (chỉ xem)',
     status: {
       new: 'Mới tạo',
       in_progress: 'Đang tiến hành',
@@ -453,6 +451,19 @@ export const messages = {
       create: 'Tạo dự án',
       created: 'Đã tạo dự án',
       updated: 'Đã lưu thông tin dự án',
+      // H5: dự án đã đóng chỉ được đổi trạng thái để mở lại (backend giữ nguyên các trường khác).
+      closedOnlyStatus: (status: string) =>
+        `Dự án đang ở trạng thái "${status}" nên tên, mô tả và ngày đã khóa. Chọn một trạng thái đang mở (Mới tạo, Đang tiến hành, Tạm dừng) để mở lại dự án, rồi sửa tiếp.`,
+      // H4/H7: hỏi lại trước khi đóng hoặc mở lại dự án (nguyên tắc 4: đổi cấu hình dùng chung).
+      confirmCloseTitle: (status: string) => `Chuyển dự án sang "${status}"?`,
+      confirmCloseHint:
+        'Sau khi đóng, thông tin, cột, thành viên, WIP, luật chuyển cột và nhãn của dự án bị khóa; không tạo, sửa hay kéo thả công việc, không log giờ và không nghiệm thu được nữa. Bình luận vẫn dùng được. Muốn sửa tiếp thì mở lại dự án.',
+      confirmClose: (status: string) => `Chuyển sang "${status}"`,
+      confirmReopenTitle: (status: string) => `Mở lại dự án sang "${status}"?`,
+      confirmReopenHint:
+        'Mở lại thì thành viên được tạo, sửa, kéo thả công việc, log giờ và nghiệm thu như trước; cấu hình dự án sửa được trở lại. Số liệu báo cáo của dự án có thể thay đổi theo.',
+      confirmReopen: 'Mở lại dự án',
+      backToForm: 'Quay lại',
     },
     detail: {
       back: 'Danh sách dự án',
@@ -467,6 +478,9 @@ export const messages = {
       },
       edit: 'Sửa thông tin',
       readOnly: 'Chỉ Quản lý dự án phụ trách được thay đổi cấu hình này.',
+      // H5: dự án đóng thì khóa cấu hình; chỉ còn đổi trạng thái để mở lại.
+      configLocked: (status: string) =>
+        `Dự án đang ở trạng thái "${status}" nên thông tin, cột, thành viên, WIP, luật chuyển cột và nhãn đã khóa. Bấm "Sửa thông tin" và đổi trạng thái về "Đang tiến hành" để mở lại rồi sửa tiếp.`,
       notFoundTitle: 'Không tìm thấy dự án',
       notFoundHint: 'Dự án không tồn tại hoặc bạn không phải thành viên của dự án.',
       loadError: 'Không tải được dự án',
@@ -487,7 +501,9 @@ export const messages = {
       managerTag: 'Phụ trách',
       remove: 'Bỏ khỏi dự án',
       removeTitle: (name: string) => `Bỏ ${name} khỏi dự án?`,
-      removeHint: 'Người này sẽ không còn thấy dự án. Công việc và giờ đã ghi vẫn được giữ.',
+      removeHint: 'Người này sẽ không còn thấy dự án. Giờ đã ghi trước đó vẫn được giữ.',
+      removeBlocked: (n: string) =>
+        `Đang được giao ${n} công việc trong dự án. Chuyển các việc đó cho người khác rồi mới bỏ được.`,
       removed: 'Đã bỏ thành viên khỏi dự án',
       added: 'Đã thêm thành viên',
       loadError: 'Không tải được danh sách thành viên',
@@ -524,7 +540,7 @@ export const messages = {
         'Nhóm quyết định cách tính tiến độ; chỉ Quản lý dự án chuyển việc sang nhóm "Hoàn thành".',
       nameRequired: 'Vui lòng nhập tên cột.',
       nameTooLong: 'Tên cột tối đa 50 ký tự.',
-      nameTaken: 'Tên cột đã có trong dự án',
+      nameTaken: 'Tên cột đã có trong dự án. Hãy đặt tên khác (không phân biệt hoa thường).',
       save: 'Lưu',
       created: 'Đã thêm cột',
       updated: 'Đã lưu cột',
@@ -613,6 +629,16 @@ export const messages = {
       descriptionTooLong: 'Mô tả tối đa 5000 ký tự.',
       storyPointInvalid: 'Story Point phải thuộc thang 1, 2, 3, 5, 8, 13, 21.',
       storyPointLocked: 'Công việc đã hoàn thành nên không đổi được Story Point.',
+      // GV7/GV8: khớp câu TASK_ASSIGNEE_LOCKED / TASK_DUE_DATE_LOCKED của backend.
+      assigneeLocked:
+        'Công việc đã hoàn thành nên không đổi được người nhận, vì Story Point đã ghi nhận cho người làm. Mở lại công việc (đưa về cột đang làm) nếu cần giao lại.',
+      dueDateLocked:
+        'Công việc đã hoàn thành nên không đổi được hạn chót, để giữ đúng số liệu đúng hạn/trễ hạn. Mở lại công việc nếu cần đổi hạn.',
+      // H2/H3: chỉ cảnh báo, vẫn lưu được.
+      duePast: (today: string) =>
+        `Hạn chót đã qua (hôm nay là ${today}). Vẫn lưu được, nhưng công việc sẽ tính là trễ hạn ngay.`,
+      dueAfterProjectEnd: (end: string) =>
+        `Hạn chót sau ngày kết thúc dự án (${end}). Vẫn lưu được; nên gia hạn dự án hoặc chọn hạn sớm hơn.`,
       dueDateReason: 'Lý do gia hạn',
       dueDateReasonHint: 'Bắt buộc khi lùi hoặc bỏ hạn chót; ghi vào lịch sử hoạt động.',
       dueDateReasonRequired: 'Vui lòng nhập lý do gia hạn.',
@@ -643,6 +669,9 @@ export const messages = {
       close: 'Đóng',
       claim: 'Nhận việc',
       claimed: 'Đã nhận việc',
+      /** Dùng chung cho Kanban, danh sách việc và chi tiết việc khi dự án completed/cancelled. */
+      projectClosed: (status: string) =>
+        `Dự án đang ở trạng thái "${status}" nên công việc chỉ còn để xem: không tạo, sửa, kéo thả, thêm việc con, log giờ hay nghiệm thu được; bình luận vẫn dùng được. Manager phụ trách đổi dự án về "Đang tiến hành" nếu cần làm tiếp.`,
     },
     subtasks: {
       title: 'Công việc con',
@@ -710,13 +739,25 @@ export const messages = {
       negative: 'Không được log số giờ âm.',
       hoursInvalid: 'Số giờ không hợp lệ.',
       tooMany: 'Tối đa 24 giờ cho một lần log.',
+      // H1: server trả TIME_LOG_DAILY_LIMIT khi tổng giờ của bạn trong ngày đó vượt 24 giờ.
+      dailyLimit:
+        'Tổng giờ bạn đã log trong ngày này sẽ vượt 24 giờ. Giảm số giờ hoặc chọn đúng ngày làm việc.',
+      // H6: dự án đã hoàn thành/hủy → khóa log và xóa giờ, lý do hiện cạnh nút.
+      projectClosedReason: (status: string) =>
+        `Dự án đang ở trạng thái "${status}" nên không log thêm hoặc xóa giờ được. Nhờ Manager mở lại dự án nếu cần ghi bổ sung.`,
       dateRequired: 'Vui lòng chọn ngày làm.',
       dateFuture: 'Không log giờ cho ngày trong tương lai.',
+      dateBeforeCreated: (date: string) =>
+        `Công việc được tạo ngày ${date}, không log giờ cho ngày trước đó. Chọn ngày từ ${date} tới hôm nay.`,
+      dateRangeHint: (date: string) => `Chọn ngày từ ${date} (ngày tạo công việc) tới hôm nay.`,
       noteRequired: 'Vui lòng nhập ghi chú.',
       noteTooLong: (max: string) => `Ghi chú tối đa ${max} ký tự.`,
       closedTitle: 'Không thể log giờ',
       closedHint:
         'Công việc đã hoàn thành quá 24 giờ nên không nhận thêm giờ. Liên hệ Quản lý dự án nếu cần điều chỉnh.',
+      // Lý do hiện ngay cạnh nút Log giờ/Xóa bị tắt (design-system §5 "Nút vô hiệu").
+      closedReason:
+        'Việc đã hoàn thành quá 24 giờ nên không log thêm hoặc xóa giờ được. Nhờ Manager mở lại việc nếu cần ghi bổ sung.',
     },
     comments: {
       title: 'Bình luận',
@@ -735,7 +776,6 @@ export const messages = {
     },
     mine: {
       title: 'Công việc của tôi',
-      meta: 'Công việc cha được giao cho bạn ở mọi dự án',
       loadError: 'Không tải được công việc của bạn',
       emptyTitle: 'Bạn chưa có công việc nào',
       emptyHint: 'Mở một dự án và nhận việc ở cột Backlog, hoặc chờ Quản lý dự án giao việc.',
@@ -818,7 +858,8 @@ export const messages = {
         `Đang có ${n} dự án chạy dở. Chỉ đổi được khi các dự án đã hoàn thành hoặc hủy.`,
       confirmTitle: (from: string, to: string) =>
         `Đổi 1 Story Point từ ${from} giờ thành ${to} giờ?`,
-      confirmHint: 'Giờ ước tính của mọi công việc và báo cáo sẽ tính lại theo số mới.',
+      confirmHint:
+        'Số mới chỉ áp dụng cho công việc đặt Story Point sau khi đổi. Giờ ước tính của việc đã có và báo cáo cũ giữ nguyên.',
       confirm: 'Đổi số giờ',
     },
   },
@@ -906,6 +947,8 @@ export const messages = {
         `Nhập số nguyên từ ${String(min)} đến ${String(max)}.`,
       save: 'Lưu',
       saved: 'Đã lưu giới hạn WIP',
+      lockedClosed: (status: string) =>
+        `Đã khóa vì dự án ở trạng thái "${status}". Mở lại dự án để đổi.`,
       fullTitle: 'Không thể nhận thêm việc',
       fullBody: (name: string, max: number) =>
         `${name} đang có ${String(max)}/${String(max)} việc đang làm — đã đủ giới hạn WIP của dự án. Hoàn thành bớt việc đang làm trước khi nhận việc mới.`,
@@ -946,7 +989,6 @@ export const messages = {
   reports: {
     // Cùng chữ với mục menu và breadcrumb (#21) để người dùng thấy một tên cho một màn.
     title: 'Báo cáo hiệu suất',
-    meta: 'Tuân thủ thời hạn và độ lệch giờ — chỉ tính công việc gốc, giờ việc con đã cộng lên cha',
     projectSelect: 'Dự án',
     projectPlaceholder: 'Chọn dự án',
     noProjectsTitle: 'Chưa có dự án để báo cáo',
@@ -977,14 +1019,15 @@ export const messages = {
     hoursChart: 'Giờ dự kiến và thực tế theo người',
     seriesEstimated: 'Dự kiến',
     seriesActual: 'Thực tế',
+    // D4: biểu đồ vòng tuân thủ thời hạn, từ summary.compliance.
+    complianceChart: 'Tuân thủ thời hạn công việc gốc',
+    chartTotal: 'Tổng',
+    chartDetail: (label: string, value: string) => `${label}: ${value}`,
     assigneesTitle: 'Theo người thực hiện',
     assigneesTable: 'Báo cáo theo người thực hiện',
-    tasksTitle: 'Từng công việc',
-    tasksTable: 'Báo cáo từng công việc',
     unassigned: 'Chưa giao',
     col: {
       person: 'Người thực hiện',
-      task: 'Công việc',
       status: 'Trạng thái',
       tasks: 'Việc',
       done: 'Xong',
@@ -993,12 +1036,21 @@ export const messages = {
       actual: 'Thực tế',
       deviation: 'Lệch',
       level: 'Mức giờ',
-      due: 'Hạn',
-      deadline: 'Thời hạn',
-      storyPoint: 'SP',
       manager: 'Manager',
-      project: 'Dự án',
       endDate: 'Kết thúc',
+      // GV7: SP của việc gốc đã Done chia theo tỷ lệ giờ mỗi người đã log.
+      creditedStoryPoints: 'SP được ghi nhận',
+      // GV8: so với hạn đặt lần đầu, trước mọi lần gia hạn.
+      originalCompliance: 'Đúng hạn theo hạn gốc',
+      extensions: 'Số lần gia hạn',
+    },
+    // GV5: lọc báo cáo theo khoảng ngày (YYYY-MM-DD); để trống = không lọc.
+    period: {
+      label: 'Khoảng thời gian',
+      from: 'Từ ngày',
+      to: 'Đến ngày',
+      clear: 'Xóa bộ lọc ngày',
+      invalid: 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Chọn lại một trong hai ngày.',
     },
     deadline: {
       on_time: 'Đúng hạn',
@@ -1006,17 +1058,13 @@ export const messages = {
       no_due: 'Không đặt hạn',
       open: 'Chưa xong',
     },
-    overdueBadge: 'Quá hạn',
-    rejectedBadge: 'Bị trả lại',
     company: {
       title: 'Dashboard công ty',
-      meta: 'Toàn bộ dự án của công ty',
       readOnly: 'Màn hình này chỉ để theo dõi',
       readOnlyDetail:
         'Số liệu tính trên công việc gốc của mọi dự án. Mọi thay đổi do Manager thực hiện trong dự án.',
       statusTitle: 'Dự án theo trạng thái',
-      projectsTitle: 'Các dự án',
-      projectsTable: 'Báo cáo các dự án',
+      hoursChart: 'Giờ dự kiến và thực tế theo dự án',
       emptyTitle: 'Công ty chưa có dự án',
       emptyDescription: 'Dashboard hiển thị khi Manager tạo dự án đầu tiên.',
       forbiddenDescription: 'Dashboard toàn công ty chỉ dành cho CEO.',
@@ -1097,6 +1145,9 @@ export const messages = {
       workload: (tasks: string, hours: string) => `${tasks} việc đang làm · ${hours} tuần này`,
       acceptFor: (name: string) => `Giao cho ${name}`,
       assigned: (name: string) => `Đã giao công việc cho ${name}`,
+      // GV10: server gửi đúng câu này làm `reason` khi Gemini lỗi/hết giờ và Top 3 lấy từ
+      // bảng xếp hạng theo luật (domain.AIFallbackReason). Giữ hai bên trùng chữ.
+      fallbackReason: 'Xếp hạng tự động do Trợ lý AI không phản hồi',
     },
   },
   placeholder: {

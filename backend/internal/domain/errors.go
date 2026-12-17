@@ -1,6 +1,9 @@
 package domain
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // Lỗi nghiệp vụ dùng chung. Ánh xạ sang HTTP ở transport/httpapi/errors.go.
 var (
@@ -49,8 +52,11 @@ var (
 	ErrUserStatusTransition = errors.New("user status does not allow this lock/unlock")
 
 	// CF-03 — dự án và cấu hình Kanban.
-	ErrProjectNotFound            = errors.New("project not found")
-	ErrProjectClosed              = errors.New("project is completed or cancelled")
+	ErrProjectNotFound = errors.New("project not found")
+	ErrProjectClosed   = errors.New("project is completed or cancelled")
+	// ErrProjectConfigClosed bọc ErrProjectClosed (cùng mã PROJECT_CLOSED) nhưng có câu lỗi riêng
+	// cho sửa cấu hình dự án (H5).
+	ErrProjectConfigClosed        = fmt.Errorf("%w: project configuration is locked", ErrProjectClosed)
 	ErrProjectNameTaken           = errors.New("project name already used")
 	ErrInvalidProjectName         = errors.New("project name is empty or too long")
 	ErrInvalidProjectDescription  = errors.New("project description too long")
@@ -83,6 +89,10 @@ var (
 	ErrInvalidTaskDescription = errors.New("task description too long")
 	ErrInvalidStoryPoint      = errors.New("story point must be one of 1, 2, 3, 5, 8, 13, 21")
 	ErrStoryPointLocked       = errors.New("story point cannot change once the task is done")
+	// GV7 (d), GV8 (d): việc đã ở nhóm done thì khóa người nhận và hạn chót như khóa Story Point,
+	// để SP đã chốt không chuyển sang người khác và dấu vết trễ hạn không bị xóa.
+	ErrAssigneeLocked         = errors.New("assignee cannot change once the task is done")
+	ErrDueDateLocked          = errors.New("due date cannot change once the task is done")
 	ErrDueDateReasonRequired  = errors.New("due date extension reason required")
 	ErrTooManyLabels          = errors.New("too many labels on task")
 	ErrLabelNotFound          = errors.New("label not found")
@@ -117,6 +127,8 @@ var (
 	ErrInvalidLogNote    = errors.New("time log note is empty or too long")
 	ErrInvalidLogDate    = errors.New("work date must not be in the future or before the task was created")
 	ErrTimeLogClosed     = errors.New("task has been done for more than 24 hours")
+	// H1: tổng phút một người log trong một ngày vượt 1440.
+	ErrDailyLogLimit     = errors.New("total logged minutes of a user in one day exceed 1440")
 	ErrTimeLogNotAllowed = errors.New("only the project manager or the assignee can log time")
 	ErrTimeLogNotFound   = errors.New("time log not found")
 

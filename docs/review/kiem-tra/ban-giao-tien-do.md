@@ -24,6 +24,9 @@ Kế hoạch gốc 6 buổi: Claude Doc "Kế hoạch kiểm tra WorkTrack theo 
 - [ ] Admin C (gộp với rà validation CRUD, nhánh fix/validation-admin): test 1.5–1.11 (phòng ban cha con & xóa bị chặn bởi FK RESTRICT, trùng tên hoa thường, tạo nhân viên + Mailpit, kích hoạt mật khẩu yếu/link dùng lại, Admin không gán CEO, khóa người đang online bị đẩy ra ngay nhờ refreshPrincipal đọc CSDL mỗi request).
 - [ ] Admin D: chốt release/v1, push.
 - [ ] Manager (lưu ý: chu kỳ/sprint CF-13 là Lõi nhưng chưa có — cần anh chốt), Member, CEO.
+- [ ] Validation CRUD các role khác — nhánh fix/validation-role-khac, chờ anh kiểm tay và chốt.
+- [ ] Đợt 2 validation (quyết định 23:30 16/12: S1, S2, H1–H7, K1, GV5, GV7, GV8, GV10) — commit d0c5cc1, 502d830, e3f12eb, e0b2752; test UI 24 ĐẠT / 2 LỖI (LỖI 4, 5). Chờ anh `make migrate-up` + kiểm tay theo `bao-cao-tu-chay-2026-12-16.md` mục "Đợt 2".
+- [ ] Vòng D4 (17/12/2026, nhánh fix/validation-role-khac): Báo cáo dự án bỏ bảng từng việc; Báo cáo dự án và Dashboard công ty đổi sang biểu đồ tròn + cột (`shared/ui/charts`, tự dựng SVG); bỏ dòng chú thích cạnh tiêu đề ở Dự án, Công việc của tôi, Báo cáo, Dashboard công ty. Giữ các nút cùng chức năng. Chờ anh xem giao diện và chốt.
 - [ ] Sửa quyển một lần ở cuối theo cột "Ghi vào quyển" của bảng chốt.
 
 ## 3. Tóm tắt kế hoạch 6 buổi (mỗi buổi: tình huống thực tế → lần theo code trang→API→service→domain→SQL → câu giảng viên hỏi)

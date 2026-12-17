@@ -8,7 +8,7 @@ import { formatDate, formatNumber, formatTimestampDate } from '@/shared/lib/form
 import { messages } from '@/shared/lib/messages'
 import { Badge, Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui'
 import { useProject, useUpdateProject } from '../api/queries'
-import { projectStatusTone } from '../model/status'
+import { isProjectClosed, projectStatusTone } from '../model/status'
 import type { Project } from '../model/types'
 import { ColumnsPanel } from './ColumnsPanel'
 import { MembersPanel } from './MembersPanel'
@@ -29,6 +29,8 @@ const TABS = [
 type Tab = (typeof TABS)[number]['value']
 
 type SlotTab = 'tasks' | 'board' | 'labels'
+/** Các tab cấu hình bị khóa khi dự án đã đóng (H5). */
+const CONFIG_TABS = new Set<Tab>(['members', 'columns', 'transitions', 'labels'])
 const isSlot = (v: Tab): v is SlotTab => v === 'tasks' || v === 'board' || v === 'labels'
 
 /** Tab do trang ghép vào (board, tasks, labels) chỉ hợp lệ khi có nội dung truyền vào. */
@@ -51,7 +53,8 @@ export interface ProjectDetailProps {
   /** Tab Kanban do trang ghép vào (features/kanban) — cùng lý do như renderTasks. */
   renderBoard?: (project: Project, canManage: boolean) => ReactNode
   /** Tab Nhãn riêng của dự án (features/tasks) — chỉ hiện với Manager phụ trách. */
-  renderLabels?: (project: Project) => ReactNode
+  /** canConfigure = false khi dự án đã đóng (H5): panel phải khóa nút thêm/sửa/xóa. */
+  renderLabels?: (project: Project, canConfigure: boolean) => ReactNode
 }
 
 export function ProjectDetail({
@@ -117,6 +120,15 @@ export function ProjectDetail({
     )
 
   const p = project.data
+  // H5: dự án đã hoàn thành/hủy thì server khóa cấu hình (PROJECT_CLOSED) → giao diện khóa trước,
+  // nêu lý do ngay trên các tab cấu hình. Tab Thông tin vẫn cho "Sửa thông tin" để đổi trạng thái.
+  const closed = isProjectClosed(p.status)
+  const canConfigure = canManage && !closed
+  const configLockedNote = canManage && closed && CONFIG_TABS.has(tab) && (
+    <p className="mb-3 rounded-md border border-line bg-subtle px-3 py-2 text-sm text-ink-muted">
+      {t.detail.configLocked(t.status[p.status])}
+    </p>
+  )
   const select = (next: Tab) => {
     setParams(
       (cur) => {
@@ -184,10 +196,11 @@ export function ProjectDetail({
         {tab === 'info' && <InfoPanel project={p} />}
         {tab === 'board' && renderBoard?.(p, canManage)}
         {tab === 'tasks' && renderTasks?.(p, canManage)}
-        {tab === 'members' && <MembersPanel project={p} canManage={canManage} />}
-        {tab === 'columns' && <ColumnsPanel projectId={p.id} canManage={canManage} />}
-        {tab === 'transitions' && <TransitionsPanel projectId={p.id} canManage={canManage} />}
-        {tab === 'labels' && slots.labels?.(p)}
+        {configLockedNote}
+        {tab === 'members' && <MembersPanel project={p} canManage={canConfigure} />}
+        {tab === 'columns' && <ColumnsPanel projectId={p.id} canManage={canConfigure} />}
+        {tab === 'transitions' && <TransitionsPanel projectId={p.id} canManage={canConfigure} />}
+        {tab === 'labels' && slots.labels?.(p, canConfigure)}
       </div>
       {editing && (
         <ProjectFormDialog

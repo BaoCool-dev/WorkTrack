@@ -336,10 +336,19 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if err := domain.CheckStoryPointChange(locked.StatusGroup, locked.StoryPoint, f.StoryPoint); err != nil {
 			return err
 		}
+		// GV7-d, GV8-d: việc đã xong thì giữ nguyên người nhận và hạn (số liệu báo cáo đã chốt).
+		if err := domain.CheckAssigneeChange(locked.StatusGroup, locked.AssigneeID, f.AssigneeID); err != nil {
+			return err
+		}
+		if err := domain.CheckDueDateLocked(locked.StatusGroup, locked.DueDate, f.DueDate); err != nil {
+			return err
+		}
 		// So với hạn trên bản đã khóa: hai Manager cùng sửa thì người sau vẫn phải nêu lý do nếu lùi hạn.
 		if err := domain.CheckDueDateChange(locked.DueDate, f.DueDate, in.DueDateReason); err != nil {
 			return err
 		}
+		// GV8: đếm số lần gia hạn cho báo cáo "số lần gia hạn theo người".
+		f.DeadlineExtended = domain.IsDeadlineExtension(locked.DueDate, f.DueDate)
 		switch {
 		case f.StoryPoint == nil:
 		case locked.StoryPoint != nil && *locked.StoryPoint == *f.StoryPoint && locked.EstimatedMinutes != nil:

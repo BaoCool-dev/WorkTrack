@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/ai"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/task"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/timelog"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/infrastructure/realtime"
@@ -65,6 +66,11 @@ func TestAIRepo_LogUsageAndCandidates_CF12(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.newTask(t, "Việc chưa làm")
+	// GV10: việc chưa bắt đầu có SP để kiểm tra open_story_points (5) và todo_tasks (2).
+	sp, uid := 5, e.mem.UserID
+	if _, err := e.tasks.Create(ctx, e.mgr, e.p.ID, task.Input{Title: "Việc có SP", AssigneeID: &uid, StoryPoint: &sp}); err != nil {
+		t.Fatal(err)
+	}
 	logs := timelog.NewService(NewTimeLogRepo(e.db), NewTimeLogTx(e.db), e.projects, realtime.NewHub(), time.Now)
 	if _, err := logs.Create(ctx, e.mem, parent.ID, timelog.Input{Minutes: 45, Note: "Làm"}); err != nil {
 		t.Fatal(err)
@@ -84,7 +90,7 @@ func TestAIRepo_LogUsageAndCandidates_CF12(t *testing.T) {
 	if mem == nil {
 		t.Fatalf("thiếu Member trong ứng viên: %+v", got)
 	}
-	if mem.ActiveTasks != 1 || mem.WeekMinutes != 45 || mem.FullName == "" {
+	if mem.ActiveTasks != 1 || mem.TodoTasks != 2 || mem.OpenStoryPoints != 5 || mem.WeekMinutes != 45 || mem.FullName == "" {
 		t.Fatalf("ứng viên Member: %+v", mem)
 	}
 	if len(mem.Skills) != 1 || mem.Skills[0].Name != "Go" || mem.Skills[0].Level != domain.SkillSenior {

@@ -201,11 +201,28 @@ func (s *Service) lockedManage(ctx context.Context, actor authz.Principal, id uu
 		return err
 	}
 	return s.tx.InTx(ctx, func(st Store) error {
-		if err := st.Lock(ctx, id); err != nil {
-			return fmt.Errorf("lock project: %w", err)
+		if _, err := lockOpen(ctx, st, id); err != nil {
+			return err
 		}
 		return fn(st)
 	})
+}
+
+// lockOpen khóa dòng dự án rồi đọc lại trạng thái TRONG transaction, chặn khi dự án đã đóng (H5).
+// Vì sao đọc lại sau khóa: trạng thái đọc trước transaction có thể đã cũ — nếu một yêu cầu
+// "hoàn thành dự án" chạy song song thì sau khi có khóa ta mới thấy trạng thái thật.
+func lockOpen(ctx context.Context, st Store, id uuid.UUID) (domain.Project, error) {
+	if err := st.Lock(ctx, id); err != nil {
+		return domain.Project{}, fmt.Errorf("lock project: %w", err)
+	}
+	p, err := st.Get(ctx, id)
+	if err != nil {
+		return domain.Project{}, fmt.Errorf("get locked project: %w", err)
+	}
+	if err := p.Status.EnsureConfigOpen(); err != nil {
+		return domain.Project{}, err
+	}
+	return p, nil
 }
 
 // SetWIPLimit: Manager phụ trách đặt giới hạn WIP mỗi người của dự án (CF-05, 1–20).
@@ -218,6 +235,9 @@ func (s *Service) SetWIPLimit(ctx context.Context, actor authz.Principal, id uui
 		return domain.Project{}, err
 	}
 	err := s.tx.InTx(ctx, func(st Store) error {
+		if _, err := lockOpen(ctx, st, id); err != nil {
+			return err
+		}
 		if err := st.UpdateWIPLimit(ctx, id, limit); err != nil {
 			return fmt.Errorf("update wip limit: %w", err)
 		}
@@ -246,11 +266,29 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		return domain.Project{}, err
 	}
 	err = s.tx.InTx(ctx, func(st Store) error {
+		if err := st.Lock(ctx, id); err != nil {
+			return fmt.Errorf("lock project: %w", err)
+		}
+		locked, err := st.Get(ctx, id)
+		if err != nil {
+			return fmt.Errorf("get locked project: %w", err)
+		}
+		// H5: dự án đã đóng chỉ được đổi trạng thái để mở lại; các trường khác giữ nguyên
+		// giá trị đang lưu (bỏ qua giá trị client gửi kèm) để không lén sửa cấu hình lúc mở lại.
+		reopen, err := domain.CheckStatusUpdate(locked.Status, f.Status)
+		if err != nil {
+			return err
+		}
+		note := "cập nhật thông tin dự án: " + f.Name
+		if reopen {
+			f = Fields{Name: locked.Name, Description: locked.Description, Status: f.Status,
+				StartDate: locked.StartDate, EndDate: locked.EndDate}
+			note = "mở lại dự án: " + string(f.Status)
+		}
 		if err := st.Update(ctx, id, f); err != nil {
 			return fmt.Errorf("update project: %w", err)
 		}
-		return logProject(ctx, st, actor, activity.ActionUpdate, activity.EntityProject, id, id,
-			"cập nhật thông tin dự án: "+f.Name)
+		return logProject(ctx, st, actor, activity.ActionUpdate, activity.EntityProject, id, id, note)
 	})
 	if err != nil {
 		return domain.Project{}, err
@@ -308,6 +346,9 @@ func (s *Service) AddMember(ctx context.Context, actor authz.Principal, id, user
 		return domain.ErrInvalidProjectMember
 	}
 	return s.tx.InTx(ctx, func(st Store) error {
+		if _, err := lockOpen(ctx, st, id); err != nil {
+			return err
+		}
 		if err := st.AddMember(ctx, id, userID); err != nil {
 			return fmt.Errorf("add member: %w", err)
 		}
@@ -325,6 +366,9 @@ func (s *Service) RemoveMember(ctx context.Context, actor authz.Principal, id, u
 		return domain.ErrCannotRemoveProjectManager
 	}
 	err = s.tx.InTx(ctx, func(st Store) error {
+		if _, err := lockOpen(ctx, st, id); err != nil {
+			return err
+		}
 		if err := st.RemoveMember(ctx, id, userID); err != nil {
 			return fmt.Errorf("remove member: %w", err)
 		}

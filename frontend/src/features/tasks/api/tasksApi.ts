@@ -96,6 +96,8 @@ export const tasksApi = {
     http<TimeLog>(`/api/v1/tasks/${id(taskId)}/time-logs`, { method: 'POST', json: body }),
   deleteTimeLog: (logId: string) =>
     http<undefined>(`/api/v1/time-logs/${id(logId)}`, { method: 'DELETE' }),
+  timeLogWindow: (taskId: string) =>
+    http<{ closed: boolean }>(`/api/v1/tasks/${id(taskId)}/time-log-window`),
   approve: (taskId: string, version: number) =>
     http<Task>(`/api/v1/tasks/${id(taskId)}/review/approve`, { method: 'POST', json: { version } }),
   reject: (taskId: string, version: number, reason: string) =>

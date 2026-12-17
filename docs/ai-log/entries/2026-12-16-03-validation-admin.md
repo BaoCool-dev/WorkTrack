@@ -88,7 +88,11 @@ Chỗ AI tự chọn:
 - Test trùng tên tiếng Việt đi qua `org.Service` vì việc chuẩn hóa nằm ở service, không ở repository.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+(Claude soạn theo trao đổi trong luồng ngày 17/12/2026; anh đọc lại và sửa nếu cần trước khi chốt.)
+- Yêu cầu rà lại toàn bộ thao tác CRUD của Admin (trùng tên, xóa mục đang dùng, tự khóa/tự hạ vai trò) vì người dùng thật hay thao tác nhầm; gộp với Admin C (test 1.5–1.11).
+- Đọc bảng audit V1–V5, Q1–Q6 và chốt: đổi vai trò chỉ hỏi lại khi người đó ở dự án còn hoạt động; hạ/khóa Manager đang phụ trách dự án vẫn cho làm nhưng cảnh báo tên dự án; giờ cho 1 Story Point chỉ đổi được khi không còn dự án chạy dở; tắt Trợ lý AI phải hỏi lại.
+- Chốt 5 nguyên tắc validation và hộp xác nhận để áp cho các vai trò khác.
+- Tự chạy vòng C1 trong terminal, đọc báo cáo kiểm chứng; chuyển cảnh báo bảo mật của script tự chạy cho Claude siết quyền trước khi chạy tiếp.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

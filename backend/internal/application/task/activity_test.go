@@ -122,6 +122,51 @@ func TestUpdate_StoryPointLockedWhenDone_CF06(t *testing.T) {
 	}
 }
 
+// GV7-d, GV8-d: việc đã xong thì không đổi người nhận, không đổi hạn; giữ nguyên thì sửa trường khác vẫn được.
+func TestUpdate_AssigneeAndDueDateLockedWhenDone_GV7_GV8(t *testing.T) {
+	ctx := context.Background()
+	e := setup(t)
+	due := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	later := due.AddDate(0, 0, 5)
+	base := task.Input{Title: "API", StoryPoint: ptr(3), AssigneeID: &e.member.UserID, DueDate: &due}
+	c := e.create(t, base)
+	d := e.st.tasks[c.ID]
+	d.StatusGroup = domain.GroupDone
+	e.st.tasks[c.ID] = d
+	e.st.logs = nil
+
+	reassign := base
+	reassign.AssigneeID = &e.other.UserID
+	_, err := e.svc.Update(ctx, e.mgr, c.ID, reassign)
+	expectErr(t, err, domain.ErrAssigneeLocked)
+
+	unassign := base
+	unassign.AssigneeID = nil
+	_, err = e.svc.Update(ctx, e.mgr, c.ID, unassign)
+	expectErr(t, err, domain.ErrAssigneeLocked)
+
+	extend := base
+	extend.DueDate = &later
+	extend.DueDateReason = "Khách đổi lịch"
+	_, err = e.svc.Update(ctx, e.mgr, c.ID, extend)
+	expectErr(t, err, domain.ErrDueDateLocked)
+
+	noDue := base
+	noDue.DueDate = nil
+	_, err = e.svc.Update(ctx, e.mgr, c.ID, noDue)
+	expectErr(t, err, domain.ErrDueDateLocked)
+
+	if len(e.st.logs) != 0 || e.st.tasks[c.ID].AssigneeID == nil || *e.st.tasks[c.ID].AssigneeID != e.member.UserID {
+		t.Fatalf("lần sửa bị chặn không được ghi gì: logs=%+v task=%+v", e.st.logs, e.st.tasks[c.ID])
+	}
+
+	keep := base
+	keep.Title = "API v2"
+	if _, err := e.svc.Update(ctx, e.mgr, c.ID, keep); err != nil {
+		t.Fatalf("giữ nguyên người nhận và hạn thì phải sửa được: %v", err)
+	}
+}
+
 func TestUpdate_DueDateExtensionNeedsReason_CF06(t *testing.T) {
 	ctx := context.Background()
 	e := setup(t)

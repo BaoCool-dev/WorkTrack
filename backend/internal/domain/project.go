@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"golang.org/x/text/unicode/norm"
 )
 
 // CF-03: dự án, thành viên dự án, cột Kanban theo dự án và luật chuyển trạng thái.
@@ -50,6 +51,31 @@ func (s ProjectStatus) Closed() bool {
 	return s == ProjectCompleted || s == ProjectCancelled
 }
 
+// EnsureConfigOpen chặn sửa cấu hình (thông tin, cột, thành viên, WIP, luật chuyển, nhãn dự án)
+// khi dự án đã hoàn thành hoặc đã hủy (H5, quyết định 16/12). Vì sao chặn cả cấu hình: số liệu
+// báo cáo của dự án đã chốt; đổi cột/thành viên lúc này làm báo cáo cũ không còn khớp.
+func (s ProjectStatus) EnsureConfigOpen() error {
+	if s.Closed() {
+		return ErrProjectConfigClosed
+	}
+	return nil
+}
+
+// CheckStatusUpdate quyết định một lần sửa thông tin dự án có được phép không (H5).
+// Dự án còn mở: được sửa tự do. Dự án đã đóng: chỉ được đổi trạng thái để MỞ LẠI
+// (sang new/in_progress/paused); giữ nguyên trạng thái đóng hoặc đổi qua lại giữa
+// completed và cancelled đều là sửa cấu hình của dự án đã đóng → chặn.
+// reopen = true báo cho tầng gọi biết phải giữ nguyên mọi trường khác.
+func CheckStatusUpdate(cur, next ProjectStatus) (reopen bool, err error) {
+	if !cur.Closed() {
+		return false, nil
+	}
+	if next.Closed() {
+		return false, ErrProjectConfigClosed
+	}
+	return true, nil
+}
+
 // Project là một dự án. ManagerID là Manager phụ trách (người duy nhất được sửa cấu hình).
 type Project struct {
 	ID          uuid.UUID
@@ -74,6 +100,11 @@ type ProjectMember struct {
 	Role     Role
 	Status   UserStatus
 	AddedAt  time.Time
+	// AssignedTaskCount: số việc (cha + con, kể cả đã xong) đang giao cho người này trong dự án.
+	// Lớn hơn 0 thì CSDL chặn gỡ thành viên (ErrProjectMemberHasTasks) — giao diện dùng số này để báo trước.
+	AssignedTaskCount int
+	// OpenTaskCount: phần trong AssignedTaskCount chưa ở nhóm hoàn thành.
+	OpenTaskCount int
 }
 
 // MemberCandidate là nhân sự có thể thêm vào dự án.
@@ -85,10 +116,13 @@ type MemberCandidate struct {
 	Status   UserStatus
 }
 
-// collapse gộp mọi khoảng trắng liên tiếp thành một dấu cách và cắt hai đầu.
-func collapse(s string) string { return strings.Join(strings.Fields(s), " ") }
+// collapse đưa chuỗi về Unicode NFC rồi gộp mọi khoảng trắng liên tiếp thành một dấu cách và cắt hai đầu.
+// Vì sao NFC: "ệ" gõ dạng tổ hợp (e + dấu) và dạng dựng sẵn trông giống nhau nhưng khác byte,
+// nếu không chuẩn hóa thì ràng buộc trùng tên theo lower(name) trong CSDL sẽ bỏ sót.
+// Cùng cách với NormalizeOrgName.
+func collapse(s string) string { return strings.Join(strings.Fields(norm.NFC.String(s)), " ") }
 
-// NormalizeProjectName gộp khoảng trắng; 1–150 ký tự.
+// NormalizeProjectName đưa về NFC, gộp khoảng trắng; 1–150 ký tự.
 func NormalizeProjectName(s string) (string, error) {
 	n := collapse(s)
 	if n == "" || utf8.RuneCountInString(n) > ProjectNameMaxRunes {
@@ -153,7 +187,7 @@ func DefaultColumns() []ColumnSpec {
 	}
 }
 
-// NormalizeColumnName gộp khoảng trắng; 1–50 ký tự.
+// NormalizeColumnName đưa về NFC, gộp khoảng trắng; 1–50 ký tự.
 func NormalizeColumnName(s string) (string, error) {
 	n := collapse(s)
 	if n == "" || utf8.RuneCountInString(n) > ColumnNameMaxRunes {

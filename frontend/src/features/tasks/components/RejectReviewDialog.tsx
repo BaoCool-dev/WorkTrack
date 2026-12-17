@@ -3,7 +3,7 @@ import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, useToast } from '@/shared/ui'
+import { Button, Dialog, DiscardButtons, FormAlert, useDiscardGuard, useToast } from '@/shared/ui'
 import { useRejectTask } from '../api/queries'
 import { REVIEW_REASON_MAX, type Task } from '../model/types'
 
@@ -35,6 +35,8 @@ export function RejectReviewDialog({ task, onClose }: RejectReviewDialogProps) {
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | undefined>()
   const [serverError, setServerError] = useState<string | null>(null)
+  // Đã gõ lý do mà đóng → hỏi "Bỏ thay đổi chưa lưu?" (nguyên tắc 5).
+  const guard = useDiscardGuard(reason.trim() !== '', onClose)
 
   const submit = async () => {
     const invalid = validateReason(reason)
@@ -53,6 +55,7 @@ export function RejectReviewDialog({ task, onClose }: RejectReviewDialogProps) {
   const body = (
     <form
       id={formId}
+      hidden={guard.asking}
       noValidate
       onSubmit={(e) => {
         e.preventDefault()
@@ -97,18 +100,24 @@ export function RejectReviewDialog({ task, onClose }: RejectReviewDialogProps) {
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={guard.requestClose}
       size="lg"
-      title={t.dialogTitle}
-      description={t.dialogDescription}
+      title={guard.asking ? messages.common.discardTitle : t.dialogTitle}
+      description={guard.asking ? messages.common.discardHint : t.dialogDescription}
       body={body}
     >
-      <Button variant="secondary" onClick={onClose}>
-        {t.cancel}
-      </Button>
-      <Button type="submit" form={formId} variant="bad" loading={reject.isPending}>
-        {t.confirmReject}
-      </Button>
+      {guard.asking ? (
+        <DiscardButtons onKeep={guard.keepEditing} onDiscard={guard.discard} />
+      ) : (
+        <>
+          <Button variant="secondary" onClick={guard.requestClose}>
+            {t.cancel}
+          </Button>
+          <Button type="submit" form={formId} variant="bad" loading={reject.isPending}>
+            {t.confirmReject}
+          </Button>
+        </>
+      )}
     </Dialog>
   )
 }

@@ -197,6 +197,7 @@ func (r *ProjectRepo) ListMembers(ctx context.Context, projectID uuid.UUID) ([]d
 		out = append(out, domain.ProjectMember{
 			UserID: x.ID, FullName: x.FullName, Email: x.Email,
 			Role: domain.Role(x.RoleCode), Status: domain.UserStatus(x.Status), AddedAt: x.AddedAt.Time,
+			AssignedTaskCount: int(x.AssignedTaskCount), OpenTaskCount: int(x.OpenTaskCount),
 		})
 	}
 	return out, nil

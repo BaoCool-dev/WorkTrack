@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
+import { normalizeName } from '@/shared/lib/normalizeName'
 import {
   LABEL_NAME_MAX,
   SP_HOURS_MAX,
@@ -32,11 +33,16 @@ const storyPoint = z
 
 // Khớp domain/task.go: tiêu đề 1–200 ký tự, mô tả ≤ 5000, tối đa 10 nhãn, SP Fibonacci 1–21.
 export const taskFormSchema = z.object({
+  // Chuẩn hóa như NormalizeTaskTitle (NFC + gộp khoảng trắng) rồi mới đếm, để chặn đúng chỗ backend chặn.
   title: z
     .string()
-    .trim()
-    .min(1, t.titleRequired)
-    .refine((v) => runeLen(v) <= TASK_TITLE_MAX, t.titleTooLong),
+    .transform(normalizeName)
+    .pipe(
+      z
+        .string()
+        .min(1, t.titleRequired)
+        .refine((v) => runeLen(v) <= TASK_TITLE_MAX, t.titleTooLong),
+    ),
   description: z
     .string()
     .trim()
@@ -60,15 +66,21 @@ export type TaskFormOutput = z.output<typeof taskFormSchema>
 
 const tl = messages.tasks.labels
 
+// Backend chuẩn hóa tên nhãn bằng NormalizeOrgName (NFC + gộp khoảng trắng).
 export const labelFormSchema = z.object({
   name: z
     .string()
-    .trim()
-    .min(1, tl.nameRequired)
-    .refine((v) => runeLen(v) <= LABEL_NAME_MAX, tl.nameTooLong),
+    .transform(normalizeName)
+    .pipe(
+      z
+        .string()
+        .min(1, tl.nameRequired)
+        .refine((v) => runeLen(v) <= LABEL_NAME_MAX, tl.nameTooLong),
+    ),
 })
 
-export type LabelFormValues = z.infer<typeof labelFormSchema>
+export type LabelFormInput = z.input<typeof labelFormSchema>
+export type LabelFormValues = z.output<typeof labelFormSchema>
 
 const ts = messages.tasks.settings
 

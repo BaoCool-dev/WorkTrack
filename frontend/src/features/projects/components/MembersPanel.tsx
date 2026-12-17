@@ -1,6 +1,7 @@
 import { Search, UserPlus, Users } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ApiError } from '@/shared/api/http'
+import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import {
   Avatar,
@@ -32,6 +33,34 @@ const statusTone: Record<MemberStatus, BadgeTone> = {
   pending: 'warn',
   active: 'ok',
   disabled: 'draft',
+}
+
+/**
+ * Nút "Bỏ khỏi dự án". Backend chặn gỡ người còn được giao việc trong dự án
+ * (PROJECT_MEMBER_HAS_TASKS) → khóa nút sẵn và nói lý do, không để bấm rồi mới báo lỗi.
+ */
+function RemoveAction({ m, onRemove }: { m: ProjectMember; onRemove: (m: ProjectMember) => void }) {
+  const assigned = m.assignedTaskCount ?? 0
+  if (assigned > 0) {
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <Button variant="ghost" disabled>
+          {t.remove}
+        </Button>
+        <span className="text-sm text-ink-faint">{t.removeBlocked(formatNumber(assigned))}</span>
+      </div>
+    )
+  }
+  return (
+    <Button
+      variant="ghost"
+      onClick={() => {
+        onRemove(m)
+      }}
+    >
+      {t.remove}
+    </Button>
+  )
 }
 
 function Person({ m }: { m: ProjectMember }) {
@@ -93,16 +122,7 @@ export function MembersPanel({ project, canManage }: { project: Project; canMana
               </td>
               {canManage && (
                 <td className={cellClass}>
-                  {!isManager && (
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setRemoving(m)
-                      }}
-                    >
-                      {t.remove}
-                    </Button>
-                  )}
+                  {!isManager && <RemoveAction m={m} onRemove={setRemoving} />}
                 </td>
               )}
             </tr>

@@ -70,6 +70,13 @@ export interface ProjectMember {
   role: Role
   status: MemberStatus
   addedAt?: string
+  /**
+   * Chỉ có ở danh sách thành viên (không có ở ứng viên). Số việc đang giao cho người này, kể cả việc đã xong —
+   * đúng tập việc mà backend dùng để chặn gỡ (PROJECT_MEMBER_HAS_TASKS). > 0 → khóa nút gỡ.
+   */
+  assignedTaskCount?: number
+  /** Số việc chưa ở nhóm Hoàn thành (chỉ có ở danh sách thành viên). */
+  openTaskCount?: number
 }
 
 export interface BoardColumn {

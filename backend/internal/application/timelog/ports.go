@@ -26,6 +26,9 @@ type Store interface {
 	LastDoneAt(ctx context.Context, taskID uuid.UUID) (*time.Time, error)
 	// Create lưu một dòng log, trả id.
 	Create(ctx context.Context, l NewLog) (uuid.UUID, error)
+	// LockUserDay khóa (người, ngày log) tới hết transaction rồi trả tổng phút người đó đã log
+	// trong ngày, trên mọi dự án (H1). Hai lần ghi song song cùng người cùng ngày phải xếp hàng.
+	LockUserDay(ctx context.Context, userID uuid.UUID, workDate time.Time) (int, error)
 	// GetLog trả domain.ErrTimeLogNotFound.
 	GetLog(ctx context.Context, id uuid.UUID) (domain.TimeLog, error)
 	// ListLogs: log của công việc, với việc cha gồm cả log của các con; mới nhất trước.

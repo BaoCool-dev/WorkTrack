@@ -88,6 +88,26 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-16 | Chỉ đổi được số giờ cho 1 Story Point khi không còn dự án chạy dở (`in_progress`, `paused`): backend trả 409 `SETTING_PROJECTS_RUNNING`, giao diện hỏi lại trước khi lưu. Gửi đúng giá trị hiện tại thì không lỗi. `GET /settings` trả thêm `runningProjectCount`. Cấu hình Trợ lý AI không bị khóa kiểu này |
 | 2026-12-16 | Họ tên và tên danh mục (phòng ban, chức danh, kỹ năng, nhãn) được chuẩn hóa Unicode NFC trước khi gộp khoảng trắng và đếm ký tự, để chữ có dấu gõ kiểu tổ hợp (NFD) không lọt qua kiểm tra trùng tên |
 
+### Quyết định validation đợt 2 (người dùng chốt 2026-12-16)
+
+| Ngày       | Quyết định |
+| ---------- | ---------- |
+| 2026-12-16 | S1 (a): đổi giờ/Story Point chỉ áp dụng cho công việc đặt Story Point SAU khi đổi (giờ ước tính lưu trên từng việc, không tính lại việc cũ). Câu trong hộp xác nhận của SettingsPanel sửa cho khớp |
+| 2026-12-16 | S2 (a): giữ thứ bậc vai trò Admin 3 > Manager 2 > Member 1 = CEO 1 khi tô đỏ nút hạ quyền |
+| 2026-12-16 | H1 (b): backend chặn khi tổng phút log của một người trong một ngày (theo ngày log, cùng cách tính ngày đang dùng trong timelog) vượt 1440; kiểm trong cùng transaction lúc ghi, có khóa để hai lần ghi song song không lọt |
+| 2026-12-16 | H2 (c): đặt hạn chót đã qua chỉ cảnh báo ở giao diện, không chặn |
+| 2026-12-16 | H3 (c): hạn việc con sau hạn việc cha, hoặc hạn việc sau ngày kết thúc dự án: chỉ cảnh báo ở giao diện, kèm ngày giới hạn |
+| 2026-12-16 | H4 (b): mở lại dự án completed/cancelled vẫn được nhưng giao diện hỏi lại |
+| 2026-12-16 | H5 (b): dự án completed/cancelled → backend chặn mọi sửa cấu hình (thông tin, cột, thành viên, WIP, luật chuyển cột, nhãn dự án), chỉ cho đổi trạng thái để mở lại (các trường khác giữ nguyên giá trị). Dùng `EnsureOpen` và lỗi `PROJECT_CLOSED` |
+| 2026-12-16 | H6 (b): dự án đã đóng → chặn ghi/xóa log giờ và duyệt/từ chối nghiệm thu; bình luận vẫn cho |
+| 2026-12-16 | H7 (b): đổi trạng thái dự án sang completed/cancelled → giao diện hỏi lại, nêu hệ quả (khóa sửa cấu hình, log giờ, nghiệm thu, công việc) |
+| 2026-12-16 | H8 (a): không thêm sửa/xóa bình luận |
+| 2026-12-16 | K1 (a): thêm `projectStatus` vào DTO công việc (danh sách Công việc của tôi và chi tiết); giao diện khóa nút trước ở mọi lối vào TaskDetailDialog |
+| 2026-12-16 | GV5 (a): không thêm sprint. Quy ước: SP ghi cho kỳ mà việc Done. API báo cáo dự án và báo cáo công ty nhận `from`/`to` (ngày, lọc theo thời điểm Done; không truyền = như cũ). Dashboard có bộ chọn khoảng ngày |
+| 2026-12-16 | GV7 (b): báo cáo theo người thêm "SP được ghi nhận" = SP việc gốc × (phút người đó log trên việc gốc + việc con) / tổng phút đã log; việc không ai log thì ghi trọn cho người nhận; làm tròn 1 chữ số thập phân; giữ các cột cũ. Kèm (d): khóa đổi người nhận khi việc ở nhóm done (409 `TASK_ASSIGNEE_LOCKED`) |
+| 2026-12-16 | GV8 (b)+(d): migration thêm `task.original_due_date` (date, NULL được; backfill = `due_date`) và `task.extension_count` (int NOT NULL DEFAULT 0). `original_due_date` ghi lần đầu đặt hạn và không đổi; `extension_count` tăng khi `IsDeadlineExtension`. Báo cáo thêm "Đúng hạn theo hạn gốc" (giữ công thức hiện tại) và số lần gia hạn theo người. Khóa đổi hạn khi việc ở nhóm done (409 `TASK_DUE_DATE_LOCKED`) |
+| 2026-12-16 | GV10 (b): hàm thuần ở domain xếp hạng ứng viên: điểm = khớp kỹ năng (tên kỹ năng so với nhãn/tiêu đề việc, không phân biệt hoa thường, bỏ dấu không bắt buộc) trừ tải (việc in_progress, việc todo, SP còn mở, phút tuần này). Gửi tối đa N = 15 người vào prompt. AI lỗi/timeout thì trả 3 người đầu danh sách xếp hạng, lý do "Xếp hạng tự động do Trợ lý AI không phản hồi". Truy vấn thêm `todo_tasks`, `open_story_points`; không migration |
+
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 
 | #   | Chủ đề                    | Mặc định                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Ảnh hưởng nhánh |
@@ -241,3 +261,4 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-11-29 | feature/ai          | Số việc đang làm của ứng viên trong prompt tính ở **mọi dự án** ("đang làm n việc (mọi dự án)")                                                                                                                                                                                                                                                                                                                                  | Tải thật của một người không chỉ nằm trong dự án hiện tại                                                                                                            |                                                 |
 | 2026-12-15 | fix/giao-dien-admin | Thêm `--text-xs` 11px **chỉ** cho tiêu đề nhóm menu sidebar; mục menu cao 36px; hàng cây phòng ban 44px, số người hiện bằng chip "N người" (bỏ cột số) — theo yêu cầu làm giao diện bớt nhạt                                                                                                                                                                                                                                     |
 | 2026-12-16 | fix/sidebar-noi-bat | Bỏ tiêu đề nhóm menu sidebar (`--text-xs` không còn dùng ở sidebar, giữ token); mục cấp 1 cao 40px, icon trong ô 28px, mục con 36px, đường kẻ mục con `line-strong` — theo yêu cầu sidebar bớt nhạt |
+| 2026-12-17 | fix/validation-role-khac | Báo cáo dự án bỏ bảng từng việc (trùng trang dự án); Báo cáo dự án và Dashboard công ty dùng biểu đồ tròn + cột tự dựng SVG ở `shared/ui/charts`, nhiều hơn 10 mục thì cuộn ngang (không gom "Khác"); bỏ dòng chú thích cạnh tiêu đề trang ngoài Admin |

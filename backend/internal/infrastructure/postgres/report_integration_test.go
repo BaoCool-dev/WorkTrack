@@ -72,6 +72,21 @@ func TestReport_RepoAndService_CF10_CF11(t *testing.T) {
 		t.Fatalf("việc mở: %+v", o)
 	}
 
+	// GV8: chưa gia hạn lần nào → extension_count = 0.
+	if p.ExtensionCount != 0 {
+		t.Fatalf("ExtensionCount việc cha = %d, want 0", p.ExtensionCount)
+	}
+
+	// GV7: phút ghi trên việc con được gộp về việc gốc theo từng người.
+	shares, err := repo.ProjectLogShares(ctx, e.p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(shares) != 1 || shares[0].TaskID != parent.ID || shares[0].UserID != e.mem.UserID ||
+		shares[0].Minutes != 120 || shares[0].UserName == "" {
+		t.Fatalf("ProjectLogShares = %+v, want 1 dòng (việc cha, Member, 120 phút)", shares)
+	}
+
 	all, err := repo.CompanyTasks(ctx)
 	if err != nil || len(all) != 2 {
 		t.Fatalf("CompanyTasks = %d %v, want 2", len(all), err)
@@ -92,21 +107,32 @@ func TestReport_RepoAndService_CF10_CF11(t *testing.T) {
 
 	// Service: Manager phụ trách xem được; Member trong dự án bị 403; Admin không xem được dự án → 404.
 	svc := report.NewService(repo, e.projects, time.Now)
-	rp, err := svc.ProjectReport(ctx, e.mgr, e.p.ID)
+	rp, err := svc.ProjectReport(ctx, e.mgr, e.p.ID, report.Period{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if rp.Summary.Counts.Total != 2 || rp.Summary.Counts.Done != 1 || rp.Summary.Hours.ActualMinutes != 120 {
 		t.Fatalf("tổng dự án: %+v", rp.Summary)
 	}
-	if _, err := svc.ProjectReport(ctx, e.mem, e.p.ID); !errors.Is(err, domain.ErrForbidden) {
+	// GV5: kỳ lọc theo ngày Done (giờ VN) — hôm nay giữ việc cha, hôm qua loại hết.
+	today := time.Now()
+	inToday, err := svc.ProjectReport(ctx, e.mgr, e.p.ID, report.Period{From: &today, To: &today})
+	if err != nil || inToday.Summary.Counts.Total != 1 || inToday.Summary.Counts.Done != 1 {
+		t.Fatalf("kỳ hôm nay = %+v %v, want 1 việc Done", inToday.Summary.Counts, err)
+	}
+	yesterday := today.AddDate(0, 0, -1)
+	inPast, err := svc.ProjectReport(ctx, e.mgr, e.p.ID, report.Period{To: &yesterday})
+	if err != nil || inPast.Summary.Counts.Total != 0 {
+		t.Fatalf("kỳ tới hôm qua = %+v %v, want 0", inPast.Summary.Counts, err)
+	}
+	if _, err := svc.ProjectReport(ctx, e.mem, e.p.ID, report.Period{}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("Member xem báo cáo = %v, want ErrForbidden", err)
 	}
 	admin := authz.Principal{UserID: newIntegrationUser(t, NewUserRepo(e.db), "adm@worktrack.local", domain.RoleAdmin), Role: domain.RoleAdmin}
-	if _, err := svc.ProjectReport(ctx, admin, e.p.ID); !errors.Is(err, domain.ErrProjectNotFound) {
+	if _, err := svc.ProjectReport(ctx, admin, e.p.ID, report.Period{}); !errors.Is(err, domain.ErrProjectNotFound) {
 		t.Fatalf("Admin xem báo cáo = %v, want ErrProjectNotFound", err)
 	}
-	if _, err := svc.CompanyReport(ctx, e.mgr); !errors.Is(err, domain.ErrForbidden) {
+	if _, err := svc.CompanyReport(ctx, e.mgr, report.Period{}); !errors.Is(err, domain.ErrForbidden) {
 		t.Fatalf("Manager xem Dashboard công ty = %v, want ErrForbidden", err)
 	}
 	wk, err := svc.MyWeek(ctx, e.mem)

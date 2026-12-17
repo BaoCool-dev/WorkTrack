@@ -122,7 +122,9 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 		return nil, domain.ErrAINoCandidates
 	}
 
-	in, refs := buildSuggestInput(t, cands)
+	// GV10: xếp hạng bằng luật trước — chỉ AIPromptCandidateMax người đứng đầu vào prompt.
+	ranked := rankCandidates(t, cands)
+	in, refs := buildSuggestInput(t, ranked[:min(len(ranked), domain.AIPromptCandidateMax)])
 	in.Model = cfg.Model
 	var picked []domain.AISuggestion
 	err = s.run(ctx, cfg, actor.UserID, p.ID, domain.AIKindSuggestAssignees, func(ctx context.Context) error {
@@ -133,7 +135,13 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 		picked, err = domain.ResolveAISuggestions(raw, refs)
 		return err
 	})
-	if err != nil {
+	switch {
+	case err == nil:
+	case aiFailed(err):
+		// Gemini lỗi/hết giờ: vẫn trả Top 3 theo bảng xếp hạng, lý do nói rõ không phải AI chọn.
+		// Lần gọi lỗi đã được ghi ai_usage_log trong run.
+		picked = fallbackSuggestions(ranked)
+	default:
 		return nil, err
 	}
 
@@ -150,6 +158,48 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 	return out, nil
 }
 
+// rankCandidates xếp ứng viên theo luật domain.RankCandidates (GV10), trả lại đúng kiểu Candidate.
+func rankCandidates(t domain.Task, cands []Candidate) []Candidate {
+	in := make([]domain.RankCandidate, len(cands))
+	byID := make(map[uuid.UUID]Candidate, len(cands))
+	for i, c := range cands {
+		skills := make([]string, len(c.Skills))
+		for j, sk := range c.Skills {
+			skills[j] = sk.Name
+		}
+		in[i] = domain.RankCandidate{UserID: c.UserID, Skills: skills, ActiveTasks: c.ActiveTasks,
+			TodoTasks: c.TodoTasks, OpenStoryPoints: c.OpenStoryPoints, WeekMinutes: c.WeekMinutes}
+		byID[c.UserID] = c
+	}
+	labels := make([]string, len(t.Labels))
+	for i, l := range t.Labels {
+		labels[i] = l.Name
+	}
+	ranked := domain.RankCandidates(in, t.Title, labels)
+	out := make([]Candidate, len(ranked))
+	for i, r := range ranked {
+		out[i] = byID[r.UserID]
+	}
+	return out
+}
+
+// aiFailed: lỗi phía Trợ lý AI (hết giờ, không gọi được, đầu ra sai sau lần thử lại) — trường hợp
+// được thay bằng xếp hạng tự động. Lỗi khác (hủy yêu cầu, không ghi được nhật ký) vẫn trả về.
+func aiFailed(err error) bool {
+	return errors.Is(err, domain.ErrAITimeout) || errors.Is(err, domain.ErrAIUnavailable) ||
+		errors.Is(err, domain.ErrAIBadOutput)
+}
+
+// fallbackSuggestions lấy Top AISuggestionCount của bảng xếp hạng làm gợi ý dự phòng.
+func fallbackSuggestions(ranked []Candidate) []domain.AISuggestion {
+	n := min(len(ranked), domain.AISuggestionCount)
+	out := make([]domain.AISuggestion, n)
+	for i := range n {
+		out[i] = domain.AISuggestion{UserID: ranked[i].UserID, Reason: domain.AIFallbackReason}
+	}
+	return out
+}
+
 // buildSuggestInput dựng prompt input ẩn danh và bảng mã → người thật.
 func buildSuggestInput(t domain.Task, cands []Candidate) (SuggestInput, map[string]uuid.UUID) {
 	refs := make(map[string]uuid.UUID, len(cands))
@@ -157,7 +207,8 @@ func buildSuggestInput(t domain.Task, cands []Candidate) (SuggestInput, map[stri
 	for i, c := range cands {
 		ref := "U" + strconv.Itoa(i+1)
 		refs[ref] = c.UserID
-		pcs = append(pcs, PromptCandidate{Ref: ref, Skills: c.Skills, ActiveTasks: c.ActiveTasks, WeekMinutes: c.WeekMinutes})
+		pcs = append(pcs, PromptCandidate{Ref: ref, Skills: c.Skills, ActiveTasks: c.ActiveTasks,
+			TodoTasks: c.TodoTasks, OpenStoryPoints: c.OpenStoryPoints, WeekMinutes: c.WeekMinutes})
 	}
 	labels := make([]string, 0, len(t.Labels))
 	for _, l := range t.Labels {

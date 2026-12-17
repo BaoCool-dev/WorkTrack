@@ -10,10 +10,21 @@ export type DeadlineState = 'on_time' | 'late' | 'no_due' | 'open'
  * Tổng hợp chỉ trên công việc GỐC (R08). Phần trăm là 0–100, làm tròn 1 chữ số;
  * null khi mẫu số bằng 0 — UI hiện "—" thay vì 0% gây hiểu nhầm.
  */
+export interface Compliance {
+  onTime: number
+  late: number
+  noDue: number
+  percent: number | null
+}
+
 export interface ReportSummary {
   counts: { todo: number; inProgress: number; done: number; total: number }
   storyPoints: { done: number; total: number }
-  compliance: { onTime: number; late: number; noDue: number; percent: number | null }
+  compliance: Compliance
+  /** GV8: đúng hạn so với hạn gốc (trước mọi lần gia hạn). */
+  originalCompliance: Compliance
+  /** GV8: tổng số lần gia hạn của các việc gốc. */
+  extensions: number
   hours: {
     estimatedMinutes: number
     actualMinutes: number
@@ -29,6 +40,14 @@ export interface AssigneeReport {
   userId: string | null
   name: string
   summary: ReportSummary
+  /** GV7: SP của việc gốc đã Done chia theo tỷ lệ phút người này log (1 chữ số thập phân). */
+  creditedStoryPoints: number
+}
+
+/** GV5: khoảng ngày lọc báo cáo, YYYY-MM-DD; chuỗi rỗng = không lọc đầu đó. */
+export interface ReportPeriod {
+  from: string
+  to: string
 }
 
 export interface TaskReportRow {

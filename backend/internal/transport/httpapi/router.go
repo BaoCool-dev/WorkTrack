@@ -212,6 +212,7 @@ func mountHTTP(r chi.Router, d Deps) {
 				// CF-08: Log time (cha và con); GET của việc cha gồm cả log của việc con.
 				r.Get("/time-logs", tlh.list)
 				r.Post("/time-logs", tlh.create)
+				r.Get("/time-log-window", tlh.window)
 				// CF-09: nghiệm thu — chỉ Manager phụ trách, chỉ khi thẻ ở cột "Chờ nghiệm thu".
 				r.Post("/review/approve", rh.approve)
 				r.Post("/review/reject", rh.reject)

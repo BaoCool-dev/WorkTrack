@@ -125,6 +125,13 @@ func TestTaskRepo_ServiceFlow_CF06(t *testing.T) {
 	if err != nil || mine.Total != 1 || mine.Items[0].ProjectName != "Cổng thông tin" {
 		t.Fatalf("việc của tôi: %+v %v", mine, err)
 	}
+	// K1: task_view mang trạng thái dự án cho cả danh sách và chi tiết.
+	if mine.Items[0].ProjectStatus != p.Status || p.Status == "" {
+		t.Fatalf("projectStatus việc của tôi = %q, dự án = %q", mine.Items[0].ProjectStatus, p.Status)
+	}
+	if one, err := tasks.Get(ctx, mem, mine.Items[0].ID); err != nil || one.ProjectStatus != p.Status {
+		t.Fatalf("projectStatus chi tiết = %q %v", one.ProjectStatus, err)
+	}
 	// Nhận việc không đổi cột (CF-06 chưa có chuyển cột) → việc còn ở nhóm todo, WIP = 0.
 	if n, err := tasks.MyWIP(ctx, mem); err != nil || n != 0 {
 		t.Fatalf("WIP khi còn ở todo: %d %v", n, err)
@@ -178,6 +185,35 @@ func TestTaskRepo_ServiceFlow_CF06(t *testing.T) {
 	if err := labels.Delete(ctx, admin, lb.ID); err != nil {
 		t.Fatalf("xóa nhãn: %v", err)
 	}
+
+	// GV8 (b): hạn gốc ghi lần đầu có hạn rồi giữ nguyên; mỗi lần lùi hạn tăng extension_count,
+	// kéo hạn sớm hơn thì không tăng.
+	gv8 := func(want time.Time, wantCount int) {
+		t.Helper()
+		var orig time.Time
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT original_due_date, extension_count FROM task WHERE id = $1`, tk3.ID).
+			Scan(&orig, &n); err != nil {
+			t.Fatal(err)
+		}
+		if !orig.Equal(want) || n != wantCount {
+			t.Fatalf("hạn gốc %v (muốn %v), số lần gia hạn %d (muốn %d)", orig, want, n, wantCount)
+		}
+	}
+	if _, err := tasks.Update(ctx, mgr, tk3.ID, task.Input{Title: "Có nhãn", DueDate: &due}); err != nil {
+		t.Fatal(err)
+	}
+	gv8(due, 0)
+	later := due.AddDate(0, 0, 3)
+	if _, err := tasks.Update(ctx, mgr, tk3.ID, task.Input{Title: "Có nhãn", DueDate: &later, DueDateReason: "Khách đổi lịch"}); err != nil {
+		t.Fatal(err)
+	}
+	gv8(due, 1)
+	earlier := due.AddDate(0, 0, 1)
+	if _, err := tasks.Update(ctx, mgr, tk3.ID, task.Input{Title: "Có nhãn", DueDate: &earlier}); err != nil {
+		t.Fatal(err)
+	}
+	gv8(due, 1)
 
 	// Cột còn việc không xóa được.
 	b, err := projects.GetBoard(ctx, mgr, p.ID)

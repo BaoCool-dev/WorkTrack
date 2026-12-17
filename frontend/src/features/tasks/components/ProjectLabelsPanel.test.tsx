@@ -73,14 +73,14 @@ describe('ProjectLabelsPanel — nhãn riêng của dự án', () => {
     expect(await screen.findByText(t.loadError)).toBeInTheDocument()
   })
 
-  it('thêm nhãn gửi POST vào dự án, tên được cắt khoảng trắng', async () => {
+  it('thêm nhãn gửi POST vào dự án, tên được cắt và gộp khoảng trắng', async () => {
     mockProject()
     let body: unknown
     server.use(
       mock.post(URL_LABELS, async ({ request }) => {
         body = await request.json()
         return HttpResponse.json(
-          { id: 'l-9', name: 'Momo', scope: 'project', projectId: 'p-1', taskCount: 0 },
+          { id: 'l-9', name: 'Momo Pay', scope: 'project', projectId: 'p-1', taskCount: 0 },
           { status: 201 },
         )
       }),
@@ -90,12 +90,27 @@ describe('ProjectLabelsPanel — nhãn riêng của dự án', () => {
     await findTable()
     await user.click(screen.getByRole('button', { name: t.add }))
     const dialog = await screen.findByRole('dialog', { name: t.createTitle })
-    await user.type(within(dialog).getByLabelText(t.name), '  Momo  ')
+    await user.type(within(dialog).getByLabelText(t.name), '  Momo    Pay  ')
     await user.click(within(dialog).getByRole('button', { name: t.save }))
     await waitFor(() => {
-      expect(body).toEqual({ name: 'Momo' })
+      expect(body).toEqual({ name: 'Momo Pay' })
     })
     expect(await screen.findByText(t.created)).toBeInTheDocument()
+  })
+
+  it('nhập dở tên nhãn mà Hủy thì hỏi "Bỏ thay đổi chưa lưu?"', async () => {
+    mockProject()
+    setup('manager')
+    const user = userEvent.setup()
+    const common = messages.common
+    await findTable()
+    await user.click(screen.getByRole('button', { name: t.add }))
+    const dialog = await screen.findByRole('dialog', { name: t.createTitle })
+    await user.type(within(dialog).getByLabelText(t.name), 'Mo')
+    await user.click(within(dialog).getByRole('button', { name: common.cancel }))
+    const ask = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await user.click(ask.getByRole('button', { name: common.discard }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('tên trống báo lỗi, không gửi request', async () => {

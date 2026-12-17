@@ -21,3 +21,13 @@ export { LabelChip } from './LabelChip'
 export { HoursLegend, HoursLevelMark } from './HoursLevelMark'
 export { barClass, toneClass } from './hoursTone'
 export { PageHeader, PageHeaderActions } from './PageHeader'
+export { DiscardButtons } from './DiscardButtons'
+export { useDiscardGuard } from './useDiscardGuard'
+export {
+  DonutChart,
+  GroupedBarChart,
+  type BarGroup,
+  type BarSeries,
+  type ChartTone,
+  type DonutSlice,
+} from './charts'

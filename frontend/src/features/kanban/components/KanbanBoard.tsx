@@ -14,8 +14,20 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useAuth } from '@/features/auth'
-import { useBoard, useProjectMembers, type Board, type Project } from '@/features/projects'
-import { TaskDetailDialog, TaskFormDialog, useCreateTask, type Task } from '@/features/tasks'
+import {
+  isProjectClosed,
+  useBoard,
+  useProjectMembers,
+  type Board,
+  type Project,
+} from '@/features/projects'
+import {
+  ProjectClosedNote,
+  TaskDetailDialog,
+  TaskFormDialog,
+  useCreateTask,
+  type Task,
+} from '@/features/tasks'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
 import { Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui'
@@ -91,9 +103,12 @@ interface CanvasProps extends KanbanBoardProps {
   tasks: Task[]
 }
 
-function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
+function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: CanvasProps) {
   const { user } = useAuth()
   const viewerId = user?.id ?? ''
+  // Dự án đã hoàn thành/hủy: server chặn tạo/sửa/kéo việc (EnsureOpen) → bảng chỉ còn xem.
+  const closed = isProjectClosed(project.status)
+  const canManage = canManagePerm && !closed
   const boardRole: BoardRole = user ? boardRoleOf(user, project.manager.id) : null
   const members = useProjectMembers(project.id)
   const socket = useProjectSocket(project.id)
@@ -144,20 +159,29 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
           {boardRole === 'member' && (
             <WipChip current={wipByAssignee(tasks).get(viewerId) ?? 0} limit={project.wipLimit} />
           )}
-          {canManage && <WipLimitControl key={project.wipLimit} project={project} />}
+          {/* H5: dự án đã đóng thì server khóa cả WIP (PROJECT_CLOSED) → khóa ô, nêu lý do cạnh ô. */}
+          {canManagePerm && (
+            <WipLimitControl
+              key={project.wipLimit}
+              project={project}
+              lockedReason={
+                closed ? t.wip.lockedClosed(messages.projects.status[project.status]) : undefined
+              }
+            />
+          )}
           <LiveIndicator status={socket.status} viewers={viewers} />
         </div>
       </div>
 
       {socket.status === 'lost' && <DisconnectBanner />}
       {drag.saveError && <SaveErrorBanner message={drag.saveError} onDismiss={drag.dismissError} />}
-      <RoleNote boardRole={boardRole} />
+      {closed ? <ProjectClosedNote status={project.status} /> : <RoleNote boardRole={boardRole} />}
       {tasks.length >= BOARD_MAX_TASKS && <BoardCappedBanner max={BOARD_MAX_TASKS} />}
 
       {tasks.length === 0 ? (
         <EmptyState
-          title={canManage ? t.emptyManager : t.emptyMember}
-          description={canManage ? t.emptyManagerHint : t.emptyMemberHint}
+          title={canManagePerm ? t.emptyManager : t.emptyMember}
+          description={canManagePerm ? t.emptyManagerHint : t.emptyMemberHint}
           actions={
             canManage ? (
               <Button
@@ -218,7 +242,7 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
                       <DraggableTaskCard
                         key={task.id}
                         task={task}
-                        draggable={canDragTask(boardRole, viewerId, task)}
+                        draggable={!closed && canDragTask(boardRole, viewerId, task)}
                         onOpen={setOpened}
                       />
                     ))}
@@ -292,7 +316,8 @@ function BoardCanvas({ project, canManage, board, tasks }: CanvasProps) {
       {opened && (
         <TaskDetailDialog
           initial={opened}
-          canEdit={canManage}
+          canEdit={canManagePerm}
+          projectStatus={project.status}
           onClose={() => {
             setOpened(null)
           }}

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { messages } from '@/shared/lib/messages'
+import { normalizeName } from '@/shared/lib/normalizeName'
 import {
   COLUMN_NAME_MAX,
   PROJECT_DESCRIPTION_MAX,
@@ -20,14 +21,18 @@ const optionalDate = z
   .regex(/^(\d{4}-\d{2}-\d{2})?$/)
   .transform((v) => (v === '' ? null : v))
 
-// Khớp domain/project.go: tên 1–150 ký tự (gộp khoảng trắng ở server), mô tả ≤ 2000.
+// Khớp domain/project.go: tên 1–150 ký tự (chuẩn hóa NFC + gộp khoảng trắng như server), mô tả ≤ 2000.
 export const projectFormSchema = z
   .object({
     name: z
       .string()
-      .trim()
-      .min(1, t.form.nameRequired)
-      .refine((v) => runeLen(v) <= PROJECT_NAME_MAX, t.form.nameTooLong),
+      .transform(normalizeName)
+      .pipe(
+        z
+          .string()
+          .min(1, t.form.nameRequired)
+          .refine((v) => runeLen(v) <= PROJECT_NAME_MAX, t.form.nameTooLong),
+      ),
     description: z
       .string()
       .trim()
@@ -46,9 +51,13 @@ export type ProjectFormValues = z.output<typeof projectFormSchema>
 export const columnFormSchema = z.object({
   name: z
     .string()
-    .trim()
-    .min(1, t.columns.nameRequired)
-    .refine((v) => runeLen(v) <= COLUMN_NAME_MAX, t.columns.nameTooLong),
+    .transform(normalizeName)
+    .pipe(
+      z
+        .string()
+        .min(1, t.columns.nameRequired)
+        .refine((v) => runeLen(v) <= COLUMN_NAME_MAX, t.columns.nameTooLong),
+    ),
   statusGroup: z.enum(STATUS_GROUPS as [StatusGroup, ...StatusGroup[]]),
 })
 export type ColumnFormInput = z.input<typeof columnFormSchema>

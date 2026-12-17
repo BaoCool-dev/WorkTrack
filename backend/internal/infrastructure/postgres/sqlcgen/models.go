@@ -167,6 +167,8 @@ type Task struct {
 	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt        pgtype.Timestamptz `json:"updatedAt"`
 	Version          int32              `json:"version"`
+	OriginalDueDate  pgtype.Date        `json:"originalDueDate"`
+	ExtensionCount   int32              `json:"extensionCount"`
 }
 
 type TaskComment struct {
@@ -228,6 +230,7 @@ type TaskView struct {
 	ActualMinutes    int32              `json:"actualMinutes"`
 	SubtaskCount     int32              `json:"subtaskCount"`
 	SubtaskDoneCount int32              `json:"subtaskDoneCount"`
+	ProjectStatus    string             `json:"projectStatus"`
 }
 
 type TimeLog struct {

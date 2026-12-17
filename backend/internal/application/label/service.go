@@ -180,7 +180,13 @@ func (s *Service) requireProjectManager(ctx context.Context, actor authz.Princip
 	if err != nil {
 		return err
 	}
-	return authz.RequireProjectManager(actor, p.ManagerID)
+	if err := authz.RequireProjectManager(actor, p.ManagerID); err != nil {
+		return err
+	}
+	// H5: nhãn riêng là một phần cấu hình dự án → dự án đã đóng thì khóa, phải mở lại trước.
+	// Kiểm trước transaction (không khóa dòng dự án) là đủ: nhãn không ảnh hưởng số liệu,
+	// lỡ trùng lúc vừa đóng dự án cũng không làm sai báo cáo.
+	return p.Status.EnsureConfigOpen()
 }
 
 // CreateForProject thêm nhãn riêng cho dự án.

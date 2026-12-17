@@ -17,8 +17,10 @@ SELECT v.id, v.project_id, v.title, v.assignee_id, v.assignee_name, v.status_gro
        v.story_point, v.estimated_minutes, v.actual_minutes, v.due_date,
        CASE WHEN v.status_group = 'done' THEN COALESCE(d.done_at, v.updated_at) END::timestamptz AS done_at,
        EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id) AS reviewed,
-       EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id AND r.decision = 'rejected') AS rejected
+       EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id AND r.decision = 'rejected') AS rejected,
+       t.original_due_date, t.extension_count
 FROM task_view v
+JOIN task t ON t.id = v.id
 LEFT JOIN LATERAL (
     SELECT max(h.moved_at) AS done_at
     FROM task_move_history h
@@ -45,6 +47,8 @@ type ListCompanyReportTasksRow struct {
 	DoneAt           pgtype.Timestamptz `json:"doneAt"`
 	Reviewed         bool               `json:"reviewed"`
 	Rejected         bool               `json:"rejected"`
+	OriginalDueDate  pgtype.Date        `json:"originalDueDate"`
+	ExtensionCount   int32              `json:"extensionCount"`
 }
 
 // Công việc gốc của mọi dự án — Dashboard CEO (chỉ đọc). Cùng cột với ListProjectReportTasks.
@@ -71,6 +75,52 @@ func (q *Queries) ListCompanyReportTasks(ctx context.Context) ([]ListCompanyRepo
 			&i.DoneAt,
 			&i.Reviewed,
 			&i.Rejected,
+			&i.OriginalDueDate,
+			&i.ExtensionCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProjectLogShares = `-- name: ListProjectLogShares :many
+SELECT COALESCE(t.parent_task_id, t.id)::uuid AS root_task_id, l.user_id,
+       u.full_name AS user_name, sum(l.minutes)::integer AS minutes
+FROM time_log l
+JOIN task t ON t.id = l.task_id
+JOIN app_user u ON u.id = l.user_id
+WHERE t.project_id = $1
+GROUP BY 1, 2, 3
+`
+
+type ListProjectLogSharesRow struct {
+	RootTaskID uuid.UUID `json:"rootTaskId"`
+	UserID     uuid.UUID `json:"userId"`
+	UserName   string    `json:"userName"`
+	Minutes    int32     `json:"minutes"`
+}
+
+// GV7 (b): phút mỗi người đã ghi trên từng công việc gốc của dự án (giờ ghi trên con cộng về cha)
+// — dữ liệu cho "SP được ghi nhận". Công thức chia nằm ở domain.CreditStoryPoints.
+func (q *Queries) ListProjectLogShares(ctx context.Context, projectID uuid.UUID) ([]ListProjectLogSharesRow, error) {
+	rows, err := q.db.Query(ctx, listProjectLogShares, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListProjectLogSharesRow{}
+	for rows.Next() {
+		var i ListProjectLogSharesRow
+		if err := rows.Scan(
+			&i.RootTaskID,
+			&i.UserID,
+			&i.UserName,
+			&i.Minutes,
 		); err != nil {
 			return nil, err
 		}
@@ -88,8 +138,10 @@ SELECT v.id, v.project_id, v.title, v.assignee_id, v.assignee_name, v.status_gro
        v.story_point, v.estimated_minutes, v.actual_minutes, v.due_date,
        CASE WHEN v.status_group = 'done' THEN COALESCE(d.done_at, v.updated_at) END::timestamptz AS done_at,
        EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id) AS reviewed,
-       EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id AND r.decision = 'rejected') AS rejected
+       EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id AND r.decision = 'rejected') AS rejected,
+       t.original_due_date, t.extension_count
 FROM task_view v
+JOIN task t ON t.id = v.id
 LEFT JOIN LATERAL (
     SELECT max(h.moved_at) AS done_at
     FROM task_move_history h
@@ -116,6 +168,8 @@ type ListProjectReportTasksRow struct {
 	DoneAt           pgtype.Timestamptz `json:"doneAt"`
 	Reviewed         bool               `json:"reviewed"`
 	Rejected         bool               `json:"rejected"`
+	OriginalDueDate  pgtype.Date        `json:"originalDueDate"`
+	ExtensionCount   int32              `json:"extensionCount"`
 }
 
 // CF-10, CF-11 — dữ liệu thô cho báo cáo. Công thức tính nằm ở domain/report.go (test KPI 3),
@@ -149,6 +203,8 @@ func (q *Queries) ListProjectReportTasks(ctx context.Context, projectID uuid.UUI
 			&i.DoneAt,
 			&i.Reviewed,
 			&i.Rejected,
+			&i.OriginalDueDate,
+			&i.ExtensionCount,
 		); err != nil {
 			return nil, err
 		}

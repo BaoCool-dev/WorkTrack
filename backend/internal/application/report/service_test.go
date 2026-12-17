@@ -44,11 +44,20 @@ type fakeStore struct {
 	from, to time.Time
 	userID   uuid.UUID
 	fail     bool
+	tasks    []domain.ReportTask // nil → một việc todo quá hạn mặc định
+	shares   []domain.LogShare
+}
+
+func (f *fakeStore) ProjectLogShares(_ context.Context, _ uuid.UUID) ([]domain.LogShare, error) {
+	return f.shares, nil
 }
 
 func (f *fakeStore) ProjectTasks(_ context.Context, _ uuid.UUID) ([]domain.ReportTask, error) {
 	if f.fail {
 		return nil, errors.New("db down")
+	}
+	if f.tasks != nil {
+		return f.tasks, nil
 	}
 	due := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
 	return []domain.ReportTask{
@@ -89,7 +98,7 @@ func TestProjectReportAuthz(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got, err := newSvc(&fakeStore{}).ProjectReport(context.Background(), c.actor, pid)
+			got, err := newSvc(&fakeStore{}).ProjectReport(context.Background(), c.actor, pid, report.Period{})
 			if !errors.Is(err, c.want) {
 				t.Fatalf("err = %v, want %v", err, c.want)
 			}
@@ -101,19 +110,54 @@ func TestProjectReportAuthz(t *testing.T) {
 }
 
 func TestProjectReportStoreError(t *testing.T) {
-	_, err := newSvc(&fakeStore{fail: true}).ProjectReport(context.Background(), pr(managerID, domain.RoleManager), pid)
+	_, err := newSvc(&fakeStore{fail: true}).ProjectReport(context.Background(), pr(managerID, domain.RoleManager), pid, report.Period{})
 	if err == nil {
 		t.Fatal("muốn lỗi khi store lỗi")
 	}
 }
 
+// GV5 + GV7: có from/to thì chỉ còn việc Done trong khoảng; SP được ghi nhận chia theo phút ghi.
+func TestProjectReportPeriodAndCredit(t *testing.T) {
+	sp := 4
+	in := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	out := time.Date(2026, 10, 1, 9, 0, 0, 0, time.UTC)
+	t1, t2 := uuid.New(), uuid.New()
+	st := &fakeStore{
+		tasks: []domain.ReportTask{
+			{ID: t1, ProjectID: pid, StatusGroup: domain.GroupDone, StoryPoint: &sp, AssigneeID: &memberID, AssigneeName: "M", DoneAt: &in},
+			{ID: t2, ProjectID: pid, StatusGroup: domain.GroupDone, StoryPoint: &sp, AssigneeID: &memberID, AssigneeName: "M", DoneAt: &out},
+			{ID: uuid.New(), ProjectID: pid, StatusGroup: domain.GroupInProgress},
+		},
+		shares: []domain.LogShare{
+			{TaskID: t1, UserID: memberID, UserName: "M", Minutes: 90},
+			{TaskID: t1, UserID: managerID, UserName: "Q", Minutes: 30},
+		},
+	}
+	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+	got, err := newSvc(st).ProjectReport(context.Background(), pr(managerID, domain.RoleManager), pid, report.Period{From: &from, To: &to})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Tasks) != 1 || got.Tasks[0].ID != t1 {
+		t.Fatalf("tasks = %+v, muốn chỉ việc Done trong tháng 11", got.Tasks)
+	}
+	credit := map[string]float64{}
+	for _, a := range got.Assignees {
+		credit[a.Name] = a.CreditedStoryPoints
+	}
+	if credit["M"] != 3.0 || credit["Q"] != 1.0 {
+		t.Errorf("credit = %v, muốn M 3.0 · Q 1.0 (4 SP × 90/120 và 30/120)", credit)
+	}
+}
+
 func TestCompanyReportOnlyCEO(t *testing.T) {
 	for _, r := range []domain.Role{domain.RoleAdmin, domain.RoleManager, domain.RoleMember} {
-		if _, err := newSvc(&fakeStore{}).CompanyReport(context.Background(), pr(uuid.New(), r)); !errors.Is(err, domain.ErrForbidden) {
+		if _, err := newSvc(&fakeStore{}).CompanyReport(context.Background(), pr(uuid.New(), r), report.Period{}); !errors.Is(err, domain.ErrForbidden) {
 			t.Fatalf("%s: err = %v, want ErrForbidden", r, err)
 		}
 	}
-	got, err := newSvc(&fakeStore{}).CompanyReport(context.Background(), pr(ceoID, domain.RoleCEO))
+	got, err := newSvc(&fakeStore{}).CompanyReport(context.Background(), pr(ceoID, domain.RoleCEO), report.Period{})
 	if err != nil {
 		t.Fatal(err)
 	}

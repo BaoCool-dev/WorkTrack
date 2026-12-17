@@ -96,7 +96,6 @@ export function MyTasksView() {
     <div className="flex flex-col gap-4">
       <header className="flex items-baseline gap-3">
         <h1 className="text-lg font-bold text-ink">{t.mine.title}</h1>
-        <p className="text-sm text-ink-muted">{t.mine.meta}</p>
         {wip.data !== undefined && (
           <div className="ml-auto flex items-baseline gap-2">
             <span

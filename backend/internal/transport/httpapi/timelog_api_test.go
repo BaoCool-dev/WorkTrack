@@ -17,6 +17,7 @@ import (
 // fakeTimeLogs giả timelog.Service để test tầng HTTP: giải mã, ánh xạ lỗi, định dạng JSON (CF-08).
 type fakeTimeLogs struct {
 	err     error
+	closed  bool
 	called  bool
 	gotID   uuid.UUID
 	gotIn   timelog.Input
@@ -46,6 +47,11 @@ func (f *fakeTimeLogs) Create(_ context.Context, _ authz.Principal, taskID uuid.
 func (f *fakeTimeLogs) Delete(_ context.Context, _ authz.Principal, id uuid.UUID) error {
 	f.called, f.gotID = true, id
 	return f.err
+}
+
+func (f *fakeTimeLogs) WindowClosed(_ context.Context, _ authz.Principal, taskID uuid.UUID) (bool, error) {
+	f.called, f.gotID = true, taskID
+	return f.closed, f.err
 }
 
 func newTimeLogAPI(t *testing.T, f *fakeTimeLogs) testAPI {
@@ -126,6 +132,53 @@ func TestTimeLogAPI_ErrorMapping_CF08(t *testing.T) {
 		"/api/v1/time-logs/"+uuid.NewString(), "", withToken("valid-member"))
 	if rec.Code != http.StatusNotFound || errCode(t, rec) != "TIME_LOG_NOT_FOUND" {
 		t.Errorf("delete not found: %d %s", rec.Code, errCode(t, rec))
+	}
+}
+
+// Màn chi tiết hỏi trước "việc đã khóa log giờ chưa" để tắt nút và nêu lý do (R09, CF-08).
+func TestTimeLogAPI_Window_CF08(t *testing.T) {
+	tid := uuid.New()
+	for _, closed := range []bool{true, false} {
+		f := &fakeTimeLogs{closed: closed}
+		rec := newTimeLogAPI(t, f).do(t, http.MethodGet, "/api/v1/tasks/"+tid.String()+"/time-log-window", "", withToken("valid-member"))
+		if rec.Code != http.StatusOK || f.gotID != tid {
+			t.Fatalf("closed=%v: status=%d gotID=%v", closed, rec.Code, f.gotID)
+		}
+		var body struct {
+			Closed bool `json:"closed"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Closed != closed {
+			t.Errorf("closed=%v: body=%s err=%v", closed, rec.Body.String(), err)
+		}
+	}
+}
+
+func TestTimeLogAPI_WindowErrors_CF08(t *testing.T) {
+	cases := []struct {
+		name   string
+		path   string
+		tok    bool
+		err    error
+		status int
+	}{
+		{"chưa đăng nhập", "/api/v1/tasks/" + uuid.NewString() + "/time-log-window", false, nil, http.StatusUnauthorized},
+		{"id sai", "/api/v1/tasks/abc/time-log-window", true, nil, http.StatusBadRequest},
+		{"không thấy việc", "/api/v1/tasks/" + uuid.NewString() + "/time-log-window", true, domain.ErrTaskNotFound, http.StatusNotFound},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeTimeLogs{err: c.err}
+			a := newTimeLogAPI(t, f)
+			var rec interface{ Result() *http.Response }
+			if c.tok {
+				rec = a.do(t, http.MethodGet, c.path, "", withToken("valid-member"))
+			} else {
+				rec = a.do(t, http.MethodGet, c.path, "")
+			}
+			if got := rec.Result().StatusCode; got != c.status {
+				t.Errorf("status=%d want %d", got, c.status)
+			}
+		})
 	}
 }
 

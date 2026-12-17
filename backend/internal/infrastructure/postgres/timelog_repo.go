@@ -52,6 +52,20 @@ func (r TimeLogRepo) LastDoneAt(ctx context.Context, taskID uuid.UUID) (*time.Ti
 	return timePtr(v), nil
 }
 
+// LockUserDay khóa tư vấn (người, ngày) tới hết transaction rồi mới cộng phút (H1): đọc tổng
+// SAU khóa nên lần ghi song song thứ hai thấy cả phút của lần thứ nhất.
+func (r TimeLogRepo) LockUserDay(ctx context.Context, userID uuid.UUID, workDate time.Time) (int, error) {
+	d := pgtype.Date{Time: workDate, Valid: true}
+	if err := r.q.LockUserLogDay(ctx, sqlcgen.LockUserLogDayParams{UserID: userID, WorkDate: d}); err != nil {
+		return 0, fmt.Errorf("postgres.TimeLogRepo lock user day: %w", err)
+	}
+	total, err := r.q.SumUserLogMinutesOnDate(ctx, sqlcgen.SumUserLogMinutesOnDateParams{UserID: userID, WorkDate: d})
+	if err != nil {
+		return 0, fmt.Errorf("postgres.TimeLogRepo sum user day: %w", err)
+	}
+	return int(total), nil
+}
+
 // Create lưu một dòng log. CHECK ở CSDL là lưới an toàn sau validate ở domain.
 func (r TimeLogRepo) Create(ctx context.Context, l timelog.NewLog) (uuid.UUID, error) {
 	id, err := r.q.CreateTimeLog(ctx, sqlcgen.CreateTimeLogParams{

@@ -5,6 +5,7 @@ export function makeTask(over: Partial<Task> = {}): Task {
     id: 't-1',
     projectId: 'p-1',
     projectName: 'Cổng thông tin khách hàng',
+    projectStatus: 'in_progress',
     parentId: null,
     title: 'Thiết kế API đăng nhập',
     description: 'Endpoint đăng nhập + refresh token.',

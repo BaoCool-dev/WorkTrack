@@ -1,5 +1,5 @@
 import { statusGroupTone } from '@/features/projects'
-import { formatDate, formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
+import { formatDate, formatMinutesAsHours, formatNumber, overdueDays } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { Badge, cellClass, DataTable, LabelChip } from '@/shared/ui'
 import type { Task } from '../model/types'
@@ -11,6 +11,17 @@ export interface TaskTableProps {
   /** Hiện cột Dự án (trang "Công việc của tôi" gom nhiều dự án). */
   showProject?: boolean
   onOpen: (task: Task) => void
+}
+
+/** Dòng "Quá hạn N ngày" dưới hạn chót — cùng luật với thẻ Kanban: việc đã ở nhóm hoàn thành thì không nhắc. */
+function OverdueNote({ task }: { task: Task }) {
+  const days = task.column.statusGroup === 'done' ? 0 : overdueDays(task.dueDate)
+  if (days <= 0) return null
+  return (
+    <span className="block text-sm font-semibold text-bad">
+      {messages.kanban.overdue(formatNumber(days))}
+    </span>
+  )
 }
 
 /** Bảng công việc cha (CF-06): dùng chung cho tab Công việc của dự án và "Công việc của tôi". */
@@ -63,7 +74,8 @@ export function TaskTable({ tasks, showProject = false, onOpen }: TaskTableProps
             )}
           </td>
           <td className={`${cellClass} num text-ink-muted`}>
-            {formatDate(task.dueDate) ?? t.list.none}
+            <span>{formatDate(task.dueDate) ?? t.list.none}</span>
+            <OverdueNote task={task} />
           </td>
           <td className={cellClass}>
             {task.labels.length === 0 ? (

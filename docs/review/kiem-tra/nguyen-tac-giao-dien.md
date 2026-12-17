@@ -28,6 +28,8 @@ Layout chung đổi min-width 1195→1024px ở vòng 7b — kiểm Kanban và C
 
 Đã áp dụng cho Admin (nhánh `fix/validation-admin`). Khi sang vai trò khác thì áp dụng sau, nhưng **hỏi anh trước** cho từng chỗ giống trường hợp dưới.
 
+Đã áp cho Manager, Member, CEO ngày 16/12/2026 (nhánh `fix/validation-role-khac`), trừ các mục chờ anh quyết trong `audit-validation-role-khac.md`.
+
 | #   | Nguyên tắc                                                                                                                        | Ví dụ đã áp dụng ở Admin                                                                                                     |
 | --- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | V1  | Backend chặn thật. Giao diện báo trước bằng cách khóa nút và nêu lý do ngay tại chỗ                                               | Hộp xóa phòng ban còn phòng con/nhân sự, chức danh/kỹ năng đang dùng: nút Xóa bị khóa kèm lý do; ô Story Point khi còn dự án chạy dở |

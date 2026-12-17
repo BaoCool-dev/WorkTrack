@@ -59,6 +59,28 @@ func (s *Service) List(ctx context.Context, actor authz.Principal, taskID uuid.U
 	return domain.Page[domain.TimeLog]{Items: items, Page: p.Page, PageSize: p.PageSize, Total: total}, nil
 }
 
+// WindowClosed cho biết công việc đã khóa Log time chưa: chính nó hoặc việc cha đã Done quá 24 giờ.
+// Chỉ để giao diện khóa nút và nêu lý do TRƯỚC khi người dùng gửi (nguyên tắc 16/12);
+// Create/Delete vẫn kiểm lại trong giao dịch đã khóa, vì trạng thái có thể đổi ngay sau lúc đọc.
+func (s *Service) WindowClosed(ctx context.Context, actor authz.Principal, taskID uuid.UUID) (bool, error) {
+	t, _, err := s.view(ctx, actor, taskID)
+	if err != nil {
+		return false, err
+	}
+	root, err := rootOf(ctx, s.store, t)
+	if err != nil {
+		return false, err
+	}
+	err = checkWindows(ctx, s.store, s.now(), t, root)
+	if errors.Is(err, domain.ErrTimeLogClosed) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return false, nil
+}
+
 // Create ghi giờ lên công việc (cha hoặc con).
 // Kiểm quyền hai lần: trước giao dịch để trả lỗi sớm, và trong giao dịch đã khóa
 // để không lệch khi Manager vừa giao lại việc hoặc vừa kéo việc sang Done.
@@ -90,6 +112,15 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, taskID uuid
 			return err
 		}
 		if err := checkWindows(ctx, st, now, locked, root); err != nil {
+			return err
+		}
+		// H1: khóa (người, ngày log) rồi mới cộng tổng — hai lần ghi song song không cùng lọt.
+		// Khóa này lấy SAU khóa dự án/công việc; mọi lối ghi log đều theo cùng thứ tự nên không deadlock.
+		logged, err := st.LockUserDay(ctx, actor.UserID, workDate)
+		if err != nil {
+			return fmt.Errorf("lock user day: %w", err)
+		}
+		if err := domain.CheckDailyLogTotal(logged, in.Minutes); err != nil {
 			return err
 		}
 		rootID = root.ID
@@ -205,9 +236,15 @@ func checkWindows(ctx context.Context, st Store, now time.Time, tasks ...domain.
 }
 
 // lockTask khóa dự án rồi công việc (thứ tự cố định như kanban.Service.Move) và đọc bản đã khóa.
+// H6: dự án đã hoàn thành/hủy thì không ghi hay xóa log giờ — số giờ của dự án đã chốt.
+// Kiểm trên bản đã khóa nên không lọt khi Manager vừa đóng dự án cùng lúc.
 func lockTask(ctx context.Context, st Store, projectID, id uuid.UUID) (domain.Task, error) {
-	if _, err := st.LockProject(ctx, projectID); err != nil {
+	lp, err := st.LockProject(ctx, projectID)
+	if err != nil {
 		return domain.Task{}, fmt.Errorf("lock project: %w", err)
+	}
+	if err := lp.EnsureOpen(); err != nil {
+		return domain.Task{}, err
 	}
 	if err := st.Lock(ctx, id); err != nil {
 		return domain.Task{}, fmt.Errorf("lock task: %w", err)

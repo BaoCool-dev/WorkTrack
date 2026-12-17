@@ -27,6 +27,30 @@ func newIntegrationUser(t *testing.T, users *UserRepo, email string, role domain
 	return id
 }
 
+// Tên tiếng Việt gõ dạng tổ hợp (NFD) và dạng dựng sẵn (NFC) phải bị coi là trùng
+// với ràng buộc lower(name) của CSDL — nhờ service chuẩn hóa NFC trước khi ghi.
+func TestProjectRepo_NameNFCDuplicate_CF03(t *testing.T) {
+	pool := newTestPool(t)
+	ctx := t.Context()
+	mgrID := newIntegrationUser(t, NewUserRepo(pool), "mgr-nfc@worktrack.local", domain.RoleManager)
+	svc := project.NewService(NewProjectRepo(pool), NewProjectTx(pool))
+	mgr := authz.Principal{UserID: mgrID, Role: domain.RoleManager}
+
+	p, err := svc.Create(ctx, mgr, project.Input{Name: "Dự án A"})
+	if err != nil {
+		t.Fatalf("tạo dự án dạng dựng sẵn: %v", err)
+	}
+	if _, err := svc.Create(ctx, mgr, project.Input{Name: "Dự án A"}); !errors.Is(err, domain.ErrProjectNameTaken) {
+		t.Fatalf("trùng tên dự án dạng tổ hợp NFD: %v", err)
+	}
+	if _, err := svc.AddColumn(ctx, mgr, p.ID, "Chờ duyệt", "in_progress"); err != nil {
+		t.Fatalf("thêm cột dạng dựng sẵn: %v", err)
+	}
+	if _, err := svc.AddColumn(ctx, mgr, p.ID, "Chờ duyệt", "in_progress"); !errors.Is(err, domain.ErrColumnNameTaken) {
+		t.Fatalf("trùng tên cột dạng tổ hợp NFD: %v", err)
+	}
+}
+
 // Chạy Service thật trên Postgres: transaction, ràng buộc DEFERRABLE vị trí cột, cascade luật chuyển.
 func TestProjectRepo_ServiceFlow_CF03(t *testing.T) {
 	pool := newTestPool(t)

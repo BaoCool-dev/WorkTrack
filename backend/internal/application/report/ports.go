@@ -23,6 +23,14 @@ type Store interface {
 	Projects(ctx context.Context) ([]domain.ReportProject, error)
 	// UserMinutes: tổng phút người dùng đã ghi với ngày làm việc trong [from, to].
 	UserMinutes(ctx context.Context, userID uuid.UUID, from, to time.Time) (int, error)
+	// ProjectLogShares: tổng phút mỗi người đã ghi trên từng việc gốc (gộp việc con) của dự án (GV7).
+	ProjectLogShares(ctx context.Context, projectID uuid.UUID) ([]domain.LogShare, error)
+}
+
+// Period là khoảng lọc theo ngày Done (GV5). Đầu nào nil thì không giới hạn đầu đó;
+// cả hai nil là không lọc (hành vi cũ).
+type Period struct {
+	From, To *time.Time
 }
 
 // Projects kiểm quyền xem dự án (ErrProjectNotFound nếu không xem được).

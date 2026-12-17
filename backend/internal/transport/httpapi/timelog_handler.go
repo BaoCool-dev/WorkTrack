@@ -21,6 +21,12 @@ type TimeLogService interface {
 	List(ctx context.Context, actor authz.Principal, taskID uuid.UUID, p domain.PageRequest) (domain.Page[domain.TimeLog], error)
 	Create(ctx context.Context, actor authz.Principal, taskID uuid.UUID, in timelog.Input) (domain.TimeLog, error)
 	Delete(ctx context.Context, actor authz.Principal, logID uuid.UUID) error
+	WindowClosed(ctx context.Context, actor authz.Principal, taskID uuid.UUID) (bool, error)
+}
+
+// timeLogWindowResponse: closed = việc (hoặc việc cha) đã Done quá 24 giờ, không log/xóa giờ được nữa.
+type timeLogWindowResponse struct {
+	Closed bool `json:"closed"`
 }
 
 var errTimeLogIDInvalid = errBadRequest("TIME_LOG_ID_INVALID", "Mã log giờ không hợp lệ")
@@ -86,6 +92,22 @@ func (h *timeLogHandler) list(w http.ResponseWriter, r *http.Request) {
 		out = append(out, toTimeLogResponse(l))
 	}
 	writeJSON(w, http.StatusOK, pageResponse[timeLogResponse]{Items: out, Page: res.Page, PageSize: res.PageSize, Total: res.Total})
+}
+
+// window: giao diện hỏi trước để khóa nút Log giờ/Xóa log và nêu lý do (không thay việc kiểm khi ghi).
+func (h *timeLogHandler) window(w http.ResponseWriter, r *http.Request) {
+	actor, _ := principalFrom(r.Context())
+	taskID, err := pathUUID(r, "taskID", errTaskIDInvalid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	closed, err := h.svc.WindowClosed(r.Context(), actor, taskID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, timeLogWindowResponse{Closed: closed})
 }
 
 func (h *timeLogHandler) create(w http.ResponseWriter, r *http.Request) {

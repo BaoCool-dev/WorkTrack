@@ -70,10 +70,25 @@ UPDATE project SET wip_limit = @wip_limit, updated_at = now() WHERE id = @id;
 SELECT EXISTS (SELECT 1 FROM project_member WHERE project_id = @project_id AND user_id = @user_id);
 
 -- name: ListProjectMembers :many
-SELECT u.id, u.full_name, u.email, r.code AS role_code, u.status, pm.added_at
+-- assigned_task_count: mọi việc (cha + con, kể cả đã xong) đang giao cho người này trong dự án —
+--   đúng tập mà FK fk_task_assignee_member (RESTRICT) dùng để chặn gỡ thành viên,
+--   nên giao diện biết trước được nút "Gỡ" sẽ bị chặn.
+-- open_task_count: phần trong số đó chưa ở nhóm hoàn thành, để nói rõ khối lượng còn dở.
+SELECT u.id, u.full_name, u.email, r.code AS role_code, u.status, pm.added_at,
+       COALESCE(tc.assigned, 0)::int AS assigned_task_count,
+       COALESCE(tc.open, 0)::int AS open_task_count
 FROM project_member pm
 JOIN app_user u ON u.id = pm.user_id
 JOIN role r ON r.id = u.role_id
+LEFT JOIN (
+    SELECT t.assignee_id,
+           count(*) AS assigned,
+           count(*) FILTER (WHERE c.status_group <> 'done') AS open
+    FROM task t
+    JOIN board_column c ON c.id = t.column_id
+    WHERE t.project_id = @project_id AND t.assignee_id IS NOT NULL
+    GROUP BY t.assignee_id
+) tc ON tc.assignee_id = pm.user_id
 WHERE pm.project_id = @project_id
 ORDER BY lower(u.full_name), u.id;
 

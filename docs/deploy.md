@@ -59,7 +59,9 @@ Mở link in ra → đặt mật khẩu. Sau đó Admin tạo phòng ban, kỹ n
 
 ## Bước 4 — Bật tự deploy
 
-Từ giờ mỗi lần `main` đổi (gộp PR bằng `./scripts/fix.sh len-main`): CI chạy → xanh → workflow **Deploy** tự SSH vào VPS, sao lưu CSDL, build, migrate, khởi động lại, kiểm `/healthz`. Xem ở tab **Actions**. Chạy tay: Actions → Deploy → Run workflow.
+Từ giờ mỗi lần `main` đổi (gộp PR bằng `./scripts/fix.sh len-main`): CI chạy → xanh → workflow **Deploy** tự SSH vào VPS, sao lưu CSDL, build, migrate, khởi động lại, kiểm `/healthz`. Xem ở tab **Actions**. Chạy tay: Actions → Deploy → Run workflow (chọn nhánh `main`).
+
+**Deploy chỉ chạy từ main:** job Deploy bỏ qua mọi lần chạy tay từ nhánh khác và mọi lần CI không phải `push` lên `main` (điều kiện `if:` trong `.github/workflows/deploy.yml`); lệnh SSH của workflow cũng luôn `checkout origin/main` trước khi `deploy.sh up`. Riêng `deploy.sh up` chạy tay trên VPS thì deploy đúng commit đang checkout — chỉ chạy khi đang ở `main`.
 
 ## Vận hành
 

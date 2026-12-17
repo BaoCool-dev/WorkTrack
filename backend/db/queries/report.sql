@@ -11,8 +11,10 @@ SELECT v.id, v.project_id, v.title, v.assignee_id, v.assignee_name, v.status_gro
        v.story_point, v.estimated_minutes, v.actual_minutes, v.due_date,
        CASE WHEN v.status_group = 'done' THEN COALESCE(d.done_at, v.updated_at) END::timestamptz AS done_at,
        EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id) AS reviewed,
-       EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id AND r.decision = 'rejected') AS rejected
+       EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id AND r.decision = 'rejected') AS rejected,
+       t.original_due_date, t.extension_count
 FROM task_view v
+JOIN task t ON t.id = v.id
 LEFT JOIN LATERAL (
     SELECT max(h.moved_at) AS done_at
     FROM task_move_history h
@@ -30,8 +32,10 @@ SELECT v.id, v.project_id, v.title, v.assignee_id, v.assignee_name, v.status_gro
        v.story_point, v.estimated_minutes, v.actual_minutes, v.due_date,
        CASE WHEN v.status_group = 'done' THEN COALESCE(d.done_at, v.updated_at) END::timestamptz AS done_at,
        EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id) AS reviewed,
-       EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id AND r.decision = 'rejected') AS rejected
+       EXISTS (SELECT 1 FROM task_review r WHERE r.task_id = v.id AND r.decision = 'rejected') AS rejected,
+       t.original_due_date, t.extension_count
 FROM task_view v
+JOIN task t ON t.id = v.id
 LEFT JOIN LATERAL (
     SELECT max(h.moved_at) AS done_at
     FROM task_move_history h
@@ -42,6 +46,17 @@ LEFT JOIN LATERAL (
 ) d ON true
 WHERE v.parent_task_id IS NULL
 ORDER BY v.project_id, v.created_at, v.id;
+
+-- name: ListProjectLogShares :many
+-- GV7 (b): phút mỗi người đã ghi trên từng công việc gốc của dự án (giờ ghi trên con cộng về cha)
+-- — dữ liệu cho "SP được ghi nhận". Công thức chia nằm ở domain.CreditStoryPoints.
+SELECT COALESCE(t.parent_task_id, t.id)::uuid AS root_task_id, l.user_id,
+       u.full_name AS user_name, sum(l.minutes)::integer AS minutes
+FROM time_log l
+JOIN task t ON t.id = l.task_id
+JOIN app_user u ON u.id = l.user_id
+WHERE t.project_id = @project_id
+GROUP BY 1, 2, 3;
 
 -- name: ListReportProjects :many
 -- Danh sách dự án cho Dashboard CEO, kèm tên Manager phụ trách.
