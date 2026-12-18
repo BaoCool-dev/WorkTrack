@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -31,7 +32,7 @@ func TestManagerErrorMessages_IncludeNextStep_CF03(t *testing.T) {
 // Vòng D1 (H5): sửa cấu hình dự án đã đóng có câu lỗi riêng, nói rõ cách mở lại.
 func TestProjectConfigClosedMessage_H5(t *testing.T) {
 	for _, row := range domainErrors {
-		if row.err == domain.ErrProjectConfigClosed {
+		if errors.Is(row.err, domain.ErrProjectConfigClosed) {
 			if row.he.code != "PROJECT_CLOSED" || !strings.Contains(row.he.msg, "mở lại dự án") ||
 				!strings.Contains(row.he.msg, "cột") {
 				t.Fatalf("ErrProjectConfigClosed ánh xạ sai: %+v", row.he)
