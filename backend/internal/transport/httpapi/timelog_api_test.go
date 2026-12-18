@@ -175,8 +175,10 @@ func TestTimeLogAPI_WindowErrors_CF08(t *testing.T) {
 			} else {
 				rec = a.do(t, http.MethodGet, c.path, "")
 			}
-			if got := rec.Result().StatusCode; got != c.status {
-				t.Errorf("status=%d want %d", got, c.status)
+			res := rec.Result()
+			defer func() { _ = res.Body.Close() }()
+			if res.StatusCode != c.status {
+				t.Errorf("status=%d want %d", res.StatusCode, c.status)
 			}
 		})
 	}
