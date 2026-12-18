@@ -83,19 +83,38 @@ Trước khi báo "xong" một việc: **`make lint` và `make test` phải xanh
 
 ## 6. Quyết định đã chốt và mặc định tạm
 
-**`docs/decisions.md` là nguồn sự thật cho mọi lựa chọn.** Đọc file này đầu mỗi phiên.
+**`docs/decisions.md` là nguồn sự thật cho mọi lựa chọn.** File rất lớn: KHÔNG đọc cả file. Tra bằng `grep -n "<từ khóa>" docs/decisions.md` rồi `sed -n` đúng đoạn cần.
 - Mục **A (đã chốt)** và **B (mặc định tạm)**: dùng luôn, **không hỏi lại** người dùng.
-- Gặp lựa chọn chưa có trong file: xem §7c.
+- Gặp lựa chọn chưa có trong file: nghiệp vụ hoặc phân quyền → dừng và hỏi; chi tiết kỹ thuật → chọn phương án an toàn, phổ biến, ghi 1 dòng vào mục C. Chế độ tự chạy: xem §7c.
 
-## 7. Cách làm việc với Claude trong repo này
+## 7. Quy trình làm việc: duyệt plan rồi mới code
 
-- **Mỗi phiên code bắt đầu bằng skill `implement-ticket`** (đọc issue → đọc UC/YCCN → lập kế hoạch → test trước → code → lint/test → ghi AI log).
-- Làm theo **lát dọc**: đăng nhập → dự án → công việc → Log time → báo cáo → AI. Mỗi lát chạy được end-to-end rồi mới sang lát sau.
-- Tra tài liệu thư viện bằng **Context7 MCP** thay vì đoán API (pgx, sqlc, chi, coder/websocket, TanStack Query, Tailwind v4 thay đổi nhanh).
-- Tra code Go bằng **gopls** (MCP/LSP) trước khi grep thủ công.
-- Không chắc về kiến thức → nói rõ là không chắc. Không bịa phiên bản, API, số liệu.
-- **Mọi commit có AI tham gia đi qua skill `ai-usage-log`**: entry trong `docs/ai-log/entries/` + trailer `AI-Assisted` và `AI-Log` trong commit message. Hook git chặn commit thiếu nhật ký. Đây là tiêu chí chấm điểm.
-- Commit theo Conventional Commits, kèm mã yêu cầu: `feat(kanban): chặn Member kéo sang Done [CF-04][UC05]`. Không tự `git push`.
+Mọi việc có sửa code đều đi qua plan. Dùng plan mode của Claude Code: trình plan, **chờ người dùng duyệt rồi mới sửa file**.
+Plan được duyệt thì chép tóm tắt vào entry AI log, mục "Kế hoạch đã duyệt".
+
+**Cỡ việc** quyết định plan dài hay ngắn:
+- **Nhỏ**: chỉ giao diện/chữ, ≤ 3 file, không đụng API, CSDL, quyền → chỉ cần bước 1 và 4, vài dòng.
+- **Lớn**: còn lại → đủ 4 bước.
+
+### Plan gồm 4 bước
+1. **Product review**: vấn đề (ai gặp, ở màn nào); hành vi mong muốn theo từng vai trò liên quan; mock-up (artboard trong `docs/design/artboards/` hoặc phác ASCII); **Ngoài phạm vi**: những gì KHÔNG làm.
+2. **Kiến trúc**: lớp/thư mục bị đụng; hợp đồng API (method, path, request, response, mã lỗi); data model và migration mới; **luật không được phá**: bảng *vai trò × hành động* (ai được làm, ai nhận 403/404), quy tắc §5 và dòng decisions.md liên quan (ghi số dòng).
+3. **Program design** (chỉ khi có API hoặc CSDL): type/struct mới, chữ ký hàm, call graph `handler → service → repo → query .sql`.
+4. **Lát dọc**: chia thành các lát UI–API–DB, mỗi lát chạy được một mình. Mỗi lát ghi sẵn **cách kiểm tra trước khi code**: tên test sẽ viết (có test 403 nếu đụng quyền, test tích hợp nếu đụng CSDL) và kịch bản bấm tay. Mỗi lát là một commit.
+
+### Khi code
+- Chỉ sửa trong phạm vi plan. Thấy lỗi ngoài phạm vi thì ghi vào báo cáo cuối, **không sửa lan**.
+- Phải lệch khỏi plan (đổi API, thêm migration, đổi quyền) thì **dừng và hỏi**, không tự quyết.
+- Không quyết thay người dùng về nghiệp vụ hay phân quyền. Mục C của decisions.md chỉ dành cho chi tiết kỹ thuật.
+- Không xóa, nới hay `t.Skip`/`.skip` test để cho xanh.
+- Một nhánh `fix/*` một mục tiêu. Quá khoảng 400 dòng code (không tính test) hoặc hơn 1 migration thì chia nhánh.
+- Tra thư viện bằng Context7, tra code Go bằng gopls. Không chắc thì nói không chắc, không bịa API hay số liệu.
+
+### Trước khi báo xong
+1. `make lint` và `make test` xanh (§4). Trong lúc sửa chỉ chạy test liên quan cho nhanh.
+2. Chạy skill `code-review` trên diff.
+3. Báo cáo 3 mục: **Đã đổi gì** (theo lát) · **Ảnh hưởng chỗ nào** (vai trò, màn hình, API, bảng) · **Chưa kiểm được gì**.
+4. Ghi AI log qua skill `ai-usage-log` (trailer `AI-Assisted` + `AI-Log`). Commit theo Conventional Commits kèm mã yêu cầu: `feat(kanban): chặn Member kéo sang Done [CF-04][UC05]`. Không tự `git push`.
 
 ## 7a. Những gì được commit lên GitHub
 
@@ -103,49 +122,44 @@ Trước khi báo "xong" một việc: **`make lint` và `make test` phải xanh
 **Không bao giờ commit:** `.env*` (trừ `.env.example`), `.ai-log/` (prompt thô riêng tư), `dist/`, `.claude/settings.local.json`, `CLAUDE.local.md`. Đã có trong `.gitignore`.
 Dùng `git add <đường dẫn cụ thể>`; xem `git status` trước khi add.
 
-## 7b. Quy trình nhánh và tính năng Kanban
-
-**Một tính năng = một nhánh = một PR.** Thứ tự: `chore/scaffold` → `feature/auth` (CF-01) → `feature/org` (CF-02) → `feature/projects` (CF-03) → `feature/tasks` (CF-06) → **`feature/kanban` (CF-04, CF-05)** → `feature/subtasks` (CF-07) → `feature/logtime` (CF-08) → `feature/review` (CF-09) → `feature/reports` (CF-10, CF-11) → `feature/ai` (CF-12).
-- Luôn tạo nhánh mới từ `main` vừa `git pull`. Không làm hai tính năng trên một nhánh.
-- **Chưa qua skill `feature-gate` thì không mở PR và không bắt đầu tính năng tiếp theo.** Người dùng tự merge PR.
-- Hỏi trước khi `git push` và `gh pr create`.
-
-**Nhánh `feature/kanban` (CF-04, CF-05):** quyết định ngày 21/11 — Claude viết bản đầu, người dùng sẽ đọc, chỉnh sửa và tự hoàn thiện để thuyết trình.
-- Claude viết code như các nhánh khác, nhưng **code phải dễ đọc để người dùng học và sửa**: hàm ngắn, comment giải thích "vì sao" ở chỗ quan trọng (luật chuyển cột, WIP, xung đột, WebSocket).
-- Nhật ký AI chế độ **tối giản** cho nhánh này: một entry, prompt chính, tóm tắt phần AI viết; vẫn bắt buộc trailer `AI-Assisted` + `AI-Log` trên mỗi commit.
-- Phần người dùng chỉnh sửa về sau đi qua commit `Human-Edit: yes` (mẫu hai commit, skill `ai-usage-log` §6) — đây là bằng chứng phần tự làm khi vấn đáp.
+## 7b. Nhánh
+- Các nhánh tính năng CF-01..CF-12 đã gộp xong vào `release/v1`. Mọi sửa đổi giờ đi theo §7d (nhánh `fix/*` tạo từ `release/v1`).
+- Phần người dùng tự chỉnh sửa đi qua commit `Human-Edit: yes` (skill `ai-usage-log` §6).
 
 ## 7d. Giai đoạn rà soát: tự sửa → chốt → lên main
 Sau khi gộp đủ vào `release/v1`, mọi chỉnh sửa đi qua `scripts/fix.sh` (chi tiết: `docs/quy-trinh-tu-sua-len-main.md`):
 - Mỗi chỗ sửa một nhánh `fix/<ten>` tạo từ `release/v1` (`./scripts/fix.sh moi <ten>`).
 - Người dùng tự sửa → `./scripts/fix.sh luu "<tiêu đề>" "<lý do>"` (commit `Human-Edit: yes`); hook `post-commit` tự ghi vào mục "Phần tôi đã sửa / hoàn thiện" của entry liên quan.
 - Claude được nhờ sửa trên nhánh `fix/*` thì commit như thường (AI-Assisted + AI-Log, skill `ai-usage-log`); **không** dùng `fix.sh luu` cho phần Claude viết (Human-Edit chỉ dành cho phần người dùng tự làm).
-- `./scripts/fix.sh chot` (test + gộp vào `release/v1`) và `./scripts/fix.sh len-main` (PR → main, hỏi xác nhận) do **người dùng tự chạy**. Claude không chạy `len-main`, không merge vào main.
+- `./scripts/fix.sh chot` (test + gộp vào `release/v1`) và `./scripts/fix.sh len-main` (PR → main, hỏi xác nhận) do **người dùng tự chạy**. Claude không chạy `fix.sh chot` hay `len-main`, không merge vào main.
 
 ## 7c. Chế độ tự chạy (người dùng không ngồi trước máy)
+
+Chỉ dùng chế độ tự chạy để **thực hiện một plan đã được duyệt**. Gặp quyết định nghiệp vụ hoặc phân quyền chưa có trong plan và decisions.md mục A/B: ghi vào "Cần anh quyết" và bỏ qua mục đó, không tự chọn (điều 2 bên dưới chỉ áp dụng cho chi tiết kỹ thuật).
+Trong chế độ tự chạy, mục này thắng §7 và các skill: mọi chỗ ghi "dừng và hỏi" (lệch plan, đổi API, thêm migration, nghiệp vụ, phân quyền) → ghi vào "Cần anh quyết", bỏ qua mục đó, làm tiếp phần còn lại. Đang ở `release/v1` → tự tạo nhánh `fix/<ten>`.
 
 Áp dụng khi prompt có cụm **"chế độ tự chạy"** hoặc phiên chạy bằng `scripts/auto-run.sh`.
 
 **Không hỏi người dùng.** Không dùng câu hỏi trắc nghiệm, không chờ xác nhận. Gặp lựa chọn:
 1. Có trong `docs/decisions.md` mục A/B → làm theo.
-2. Không có → chọn phương án **phổ biến nhất, an toàn nhất, ít phụ thuộc nhất**, phù hợp CLAUDE.md; ghi **một dòng** vào `docs/decisions.md` mục C (ngày, nhánh, giả định, lý do) và nhắc lại trong mô tả PR.
+2. Không có → chọn phương án **phổ biến nhất, an toàn nhất, ít phụ thuộc nhất**, phù hợp CLAUDE.md; ghi **một dòng** vào `docs/decisions.md` mục C (ngày, nhánh, giả định, lý do) và nhắc lại trong báo cáo cuối.
 3. Cần thư viện ngoài danh sách mục A → chỉ thêm khi thư viện chuẩn không làm được, giấy phép MIT/Apache-2.0/BSD, được duy trì; ghi vào mục C.
 
-**Được làm không cần hỏi:** sửa file trong repo; chạy build/test/lint; `docker compose up` cho môi trường dev; `make migrate-up` trên CSDL dev; tạo nhánh; commit (kèm nhật ký AI); `git push` **nhánh tính năng của chính phiên đó**; `gh pr create`.
+**Được làm không cần hỏi:** sửa file trong repo; chạy build/test/lint; `docker compose up` cho môi trường dev; `make migrate-up` trên CSDL dev; tạo nhánh `fix/*` từ `release/v1`; commit (kèm nhật ký AI).
 
-**Tuyệt đối không:** push hoặc merge vào `main`; force-push; `gh pr merge`; xóa dữ liệu hay volume; sửa migration đã commit ở nhánh trước; đổi quyết định mục A.
+**Tuyệt đối không:** `git push`; `gh pr create`; `./scripts/fix.sh chot`/`len-main`; push hoặc merge vào `main`; force-push; `gh pr merge`; xóa dữ liệu hay volume; sửa migration đã commit ở nhánh trước; đổi quyết định mục A.
 
 **Dừng hẳn và ghi báo cáo** (`docs/gates/<nhanh>.md`, kết luận CHƯA ĐẠT, nêu rõ cần người dùng làm gì) khi:
 - `feature-gate` vẫn đỏ sau 3 lần sửa;
 - thiếu thứ chỉ người dùng cấp được (API key Gemini, quyền GitHub…) — trừ khi làm tiếp được bằng giả lập.
 
-**Mỗi nhánh kết thúc bằng:** `feature-gate` ĐẠT → commit báo cáo gate + nhật ký AI → `git push -u origin <nhanh>` → `gh pr create --base <nhánh trước> --draft` với mô tả gồm: mục tiêu, mã CF/UC, tóm tắt gate, các giả định mục C. PR để **draft**; người dùng review, chuyển sang Ready và merge theo thứ tự.
+**Mỗi nhánh kết thúc bằng:** `make lint` + `make test` xanh → ghi báo cáo 3 mục (§7) và "Cần anh quyết" vào entry → commit kèm nhật ký AI. Không push, không chạy `fix.sh chot`; người dùng tự chốt theo §7d.
 
 ## 8. Bản đồ skill / agent
 
 | Khi nào | Dùng |
 |---|---|
-| Bắt đầu một issue/tính năng | skill `implement-ticket` |
+| Bắt đầu một issue/tính năng | plan theo §7 (plan mode), rồi skill `implement-ticket` |
 | Viết Go: handler, use case, repository | skill `go-backend` |
 | Thêm bảng, cột, truy vấn | skill `db-migration-sqlc` |
 | Màn hình, component, gọi API ở FE | skill `react-feature` + `docs/design/design-system.md` |
@@ -153,7 +167,7 @@ Sau khi gộp đủ vào `release/v1`, mọi chỉnh sửa đi qua `scripts/fix.
 | Kanban realtime, WebSocket | skill `realtime-websocket` |
 | Gemini: phân rã, gợi ý nhân sự, cảnh báo trễ | skill `gemini-ai` |
 | Commit bất kỳ thay đổi có AI tham gia; xuất nhật ký để nộp | skill `ai-usage-log` |
-| Xong một tính năng, trước PR / trước tính năng tiếp theo | skill `feature-gate` |
+| Trước khi báo xong một việc | skill `code-review` trên diff; `feature-gate` khi xong cả một tính năng |
 | Review code Go trước PR | agent `go-reviewer` |
 | Viết/chạy test, đối chiếu AC | agent `qa-tester` |
 | Thiết kế test case, bug report, báo cáo kiểm thử | skill `test-case-design` + `docs/testing/test-design-standard.md` |
