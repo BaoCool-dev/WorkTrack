@@ -138,7 +138,7 @@ Sau khi gộp đủ vào `release/v1`, mọi chỉnh sửa đi qua `scripts/fix.
 Chỉ dùng chế độ tự chạy để **thực hiện một plan đã được duyệt**. Gặp quyết định nghiệp vụ hoặc phân quyền chưa có trong plan và decisions.md mục A/B: ghi vào "Cần anh quyết" và bỏ qua mục đó, không tự chọn (điều 2 bên dưới chỉ áp dụng cho chi tiết kỹ thuật).
 Trong chế độ tự chạy, mục này thắng §7 và các skill: mọi chỗ ghi "dừng và hỏi" (lệch plan, đổi API, thêm migration, nghiệp vụ, phân quyền) → ghi vào "Cần anh quyết", bỏ qua mục đó, làm tiếp phần còn lại. Đang ở `release/v1` → tự tạo nhánh `fix/<ten>`.
 
-Áp dụng khi prompt có cụm **"chế độ tự chạy"** hoặc phiên chạy bằng `scripts/auto-run.sh`.
+Áp dụng khi prompt có cụm **"chế độ tự chạy"** hoặc phiên chạy bằng `scripts/role-run*.sh` hoặc `scripts/audit-night.sh`.
 
 **Không hỏi người dùng.** Không dùng câu hỏi trắc nghiệm, không chờ xác nhận. Gặp lựa chọn:
 1. Có trong `docs/decisions.md` mục A/B → làm theo.

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+echo "Script giai đoạn dựng tính năng, đã xong. Dùng role-run.sh / audit-night.sh / fix.sh."
+exit 1
 # Chạy cả ngày không cần người trông — gõ một lần trước khi đi:
 #   1. Gộp từng nhánh đã có vào release/v1 (test, rà cấu hình, dọn code rác, báo cáo, đẩy nhánh sao lưu từng bước)
 #   2. Làm tiếp các chức năng còn lại (giai đoạn 2) trên nền release/v1, mỗi chức năng một nhánh + gate + PR draft

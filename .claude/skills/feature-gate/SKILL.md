@@ -1,19 +1,19 @@
 ---
 name: feature-gate
-description: Cổng kiểm tra cuối một nhánh tính năng WorkTrack trước khi mở PR và trước khi sang tính năng tiếp theo — chạy test, soát bảo mật, phân quyền, validate dữ liệu, thao tác người dùng và trạng thái giao diện, rồi xuất báo cáo kiểm tra. Dùng khi người dùng nói "xong tính năng", "kiểm tra trước khi merge", "test hết lỗ hổng", "chạy gate", hoặc trước khi tạo nhánh tính năng mới.
+description: Cổng kiểm tra cuối một nhánh WorkTrack (`fix/*`) trước khi người dùng chốt vào `release/v1` — chạy test, soát bảo mật, phân quyền, validate dữ liệu, thao tác người dùng và trạng thái giao diện, rồi xuất báo cáo kiểm tra. Dùng khi người dùng nói "xong tính năng", "kiểm tra trước khi merge", "test hết lỗ hổng", "chạy gate".
 ---
 
 # Cổng kiểm tra tính năng (feature gate)
 
-Quy ước dự án: **một tính năng = một nhánh = một PR**. Chưa qua cổng này thì **không** mở PR và **không** tạo nhánh tính năng tiếp theo.
+Quy ước dự án (`CLAUDE.md` §7c, §7d): **một mục tiêu = một nhánh `fix/*`** tạo từ `release/v1`. Chưa qua cổng này thì **chưa** báo xong để người dùng chốt. Claude không push, không mở PR, không chạy `fix.sh chot` hay `fix.sh len-main`.
 
-Kết quả là file `docs/gates/<loai>-<ten>.md` (vd. `feature/kanban` → `feature-kanban.md`) (minh chứng cho kiểm thử M27–M32 và vấn đáp), commit cùng nhánh; phần tóm tắt dán vào mô tả PR. Báo cáo **kết quả thật** của lệnh đã chạy — không viết "chắc là pass".
+Kết quả là file `docs/gates/<loai>-<ten>.md` (vd. `fix/validation-admin` → `fix-validation-admin.md`) (minh chứng cho kiểm thử M27–M32 và vấn đáp), commit cùng nhánh; phần tóm tắt đưa vào báo cáo cuối (§7). Báo cáo **kết quả thật** của lệnh đã chạy — không viết "chắc là pass".
 
 ## 0. Chuẩn bị
 ```bash
-git switch <nhánh tính năng> && git status --short     # phải sạch hoặc đã commit
-git fetch origin && git log --oneline origin/main..HEAD # các commit của tính năng
-git diff --stat origin/main...HEAD
+git switch <nhánh fix/*> && git status --short   # phải sạch hoặc đã commit
+git log --oneline release/v1..HEAD               # các commit của nhánh
+git diff --stat release/v1...HEAD
 ```
 Xác định mã yêu cầu (CF/UC/YCCN) và acceptance criteria của tính năng từ `docs/requirements/`.
 
@@ -64,9 +64,9 @@ Chạy app (`make dev`) và đi qua từng luồng theo artboard trong `docs/des
 - [ ] Agent `qa-tester`: mọi acceptance criteria của tính năng có test (ca dương + âm + biên), cập nhật `docs/testing/traceability-matrix.md`.
 - [ ] Mọi commit có AI đều có trailer `AI-Log`; `python3 scripts/ai-log/ai_log.py check` không báo lỗi; mục "Phần tôi đã sửa" đã điền.
 
-## 6. Báo cáo cổng → `docs/gates/<loai>-<ten>.md` (vd. `feature/kanban` → `feature-kanban.md`)
+## 6. Báo cáo cổng → `docs/gates/<loai>-<ten>.md` (vd. `fix/validation-admin` → `fix-validation-admin.md`)
 ```markdown
-# Gate: feature/<tên> — <CF-xx, UCxx>
+# Gate: <nhánh> — <CF-xx, UCxx>
 **Ngày:** YYYY-MM-DD · **Commit cuối:** <hash ngắn> · **Kết luận:** ĐẠT / CHƯA ĐẠT
 
 ## Tự động
@@ -90,7 +90,6 @@ Chạy app (`make dev`) và đi qua từng luồng theo artboard trong `docs/des
 Lỗi Critical/Blocker còn tồn → **CHƯA ĐẠT**. Lỗi nhỏ còn tồn → mở GitHub Issue (`gh issue create`), ghi số issue vào báo cáo.
 
 ## 7. Sau khi ĐẠT
-1. Commit báo cáo: `docs(gate): kết quả kiểm tra feature/<tên> [CF-xx]` (kèm `AI-Log` nếu AI soạn báo cáo).
-2. `git push -u origin <nhánh>` → hỏi người dùng trước khi push. Ở **chế độ tự chạy** (`CLAUDE.md` §7c): push luôn, không hỏi.
-3. Mở PR → hỏi người dùng trước (chế độ tự chạy: không hỏi, thêm `--draft`, `--base <nhánh trước>`): `gh pr create --base main --title "<tiêu đề>" --body-file <file tạm chứa: mục tiêu, mã CF/UC, bảng Tự động + Bảo mật/Validate/UX từ báo cáo gate, lỗi đã sửa>`.
-4. **Người dùng** tự review và merge. Sau khi merge: `git switch main && git pull`, rồi mới tạo nhánh tính năng tiếp theo từ `main` mới.
+1. Commit báo cáo: `docs(gate): kết quả kiểm tra <nhánh> [CF-xx]` (kèm `AI-Log` nếu AI soạn báo cáo).
+2. Ghi báo cáo 3 mục (`CLAUDE.md` §7): **Đã đổi gì** · **Ảnh hưởng chỗ nào** · **Chưa kiểm được gì**. Ở **chế độ tự chạy** (§7c): ghi vào entry AI log, kèm mục "Cần anh quyết".
+3. Dừng ở đây: không push, không mở PR, không tạo nhánh tiếp theo. **Người dùng** tự review rồi tự chạy `./scripts/fix.sh chot` (gộp vào `release/v1`) và `./scripts/fix.sh len-main` (§7d).
