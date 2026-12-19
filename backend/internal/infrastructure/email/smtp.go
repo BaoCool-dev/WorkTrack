@@ -79,6 +79,32 @@ Nếu bạn không yêu cầu tài khoản này, hãy bỏ qua email.
 	return m.send(ctx, to.Address, msg)
 }
 
+// SendPasswordReset gửi link đặt lại mật khẩu (QUYEN-1). Thư không bao giờ chứa mật khẩu.
+func (m *SMTPMailer) SendPasswordReset(ctx context.Context, e account.PasswordResetEmail) error {
+	to, err := mail.ParseAddress(e.To)
+	if err != nil {
+		return fmt.Errorf("email.SendPasswordReset: recipient: %w", err)
+	}
+	body := fmt.Sprintf(`Xin chào %s,
+
+Quản trị viên đã gửi cho bạn liên kết đặt lại mật khẩu WorkTrack.
+Mở liên kết dưới đây để đặt mật khẩu mới:
+
+%s
+
+Liên kết có hiệu lực đến %s và chỉ dùng được một lần.
+Mật khẩu hiện tại vẫn dùng được cho tới khi bạn đặt mật khẩu mới.
+Nếu bạn không yêu cầu, hãy báo quản trị viên.
+
+— WorkTrack
+`, e.FullName, e.Link, e.ExpiresAt.In(m.loc).Format("15:04 02/01/2006"))
+	msg, err := m.build(to, "Đặt lại mật khẩu WorkTrack", body)
+	if err != nil {
+		return err
+	}
+	return m.send(ctx, to.Address, msg)
+}
+
 func (m *SMTPMailer) build(to *mail.Address, subject, body string) ([]byte, error) {
 	if strings.ContainsAny(subject, "\r\n") {
 		return nil, errors.New("email: subject contains newline")

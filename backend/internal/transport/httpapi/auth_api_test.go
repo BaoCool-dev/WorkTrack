@@ -77,10 +77,13 @@ func (f *fakeAuth) Me(_ context.Context, p authz.Principal) (domain.User, error)
 }
 
 func (f *fakeAuth) InspectActivation(_ context.Context, raw string) (domain.User, error) {
-	if raw != "good" {
-		return domain.User{}, domain.ErrActivationTokenInvalid
+	switch raw {
+	case "good":
+		return domain.User{Email: "moi@worktrack.local", FullName: "Lê Văn Cường", Status: domain.UserStatusPending}, nil
+	case "reset":
+		return domain.User{Email: "cu@worktrack.local", FullName: "Trần Thị Bình", Status: domain.UserStatusActive}, nil
 	}
-	return domain.User{Email: "moi@worktrack.local", FullName: "Lê Văn Cường"}, nil
+	return domain.User{}, domain.ErrActivationTokenInvalid
 }
 
 func (f *fakeAuth) Activate(_ context.Context, _, _ string) error { return f.activErr }
@@ -89,6 +92,7 @@ type fakeAccounts struct {
 	createErr error
 	updateErr error
 	skillsErr error
+	resetErr  error
 	impact    account.UserImpact
 	impactErr error
 	calls     int
@@ -119,6 +123,11 @@ func (f *fakeAccounts) ListUsers(_ context.Context, _ authz.Principal, uf accoun
 func (f *fakeAccounts) ResendActivation(_ context.Context, _ authz.Principal, _ uuid.UUID) error {
 	f.calls++
 	return nil
+}
+
+func (f *fakeAccounts) SendPasswordReset(_ context.Context, _ authz.Principal, _ uuid.UUID) error {
+	f.calls++
+	return f.resetErr
 }
 
 func (f *fakeAccounts) LockUser(_ context.Context, _ authz.Principal, _ uuid.UUID) error {
@@ -440,6 +449,16 @@ func TestActivationVerify_CF01(t *testing.T) {
 	}
 }
 
+// QUYEN-1: giao diện dựa vào purpose để hiện "Kích hoạt" hay "Đặt lại mật khẩu".
+func TestActivationVerify_ReturnsPurpose_CF01(t *testing.T) {
+	for token, want := range map[string]string{"good": "activation", "reset": "password_reset"} {
+		rec := newTestAPI(t).do(t, http.MethodPost, "/api/v1/auth/activation/verify", `{"token":"`+token+`"}`)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"purpose":"`+want+`"`) {
+			t.Errorf("token %s: status = %d body=%s, want purpose %s", token, rec.Code, rec.Body, want)
+		}
+	}
+}
+
 func TestActivate_CF01(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -581,6 +600,53 @@ func TestResendActivation_BadUUID_Returns400_CF01(t *testing.T) {
 }
 
 // Khóa/mở tài khoản: Admin và CEO (B2 — CEO kế thừa quyền Admin).
+// QUYEN-1: POST /users/{id}/password-reset-email — 401/403 theo vai trò, ánh xạ lỗi của use case.
+func TestPasswordResetEndpoint_RoleMatrix_CF01(t *testing.T) {
+	for token, want := range map[string]int{
+		"": 401, "valid-admin": 204, "valid-ceo": 204, "valid-manager": 403, "valid-member": 403,
+	} {
+		t.Run("as "+token, func(t *testing.T) {
+			a := newTestAPI(t)
+			var opts []reqOpt
+			if token != "" {
+				opts = append(opts, withToken(token))
+			}
+			rec := a.do(t, http.MethodPost, "/api/v1/users/"+uuid.NewString()+"/password-reset-email", "", opts...)
+			if rec.Code != want {
+				t.Fatalf("status = %d, want %d; body=%s", rec.Code, want, rec.Body)
+			}
+			if want != 204 && a.acc.calls != 0 {
+				t.Error("use case vẫn bị gọi khi không có quyền")
+			}
+		})
+	}
+}
+
+func TestPasswordResetEndpoint_Errors_CF01(t *testing.T) {
+	tests := []struct {
+		name, id string
+		svcErr   error
+		wantCode int
+		wantErr  string
+	}{
+		{"UUID sai", "abc", nil, 400, "USER_ID_INVALID"},
+		{"vai trò không thấp hơn", uuid.NewString(), domain.ErrForbidden, 403, "FORBIDDEN"},
+		{"không tồn tại", uuid.NewString(), domain.ErrUserNotFound, 404, "USER_NOT_FOUND"},
+		{"không active", uuid.NewString(), domain.ErrUserNotActive, 409, "USER_NOT_ACTIVE"},
+		{"email lỗi", uuid.NewString(), domain.ErrEmailDeliveryFailed, 502, "EMAIL_DELIVERY_FAILED"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			a := newTestAPI(t)
+			a.acc.resetErr = tt.svcErr
+			rec := a.do(t, http.MethodPost, "/api/v1/users/"+tt.id+"/password-reset-email", "", withToken("valid-admin"))
+			if rec.Code != tt.wantCode || errCode(t, rec) != tt.wantErr {
+				t.Fatalf("status = %d body=%s, want %d %s", rec.Code, rec.Body, tt.wantCode, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestUsersLockEndpoints_AdminAndCEO_CF01_B2(t *testing.T) {
 	roles := map[string]int{
 		"":              http.StatusUnauthorized,

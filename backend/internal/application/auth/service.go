@@ -159,7 +159,8 @@ func (s *Service) Me(ctx context.Context, p authz.Principal) (domain.User, error
 	return u, nil
 }
 
-// InspectActivation kiểm tra token kích hoạt còn hiệu lực (B7) để trang đặt mật khẩu hiện tên/email.
+// InspectActivation kiểm tra token trong link còn hiệu lực (B7) để trang đặt mật khẩu hiện tên/email.
+// Trạng thái tài khoản quyết định link dùng để làm gì: pending → kích hoạt, active → đặt lại mật khẩu.
 func (s *Service) InspectActivation(ctx context.Context, raw string) (domain.User, error) {
 	if raw == "" {
 		return domain.User{}, domain.ErrActivationTokenInvalid
@@ -172,13 +173,15 @@ func (s *Service) InspectActivation(ctx context.Context, raw string) (domain.Use
 		return domain.User{}, fmt.Errorf("auth.InspectActivation: %w", err)
 	}
 	now := s.now().UTC()
-	if u.Status != domain.UserStatusPending || u.ActivationExpiresAt == nil || !now.Before(*u.ActivationExpiresAt) {
+	usable := u.Status == domain.UserStatusPending || u.Status == domain.UserStatusActive
+	if !usable || u.ActivationExpiresAt == nil || !now.Before(*u.ActivationExpiresAt) {
 		return domain.User{}, domain.ErrActivationTokenInvalid
 	}
 	return u, nil
 }
 
-// Activate đặt mật khẩu lần đầu (B8) và kích hoạt tài khoản. Token chỉ dùng được một lần.
+// Activate đặt mật khẩu (B8) bằng token trong link: kích hoạt tài khoản pending, hoặc đặt lại mật khẩu
+// của tài khoản active và thu hồi mọi phiên cũ. Token chỉ dùng được một lần.
 func (s *Service) Activate(ctx context.Context, raw, password string) error {
 	u, err := s.InspectActivation(ctx, raw)
 	if err != nil {
@@ -191,7 +194,11 @@ func (s *Service) Activate(ctx context.Context, raw, password string) error {
 	if err != nil {
 		return fmt.Errorf("auth.Activate: hash: %w", err)
 	}
-	if err := s.users.Activate(ctx, u.ID, securetoken.Hash(raw), hash, s.now().UTC()); err != nil {
+	setPassword := s.users.Activate
+	if u.Status == domain.UserStatusActive {
+		setPassword = s.users.ResetPassword
+	}
+	if err := setPassword(ctx, u.ID, securetoken.Hash(raw), hash, s.now().UTC()); err != nil {
 		if errors.Is(err, domain.ErrActivationTokenInvalid) {
 			return err
 		}

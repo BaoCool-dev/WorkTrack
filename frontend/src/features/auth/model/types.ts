@@ -35,4 +35,6 @@ export interface SessionResponse {
 export interface ActivationInfo {
   email: string
   fullName: string
+  /** Link dùng để kích hoạt lần đầu hay đặt lại mật khẩu (QUYEN-1). */
+  purpose: 'activation' | 'password_reset'
 }

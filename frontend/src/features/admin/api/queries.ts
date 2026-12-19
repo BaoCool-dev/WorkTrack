@@ -74,6 +74,10 @@ export function useResendActivation() {
   return useMutation({ mutationFn: adminApi.resendActivation })
 }
 
+export function useSendPasswordReset() {
+  return useMutation({ mutationFn: adminApi.sendPasswordReset })
+}
+
 /** Khóa (`lock: true`) hoặc mở khóa tài khoản; xong thì làm mới danh sách để badge trạng thái đổi. */
 /**
  * Ảnh hưởng khi khóa/đổi vai trò một người (dự án phụ trách, số dự án, việc chưa xong).

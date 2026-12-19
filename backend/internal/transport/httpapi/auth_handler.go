@@ -57,6 +57,8 @@ type sessionResponse struct {
 type activationInfoResponse struct {
 	Email    string `json:"email"`
 	FullName string `json:"fullName"`
+	// Purpose: "activation" (kích hoạt lần đầu) hoặc "password_reset" (đặt lại mật khẩu).
+	Purpose string `json:"purpose"`
 }
 
 func (h *authHandler) login(w http.ResponseWriter, r *http.Request) {
@@ -126,7 +128,11 @@ func (h *authHandler) verifyActivation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, activationInfoResponse{Email: u.Email, FullName: u.FullName})
+	purpose := "activation"
+	if u.Status == domain.UserStatusActive {
+		purpose = "password_reset"
+	}
+	writeJSON(w, http.StatusOK, activationInfoResponse{Email: u.Email, FullName: u.FullName, Purpose: purpose})
 }
 
 func (h *authHandler) activate(w http.ResponseWriter, r *http.Request) {

@@ -89,6 +89,9 @@ type UserStore interface {
 	GetByIDForUpdate(ctx context.Context, id uuid.UUID) (domain.User, error)
 	// SetActivationToken trả domain.ErrUserAlreadyActive khi tài khoản không còn ở trạng thái pending.
 	SetActivationToken(ctx context.Context, id uuid.UUID, hash []byte, expiresAt time.Time) error
+	// SetPasswordResetToken thay token đặt lại mật khẩu của tài khoản active (link cũ mất hiệu lực);
+	// trả domain.ErrUserNotActive khi tài khoản không active.
+	SetPasswordResetToken(ctx context.Context, id uuid.UUID, hash []byte, expiresAt time.Time) error
 	// SetStatus chuyển from -> to (chỉ active <-> disabled); trả domain.ErrUserStatusTransition
 	// khi trạng thái hiện tại không phải from.
 	SetStatus(ctx context.Context, id uuid.UUID, from, to domain.UserStatus) error
@@ -106,7 +109,16 @@ type ActivationEmail struct {
 	ExpiresAt time.Time
 }
 
+// PasswordResetEmail là nội dung email đặt lại mật khẩu. Không có trường mật khẩu: người dùng tự đặt qua link.
+type PasswordResetEmail struct {
+	To        string
+	FullName  string
+	Link      string
+	ExpiresAt time.Time
+}
+
 // Mailer là port gửi email.
 type Mailer interface {
 	SendActivation(ctx context.Context, m ActivationEmail) error
+	SendPasswordReset(ctx context.Context, m PasswordResetEmail) error
 }

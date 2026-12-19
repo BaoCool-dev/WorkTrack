@@ -22,6 +22,7 @@ type fakeUsers struct {
 	failCalls  int
 	successAt  *time.Time
 	activateFn func() error
+	resetCalls int
 	afterGet   func(stored *domain.User) // chạy sau khi trả bản sao, giả lập request song song
 }
 
@@ -81,6 +82,16 @@ func (f *fakeUsers) Activate(_ context.Context, id uuid.UUID, h []byte, pw strin
 	}
 	u := f.byID[id]
 	u.Status, u.PasswordHash = domain.UserStatusActive, pw
+	delete(f.tokenHash, id)
+	return nil
+}
+
+func (f *fakeUsers) ResetPassword(_ context.Context, id uuid.UUID, h []byte, pw string, _ time.Time) error {
+	f.resetCalls++
+	if !bytes.Equal(f.tokenHash[id], h) {
+		return domain.ErrActivationTokenInvalid
+	}
+	f.byID[id].PasswordHash = pw
 	delete(f.tokenHash, id)
 	return nil
 }

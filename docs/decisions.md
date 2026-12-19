@@ -111,6 +111,10 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-19 | Dữ liệu demo (GV10): công ty mẫu là doanh nghiệp vừa và nhỏ, dưới 200 người → `seed-demo` 150 nhân sự, dự án lớn ~60 thành viên; tên dự án mẫu dạng "Sản phẩm – Khách hàng" (khách hàng hư cấu) |
 | 2026-12-19 | DUAN-2 (a): giữ nguyên, ghi là **hạn chế**. Thành viên đã có việc Done thì không gỡ khỏi dự án được (409 `PROJECT_MEMBER_HAS_TASKS`), vì FK `fk_task_assignee_member` tính cả việc Done còn GV7-d khóa đổi người nhận việc Done. Người nghỉ việc thì khóa tài khoản; người chuyển dự án vẫn xem được dự án cũ. Hướng phát triển: trạng thái "đã rời" cho thành viên |
 | 2026-12-19 | GIO-3 (b): giữ nguyên. Dashboard công ty VẪN tính "Quá hạn" cho việc chưa xong của dự án `cancelled`/`completed` (`BuildCompanyReport` không lọc theo trạng thái dự án) |
+| 2026-12-20 | QUYEN-1 (a): Admin/CEO gửi link đặt lại mật khẩu qua email cho tài khoản `active` có vai trò thấp hơn mình (cùng luật khóa tài khoản `requireLockableRole`; CEO gửi được cho mọi vai trò, kể cả chính mình). Dùng lại cột token kích hoạt, hạn 72 giờ, dùng một lần, gửi lại hoặc khóa tài khoản thì link cũ mất hiệu lực; không migration. Mật khẩu và phiên cũ giữ nguyên tới khi đặt xong mật khẩu mới. Log máy chủ và activity_log không chứa token hay link |
+| 2026-12-20 | QUYEN-1: đặt lại mật khẩu thu hồi ngay mọi refresh token, nhưng access token đã cấp còn dùng được tối đa **15 phút** (B4). Chấp nhận, không thêm migration. Cần chặn tức thì thì khóa tài khoản |
+| 2026-12-20 | QUYEN-1, **hạn chế**: CEO duy nhất quên mật khẩu thì không ai gửi link được, phải xử lý trên máy chủ. Lệnh đặt lại trong `deploy.sh` (phương án c) để sau 31/12 |
+| 2026-12-20 | QUYEN-1, **hạn chế**: đăng nhập bằng mật khẩu cũ hoặc làm mới phiên đúng lúc mật khẩu đang được đặt lại thì refresh token mới có thể được tạo ngay sau bước thu hồi, phiên đó sống tiếp và gia hạn được. Khe hở rất hẹp, chấp nhận, không sửa `Login`/`Refresh`. Cách gỡ: Admin khóa tài khoản (thu hồi mọi phiên), rồi mở khóa |
 
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 
