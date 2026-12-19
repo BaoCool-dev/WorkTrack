@@ -1,3 +1,4 @@
+import type { Project } from '@/features/projects'
 import { http } from '@/shared/api/http'
 import type {
   AdminUser,
@@ -54,6 +55,12 @@ export const adminApi = {
     http<undefined>(`${BASE}/users/${id(userId)}/unlock`, { method: 'POST' }),
   /** Số liệu để cảnh báo trước khi đổi vai trò hoặc khóa (dự án phụ trách, dự án tham gia, việc chưa xong). */
   getUserImpact: (userId: string) => http<UserImpact>(`${BASE}/users/${id(userId)}/impact`),
+  /** Chuyển người phụ trách dự án (Admin, CEO). */
+  transferManager: (projectId: string, managerId: string) =>
+    http<Project>(`${BASE}/projects/${id(projectId)}/manager`, {
+      method: 'PUT',
+      json: { managerId },
+    }),
 
   listDepartments: () => http<{ items: Department[] }>(`${BASE}/departments`),
   createDepartment: (body: { name: string; parentId: string | null }) =>

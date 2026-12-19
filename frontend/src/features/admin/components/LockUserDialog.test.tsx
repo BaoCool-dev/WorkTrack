@@ -99,6 +99,13 @@ async function openLockDialog(user: ReturnType<typeof userEvent.setup>, name: st
   return dialog
 }
 
+/** Các dòng trong khung cảnh báo dự án đang phụ trách. */
+function projectLines(dialog: HTMLElement) {
+  return within(dialog)
+    .getAllByRole('listitem')
+    .map((i) => i.textContent)
+}
+
 describe('Khóa / mở khóa tài khoản (CF-01)', () => {
   it.each([
     ['active', 'Nguyễn Văn An', ['Kỹ năng', 'Khóa']],
@@ -175,22 +182,51 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     const user = userEvent.setup()
     mockApi(undefined, {
       managedProjects: [
-        { id: 'p-1', name: 'Cổng thông tin khách hàng' },
-        { id: 'p-2', name: 'Tích hợp cổng thanh toán VNPay' },
+        { id: 'p-1', name: 'Cổng thông tin khách hàng', status: 'in_progress' },
+        { id: 'p-2', name: 'Tích hợp cổng thanh toán VNPay', status: 'paused' },
+        // Dự án đã đóng không nhắc khi khóa.
+        { id: 'p-3', name: 'Website cũ', status: 'completed' },
       ],
       memberProjectCount: 2,
       openTaskCount: 4,
     })
     setup()
     const dialog = await openLockDialog(user, 'Nguyễn Văn An')
-    expect(
-      within(dialog).getByText(
-        'Đang phụ trách: Cổng thông tin khách hàng, Tích hợp cổng thanh toán VNPay. Sau khi khóa, hãy giao dự án cho Manager khác.',
-      ),
-    ).toBeVisible()
+    expect(within(dialog).getByText('Đang phụ trách 2 dự án')).toBeVisible()
+    expect(projectLines(dialog)).toEqual([
+      'Cổng thông tin khách hàng',
+      'Tích hợp cổng thanh toán VNPay',
+    ])
     expect(within(dialog).getByText('Người này đang có 4 việc chưa xong.')).toBeVisible()
     // Vẫn cho khóa (nguyên tắc 16/12/2026: cảnh báo, không chặn).
     expect(within(dialog).getByRole('button', { name: 'Khóa' })).toBeEnabled()
+  })
+
+  it.each([
+    [1, ['Dự án 1']],
+    [3, ['Dự án 1', 'Dự án 2', 'Dự án 3']],
+    [10, ['Dự án 1', 'Dự án 2', 'Dự án 3', '+7 dự án khác']],
+  ])('khung cảnh báo khi phụ trách %i dự án → tối đa 3 tên', async (n, lines) => {
+    const user = userEvent.setup()
+    mockApi(undefined, {
+      managedProjects: Array.from({ length: n }, (_, i) => ({
+        id: `p-${String(i + 1)}`,
+        name: `Dự án ${String(i + 1)}`,
+        status: 'in_progress' as const,
+      })),
+      memberProjectCount: n,
+      openTaskCount: 0,
+    })
+    setup()
+    const dialog = await openLockDialog(user, 'Nguyễn Văn An')
+    expect(
+      within(dialog).getByText('Người này sẽ không đăng nhập được cho tới khi được mở khóa.'),
+    ).toBeVisible()
+    expect(within(dialog).getByText(`Đang phụ trách ${String(n)} dự án`)).toBeVisible()
+    expect(projectLines(dialog)).toEqual(lines)
+    expect(
+      within(dialog).getByText('Sau khi khóa, hãy chuyển các dự án này: menu ⋯ → Chuyển dự án.'),
+    ).toBeVisible()
   })
 
   it('người không có việc chưa xong → chỉ câu mặc định', async () => {
@@ -203,6 +239,8 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     ).toBeVisible()
     expect(within(dialog).queryByText(/việc chưa xong/)).toBeNull()
     expect(within(dialog).queryByText(/Đang phụ trách/)).toBeNull()
+    expect(within(dialog).queryByRole('list')).toBeNull()
+    expect(within(dialog).queryByText(/Chuyển dự án/)).toBeNull()
   })
 
   it('không tải được số liệu ảnh hưởng → vẫn khóa được với câu mặc định', async () => {

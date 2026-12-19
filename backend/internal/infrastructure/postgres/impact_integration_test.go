@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/project"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/setting"
@@ -77,7 +78,14 @@ func TestUserRepo_GetImpact_CF02(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.ManagedProjects) != 1 || got.ManagedProjects[0].ID != running || got.ManagedProjects[0].Name != "Dự án đang chạy" {
+	// Gồm cả dự án đã đóng (A1). So theo mã vì thứ tự tên tiếng Việt phụ thuộc collation của CSDL.
+	managed := map[uuid.UUID]account.ProjectRef{}
+	for _, p := range got.ManagedProjects {
+		managed[p.ID] = p
+	}
+	if len(got.ManagedProjects) != 2 ||
+		managed[running] != (account.ProjectRef{ID: running, Name: "Dự án đang chạy", Status: "in_progress"}) ||
+		managed[completed] != (account.ProjectRef{ID: completed, Name: "Dự án đã xong", Status: "completed"}) {
 		t.Errorf("managedProjects = %+v", got.ManagedProjects)
 	}
 	if got.MemberProjectCount != 2 || got.OpenTaskCount != 2 {

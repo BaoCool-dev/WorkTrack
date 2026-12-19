@@ -1,4 +1,15 @@
-import { BadgeCheck, Lock, LockOpen, MailPlus, Pencil, Plus, Search, Users, X } from 'lucide-react'
+import {
+  ArrowRightLeft,
+  BadgeCheck,
+  Lock,
+  LockOpen,
+  MailPlus,
+  Pencil,
+  Plus,
+  Search,
+  Users,
+  X,
+} from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth, useCan } from '@/features/auth'
@@ -40,6 +51,7 @@ import {
 import { LockUserDialog } from './LockUserDialog'
 import { canLockRole } from '../model/lockRules'
 import { SkillsDialog } from './SkillsDialog'
+import { TransferProjectsDialog } from './TransferProjectsDialog'
 import { UserFormDialog } from './UserFormDialog'
 
 const t = messages.admin.users
@@ -63,6 +75,7 @@ type Dialog =
   | { kind: 'edit'; user: AdminUser }
   | { kind: 'skills'; user: AdminUser }
   | { kind: 'lock'; user: AdminUser }
+  | { kind: 'transfer'; user: AdminUser }
 
 /** Số bộ lọc đang khác mặc định (rỗng = "Tất cả"), tính cả ô tìm kiếm. */
 function countFilters(f: UserFilters): number {
@@ -115,6 +128,7 @@ export function UsersPanel() {
   const canManage = useCan('users.manage')
   const canAssignCeo = useCan('users.assign_ceo')
   const canLock = useCan('users.lock')
+  const canTransfer = useCan('projects.transfer')
   const me = useAuth().user
   const toast = useToast()
   // ?status=pending (liên kết "Cần chú ý" ở Trang của tôi) lọc sẵn theo trạng thái khi mở trang.
@@ -196,6 +210,16 @@ export function UsersPanel() {
     }
     if (u.status === 'pending' && canEdit(u)) {
       items.push({ label: t.resend, icon: MailPlus, onSelect: () => void onResend(u) })
+    }
+    // Luôn có ở hàng Manager, kể cả đã khóa; số dự án chỉ tải khi mở hộp thoại.
+    if (canTransfer && u.role === 'manager') {
+      items.push({
+        label: t.transfer,
+        icon: ArrowRightLeft,
+        onSelect: () => {
+          open({ kind: 'transfer', user: u })
+        },
+      })
     }
     if (canToggleLock(u)) {
       const disabled = u.status === 'disabled'
@@ -451,6 +475,15 @@ export function UsersPanel() {
       )}
       {dialog?.kind === 'lock' && (
         <LockUserDialog
+          key={dialogKey}
+          user={dialog.user}
+          onClose={() => {
+            setDialog(null)
+          }}
+        />
+      )}
+      {dialog?.kind === 'transfer' && (
+        <TransferProjectsDialog
           key={dialogKey}
           user={dialog.user}
           onClose={() => {

@@ -79,6 +79,10 @@ type Querier interface {
 	GetIntSetting(ctx context.Context, key string) (GetIntSettingRow, error)
 	// Kiểm tra một người cụ thể trước khi thêm vào dự án.
 	GetMemberCandidate(ctx context.Context, id uuid.UUID) (GetMemberCandidateRow, error)
+	// A1: đọc người nhận dự án và giữ khóa FOR SHARE tới hết transaction, để khóa tài khoản/đổi vai trò
+	// (FOR UPDATE) phải chờ. Lấy vai trò bằng truy vấn con, không JOIN: nếu phải chờ một lần đổi vai trò,
+	// Postgres đọc lại hàng mới và vẫn trả đúng vai trò mới, còn JOIN sẽ rơi mất dòng.
+	GetMemberCandidateForShare(ctx context.Context, id uuid.UUID) (GetMemberCandidateForShareRow, error)
 	GetProject(ctx context.Context, id uuid.UUID) (GetProjectRow, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash []byte) (GetRefreshTokenByHashRow, error)
 	// Chỉ dùng cho make seed.
@@ -120,9 +124,6 @@ type Querier interface {
 	// Cột nguồn không còn tồn tại (đã xóa) coi như ngoài nhóm done.
 	// NULL khi chưa có lịch sử (dữ liệu cũ) → tầng trên dùng updated_at.
 	LastDoneAt(ctx context.Context, taskID uuid.UUID) (pgtype.Timestamptz, error)
-	// CF-02: dự án còn hoạt động người này phụ trách, để cảnh báo trước khi đổi vai trò/khóa.
-	// Đặt ở app_user.sql vì trả lời câu hỏi về một tài khoản và do UserRepo dùng.
-	ListActiveManagedProjects(ctx context.Context, userID uuid.UUID) ([]ListActiveManagedProjectsRow, error)
 	ListActivityLogByEntity(ctx context.Context, arg ListActivityLogByEntityParams) ([]ActivityLog, error)
 	// Mới nhất trước; kèm tên người thao tác để hiển thị.
 	ListActivityLogByProject(ctx context.Context, arg ListActivityLogByProjectParams) ([]ListActivityLogByProjectRow, error)
@@ -148,6 +149,10 @@ type Querier interface {
 	// @visible_to NULL = xem tất cả (CEO); có giá trị = dự án người đó là thành viên hoặc phụ trách.
 	// Vì sao: đếm toàn công ty sẽ lộ quy mô công việc của dự án người xem không được vào.
 	ListLabels(ctx context.Context, visibleTo uuid.NullUUID) ([]ListLabelsRow, error)
+	// CF-02: mọi dự án người này phụ trách (gồm dự án đã đóng), để cảnh báo trước khi đổi vai trò/khóa
+	// và để chuyển người phụ trách (A1).
+	// Đặt ở app_user.sql vì trả lời câu hỏi về một tài khoản và do UserRepo dùng.
+	ListManagedProjects(ctx context.Context, userID uuid.UUID) ([]ListManagedProjectsRow, error)
 	// Nhân sự có thể thêm vào dự án: Manager/Member chưa bị khóa, chưa là thành viên.
 	ListMemberCandidates(ctx context.Context, arg ListMemberCandidatesParams) ([]ListMemberCandidatesRow, error)
 	// "Công việc của tôi": việc cha giao cho @user_id ở các dự án người đó còn là thành viên.
@@ -261,6 +266,8 @@ type Querier interface {
 	UpdateLabel(ctx context.Context, arg UpdateLabelParams) (int64, error)
 	UpdateProject(ctx context.Context, arg UpdateProjectParams) (int64, error)
 	UpdateProjectLabel(ctx context.Context, arg UpdateProjectLabelParams) (int64, error)
+	// A1: đổi người phụ trách. Khóa ngoại fk_project_manager_member đòi người mới là thành viên khi commit.
+	UpdateProjectManager(ctx context.Context, arg UpdateProjectManagerParams) (int64, error)
 	// CF-05: giới hạn WIP mỗi người trong dự án (1–20, CHECK ở CSDL).
 	UpdateProjectWIPLimit(ctx context.Context, arg UpdateProjectWIPLimitParams) (int64, error)
 	UpdateSkill(ctx context.Context, arg UpdateSkillParams) (int64, error)

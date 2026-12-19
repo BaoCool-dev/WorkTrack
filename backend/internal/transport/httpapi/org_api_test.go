@@ -282,8 +282,8 @@ func TestUserAPI_Impact_CF02(t *testing.T) {
 		want     string // body khi 200, mã lỗi khi khác
 	}{
 		{"có dữ liệu", uuid.NewString(), &fakeAccounts{impact: account.UserImpact{
-			ManagedProjects: []account.ProjectRef{{ID: pid, Name: "Cổng khách hàng"}}, MemberProjectCount: 2, OpenTaskCount: 3,
-		}}, 200, `{"managedProjects":[{"id":"` + pid.String() + `","name":"Cổng khách hàng"}],"memberProjectCount":2,"openTaskCount":3}`},
+			ManagedProjects: []account.ProjectRef{{ID: pid, Name: "Cổng khách hàng", Status: "completed"}}, MemberProjectCount: 2, OpenTaskCount: 3,
+		}}, 200, `{"managedProjects":[{"id":"` + pid.String() + `","name":"Cổng khách hàng","status":"completed"}],"memberProjectCount":2,"openTaskCount":3}`},
 		{"không phụ trách dự án trả mảng rỗng", uuid.NewString(), &fakeAccounts{}, 200,
 			`{"managedProjects":[],"memberProjectCount":0,"openTaskCount":0}`},
 		{"không có người đó", uuid.NewString(), &fakeAccounts{impactErr: domain.ErrUserNotFound}, 404, "USER_NOT_FOUND"},

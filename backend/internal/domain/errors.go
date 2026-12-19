@@ -63,6 +63,7 @@ var (
 	ErrInvalidProjectDates        = errors.New("project end date before start date")
 	ErrInvalidProjectStatus       = errors.New("invalid project status")
 	ErrInvalidProjectManager      = errors.New("project manager must be an active manager")
+	ErrProjectManagerSame         = errors.New("project already managed by this user")
 	ErrInvalidProjectMember       = errors.New("user cannot be added to project")
 	ErrProjectMemberNotFound      = errors.New("project member not found")
 	ErrCannotRemoveProjectManager = errors.New("cannot remove project manager")

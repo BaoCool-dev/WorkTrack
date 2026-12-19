@@ -43,15 +43,17 @@ type ProfileUpdate struct {
 	JobTitleID   *uuid.UUID
 }
 
-// ProjectRef là dự án rút gọn để hiển thị tên.
+// ProjectRef là dự án rút gọn để hiển thị tên và trạng thái.
 type ProjectRef struct {
-	ID   uuid.UUID
-	Name string
+	ID     uuid.UUID
+	Name   string
+	Status domain.ProjectStatus
 }
 
 // UserImpact là những gì bị ảnh hưởng nếu đổi vai trò hoặc khóa một người.
-// Chỉ tính dự án còn hoạt động (new, in_progress, paused).
+// Hai số đếm chỉ tính dự án còn hoạt động (new, in_progress, paused).
 type UserImpact struct {
+	// ManagedProjects gồm cả dự án đã đóng, vì dự án đã đóng vẫn chuyển người phụ trách được (A1).
 	ManagedProjects []ProjectRef
 	// MemberProjectCount tính cả dự án người này phụ trách.
 	MemberProjectCount int

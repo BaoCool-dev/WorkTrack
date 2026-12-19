@@ -161,8 +161,9 @@ func (h *userHandler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 type managedProjectResponse struct {
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
+	ID     uuid.UUID            `json:"id"`
+	Name   string               `json:"name"`
+	Status domain.ProjectStatus `json:"status"`
 }
 
 type userImpactResponse struct {
@@ -186,7 +187,7 @@ func (h *userHandler) impact(w http.ResponseWriter, r *http.Request) {
 	}
 	managed := make([]managedProjectResponse, len(im.ManagedProjects)) // rỗng → [] chứ không null
 	for i, p := range im.ManagedProjects {
-		managed[i] = managedProjectResponse{ID: p.ID, Name: p.Name}
+		managed[i] = managedProjectResponse{ID: p.ID, Name: p.Name, Status: p.Status}
 	}
 	writeJSON(w, http.StatusOK, userImpactResponse{
 		ManagedProjects: managed, MemberProjectCount: im.MemberProjectCount, OpenTaskCount: im.OpenTaskCount,

@@ -6,6 +6,7 @@ export type Permission =
   | 'users.lock'
   | 'org.manage'
   | 'projects.create'
+  | 'projects.transfer'
   | 'projects.view_all'
   | 'projects.view_own'
   | 'dashboard.team.view'

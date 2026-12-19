@@ -129,6 +129,29 @@ func (q *Queries) GetMemberCandidate(ctx context.Context, id uuid.UUID) (GetMemb
 	return i, err
 }
 
+const getMemberCandidateForShare = `-- name: GetMemberCandidateForShare :one
+SELECT u.id, (SELECT r.code FROM role r WHERE r.id = u.role_id)::text AS role_code, u.status
+FROM app_user u
+WHERE u.id = $1
+FOR SHARE OF u
+`
+
+type GetMemberCandidateForShareRow struct {
+	ID       uuid.UUID `json:"id"`
+	RoleCode string    `json:"roleCode"`
+	Status   string    `json:"status"`
+}
+
+// A1: đọc người nhận dự án và giữ khóa FOR SHARE tới hết transaction, để khóa tài khoản/đổi vai trò
+// (FOR UPDATE) phải chờ. Lấy vai trò bằng truy vấn con, không JOIN: nếu phải chờ một lần đổi vai trò,
+// Postgres đọc lại hàng mới và vẫn trả đúng vai trò mới, còn JOIN sẽ rơi mất dòng.
+func (q *Queries) GetMemberCandidateForShare(ctx context.Context, id uuid.UUID) (GetMemberCandidateForShareRow, error) {
+	row := q.db.QueryRow(ctx, getMemberCandidateForShare, id)
+	var i GetMemberCandidateForShareRow
+	err := row.Scan(&i.ID, &i.RoleCode, &i.Status)
+	return i, err
+}
+
 const getProject = `-- name: GetProject :one
 SELECT p.id, p.name, p.description, p.status, p.start_date, p.end_date, p.manager_id,
        m.full_name AS manager_name, p.created_at, p.updated_at,
@@ -478,6 +501,24 @@ func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (i
 		arg.EndDate,
 		arg.ID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateProjectManager = `-- name: UpdateProjectManager :execrows
+UPDATE project SET manager_id = $1, updated_at = now() WHERE id = $2
+`
+
+type UpdateProjectManagerParams struct {
+	ManagerID uuid.UUID `json:"managerId"`
+	ID        uuid.UUID `json:"id"`
+}
+
+// A1: đổi người phụ trách. Khóa ngoại fk_project_manager_member đòi người mới là thành viên khi commit.
+func (q *Queries) UpdateProjectManager(ctx context.Context, arg UpdateProjectManagerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateProjectManager, arg.ManagerID, arg.ID)
 	if err != nil {
 		return 0, err
 	}

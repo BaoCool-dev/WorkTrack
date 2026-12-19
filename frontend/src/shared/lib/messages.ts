@@ -266,8 +266,7 @@ export const messages = {
       lockTitle: (name: string) => `Khóa tài khoản ${name}?`,
       unlockTitle: (name: string) => `Mở khóa tài khoản ${name}?`,
       lockHint: 'Người này sẽ không đăng nhập được cho tới khi được mở khóa.',
-      lockManaged: (names: string) =>
-        `Đang phụ trách: ${names}. Sau khi khóa, hãy giao dự án cho Manager khác.`,
+      lockManagedAction: 'Sau khi khóa, hãy chuyển các dự án này: menu ⋯ → Chuyển dự án.',
       lockOpenTasks: (n: string) => `Người này đang có ${n} việc chưa xong.`,
       unlockHint: 'Người này sẽ đăng nhập và làm việc lại bình thường.',
       locked: 'Đã khóa tài khoản',
@@ -288,6 +287,36 @@ export const messages = {
       moreSkills: (n: string) => `+${n}`,
       moreSkillsLabel: (n: string, name: string) => `+${n} kỹ năng khác của ${name}`,
       skillsOf: (name: string) => `Kỹ năng của ${name}`,
+      transfer: 'Chuyển dự án',
+    },
+    /** Khung cảnh báo dùng chung của hộp khóa và hộp đổi vai trò. */
+    managedNotice: {
+      title: (n: string) => `Đang phụ trách ${n} dự án`,
+      more: (n: string) => `+${n} dự án khác`,
+    },
+    transfer: {
+      title: (name: string) => `Chuyển dự án của ${name}`,
+      hint: 'Người nhận phụ trách dự án thay người này. Người cũ vẫn là thành viên dự án.',
+      listLabel: 'Dự án đang phụ trách',
+      loading: 'Đang tải dự án…',
+      empty: 'Người này không phụ trách dự án nào.',
+      loadError: 'Không tải được danh sách dự án',
+      recipientsError: 'Không tải được danh sách Quản lý',
+      noRecipients:
+        'Chưa có Quản lý dự án nào khác đang hoạt động. Tạo hoặc nâng quyền một người trước.',
+      recipientLabel: (project: string) => `Người nhận dự án ${project}`,
+      choose: 'Chọn người nhận',
+      submit: 'Chuyển',
+      submitLabel: (project: string) => `Chuyển ${project}`,
+      confirm: (project: string, to: string, from: string) =>
+        `Chuyển dự án ${project} cho ${to}? ${from} sẽ không còn sửa được dự án này.`,
+      confirmSubmit: 'Chuyển dự án',
+      done: (to: string) => `Đã chuyển cho ${to}`,
+      errors: {
+        PROJECT_MANAGER_INVALID:
+          'Người nhận phải là Quản lý dự án đang hoạt động. Chọn người khác.',
+        PROJECT_MANAGER_SAME: 'Người này đang phụ trách dự án rồi.',
+      } as Record<string, string>,
     },
     userForm: {
       createTitle: 'Thêm nhân sự',
@@ -311,8 +340,8 @@ export const messages = {
       roleChangeTitle: (name: string, from: string, to: string) =>
         `Đổi vai trò ${name} từ ${from} sang ${to}?`,
       roleChangeProjects: (m: string) => `Người này đang ở ${m} dự án còn hoạt động.`,
-      roleChangeManaged: (names: string) =>
-        `Đang phụ trách: ${names}. Sau khi đổi, hãy giao dự án cho Manager khác.`,
+      roleChangeManagedAction:
+        'Trước khi đổi vai trò, hãy chuyển các dự án này: menu ⋯ → Chuyển dự án.',
       roleChangeConfirm: 'Đổi vai trò',
       roleChangeBack: 'Quay lại',
       fullNameRequired: 'Vui lòng nhập họ tên.',

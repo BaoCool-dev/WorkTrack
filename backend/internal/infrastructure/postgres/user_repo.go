@@ -218,13 +218,13 @@ func (r *UserRepo) GetImpact(ctx context.Context, id uuid.UUID) (account.UserImp
 	if err != nil {
 		return account.UserImpact{}, notFound(err)
 	}
-	rows, err := r.q.ListActiveManagedProjects(ctx, id)
+	rows, err := r.q.ListManagedProjects(ctx, id)
 	if err != nil {
 		return account.UserImpact{}, fmt.Errorf("postgres.UserRepo.GetImpact: %w", err)
 	}
 	managed := make([]account.ProjectRef, len(rows))
 	for i, p := range rows {
-		managed[i] = account.ProjectRef{ID: p.ID, Name: p.Name}
+		managed[i] = account.ProjectRef{ID: p.ID, Name: p.Name, Status: domain.ProjectStatus(p.Status)}
 	}
 	return account.UserImpact{
 		ManagedProjects:    managed,

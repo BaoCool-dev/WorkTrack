@@ -170,6 +170,8 @@ func mountHTTP(r chi.Router, d Deps) {
 				r.Route("/{projectID}", func(r chi.Router) {
 					r.Get("/", ph.get)
 					r.Put("/", ph.update)
+					// A1: Admin/CEO chuyển người phụ trách; service kiểm tra quyền, không đòi là thành viên.
+					r.Put("/manager", ph.transferManager)
 					r.Get("/members", ph.listMembers)
 					r.Post("/members", ph.addMember)
 					r.Delete("/members/{userID}", ph.removeMember)
