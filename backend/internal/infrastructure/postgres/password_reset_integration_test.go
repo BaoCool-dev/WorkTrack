@@ -230,3 +230,94 @@ func TestPasswordReset_NoTokenInLogs_CF01(t *testing.T) {
 	}
 	e.assertNoSecrets(t, out, raw, newTestPassword)
 }
+
+// postAs gọi API bằng access token của một tài khoản.
+func (e authEnv) postAs(t *testing.T, p authz.Principal, path string) *http.Response {
+	t.Helper()
+	token, _, err := e.jwt.Issue(p, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, e.srv.URL+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = res.Body.Close() })
+	return res
+}
+
+// CF-01 (QUYEN-1): trọn luồng Admin gửi link → người dùng đặt lại, qua API và Postgres thật.
+// Link gửi lại thay link cũ; log máy chủ và activity_log không chứa token, kể cả khi gửi email lỗi.
+func TestPasswordReset_AdminSendsLink_CF01(t *testing.T) {
+	logs := captureLogs(t)
+	e := newAuthEnv(t)
+	admin := authz.Principal{UserID: e.userWithPassword(t, "sl-a@it.local", domain.RoleAdmin), Role: domain.RoleAdmin}
+	id := e.userWithPassword(t, "sl-m@it.local", domain.RoleMember)
+	path := "/api/v1/users/" + id.String() + "/password-reset-email"
+	tokenOf := func() string {
+		_, raw, ok := strings.Cut(e.mail.last.Link, "token=")
+		if !ok {
+			t.Fatalf("link lạ: %q", e.mail.last.Link)
+		}
+		return raw
+	}
+
+	if res := e.postAs(t, admin, path); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("gửi link: %d %s", res.StatusCode, bodyOf(t, res))
+	}
+	first := tokenOf()
+	if code := e.loginWith(t, "sl-m@it.local", sessionTestPassword); code != http.StatusOK {
+		t.Errorf("gửi link xong mật khẩu cũ vẫn phải dùng được: %d", code)
+	}
+	e.mail.err = errors.New("smtp hỏng")
+	if res := e.postAs(t, admin, path); res.StatusCode != http.StatusBadGateway {
+		t.Errorf("email lỗi: %d, muốn 502", res.StatusCode)
+	}
+	failed := tokenOf()
+	e.mail.err = nil
+	if res := e.postAs(t, admin, path); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("gửi lại: %d", res.StatusCode)
+	}
+	second := tokenOf()
+	if res := e.useLink(t, first, newTestPassword); res.StatusCode != http.StatusBadRequest {
+		t.Errorf("link cũ: %d, muốn 400", res.StatusCode)
+	}
+	if res := e.useLink(t, second, newTestPassword); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("link mới: %d", res.StatusCode)
+	}
+	if code := e.loginWith(t, "sl-m@it.local", newTestPassword); code != http.StatusOK {
+		t.Errorf("mật khẩu mới: %d", code)
+	}
+
+	var n int
+	if err := e.pool.QueryRow(t.Context(), `SELECT count(*) FROM activity_log WHERE actor_id = $1 AND entity_id = $2 AND action = 'update'`, admin.UserID, id).Scan(&n); err != nil || n != 3 {
+		t.Errorf("activity_log: %d dòng (%v), muốn 3", n, err)
+	}
+	e.srv.Close()
+	out := logs.String()
+	if !strings.Contains(out, "password-reset-email") || !strings.Contains(out, "smtp hỏng") {
+		t.Fatal("chưa bắt được log cần kiểm")
+	}
+	for _, raw := range []string{first, failed, second} {
+		e.assertNoSecrets(t, out, raw, newTestPassword)
+	}
+}
+
+// Câu SQL tự chặn: không gắn token đặt lại cho tài khoản pending hay disabled.
+func TestUserRepo_SetPasswordResetToken_OnlyActive_CF01(t *testing.T) {
+	e := newAuthEnv(t)
+	id := e.userWithPassword(t, "sr-m@it.local", domain.RoleMember)
+	for _, status := range []string{"pending", "disabled"} {
+		if _, err := e.pool.Exec(t.Context(), `UPDATE app_user SET status = $2 WHERE id = $1`, id, status); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.users.SetPasswordResetToken(t.Context(), id, []byte("h"), time.Now().Add(time.Hour)); !errors.Is(err, domain.ErrUserNotActive) {
+			t.Errorf("%s: %v, muốn ErrUserNotActive", status, err)
+		}
+	}
+}

@@ -23,6 +23,7 @@ var (
 	ErrSessionAccountDisabled = errors.New("session account disabled")
 	ErrActivationTokenInvalid = errors.New("activation token invalid or expired")
 	ErrUserAlreadyActive      = errors.New("user already active")
+	ErrUserNotActive          = errors.New("user is not active")
 	ErrRefreshTokenNotFound   = errors.New("refresh token not found")
 	ErrEmailDeliveryFailed    = errors.New("email delivery failed")
 	ErrInvalidFullName        = errors.New("full name is empty or too long")

@@ -335,6 +335,18 @@ func (r *UserRepo) SetActivationToken(ctx context.Context, id uuid.UUID, h []byt
 	return nil
 }
 
+// SetPasswordResetToken chỉ ghi khi tài khoản đang active (điều kiện nằm trong câu SQL).
+func (r *UserRepo) SetPasswordResetToken(ctx context.Context, id uuid.UUID, h []byte, exp time.Time) error {
+	n, err := r.q.SetPasswordResetToken(ctx, sqlcgen.SetPasswordResetTokenParams{ID: id, TokenHash: h, ExpiresAt: ts(exp)})
+	if err != nil {
+		return fmt.Errorf("postgres.UserRepo.SetPasswordResetToken: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrUserNotActive
+	}
+	return nil
+}
+
 func (r *UserRepo) SetStatus(ctx context.Context, id uuid.UUID, from, to domain.UserStatus) error {
 	n, err := r.q.SetUserStatus(ctx, sqlcgen.SetUserStatusParams{ID: id, FromStatus: string(from), ToStatus: string(to)})
 	if err != nil {

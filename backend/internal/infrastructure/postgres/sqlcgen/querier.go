@@ -248,6 +248,8 @@ type Querier interface {
 	// Ràng buộc vị trí là DEFERRABLE nên đổi chỗ trong cùng transaction không vướng trùng tạm thời.
 	SetBoardColumnPosition(ctx context.Context, arg SetBoardColumnPositionParams) (int64, error)
 	SetIntSetting(ctx context.Context, arg SetIntSettingParams) (int64, error)
+	// QUYEN-1: gắn token đặt lại mật khẩu cho tài khoản active; token cũ bị thay nên link cũ mất hiệu lực.
+	SetPasswordResetToken(ctx context.Context, arg SetPasswordResetTokenParams) (int64, error)
 	// Chỉ dùng cho make seed.
 	SetSeedUserOrg(ctx context.Context, arg SetSeedUserOrgParams) error
 	SetTaskAssignee(ctx context.Context, arg SetTaskAssigneeParams) (int64, error)

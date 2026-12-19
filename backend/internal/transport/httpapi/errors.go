@@ -65,6 +65,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidFullName, httpError{http.StatusUnprocessableEntity, "USER_FULL_NAME_INVALID", "Họ tên không được để trống và tối đa 100 ký tự"}},
 	{domain.ErrUserNotFound, httpError{http.StatusNotFound, "USER_NOT_FOUND", "Không tìm thấy tài khoản"}},
 	{domain.ErrUserAlreadyActive, httpError{http.StatusConflict, "USER_ALREADY_ACTIVE", "Tài khoản đã được kích hoạt"}},
+	{domain.ErrUserNotActive, httpError{http.StatusConflict, "USER_NOT_ACTIVE", "Chỉ gửi được link đặt lại mật khẩu cho tài khoản đang hoạt động"}},
 	{domain.ErrEmailDeliveryFailed, httpError{http.StatusBadGateway, "EMAIL_DELIVERY_FAILED", "Không gửi được email, vui lòng thử lại sau"}},
 	// CF-02 — cơ cấu tổ chức.
 	{domain.ErrInvalidOrgName, httpError{http.StatusUnprocessableEntity, "ORG_NAME_INVALID", "Tên không được để trống và tối đa 100 ký tự"}},

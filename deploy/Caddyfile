@@ -1,3 +1,17 @@
+{
+	# Log không chứa token (QUYEN-1): khi web/api không phản hồi, Caddy ghi nguyên URL của request lỗi,
+	# mà link đặt mật khẩu có dạng /activate?token=… → bỏ phần sau dấu "?" và header Referer.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "\?.*" ""
+				request>headers>Referer delete
+			}
+		}
+	}
+}
+
 # Caddy tự xin và gia hạn chứng chỉ HTTPS (Let's Encrypt) cho {$DOMAIN}.
 # Cùng một tên miền: /api/* và /healthz đi vào api, còn lại là frontend → không cần CORS, cookie refresh dùng được.
 {$DOMAIN} {

@@ -1,6 +1,7 @@
 import {
   ArrowRightLeft,
   BadgeCheck,
+  KeyRound,
   Lock,
   LockOpen,
   MailPlus,
@@ -50,6 +51,7 @@ import {
 } from '../model/types'
 import { LockUserDialog } from './LockUserDialog'
 import { canLockRole } from '../model/lockRules'
+import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { SkillsDialog } from './SkillsDialog'
 import { TransferProjectsDialog } from './TransferProjectsDialog'
 import { UserFormDialog } from './UserFormDialog'
@@ -75,6 +77,7 @@ type Dialog =
   | { kind: 'edit'; user: AdminUser }
   | { kind: 'skills'; user: AdminUser }
   | { kind: 'lock'; user: AdminUser }
+  | { kind: 'reset'; user: AdminUser }
   | { kind: 'transfer'; user: AdminUser }
 
 /** Số bộ lọc đang khác mặc định (rỗng = "Tất cả"), tính cả ô tìm kiếm. */
@@ -184,6 +187,9 @@ export function UsersPanel() {
   // (USER_CANNOT_LOCK_SELF, USER_LAST_ACTIVE_ADMIN, 403 khi vai trò đích không hợp lệ).
   const canToggleLock = (u: AdminUser) =>
     canLock && u.id !== me?.id && u.status !== 'pending' && canLockRole(me?.role, u.role)
+  // Cùng luật vai trò với khóa tài khoản; chỉ tài khoản đang hoạt động mới có mật khẩu để đặt lại.
+  const canResetPassword = (u: AdminUser) =>
+    canManage && u.status === 'active' && canLockRole(me?.role, u.role)
 
   const onResend = async (u: AdminUser) => {
     setResendError(null)
@@ -210,6 +216,15 @@ export function UsersPanel() {
     }
     if (u.status === 'pending' && canEdit(u)) {
       items.push({ label: t.resend, icon: MailPlus, onSelect: () => void onResend(u) })
+    }
+    if (canResetPassword(u)) {
+      items.push({
+        label: t.resetPassword,
+        icon: KeyRound,
+        onSelect: () => {
+          open({ kind: 'reset', user: u })
+        },
+      })
     }
     // Luôn có ở hàng Manager, kể cả đã khóa; số dự án chỉ tải khi mở hộp thoại.
     if (canTransfer && u.role === 'manager') {
@@ -475,6 +490,15 @@ export function UsersPanel() {
       )}
       {dialog?.kind === 'lock' && (
         <LockUserDialog
+          key={dialogKey}
+          user={dialog.user}
+          onClose={() => {
+            setDialog(null)
+          }}
+        />
+      )}
+      {dialog?.kind === 'reset' && (
+        <ResetPasswordDialog
           key={dialogKey}
           user={dialog.user}
           onClose={() => {

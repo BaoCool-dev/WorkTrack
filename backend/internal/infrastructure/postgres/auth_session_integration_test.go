@@ -3,6 +3,7 @@
 package postgres
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -33,6 +34,19 @@ type authEnv struct {
 	users *UserRepo
 	acc   *account.Service
 	jwt   *security.JWT
+	mail  *captureMailer
+}
+
+// captureMailer giữ email đặt lại mật khẩu cuối cùng; err khác nil thì giả lập máy chủ thư hỏng.
+type captureMailer struct {
+	noopMailer
+	last account.PasswordResetEmail
+	err  error
+}
+
+func (m *captureMailer) SendPasswordReset(_ context.Context, e account.PasswordResetEmail) error {
+	m.last = e
+	return m.err
 }
 
 func newAuthEnv(t *testing.T) authEnv {
@@ -43,7 +57,9 @@ func newAuthEnv(t *testing.T) authEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	acc := account.NewService(users, NewUserTx(pool), noopMailer{}, realtime.NewHub(), "http://x", time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	mail := &captureMailer{}
+	// slog.Default() như main.go, để captureLogs bắt được cả log của use case.
+	acc := account.NewService(users, NewUserTx(pool), mail, realtime.NewHub(), "http://x", time.Now, slog.Default())
 	srv := httptest.NewServer(httpapi.NewRouter(httpapi.Deps{
 		DB:         pool,
 		Auth:       auth.NewService(users, NewRefreshTokenRepo(pool), security.NewBcryptHasher(bcrypt.MinCost), jwt, time.Now),
@@ -52,7 +68,7 @@ func newAuthEnv(t *testing.T) authEnv {
 		UserStatus: users,
 	}))
 	t.Cleanup(srv.Close)
-	return authEnv{pool: pool, srv: srv, users: users, acc: acc, jwt: jwt}
+	return authEnv{pool: pool, srv: srv, users: users, acc: acc, jwt: jwt, mail: mail}
 }
 
 // userWithPassword tạo tài khoản active có mật khẩu thật để đăng nhập qua API.

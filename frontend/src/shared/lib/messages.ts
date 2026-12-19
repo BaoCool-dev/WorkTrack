@@ -60,6 +60,7 @@ export const messages = {
     password: 'Mật khẩu',
     submitLogin: 'Đăng nhập',
     submittingLogin: 'Đang đăng nhập…',
+    forgotPassword: 'Quên mật khẩu? Liên hệ quản trị viên để nhận link đặt lại.',
     noAccount: 'Chưa có tài khoản? Liên hệ quản trị viên để được cấp tài khoản.',
     emailRequired: 'Vui lòng nhập email.',
     emailInvalid: 'Email chưa đúng định dạng.',
@@ -282,6 +283,16 @@ export const messages = {
       editSkills: 'Kỹ năng',
       resend: 'Gửi lại email kích hoạt',
       resent: 'Đã gửi lại email kích hoạt',
+      resetPassword: 'Gửi link đặt lại mật khẩu',
+      resetTitle: (name: string) => `Gửi link đặt lại mật khẩu cho ${name}?`,
+      resetHint: (email: string) =>
+        `Link gửi tới ${email}, có hiệu lực 72 giờ. Mật khẩu hiện tại vẫn dùng được cho tới khi người này đặt mật khẩu mới.`,
+      resetConfirm: 'Gửi link',
+      resetSent: 'Đã gửi link đặt lại mật khẩu',
+      resetErrors: {
+        FORBIDDEN:
+          'Bạn chỉ gửi được cho tài khoản có vai trò thấp hơn mình. Tải lại danh sách để xem vai trò mới nhất.',
+      } as Record<string, string>,
       lock: 'Khóa',
       unlock: 'Mở khóa',
       lockTitle: (name: string) => `Khóa tài khoản ${name}?`,

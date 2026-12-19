@@ -40,6 +40,7 @@ type fakeStore struct {
 	logs       []activity.Entry
 	// revoked: userID đã bị thu hồi toàn bộ refresh token (khóa tài khoản).
 	revoked []uuid.UUID
+	expires map[uuid.UUID]time.Time
 }
 
 func (f *fakeStore) Log(_ context.Context, e activity.Entry) error {
@@ -55,7 +56,7 @@ func (t fakeTx) InTx(_ context.Context, fn func(account.UserStore) error) error 
 func newStore() *fakeStore {
 	return &fakeStore{
 		users: map[uuid.UUID]domain.User{}, hashes: map[uuid.UUID][]byte{},
-		skills: map[uuid.UUID][]domain.UserSkill{},
+		skills: map[uuid.UUID][]domain.UserSkill{}, expires: map[uuid.UUID]time.Time{},
 	}
 }
 
@@ -147,9 +148,25 @@ func (f *fakeStore) SetActivationToken(_ context.Context, id uuid.UUID, h []byte
 	return nil
 }
 
+func (f *fakeStore) SetPasswordResetToken(_ context.Context, id uuid.UUID, h []byte, exp time.Time) error {
+	f.hashes[id], f.expires[id] = h, exp
+	return nil
+}
+
 type fakeMailer struct {
-	sent []account.ActivationEmail
-	err  error
+	sent   []account.ActivationEmail
+	resets []account.PasswordResetEmail
+	last   account.PasswordResetEmail // ghi cả khi gửi lỗi
+	err    error
+}
+
+func (m *fakeMailer) SendPasswordReset(_ context.Context, e account.PasswordResetEmail) error {
+	m.last = e
+	if m.err != nil {
+		return m.err
+	}
+	m.resets = append(m.resets, e)
+	return nil
 }
 
 func (m *fakeMailer) SendActivation(_ context.Context, e account.ActivationEmail) error {

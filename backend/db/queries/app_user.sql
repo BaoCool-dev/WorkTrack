@@ -94,6 +94,14 @@ SET activation_token_hash = @token_hash,
     updated_at = now()
 WHERE id = @id AND status = 'pending';
 
+-- name: SetPasswordResetToken :execrows
+-- QUYEN-1: gắn token đặt lại mật khẩu cho tài khoản active; token cũ bị thay nên link cũ mất hiệu lực.
+UPDATE app_user
+SET activation_token_hash = @token_hash,
+    activation_expires_at = @expires_at,
+    updated_at = now()
+WHERE id = @id AND status = 'active';
+
 -- name: RegisterLoginFailure :one
 -- B8: tăng bộ đếm NGUYÊN TỬ (không đọc–sửa–ghi ở Go) để request song song không vượt được khóa.
 -- Lần sai thứ @max_failures khóa tới @lock_until và đặt lại bộ đếm. Vế phải SET đọc giá trị cũ của hàng.

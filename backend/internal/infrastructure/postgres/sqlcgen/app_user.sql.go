@@ -658,6 +658,29 @@ func (q *Queries) SetActivationToken(ctx context.Context, arg SetActivationToken
 	return result.RowsAffected(), nil
 }
 
+const setPasswordResetToken = `-- name: SetPasswordResetToken :execrows
+UPDATE app_user
+SET activation_token_hash = $1,
+    activation_expires_at = $2,
+    updated_at = now()
+WHERE id = $3 AND status = 'active'
+`
+
+type SetPasswordResetTokenParams struct {
+	TokenHash []byte             `json:"tokenHash"`
+	ExpiresAt pgtype.Timestamptz `json:"expiresAt"`
+	ID        uuid.UUID          `json:"id"`
+}
+
+// QUYEN-1: gắn token đặt lại mật khẩu cho tài khoản active; token cũ bị thay nên link cũ mất hiệu lực.
+func (q *Queries) SetPasswordResetToken(ctx context.Context, arg SetPasswordResetTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setPasswordResetToken, arg.TokenHash, arg.ExpiresAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setSeedUserOrg = `-- name: SetSeedUserOrg :exec
 UPDATE app_user
 SET department_id = $1, job_title_id = $2, updated_at = now()
