@@ -15,4 +15,4 @@ fi
 : "${DATABASE_URL:?Thiếu DATABASE_URL (xem .env.example)}"
 command -v psql >/dev/null || { echo "✗ Chưa có psql — brew install postgresql@16" >&2; exit 1; }
 psql "$DATABASE_URL" -X -q -v ON_ERROR_STOP=1 -f scripts/seed-demo.sql 2>&1 | grep -v '^DELETE'
-echo "Mật khẩu mọi tài khoản demo (nv01…nv26@demo.worktrack.local) = mật khẩu của member@worktrack.local ở lần make seed gần nhất."
+echo "Mật khẩu mọi tài khoản demo (nv01…nv150@demo.worktrack.local) = mật khẩu của member@worktrack.local ở lần make seed gần nhất."

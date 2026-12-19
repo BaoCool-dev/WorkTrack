@@ -28,6 +28,7 @@ Kế hoạch gốc 6 buổi: Claude Doc "Kế hoạch kiểm tra WorkTrack theo 
 - [ ] Đợt 2 validation (quyết định 23:30 16/12: S1, S2, H1–H7, K1, GV5, GV7, GV8, GV10) — commit d0c5cc1, 502d830, e3f12eb, e0b2752; test UI 24 ĐẠT / 2 LỖI (LỖI 4, 5). Chờ anh `make migrate-up` + kiểm tay theo `bao-cao-tu-chay-2026-12-16.md` mục "Đợt 2".
 - [ ] Vòng D4 (17/12/2026, nhánh fix/validation-role-khac): Báo cáo dự án bỏ bảng từng việc; Báo cáo dự án và Dashboard công ty đổi sang biểu đồ tròn + cột (`shared/ui/charts`, tự dựng SVG); bỏ dòng chú thích cạnh tiêu đề ở Dự án, Công việc của tôi, Báo cáo, Dashboard công ty. Giữ các nút cùng chức năng. Chờ anh xem giao diện và chốt.
 - [ ] A1 chuyển người phụ trách dự án (19/12/2026, nhánh fix/chuyen-phu-trach): API + hộp thoại "Chuyển dự án" trong menu ⋯ hàng Quản lý ở trang Nhân sự (Admin, CEO). Không migration. Chưa báo cho người nhận (bảng notification bắt buộc task_id). Chờ anh kiểm tay và chốt.
+- [ ] Dữ liệu demo 150 nhân sự (19/12/2026, nhánh fix/seed-150-nhan-su, nhận xét GV số 10): `make seed-demo` tạo 150 người, dự án lớn 61 thành viên, tên dự án kiểu công ty phần mềm. Chờ anh kiểm Gợi ý nhân sự theo `ra-soat-gv/kich-ban-kiem-tay-gv.md` mục 10 và chốt.
 - [ ] Sửa quyển một lần ở cuối theo cột "Ghi vào quyển" của bảng chốt.
 
 ## 3. Tóm tắt kế hoạch 6 buổi (mỗi buổi: tình huống thực tế → lần theo code trang→API→service→domain→SQL → câu giảng viên hỏi)

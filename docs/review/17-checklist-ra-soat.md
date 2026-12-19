@@ -44,7 +44,7 @@
 **Chạy được**
 - [ ] ▶ `make dev-local` (hoặc `make dev`) chạy lên, mở được `http://localhost:5173`
 - [ ] ▶ `make seed` in ra tài khoản 4 vai trò; đăng nhập được bằng mỗi vai trò
-- [ ] ▶ `make seed-demo` tạo 26 nhân sự, 23 dự án, ~420 việc; đếm lại bằng SQL
+- [ ] ▶ `make seed-demo` tạo 150 nhân sự, 23 dự án, ~410 việc; đếm lại bằng SQL
 - [ ] ▶ `curl localhost:8080/readyz` trả OK; tắt PostgreSQL rồi gọi lại thì thấy lỗi
 
 **Cấu hình**
