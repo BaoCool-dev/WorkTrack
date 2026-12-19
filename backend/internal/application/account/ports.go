@@ -43,6 +43,23 @@ type ProfileUpdate struct {
 	JobTitleID   *uuid.UUID
 }
 
+// ProjectRef là dự án rút gọn để hiển thị tên và trạng thái.
+type ProjectRef struct {
+	ID     uuid.UUID
+	Name   string
+	Status domain.ProjectStatus
+}
+
+// UserImpact là những gì bị ảnh hưởng nếu đổi vai trò hoặc khóa một người.
+// Hai số đếm chỉ tính dự án còn hoạt động (new, in_progress, paused).
+type UserImpact struct {
+	// ManagedProjects gồm cả dự án đã đóng, vì dự án đã đóng vẫn chuyển người phụ trách được (A1).
+	ManagedProjects []ProjectRef
+	// MemberProjectCount tính cả dự án người này phụ trách.
+	MemberProjectCount int
+	OpenTaskCount      int
+}
+
 // Transactor chạy fn trong một transaction; ghi tài khoản và activity log cùng commit/rollback.
 type Transactor interface {
 	InTx(ctx context.Context, fn func(UserStore) error) error
@@ -58,6 +75,8 @@ type UserStore interface {
 	List(ctx context.Context, f UserFilter, p domain.PageRequest) ([]domain.User, int, error)
 	// GetProfile như GetByID nhưng kèm tên phòng ban, chức danh (không kèm kỹ năng).
 	GetProfile(ctx context.Context, id uuid.UUID) (domain.User, error)
+	// GetImpact trả domain.ErrUserNotFound khi không có tài khoản.
+	GetImpact(ctx context.Context, id uuid.UUID) (UserImpact, error)
 	// UpdateProfile trả domain.ErrUserNotFound, ErrDepartmentNotFound, ErrJobTitleNotFound.
 	UpdateProfile(ctx context.Context, u ProfileUpdate) error
 	// ReplaceSkills thay toàn bộ hồ sơ kỹ năng; trả domain.ErrSkillNotFound khi kỹ năng không tồn tại.

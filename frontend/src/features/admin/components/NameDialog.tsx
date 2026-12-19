@@ -3,7 +3,17 @@ import { useId, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, Input, Select, useToast, type SelectOption } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  DiscardButtons,
+  FormAlert,
+  Input,
+  Select,
+  useDiscardGuard,
+  useToast,
+  type SelectOption,
+} from '@/shared/ui'
 import { nameSchema, type NameFormInput, type NameFormValues } from '../model/schemas'
 
 const t = messages.admin
@@ -40,11 +50,12 @@ export function NameDialog({
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<NameFormInput, unknown, NameFormValues>({
     resolver: zodResolver(nameSchema),
     defaultValues,
   })
+  const guard = useDiscardGuard(isDirty, onClose)
 
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null)
@@ -68,12 +79,15 @@ export function NameDialog({
   return (
     <Dialog
       open
-      onClose={onClose}
-      title={title}
+      onClose={guard.requestClose}
+      title={guard.asking ? messages.common.discardTitle : title}
+      description={guard.asking ? messages.common.discardHint : undefined}
       body={
+        // Form vẫn giữ trong DOM (ẩn) khi đang hỏi, để "Tiếp tục sửa" còn nguyên dữ liệu đã nhập.
         <form
           id={formId}
           noValidate
+          hidden={guard.asking}
           onSubmit={(e) => void onSubmit(e)}
           className="flex flex-col gap-3"
         >
@@ -90,12 +104,18 @@ export function NameDialog({
         </form>
       }
     >
-      <Button variant="secondary" onClick={onClose}>
-        {messages.common.cancel}
-      </Button>
-      <Button type="submit" form={formId} loading={isSubmitting}>
-        {t.org.save}
-      </Button>
+      {guard.asking ? (
+        <DiscardButtons onKeep={guard.keepEditing} onDiscard={guard.discard} />
+      ) : (
+        <>
+          <Button variant="secondary" onClick={guard.requestClose}>
+            {messages.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} loading={isSubmitting}>
+            {t.org.save}
+          </Button>
+        </>
+      )}
     </Dialog>
   )
 }

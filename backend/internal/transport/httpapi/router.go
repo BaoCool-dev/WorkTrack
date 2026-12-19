@@ -39,7 +39,8 @@ type Deps struct {
 	// CF-10, CF-11: báo cáo chỉ đọc
 	Reports ReportService
 	// CF-12: Trợ lý AI — chỉ trả bản xem trước
-	AI AIService
+	AI         AIService
+	AISettings AISettingService
 	// YCPCN-15: xem nhật ký thao tác theo dự án (chỉ đọc)
 	Activity ActivityService
 
@@ -110,6 +111,7 @@ func mountHTTP(r chi.Router, d Deps) {
 	rh := &reviewHandler{svc: d.Reviews, validate: v}
 	rph := &reportHandler{svc: d.Reports}
 	aih := &aiHandler{svc: d.AI, validate: v}
+	aish := &aiSettingHandler{svc: d.AISettings, validate: v}
 	ach := &activityHandler{svc: d.Activity}
 	loginRL := newRateLimiter(d.LoginLimit, d.Now)
 	refreshRL := newRateLimiter(d.RefreshLimit, d.Now)
@@ -135,6 +137,7 @@ func mountHTTP(r chi.Router, d Deps) {
 				r.Get("/", uh.list)
 				r.Post("/", uh.create)
 				r.Get("/{userID}", uh.get)
+				r.Get("/{userID}/impact", uh.impact)
 				r.Put("/{userID}", uh.update)
 				r.Put("/{userID}/skills", uh.setSkills)
 				r.Post("/{userID}/activation-email", uh.resendActivation)
@@ -167,6 +170,8 @@ func mountHTTP(r chi.Router, d Deps) {
 				r.Route("/{projectID}", func(r chi.Router) {
 					r.Get("/", ph.get)
 					r.Put("/", ph.update)
+					// A1: Admin/CEO chuyển người phụ trách; service kiểm tra quyền, không đòi là thành viên.
+					r.Put("/manager", ph.transferManager)
 					r.Get("/members", ph.listMembers)
 					r.Post("/members", ph.addMember)
 					r.Delete("/members/{userID}", ph.removeMember)
@@ -209,6 +214,7 @@ func mountHTTP(r chi.Router, d Deps) {
 				// CF-08: Log time (cha và con); GET của việc cha gồm cả log của việc con.
 				r.Get("/time-logs", tlh.list)
 				r.Post("/time-logs", tlh.create)
+				r.Get("/time-log-window", tlh.window)
 				// CF-09: nghiệm thu — chỉ Manager phụ trách, chỉ khi thẻ ở cột "Chờ nghiệm thu".
 				r.Post("/review/approve", rh.approve)
 				r.Post("/review/reject", rh.reject)
@@ -235,6 +241,8 @@ func mountHTTP(r chi.Router, d Deps) {
 			r.Delete("/labels/{labelID}", th.deleteLabel)
 			r.Get("/settings", th.getSettings)
 			r.Put("/settings", th.updateSettings)
+			r.Get("/settings/ai", aish.get)
+			r.Put("/settings/ai", aish.update)
 		})
 	})
 }

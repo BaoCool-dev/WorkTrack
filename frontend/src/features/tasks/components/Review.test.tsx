@@ -225,6 +225,25 @@ describe('Nghiệm thu — QA bổ sung (CF-09)', () => {
     return { ...ctx, form }
   }
 
+  it('đã gõ lý do mà Hủy thì hỏi "Bỏ thay đổi chưa lưu?"; Tiếp tục sửa giữ nguyên lý do', async () => {
+    mockAll()
+    const common = messages.common
+    const { user, form } = await openReject()
+    await user.type(within(form).getByLabelText(tr.reason), 'Thiếu test')
+    await user.click(within(form).getByRole('button', { name: tr.cancel }))
+    const ask = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await user.click(ask.getByRole('button', { name: common.keepEditing }))
+    const back = await screen.findByRole('dialog', { name: tr.dialogTitle })
+    expect(within(back).getByLabelText(tr.reason)).toHaveValue('Thiếu test')
+    await user.click(within(back).getByRole('button', { name: tr.cancel }))
+    const again = within(await screen.findByRole('dialog', { name: common.discardTitle }))
+    await user.click(again.getByRole('button', { name: common.discard }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: tr.dialogTitle })).toBeNull()
+    })
+    expect(screen.queryByRole('dialog', { name: common.discardTitle })).toBeNull()
+  })
+
   it('lý do chỉ có khoảng trắng: báo bắt buộc, không gửi', async () => {
     mockAll()
     let posted = false

@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 import { RequireAccess, RequireAuth } from '@/features/auth'
 import { ActivatePage } from '@/pages/ActivatePage'
 import {
+  AdminAiSettingsPage,
   AdminDepartmentsPage,
   AdminJobTitlesPage,
   AdminLabelsPage,
@@ -20,7 +21,7 @@ import { ProjectDetailPage } from '@/pages/ProjectDetailPage'
 import { ProjectsPage } from '@/pages/ProjectsPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { AppLayout } from './layout/AppLayout'
-import { MENU } from './layout/menu'
+import { MENU_PAGES } from './layout/menu'
 
 // Route đã có màn thật; phần còn lại của menu vẫn là trang giữ chỗ.
 const PAGES: Record<string, ReactNode> = {
@@ -28,8 +29,9 @@ const PAGES: Record<string, ReactNode> = {
   '/admin/departments': <AdminDepartmentsPage />,
   '/admin/job-titles': <AdminJobTitlesPage />,
   '/admin/skills': <AdminSkillsPage />,
-  '/admin/labels': <AdminLabelsPage />,
   '/admin/settings': <AdminSettingsPage />,
+  '/admin/labels': <AdminLabelsPage />,
+  '/admin/settings/ai': <AdminAiSettingsPage />,
   '/projects': <ProjectsPage />,
   '/my-tasks': <MyTasksPage />,
   '/reports': <ReportsPage />,
@@ -54,7 +56,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <HomePage /> },
           // Guard dùng chung luật với sidebar (menu.ts) — gõ thẳng URL cũng bị chặn ở UI;
           // backend vẫn là nơi chặn thật.
-          ...MENU.filter((m) => m.path !== '/').map((m): RouteObject => ({
+          ...MENU_PAGES.filter((m) => m.path !== '/').map((m): RouteObject => ({
             element: <RequireAccess rule={m.access} />,
             children: [
               { path: m.path, element: PAGES[m.path] ?? <PlaceholderPage title={m.label} /> },

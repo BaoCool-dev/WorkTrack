@@ -129,9 +129,9 @@ func (q *Queries) CountWIP(ctx context.Context, userID uuid.UUID) (int64, error)
 
 const createTask = `-- name: CreateTask :one
 INSERT INTO task (project_id, column_id, title, description, story_point, estimated_minutes,
-                  assignee_id, due_date, position, created_by)
+                  assignee_id, due_date, original_due_date, position, created_by)
 VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8,
+        $7, $8, $8,
         (SELECT COALESCE(max(t.position) + 1, 0) FROM task t WHERE t.project_id = $1 AND t.column_id = $2),
         $9)
 RETURNING id
@@ -149,6 +149,7 @@ type CreateTaskParams struct {
 	CreatedBy        uuid.UUID     `json:"createdBy"`
 }
 
+// GV8: hạn đặt lúc tạo cũng là hạn gốc (original_due_date).
 func (q *Queries) CreateTask(ctx context.Context, arg CreateTaskParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, createTask,
 		arg.ProjectID,
@@ -268,7 +269,7 @@ func (q *Queries) GetSeedTaskIDByTitle(ctx context.Context, arg GetSeedTaskIDByT
 }
 
 const getTask = `-- name: GetTask :one
-SELECT id, project_id, project_name, column_id, column_name, status_group, column_position, parent_task_id, title, description, story_point, estimated_minutes, assignee_id, assignee_name, due_date, position, created_by, created_by_name, created_at, updated_at, version, logged_minutes, actual_minutes, subtask_count, subtask_done_count FROM task_view v WHERE v.id = $1
+SELECT id, project_id, project_name, column_id, column_name, status_group, column_position, parent_task_id, title, description, story_point, estimated_minutes, assignee_id, assignee_name, due_date, position, created_by, created_by_name, created_at, updated_at, version, logged_minutes, actual_minutes, subtask_count, subtask_done_count, project_status FROM task_view v WHERE v.id = $1
 `
 
 func (q *Queries) GetTask(ctx context.Context, id uuid.UUID) (TaskView, error) {
@@ -300,6 +301,7 @@ func (q *Queries) GetTask(ctx context.Context, id uuid.UUID) (TaskView, error) {
 		&i.ActualMinutes,
 		&i.SubtaskCount,
 		&i.SubtaskDoneCount,
+		&i.ProjectStatus,
 	)
 	return i, err
 }
@@ -327,7 +329,7 @@ func (q *Queries) InsertTaskMoveHistory(ctx context.Context, arg InsertTaskMoveH
 }
 
 const listBoardTasks = `-- name: ListBoardTasks :many
-SELECT id, project_id, project_name, column_id, column_name, status_group, column_position, parent_task_id, title, description, story_point, estimated_minutes, assignee_id, assignee_name, due_date, position, created_by, created_by_name, created_at, updated_at, version, logged_minutes, actual_minutes, subtask_count, subtask_done_count FROM task_view v
+SELECT id, project_id, project_name, column_id, column_name, status_group, column_position, parent_task_id, title, description, story_point, estimated_minutes, assignee_id, assignee_name, due_date, position, created_by, created_by_name, created_at, updated_at, version, logged_minutes, actual_minutes, subtask_count, subtask_done_count, project_status FROM task_view v
 WHERE v.project_id = $1 AND v.parent_task_id IS NULL
 ORDER BY v.column_position, v.position, v.created_at, v.id
 LIMIT $2
@@ -374,6 +376,7 @@ func (q *Queries) ListBoardTasks(ctx context.Context, arg ListBoardTasksParams) 
 			&i.ActualMinutes,
 			&i.SubtaskCount,
 			&i.SubtaskDoneCount,
+			&i.ProjectStatus,
 		); err != nil {
 			return nil, err
 		}
@@ -418,7 +421,7 @@ func (q *Queries) ListColumnTaskIDs(ctx context.Context, arg ListColumnTaskIDsPa
 }
 
 const listMyTasks = `-- name: ListMyTasks :many
-SELECT id, project_id, project_name, column_id, column_name, status_group, column_position, parent_task_id, title, description, story_point, estimated_minutes, assignee_id, assignee_name, due_date, position, created_by, created_by_name, created_at, updated_at, version, logged_minutes, actual_minutes, subtask_count, subtask_done_count FROM task_view v
+SELECT id, project_id, project_name, column_id, column_name, status_group, column_position, parent_task_id, title, description, story_point, estimated_minutes, assignee_id, assignee_name, due_date, position, created_by, created_by_name, created_at, updated_at, version, logged_minutes, actual_minutes, subtask_count, subtask_done_count, project_status FROM task_view v
 WHERE v.assignee_id = $1::uuid
   AND v.parent_task_id IS NULL
   AND EXISTS (SELECT 1 FROM project_member pm WHERE pm.project_id = v.project_id AND pm.user_id = $1)
@@ -479,6 +482,7 @@ func (q *Queries) ListMyTasks(ctx context.Context, arg ListMyTasksParams) ([]Tas
 			&i.ActualMinutes,
 			&i.SubtaskCount,
 			&i.SubtaskDoneCount,
+			&i.ProjectStatus,
 		); err != nil {
 			return nil, err
 		}
@@ -491,7 +495,7 @@ func (q *Queries) ListMyTasks(ctx context.Context, arg ListMyTasksParams) ([]Tas
 }
 
 const listProjectTasks = `-- name: ListProjectTasks :many
-SELECT id, project_id, project_name, column_id, column_name, status_group, column_position, parent_task_id, title, description, story_point, estimated_minutes, assignee_id, assignee_name, due_date, position, created_by, created_by_name, created_at, updated_at, version, logged_minutes, actual_minutes, subtask_count, subtask_done_count FROM task_view v
+SELECT id, project_id, project_name, column_id, column_name, status_group, column_position, parent_task_id, title, description, story_point, estimated_minutes, assignee_id, assignee_name, due_date, position, created_by, created_by_name, created_at, updated_at, version, logged_minutes, actual_minutes, subtask_count, subtask_done_count, project_status FROM task_view v
 WHERE v.project_id = $1
   AND v.parent_task_id IS NULL
   AND ($2::text IS NULL OR v.title ILIKE $2::text ESCAPE '\')
@@ -564,6 +568,7 @@ func (q *Queries) ListProjectTasks(ctx context.Context, arg ListProjectTasksPara
 			&i.ActualMinutes,
 			&i.SubtaskCount,
 			&i.SubtaskDoneCount,
+			&i.ProjectStatus,
 		); err != nil {
 			return nil, err
 		}
@@ -707,8 +712,11 @@ const updateTask = `-- name: UpdateTask :execrows
 UPDATE task
 SET title = $1, description = $2, story_point = $3,
     estimated_minutes = $4, assignee_id = $5,
-    due_date = $6, version = version + 1, updated_at = now()
-WHERE id = $7
+    due_date = $6,
+    original_due_date = COALESCE(original_due_date, $6),
+    extension_count = extension_count + CASE WHEN $7::boolean THEN 1 ELSE 0 END,
+    version = version + 1, updated_at = now()
+WHERE id = $8
 `
 
 type UpdateTaskParams struct {
@@ -718,9 +726,12 @@ type UpdateTaskParams struct {
 	EstimatedMinutes pgtype.Int4   `json:"estimatedMinutes"`
 	AssigneeID       uuid.NullUUID `json:"assigneeId"`
 	DueDate          pgtype.Date   `json:"dueDate"`
+	DeadlineExtended bool          `json:"deadlineExtended"`
 	ID               uuid.UUID     `json:"id"`
 }
 
+// GV8: original_due_date chỉ ghi lần đầu có hạn (COALESCE giữ giá trị cũ); extension_count tăng
+// khi use case xác định đây là lần gia hạn (domain.IsDeadlineExtension, so trên dòng đã khóa).
 func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateTask,
 		arg.Title,
@@ -729,6 +740,7 @@ func (q *Queries) UpdateTask(ctx context.Context, arg UpdateTaskParams) (int64, 
 		arg.EstimatedMinutes,
 		arg.AssigneeID,
 		arg.DueDate,
+		arg.DeadlineExtended,
 		arg.ID,
 	)
 	if err != nil {

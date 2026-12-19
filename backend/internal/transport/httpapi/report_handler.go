@@ -14,12 +14,33 @@ import (
 // ReportService là use case báo cáo hiệu suất (CF-10, CF-11; cài đặt: report.Service).
 // Chỉ có hàm đọc: Dashboard CEO là màn chỉ xem (CLAUDE.md §5.2), không có endpoint ghi nào ở đây.
 type ReportService interface {
-	ProjectReport(ctx context.Context, actor authz.Principal, projectID uuid.UUID) (domain.ProjectReport, error)
-	CompanyReport(ctx context.Context, actor authz.Principal) (domain.CompanyReport, error)
+	ProjectReport(ctx context.Context, actor authz.Principal, projectID uuid.UUID, period report.Period) (domain.ProjectReport, error)
+	CompanyReport(ctx context.Context, actor authz.Principal, period report.Period) (domain.CompanyReport, error)
 	MyWeek(ctx context.Context, actor authz.Principal) (report.Week, error)
 }
 
 type reportHandler struct{ svc ReportService }
+
+var errPeriodInvalid = errBadRequest("PERIOD_INVALID", "Ngày bắt đầu (from) phải trước hoặc bằng ngày kết thúc (to)")
+
+// parsePeriod đọc ?from=YYYY-MM-DD&to=YYYY-MM-DD (GV5). Thiếu cả hai → không lọc (hành vi cũ);
+// được phép chỉ gửi một đầu.
+func parsePeriod(r *http.Request) (report.Period, error) {
+	q := r.URL.Query()
+	fromS, toS := q.Get("from"), q.Get("to")
+	from, err := parseDate(&fromS)
+	if err != nil {
+		return report.Period{}, err
+	}
+	to, err := parseDate(&toS)
+	if err != nil {
+		return report.Period{}, err
+	}
+	if from != nil && to != nil && from.After(*to) {
+		return report.Period{}, errPeriodInvalid
+	}
+	return report.Period{From: from, To: to}, nil
+}
 
 // ---- DTO ----
 
@@ -59,16 +80,25 @@ type summaryResponse struct {
 	Counts      countsResponse      `json:"counts"`
 	StoryPoints storyPointsResponse `json:"storyPoints"`
 	Compliance  complianceResponse  `json:"compliance"`
-	Hours       hoursResponse       `json:"hours"`
-	Rework      reworkResponse      `json:"rework"`
-	Overdue     int                 `json:"overdue"`
+	// GV8: tỷ lệ đúng hạn theo hạn gốc (trước mọi lần gia hạn) và tổng số lần gia hạn.
+	OriginalCompliance complianceResponse `json:"originalCompliance"`
+	Extensions         int                `json:"extensions"`
+	Hours              hoursResponse      `json:"hours"`
+	Rework             reworkResponse     `json:"rework"`
+	Overdue            int                `json:"overdue"`
+}
+
+func toComplianceResponse(c domain.Compliance) complianceResponse {
+	return complianceResponse{OnTime: c.OnTime, Late: c.Late, NoDue: c.NoDue, Percent: c.Percent}
 }
 
 func toSummaryResponse(s domain.ReportSummary) summaryResponse {
 	return summaryResponse{
-		Counts:      countsResponse{Todo: s.Counts.Todo, InProgress: s.Counts.InProgress, Done: s.Counts.Done, Total: s.Counts.Total},
-		StoryPoints: storyPointsResponse{Done: s.StoryPoints.Done, Total: s.StoryPoints.Total},
-		Compliance:  complianceResponse{OnTime: s.Compliance.OnTime, Late: s.Compliance.Late, NoDue: s.Compliance.NoDue, Percent: s.Compliance.Percent},
+		Counts:             countsResponse{Todo: s.Counts.Todo, InProgress: s.Counts.InProgress, Done: s.Counts.Done, Total: s.Counts.Total},
+		StoryPoints:        storyPointsResponse{Done: s.StoryPoints.Done, Total: s.StoryPoints.Total},
+		Compliance:         toComplianceResponse(s.Compliance),
+		OriginalCompliance: toComplianceResponse(s.OriginalCompliance),
+		Extensions:         s.Extensions,
 		Hours: hoursResponse{
 			EstimatedMinutes: s.Hours.EstimatedMinutes, ActualMinutes: s.Hours.ActualMinutes,
 			DeviationMinutes: s.Hours.DeviationMinutes, Level: string(s.Hours.Level),
@@ -82,6 +112,8 @@ type assigneeReportResponse struct {
 	UserID  *string         `json:"userId"` // null = nhóm "Chưa giao"
 	Name    string          `json:"name"`
 	Summary summaryResponse `json:"summary"`
+	// GV7: SP của việc gốc đã Done chia theo tỷ lệ phút người này ghi (1 chữ số thập phân).
+	CreditedStoryPoints float64 `json:"creditedStoryPoints"`
 }
 
 type taskReportResponse struct {
@@ -136,7 +168,10 @@ func toProjectReportResponse(rp domain.ProjectReport) projectReportResponse {
 		Tasks:     make([]taskReportResponse, 0, len(rp.Tasks)),
 	}
 	for _, a := range rp.Assignees {
-		out.Assignees = append(out.Assignees, assigneeReportResponse{UserID: uuidString(a.UserID), Name: a.Name, Summary: toSummaryResponse(a.Summary)})
+		out.Assignees = append(out.Assignees, assigneeReportResponse{
+			UserID: uuidString(a.UserID), Name: a.Name, Summary: toSummaryResponse(a.Summary),
+			CreditedStoryPoints: a.CreditedStoryPoints,
+		})
 	}
 	for _, t := range rp.Tasks {
 		out.Tasks = append(out.Tasks, taskReportResponse{
@@ -177,7 +212,12 @@ func (h *reportHandler) project(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	rp, err := h.svc.ProjectReport(r.Context(), actor, pid)
+	period, err := parsePeriod(r)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	rp, err := h.svc.ProjectReport(r.Context(), actor, pid, period)
 	if err != nil {
 		writeError(w, r, err)
 		return
@@ -188,7 +228,12 @@ func (h *reportHandler) project(w http.ResponseWriter, r *http.Request) {
 // company: Dashboard toàn công ty — chỉ CEO, chỉ đọc.
 func (h *reportHandler) company(w http.ResponseWriter, r *http.Request) {
 	actor, _ := principalFrom(r.Context())
-	cr, err := h.svc.CompanyReport(r.Context(), actor)
+	period, err := parsePeriod(r)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	cr, err := h.svc.CompanyReport(r.Context(), actor, period)
 	if err != nil {
 		writeError(w, r, err)
 		return

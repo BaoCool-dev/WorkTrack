@@ -19,14 +19,30 @@ import (
 //   - domain.ErrAIUnavailable khi dịch vụ lỗi / hết hạn mức;
 //   - lỗi của ctx (DeadlineExceeded) khi quá thời gian — use case đổi sang ErrAITimeout.
 type Assistant interface {
-	// Model là tên mô hình, ghi vào ai_usage_log.model.
-	Model() string
+	// Model trả tên mô hình THỰC DÙNG khi cấu hình chọn configured, ghi vào ai_usage_log.model
+	// (bản giả lập luôn trả "fake").
+	Model(configured string) string
 	Decompose(ctx context.Context, in DecomposeInput) ([]domain.AIDraftTask, error)
 	SuggestAssignees(ctx context.Context, in SuggestInput) ([]domain.AIRawSuggestion, error)
 }
 
+// Config là cấu hình Trợ lý AI đang có hiệu lực.
+type Config struct {
+	Enabled bool
+	Model   string
+	Timeout time.Duration // tổng thời gian tối đa cho một yêu cầu, kể cả lần thử lại
+}
+
+// ConfigReader đọc cấu hình hiệu lực (cài đặt: setting.AIService). Service đọc lại ở MỖI yêu cầu
+// để thay đổi của Admin có hiệu lực ngay, không cần khởi động lại server.
+type ConfigReader interface {
+	AIConfig(ctx context.Context) (Config, error)
+}
+
 // DecomposeInput là dữ liệu đưa vào prompt phân rã — đã che email / số điện thoại.
+// Model không vào prompt: nó chọn mô hình cho riêng lần gọi này.
 type DecomposeInput struct {
+	Model       string
 	ProjectName string
 	Requirement string
 }
@@ -34,6 +50,7 @@ type DecomposeInput struct {
 // SuggestInput là dữ liệu đưa vào prompt gợi ý nhân sự. Ứng viên CHỈ có mã ẩn danh (U1, U2…):
 // không họ tên, không email — server tự ánh xạ ngược sau khi AI trả lời.
 type SuggestInput struct {
+	Model           string // mô hình cho lần gọi này, không vào prompt
 	TaskTitle       string
 	TaskDescription string
 	StoryPoint      *int
@@ -43,10 +60,12 @@ type SuggestInput struct {
 
 // PromptCandidate là một ứng viên trong prompt.
 type PromptCandidate struct {
-	Ref         string
-	Skills      []CandidateSkill
-	ActiveTasks int // số công việc gốc đang làm ở mọi dự án
-	WeekMinutes int // số phút đã ghi tuần này
+	Ref             string
+	Skills          []CandidateSkill
+	ActiveTasks     int // số công việc gốc đang làm ở mọi dự án
+	TodoTasks       int // số công việc gốc chưa bắt đầu ở mọi dự án (GV10)
+	OpenStoryPoints int // tổng SP các việc gốc chưa Done (GV10)
+	WeekMinutes     int // số phút đã ghi tuần này
 }
 
 // CandidateSkill là kỹ năng + cấp độ của một ứng viên.
@@ -57,11 +76,13 @@ type CandidateSkill struct {
 
 // Candidate là thành viên dự án có thể nhận việc (Manager/Member còn hoạt động).
 type Candidate struct {
-	UserID      uuid.UUID
-	FullName    string
-	Skills      []CandidateSkill
-	ActiveTasks int
-	WeekMinutes int
+	UserID          uuid.UUID
+	FullName        string
+	Skills          []CandidateSkill
+	ActiveTasks     int
+	TodoTasks       int
+	OpenStoryPoints int
+	WeekMinutes     int
 }
 
 // UsageLog là một dòng ai_usage_log. Không lưu prompt hay kết quả (giả định mục C).

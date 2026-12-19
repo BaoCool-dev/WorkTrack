@@ -53,6 +53,8 @@ type Store interface {
 	Update(ctx context.Context, id uuid.UUID, f Fields) error
 	// UpdateWIPLimit trả ErrProjectNotFound (CF-05).
 	UpdateWIPLimit(ctx context.Context, id uuid.UUID, limit int) error
+	// UpdateManager đổi người phụ trách (A1). Người mới phải là thành viên dự án khi commit.
+	UpdateManager(ctx context.Context, id, managerID uuid.UUID) error
 
 	IsMember(ctx context.Context, projectID, userID uuid.UUID) (bool, error)
 	ListMembers(ctx context.Context, projectID uuid.UUID) ([]domain.ProjectMember, error)
@@ -64,6 +66,9 @@ type Store interface {
 	ListCandidates(ctx context.Context, projectID uuid.UUID, search string) ([]domain.MemberCandidate, error)
 	// GetCandidate trả domain.ErrUserNotFound.
 	GetCandidate(ctx context.Context, userID uuid.UUID) (domain.MemberCandidate, error)
+	// GetCandidateForShare như GetCandidate nhưng giữ khóa FOR SHARE hàng tài khoản tới hết
+	// transaction (chỉ gọi trong InTx); trả domain.ErrUserNotFound.
+	GetCandidateForShare(ctx context.Context, userID uuid.UUID) (domain.MemberCandidate, error)
 
 	// ListColumns trả cột theo thứ tự vị trí.
 	ListColumns(ctx context.Context, projectID uuid.UUID) ([]domain.BoardColumn, error)

@@ -381,6 +381,74 @@ func (q *Queries) GetUserStatus(ctx context.Context, id uuid.UUID) (GetUserStatu
 	return i, err
 }
 
+const getUserWorkload = `-- name: GetUserWorkload :one
+SELECT
+  (SELECT count(*)
+   FROM project_member pm
+   JOIN project p ON p.id = pm.project_id
+   WHERE pm.user_id = u.id
+     AND p.status IN ('new', 'in_progress', 'paused')) AS member_project_count,
+  (SELECT count(*)
+   FROM task t
+   JOIN board_column c ON c.id = t.column_id
+   JOIN project p ON p.id = t.project_id
+   WHERE t.assignee_id = u.id
+     AND c.status_group <> 'done'
+     AND p.status IN ('new', 'in_progress', 'paused')) AS open_task_count
+FROM app_user u
+WHERE u.id = $1
+`
+
+type GetUserWorkloadRow struct {
+	MemberProjectCount int64 `json:"memberProjectCount"`
+	OpenTaskCount      int64 `json:"openTaskCount"`
+}
+
+// CF-02: khối lượng trong các dự án còn hoạt động. Không có dòng nào = không có tài khoản.
+// open_task_count đếm cả công việc cha lẫn con vì con cũng có người nhận riêng.
+func (q *Queries) GetUserWorkload(ctx context.Context, userID uuid.UUID) (GetUserWorkloadRow, error) {
+	row := q.db.QueryRow(ctx, getUserWorkload, userID)
+	var i GetUserWorkloadRow
+	err := row.Scan(&i.MemberProjectCount, &i.OpenTaskCount)
+	return i, err
+}
+
+const listManagedProjects = `-- name: ListManagedProjects :many
+SELECT p.id, p.name, p.status
+FROM project p
+WHERE p.manager_id = $1
+ORDER BY p.name, p.id
+`
+
+type ListManagedProjectsRow struct {
+	ID     uuid.UUID `json:"id"`
+	Name   string    `json:"name"`
+	Status string    `json:"status"`
+}
+
+// CF-02: mọi dự án người này phụ trách (gồm dự án đã đóng), để cảnh báo trước khi đổi vai trò/khóa
+// và để chuyển người phụ trách (A1).
+// Đặt ở app_user.sql vì trả lời câu hỏi về một tài khoản và do UserRepo dùng.
+func (q *Queries) ListManagedProjects(ctx context.Context, userID uuid.UUID) ([]ListManagedProjectsRow, error) {
+	rows, err := q.db.Query(ctx, listManagedProjects, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListManagedProjectsRow{}
+	for rows.Next() {
+		var i ListManagedProjectsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
 WITH RECURSIVE dept_scope AS (
     SELECT d.id FROM department d WHERE d.id = $5::uuid

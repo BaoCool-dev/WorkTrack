@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+echo "Script giai đoạn dựng tính năng, đã xong. Dùng role-run.sh / audit-night.sh / fix.sh."
+exit 1
 # Chạy Claude Code ở "chế độ tự chạy" (CLAUDE.md §7c) qua nhiều nhánh nối tiếp.
 # Mỗi nhánh mọc từ nhánh trước, kết thúc bằng feature-gate ĐẠT + PR draft. Dừng khi một nhánh không đạt.
 #

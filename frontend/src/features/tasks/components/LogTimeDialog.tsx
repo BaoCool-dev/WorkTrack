@@ -2,12 +2,26 @@ import { Lock } from 'lucide-react'
 import { useId, useState } from 'react'
 import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
-import { formatNumber } from '@/shared/lib/format'
+import { formatDate, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, Input, Select, useToast } from '@/shared/ui'
-import { useCreateTimeLog, useSubtasks } from '../api/queries'
+import {
+  Button,
+  Dialog,
+  DiscardButtons,
+  FormAlert,
+  Input,
+  Select,
+  useDiscardGuard,
+  useToast,
+} from '@/shared/ui'
+import { useCreateTimeLog, useSubtasks, useTimeLogWindow } from '../api/queries'
 import { TIME_LOG_NOTE_MAX, type Task } from '../model/types'
-import { todayValue, validateTimeLog, type TimeLogFormErrors } from '../model/timeLogForm'
+import {
+  createdDayValue,
+  todayValue,
+  validateTimeLog,
+  type TimeLogFormErrors,
+} from '../model/timeLogForm'
 
 const t = messages.tasks.timeLog
 
@@ -37,15 +51,28 @@ export function LogTimeDialog({ task, onClose }: LogTimeDialogProps) {
   const [errors, setErrors] = useState<TimeLogFormErrors>({})
   const [serverError, setServerError] = useState<string | null>(null)
   // Server trả TIME_LOG_CLOSED: việc đã Done quá 24 giờ → thay form bằng khối khóa (§7).
-  const [closed, setClosed] = useState(false)
+  const [closedByServer, setClosedByServer] = useState(false)
+  // Dùng chung cache với mục Giờ làm thực tế: biết trước việc đã khóa thì hiện khối khóa ngay.
+  const logWindow = useTimeLogWindow(task.id)
+  const closed = closedByServer || logWindow.data?.closed === true
 
   const targets = [
     { value: task.id, label: task.title },
     ...(subtasks.data ?? []).map((s) => ({ value: s.id, label: t.targetSubtask(s.title) })),
   ]
+  // Ngày sớm nhất được log = ngày tạo của việc đích (server: domain.ResolveWorkDate).
+  const target = (subtasks.data ?? []).find((s) => s.id === targetId) ?? task
+  const minDate = createdDayValue(target.createdAt)
+  const minDateLabel = formatDate(minDate) ?? minDate
+
+  // Nguyên tắc 5: đã nhập gì đó thì hỏi "Bỏ thay đổi chưa lưu?" trước khi đóng.
+  const isDirty =
+    !closed &&
+    (hours.trim() !== '' || note.trim() !== '' || workDate !== today || targetId !== task.id)
+  const guard = useDiscardGuard(isDirty, onClose)
 
   const submit = async () => {
-    const result = validateTimeLog(hours, note, workDate, today)
+    const result = validateTimeLog(hours, note, workDate, today, minDate)
     setErrors(result.errors)
     if (result.minutes === undefined || Object.keys(result.errors).length > 0) return
     setServerError(null)
@@ -59,7 +86,10 @@ export function LogTimeDialog({ task, onClose }: LogTimeDialogProps) {
       toast.show(t.saved)
       onClose()
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'TIME_LOG_CLOSED') setClosed(true)
+      if (err instanceof ApiError && err.code === 'TIME_LOG_CLOSED') setClosedByServer(true)
+      // H1: lỗi tổng giờ trong ngày thuộc về ô Số giờ (và ngày đã chọn), nên hiện ngay dưới ô đó.
+      else if (err instanceof ApiError && err.code === 'TIME_LOG_DAILY_LIMIT')
+        setErrors({ hours: t.dailyLimit })
       else setServerError(err instanceof ApiError ? err.message : messages.errors.unknown)
     }
   }
@@ -100,9 +130,11 @@ export function LogTimeDialog({ task, onClose }: LogTimeDialogProps) {
         <Input
           label={t.workDate}
           type="date"
+          min={minDate || undefined}
           max={today}
           value={workDate}
           error={errors.workDate}
+          hint={minDate ? t.dateRangeHint(minDateLabel) : undefined}
           onChange={(e) => {
             setWorkDate(e.target.value)
           }}
@@ -155,20 +187,26 @@ export function LogTimeDialog({ task, onClose }: LogTimeDialogProps) {
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={guard.requestClose}
       size="lg"
-      title={t.dialogTitle}
-      description={t.dialogDescription}
+      title={guard.asking ? messages.common.discardTitle : t.dialogTitle}
+      description={guard.asking ? messages.common.discardHint : t.dialogDescription}
       body={body}
     >
-      <Button variant="secondary" onClick={onClose}>
-        {/* Khi việc đã khóa thì không còn gì để hủy → nút là "Đóng". */}
-        {closed ? messages.common.close : t.cancelDialog}
-      </Button>
-      {!closed && (
-        <Button type="submit" form={formId} loading={create.isPending}>
-          {t.submit}
-        </Button>
+      {guard.asking ? (
+        <DiscardButtons onKeep={guard.keepEditing} onDiscard={guard.discard} />
+      ) : (
+        <>
+          <Button variant="secondary" onClick={guard.requestClose}>
+            {/* Khi việc đã khóa thì không còn gì để hủy → nút là "Đóng". */}
+            {closed ? messages.common.close : t.cancelDialog}
+          </Button>
+          {!closed && (
+            <Button type="submit" form={formId} loading={create.isPending}>
+              {t.submit}
+            </Button>
+          )}
+        </>
       )}
     </Dialog>
   )

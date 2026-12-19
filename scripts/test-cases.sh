@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+echo "Script giai đoạn dựng tính năng, đã xong. Dùng role-run.sh / audit-night.sh / fix.sh."
+exit 1
 # MỘT LỆNH: kiểm thử toàn bộ chức năng đã có theo chuẩn docs/testing/test-design-standard.md
 # (bài giảng Kiểm thử phần mềm HCM-UTE): chạy thật mọi test tự động → Claude Code phân tích điều kiện kiểm thử,
 # thiết kế ca bằng EP/BVA/bảng quyết định/chuyển trạng thái/use case, viết thêm test còn thiếu, chạy lại,

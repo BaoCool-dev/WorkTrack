@@ -177,6 +177,15 @@ func (r *ProjectRepo) UpdateWIPLimit(ctx context.Context, id uuid.UUID, limit in
 	return affected(n, domain.ErrProjectNotFound)
 }
 
+// UpdateManager đổi người phụ trách dự án (A1).
+func (r *ProjectRepo) UpdateManager(ctx context.Context, id, managerID uuid.UUID) error {
+	n, err := r.q.UpdateProjectManager(ctx, sqlcgen.UpdateProjectManagerParams{ManagerID: managerID, ID: id})
+	if err != nil {
+		return projectErr(err)
+	}
+	return affected(n, domain.ErrProjectNotFound)
+}
+
 // IsMember cho biết userID có trong dự án không.
 func (r *ProjectRepo) IsMember(ctx context.Context, projectID, userID uuid.UUID) (bool, error) {
 	ok, err := r.q.IsProjectMember(ctx, sqlcgen.IsProjectMemberParams{ProjectID: projectID, UserID: userID})
@@ -197,6 +206,7 @@ func (r *ProjectRepo) ListMembers(ctx context.Context, projectID uuid.UUID) ([]d
 		out = append(out, domain.ProjectMember{
 			UserID: x.ID, FullName: x.FullName, Email: x.Email,
 			Role: domain.Role(x.RoleCode), Status: domain.UserStatus(x.Status), AddedAt: x.AddedAt.Time,
+			AssignedTaskCount: int(x.AssignedTaskCount), OpenTaskCount: int(x.OpenTaskCount),
 		})
 	}
 	return out, nil
@@ -252,6 +262,15 @@ func (r *ProjectRepo) ListCandidates(ctx context.Context, projectID uuid.UUID, s
 // GetCandidate trả vai trò và trạng thái của một tài khoản.
 func (r *ProjectRepo) GetCandidate(ctx context.Context, userID uuid.UUID) (domain.MemberCandidate, error) {
 	x, err := r.q.GetMemberCandidate(ctx, userID)
+	if err != nil {
+		return domain.MemberCandidate{}, notFound(err)
+	}
+	return domain.MemberCandidate{UserID: x.ID, Role: domain.Role(x.RoleCode), Status: domain.UserStatus(x.Status)}, nil
+}
+
+// GetCandidateForShare đọc như GetCandidate và giữ khóa FOR SHARE; chỉ có nghĩa trong transaction.
+func (r *ProjectRepo) GetCandidateForShare(ctx context.Context, userID uuid.UUID) (domain.MemberCandidate, error) {
+	x, err := r.q.GetMemberCandidateForShare(ctx, userID)
 	if err != nil {
 		return domain.MemberCandidate{}, notFound(err)
 	}

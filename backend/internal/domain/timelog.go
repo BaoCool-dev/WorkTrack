@@ -35,6 +35,19 @@ type TimeLog struct {
 	CreatedAt time.Time
 }
 
+// TimeLogDailyMaxMinutes: tổng phút MỘT người log trong MỘT ngày (theo WorkDate, mọi dự án)
+// không vượt 24 giờ (H1, quyết định 16/12).
+const TimeLogDailyMaxMinutes = 1440
+
+// CheckDailyLogTotal chặn khi phút đã log trong ngày cộng phút sắp ghi vượt 1440 (H1).
+// Đúng bằng 1440 vẫn hợp lệ (biên trên). Tầng gọi phải đọc `logged` SAU khi khóa (người, ngày).
+func CheckDailyLogTotal(logged, adding int) error {
+	if logged+adding > TimeLogDailyMaxMinutes {
+		return ErrDailyLogLimit
+	}
+	return nil
+}
+
 // NormalizeTimeLog kiểm số phút (1–1440, không âm, không 0) và mô tả ngắn bắt buộc (1–500 ký tự).
 func NormalizeTimeLog(minutes int, note string) (string, error) {
 	if minutes < 1 || minutes > TimeLogMaxMinutes {

@@ -68,11 +68,13 @@ func (r AIRepo) Candidates(ctx context.Context, projectID uuid.UUID, from, to ti
 	out := make([]ai.Candidate, len(rows))
 	for i, x := range rows {
 		out[i] = ai.Candidate{
-			UserID:      x.ID,
-			FullName:    x.FullName,
-			Skills:      skills[x.ID],
-			ActiveTasks: int(x.ActiveTasks),
-			WeekMinutes: int(x.WeekMinutes),
+			UserID:          x.ID,
+			FullName:        x.FullName,
+			Skills:          skills[x.ID],
+			ActiveTasks:     int(x.ActiveTasks),
+			TodoTasks:       int(x.TodoTasks),
+			OpenStoryPoints: int(x.OpenStoryPoints),
+			WeekMinutes:     int(x.WeekMinutes),
 		}
 	}
 	return out, nil

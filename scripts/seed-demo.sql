@@ -4,7 +4,10 @@
 -- Chạy SAU make seed:   make seed-demo   (hoặc psql "$DATABASE_URL" -f scripts/seed-demo.sql)
 -- Chạy lại được: mỗi lần xóa sạch dữ liệu demo cũ (dự án có mô tả bắt đầu "[Demo]", tài khoản
 -- @demo.worktrack.local) rồi tạo lại. Không đụng tới dữ liệu của make seed ngoài việc thêm
--- member@/manager@ vào vài dự án demo và gửi thông báo cho member@.
+-- member@/manager@ vào vài dự án demo và gửi thông báo cho member@, và thêm (nếu chưa có) 3 nhóm
+-- kỹ thuật, 2 chức danh, 6 kỹ năng theo mảng việc, 2 nhãn chung "Mobile", "DevOps".
+-- Quy mô (GV10, công ty phần mềm vừa và nhỏ < 200 người): 150 nhân sự demo; dự án lớn ~60 thành viên,
+-- tải việc chênh lệch rõ để thử Gợi ý nhân sự (chỉ 15 người điểm cao nhất vào prompt).
 -- Mật khẩu mọi tài khoản demo đang hoạt động = mật khẩu của member@worktrack.local (in ra ở make seed).
 -- KHÔNG chạy trên máy chủ thật.
 
@@ -71,7 +74,7 @@ BEGIN
   SELECT coalesce((SELECT int_value FROM system_setting WHERE key = 'story_point_hours'), 4) INTO sp_hours;
   SELECT array_agg(id ORDER BY position), array_agg(status_group ORDER BY position) INTO cols, grps
   FROM board_column WHERE project_id = pid;
-  SELECT array_agg(id) INTO lbl FROM label;
+  SELECT array_agg(id) INTO lbl FROM label WHERE project_id IS NULL OR project_id = pid;
 
   FOR i IN 1..n LOOP
     -- chọn cột theo tỉ lệ
@@ -236,21 +239,34 @@ DELETE FROM app_user WHERE id IN (SELECT id FROM old_u);
 DO $$
 DECLARE
   pw text; base_mgr uuid; base_member uuid; ceo uuid;
-  dep_be uuid; dep_fe uuid; dep_qa uuid; dep_tech uuid; jt_pm uuid; jt_dev uuid; jt_qa uuid;
+  dep_be uuid; dep_fe uuid; dep_qa uuid; dep_tech uuid; dep_mb uuid; dep_ops uuid; dep_ba uuid;
+  jt_pm uuid; jt_dev uuid; jt_qa uuid; jt_ops uuid; jt_ba uuid;
+  -- nv01..nv26 giữ nguyên tên/vai trò/trạng thái như bản cũ (kịch bản kiểm và báo cáo đang dùng).
   names text[] := ARRAY['Đặng Quốc Huy','Võ Thị Mai Anh','Bùi Gia Bảo','Hoàng Minh Châu','Phan Đức Duy',
     'Ngô Thanh Hằng','Trịnh Văn Hiếu','Đỗ Khánh Linh','Lý Hoàng Nam','Mai Phương Thảo','Tạ Quang Vinh',
     'Dương Ngọc Yến','Châu Tuấn Kiệt','Lâm Bảo Ngọc','Huỳnh Thanh Tùng','Kiều Diễm Quỳnh','Quách Minh Trí',
     'La Thu Hà','Vương Hải Đăng','Tôn Nữ Bích Ngân','Cao Thế Anh','Đinh Hồng Nhung','Lưu Gia Khang',
     'Mạc Thị Thanh Vân','Ông Văn Lộc','Nguyễn Kiểm Thử Giao Diện Rất Dài Để Xem Bảng Có Vỡ Không'];
-  i int; uid uuid; role_code text; st text; mgrs uuid[] := '{}'; mems uuid[] := '{}';
-  pids uuid[] := '{}'; pid uuid; total int := 0; big_members uuid[]; skills uuid[];
-  pnames text[] := ARRAY['Ứng dụng giao hàng nội thành','Cổng tuyển dụng','Hệ thống quản lý kho',
-    'Website giới thiệu công ty','Ứng dụng chấm công','Nền tảng khóa học trực tuyến','Hệ thống CRM bán lẻ',
-    'Ứng dụng đặt bàn nhà hàng','Chuyển đổi hạ tầng lên đám mây','Cổng thanh toán nội bộ',
-    'Ứng dụng khảo sát khách hàng','Dự án tạm dừng vì đổi ưu tiên','Cổng hỗ trợ khách hàng 24/7',
-    'Hệ thống đặt lịch bảo hành','Ứng dụng ví điểm thưởng','Trang quản lý hợp đồng','Báo cáo tài chính tự động',
-    'Ứng dụng quản lý đội xe','Hệ thống quản lý tài liệu nội bộ','Chatbot tư vấn sản phẩm',
-    'Nâng cấp bảo mật hệ thống cũ','Ứng dụng đặt đồ ăn trưa văn phòng'];
+  -- nv27..nv150: tên ghép cố định theo số thứ tự (không ngẫu nhiên) để lần nào chạy cũng giống nhau.
+  ho text[] := ARRAY['Nguyễn','Trần','Lê','Phạm','Hoàng','Huỳnh','Phan','Vũ','Võ','Đặng','Bùi','Đỗ','Hồ','Ngô','Dương'];
+  dem text[] := ARRAY['Văn','Thị','Minh','Thanh','Ngọc','Quốc','Hữu','Thu','Gia','Bảo','Đức','Hoài'];
+  ten text[] := ARRAY['An','Bình','Chi','Dũng','Giang','Hà','Hải','Hạnh','Hiền','Hoa','Hùng','Khánh','Lan','Long',
+    'Mai','My','Nga','Nhân','Oanh','Phong','Phúc','Quân','Sơn','Tâm','Thảo','Thắng','Trang','Trung','Tú','Vy'];
+  n_staff int := 150;
+  i int; uid uuid; role_code text; st text; dep uuid; jt uuid; main_skill text; mgrs uuid[] := '{}'; mems uuid[] := '{}';
+  pids uuid[] := '{}'; pid uuid; total int := 0; big_members uuid[]; heavy uuid[]; skills uuid[]; tech_skills uuid[];
+  -- Tên dự án kiểu công ty phần mềm gia công: "Sản phẩm – Khách hàng". Khách hàng là tên hư cấu.
+  pnames text[] := ARRAY['Ứng dụng giao hàng nội thành – Vận tải Sao Việt','Cổng tuyển dụng – Tập đoàn Hưng Phát',
+    'Hệ thống quản lý kho – Dược phẩm Minh An','Website giới thiệu – Nội thất Gỗ Việt',
+    'Ứng dụng chấm công – Xưởng may Bình Minh','Nền tảng học trực tuyến – Anh ngữ Bầu Trời',
+    'CRM bán lẻ – Chuỗi cà phê Mộc','Ứng dụng đặt bàn – Nhà hàng Bếp Quê',
+    'Chuyển hạ tầng lên đám mây – Bảo hiểm Tâm An','Cổng thanh toán – Ví điện tử PayNhanh',
+    'Khảo sát khách hàng – Rạp phim Ngân Hà','Đặt phòng trực tuyến – Khách sạn Biển Xanh',
+    'Cổng hỗ trợ khách hàng 24/7 – Viễn thông Nam Sơn','Đặt lịch bảo hành – Điện máy Ánh Dương',
+    'Ví điểm thưởng – Siêu thị Mai Vàng','Quản lý hợp đồng – Văn phòng luật Chính Trực',
+    'Báo cáo tài chính tự động – Chứng khoán Đại Phong','Quản lý đội xe – Taxi Lam Sơn',
+    'Quản lý tài liệu nội bộ – Xây dựng Phú Gia','Chatbot tư vấn sản phẩm – Mỹ phẩm Hoa Mai',
+    'Nâng cấp bảo mật hệ thống – Phòng khám Thiện Tâm','Đặt đồ ăn trưa văn phòng – Tòa nhà Sông Hồng'];
   pstat text[] := ARRAY['in_progress','in_progress','in_progress','completed','new','in_progress','paused',
     'new','in_progress','cancelled','completed','paused','in_progress','new','in_progress','completed',
     'in_progress','new','paused','in_progress','in_progress','new'];
@@ -266,35 +282,78 @@ BEGIN
   SELECT id INTO jt_pm FROM job_title WHERE name = 'Quản lý dự án';
   SELECT id INTO jt_dev FROM job_title WHERE name = 'Lập trình viên';
   SELECT id INTO jt_qa FROM job_title WHERE name = 'Kiểm thử viên';
-  SELECT array_agg(id) INTO skills FROM skill;
 
-  -- 26 nhân sự: 4 Manager, 18 Member đang hoạt động, 3 chờ kích hoạt, 1 đã khóa
-  FOR i IN 1..array_length(names, 1) LOOP
-    role_code := CASE WHEN i <= 4 THEN 'manager' ELSE 'member' END;
-    st := CASE WHEN i BETWEEN 23 AND 25 THEN 'pending' WHEN i = 22 THEN 'disabled' ELSE 'active' END;
+  -- Danh mục bổ sung cho công ty phần mềm (thêm nếu chưa có; giữ lại giữa các lần chạy).
+  INSERT INTO department(name, parent_id)
+  SELECT d, dep_tech FROM unnest(ARRAY['Nhóm Mobile','Nhóm DevOps','Nhóm BA - Thiết kế']) d
+  WHERE NOT EXISTS (SELECT 1 FROM department x WHERE x.parent_id = dep_tech AND lower(x.name) = lower(d));
+  SELECT id INTO dep_mb FROM department WHERE name = 'Nhóm Mobile' AND parent_id = dep_tech;
+  SELECT id INTO dep_ops FROM department WHERE name = 'Nhóm DevOps' AND parent_id = dep_tech;
+  SELECT id INTO dep_ba FROM department WHERE name = 'Nhóm BA - Thiết kế' AND parent_id = dep_tech;
+  INSERT INTO job_title(name) SELECT j FROM unnest(ARRAY['Kỹ sư DevOps','Chuyên viên phân tích nghiệp vụ']) j
+  WHERE NOT EXISTS (SELECT 1 FROM job_title x WHERE lower(x.name) = lower(j));
+  SELECT id INTO jt_ops FROM job_title WHERE name = 'Kỹ sư DevOps';
+  SELECT id INTO jt_ba FROM job_title WHERE name = 'Chuyên viên phân tích nghiệp vụ';
+  -- Kỹ năng theo mảng việc trùng tên nhãn → Gợi ý nhân sự khớp được kỹ năng với nhãn của công việc.
+  INSERT INTO skill(name) SELECT k FROM unnest(ARRAY['Backend','Frontend','Mobile','DevOps','Kiểm thử','Thiết kế']) k
+  WHERE NOT EXISTS (SELECT 1 FROM skill x WHERE lower(x.name) = lower(k));
+  INSERT INTO label(name) SELECT l FROM unnest(ARRAY['Mobile','DevOps']) l
+  WHERE NOT EXISTS (SELECT 1 FROM label x WHERE x.project_id IS NULL AND lower(x.name) = lower(l));
+  SELECT array_agg(id) INTO tech_skills FROM skill
+  WHERE name IN ('Go','PostgreSQL','React','TypeScript','Docker','Kiểm thử tự động','Scrum','UI/UX');
+
+  -- 150 nhân sự: 10 Manager, 134 Member đang hoạt động, 4 chờ kích hoạt, 2 đã khóa.
+  -- nv01–nv26 như bản cũ (4 Manager, 22 khóa, 23–25 chờ); nv27–nv32 Manager; nv149 khóa; nv150 chờ.
+  FOR i IN 1..n_staff LOOP
+    role_code := CASE WHEN i <= 4 OR i BETWEEN 27 AND 32 THEN 'manager' ELSE 'member' END;
+    st := CASE WHEN i BETWEEN 23 AND 25 OR i = 150 THEN 'pending' WHEN i IN (22, 149) THEN 'disabled' ELSE 'active' END;
+    IF role_code = 'manager' THEN dep := dep_tech; jt := jt_pm; main_skill := 'Scrum';
+    ELSIF i <= 26 THEN
+      dep := CASE WHEN i % 3 = 0 THEN dep_qa WHEN i % 3 = 1 THEN dep_be ELSE dep_fe END;
+      jt := CASE WHEN i % 3 = 0 THEN jt_qa ELSE jt_dev END;
+      main_skill := CASE WHEN i % 3 = 0 THEN 'Kiểm thử' WHEN i % 3 = 1 THEN 'Backend' ELSE 'Frontend' END;
+    ELSE
+      -- tỉ lệ kiểu công ty phần mềm: Backend 30%, Frontend 25%, Mobile 15%, Kiểm thử 15%, DevOps 7%, BA 8%
+      CASE (i * 37) % 100 / 5
+        WHEN 0,1,2,3,4,5 THEN dep := dep_be; jt := jt_dev; main_skill := 'Backend';
+        WHEN 6,7,8,9,10 THEN dep := dep_fe; jt := jt_dev; main_skill := 'Frontend';
+        WHEN 11,12,13 THEN dep := dep_mb; jt := jt_dev; main_skill := 'Mobile';
+        WHEN 14,15,16 THEN dep := dep_qa; jt := jt_qa; main_skill := 'Kiểm thử';
+        WHEN 17 THEN dep := dep_ops; jt := jt_ops; main_skill := 'DevOps';
+        ELSE dep := dep_ba; jt := jt_ba; main_skill := 'Thiết kế';
+      END CASE;
+    END IF;
     INSERT INTO app_user(email, full_name, role_id, status, password_hash, department_id, job_title_id, created_by,
                          created_at, last_login_at)
-    VALUES ('nv' || lpad(i::text, 2, '0') || '@demo.worktrack.local', names[i],
+    VALUES ('nv' || lpad(i::text, greatest(2, length(i::text)), '0') || '@demo.worktrack.local',
+            CASE WHEN i <= array_length(names, 1) THEN names[i]
+                 ELSE ho[1 + i % 15] || ' ' || dem[1 + (i / 15) % 12] || ' ' || ten[1 + (i * 7) % 30] END,
             (SELECT id FROM role WHERE code = role_code), st, CASE WHEN st = 'pending' THEN NULL ELSE pw END,
-            CASE WHEN i <= 4 THEN dep_tech WHEN i % 3 = 0 THEN dep_qa WHEN i % 3 = 1 THEN dep_be ELSE dep_fe END,
-            CASE WHEN i <= 4 THEN jt_pm WHEN i % 3 = 0 THEN jt_qa ELSE jt_dev END, ceo,
-            now() - make_interval(days => 60 - i), CASE WHEN st = 'active' THEN now() - make_interval(hours => i) END)
+            dep, jt, ceo,
+            now() - make_interval(days => 400 - 2 * i), CASE WHEN st = 'active' THEN now() - make_interval(hours => i) END)
     RETURNING id INTO uid;
+    -- kỹ năng chính theo mảng việc + 1–3 công nghệ ngẫu nhiên
+    INSERT INTO user_skill(user_id, skill_id, level)
+    SELECT uid, id, (ARRAY['intermediate','senior'])[1 + floor(random() * 2)::int] FROM skill WHERE name = main_skill;
     INSERT INTO user_skill(user_id, skill_id, level)
     SELECT uid, s, (ARRAY['beginner','intermediate','senior'])[1 + floor(random() * 3)::int]
-    FROM unnest(skills) s WHERE random() < 0.4;
+    FROM unnest(tech_skills) s WHERE random() < 0.3 ON CONFLICT DO NOTHING;
     IF st = 'active' THEN
       IF role_code = 'manager' THEN mgrs := mgrs || uid; ELSE mems := mems || uid; END IF;
     END IF;
   END LOOP;
 
-  -- Dự án lớn của manager@: 120 việc, nhiều việc ở Done để thử "Xem thêm"; member@ có ~4 việc đang làm
-  pid := pg_temp.make_project('Hệ thống bán hàng đa kênh',
+  -- Dự án lớn của manager@ (GV10): ~60 thành viên, 180 việc. 8 người "quá tải" được giao nhiều việc
+  -- gấp ~9 lần người khác, nhiều người khác gần như rảnh → Gợi ý nhân sự phải tránh người quá tải.
+  -- member@ có vài việc đang làm.
+  pid := pg_temp.make_project('Hệ thống bán hàng đa kênh – Chuỗi bán lẻ Sao Mai',
     'Website, ứng dụng di động và trang quản trị cho chuỗi bán lẻ 40 cửa hàng.', 'in_progress', base_mgr,
     current_date - 45, current_date + 60, 5);
-  big_members := base_member || mems[1:10];
+  big_members := base_member || mems[1:59];
+  heavy := mems[20:27];
   INSERT INTO project_member(project_id, user_id) SELECT pid, unnest(big_members) ON CONFLICT DO NOTHING;
-  total := total + pg_temp.make_tasks(pid, 120, ARRAY[22,10,15,8,45], big_members);
+  total := total + pg_temp.make_tasks(pid, 180, ARRAY[22,10,15,8,45],
+    big_members || heavy || heavy || heavy || heavy || heavy || heavy || heavy || heavy);
   pids := pids || pid;
 
   -- 22 dự án khác: trạng thái đa dạng, manager khác nhau → danh sách dự án (20/trang) có 2 trang
@@ -304,7 +363,7 @@ BEGIN
       current_date - (20 + i * 3), CASE WHEN i % 4 = 0 THEN NULL ELSE current_date + (10 + i * 5) END,
       CASE WHEN i % 5 = 0 THEN 3 ELSE 5 END);
     INSERT INTO project_member(project_id, user_id)
-    SELECT pid, m FROM unnest(mems) m WHERE random() < 0.35 ON CONFLICT DO NOTHING;
+    SELECT pid, m FROM unnest(mems) m WHERE random() < 10.0 / array_length(mems, 1) ON CONFLICT DO NOTHING; -- ~10 người/dự án
     IF i <= 6 THEN INSERT INTO project_member(project_id, user_id) VALUES (pid, base_member) ON CONFLICT DO NOTHING; END IF;
     IF pstat[i] <> 'new' THEN
       total := total + pg_temp.make_tasks(pid, 4 + floor(random() * 22)::int,
@@ -340,7 +399,7 @@ BEGIN
   WHERE tl.user_id = d.user_id AND tl.work_date = d.work_date
     AND tl.task_id IN (SELECT id FROM task WHERE project_id = ANY(pids));
 
-  RAISE NOTICE 'Demo: % nhân sự, % dự án, % công việc cha.', array_length(names, 1), array_length(pids, 1), total;
+  RAISE NOTICE 'Demo: % nhân sự, % dự án, % công việc cha.', n_staff, array_length(pids, 1), total;
 END $$;
 
 COMMIT;

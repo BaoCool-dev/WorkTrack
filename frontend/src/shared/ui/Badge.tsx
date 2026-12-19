@@ -13,11 +13,21 @@ const tones: Record<BadgeTone, string> = {
 }
 
 /** §5: 12/600, bo 4, padding 2/8 — luôn có chữ, không chỉ dựa vào màu. */
-export function Badge({ tone = 'draft', children }: { tone?: BadgeTone; children: ReactNode }) {
+export function Badge({
+  tone = 'draft',
+  title,
+  children,
+}: {
+  tone?: BadgeTone
+  /** Chữ đầy đủ khi rê chuột — dùng cho chip rút gọn như "+2". */
+  title?: string
+  children: ReactNode
+}) {
   return (
     <span
+      title={title}
       className={cn(
-        'inline-flex items-center rounded-sm border px-2 py-0.5 text-sm font-semibold',
+        'inline-flex items-center whitespace-nowrap rounded-sm border px-2 py-0.5 text-sm font-semibold',
         tones[tone],
       )}
     >

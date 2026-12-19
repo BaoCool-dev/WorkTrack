@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { messages } from '@/shared/lib/messages'
+import { normalizeName } from '@/shared/lib/normalizeName'
 import { ROLES } from './types'
 
 const t = messages.admin
@@ -29,12 +30,21 @@ export const userFormSchema = z.object({
 export type UserFormInput = z.input<typeof userFormSchema>
 export type UserFormValues = z.output<typeof userFormSchema>
 
+/** Khớp backend (domain/org.go): tên danh mục và phòng ban tối đa 100 ký tự. */
+export const ORG_NAME_MAX = 100
+
 export const nameSchema = z.object({
+  // Chuẩn hóa giống NormalizeOrgName ở backend (NFC, cắt và gộp khoảng trắng) rồi mới đếm,
+  // để form chặn đúng chỗ backend chặn.
   name: z
     .string()
-    .trim()
-    .min(1, t.org.nameRequired)
-    .refine((v) => Array.from(v).length <= 200, t.org.nameTooLong),
+    .transform(normalizeName)
+    .pipe(
+      z
+        .string()
+        .min(1, t.org.nameRequired)
+        .refine((v) => Array.from(v).length <= ORG_NAME_MAX, t.org.nameTooLong),
+    ),
   parentId: optionalId.optional(),
 })
 export type NameFormInput = z.input<typeof nameSchema>

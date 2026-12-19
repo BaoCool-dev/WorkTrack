@@ -6,7 +6,7 @@ import { EmptyState } from '@/shared/ui'
 export function PlaceholderPage({ title }: { title: string }) {
   return (
     <div className="flex flex-col gap-4 px-5 py-3">
-      <h1 className="text-lg font-semibold">{title}</h1>
+      <h1 className="text-lg font-bold">{title}</h1>
       <EmptyState
         icon={Construction}
         title={messages.placeholder.title}

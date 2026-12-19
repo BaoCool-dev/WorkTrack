@@ -80,6 +80,36 @@ func TestIntegration_TaskAssigneeMustBeMember_CF03_CF06(t *testing.T) {
 		}
 	})
 
+	// Danh sách thành viên báo trước số việc đang giao: > 0 thì nút "Gỡ" sẽ bị FK chặn.
+	t.Run("danh_sach_thanh_vien_bao_so_viec_dang_giao", func(t *testing.T) {
+		counts := func() (assignedN, openN int) {
+			t.Helper()
+			ms, err := projects.ListMembers(ctx, mgr, p.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range ms {
+				if m.UserID == memberID {
+					return m.AssignedTaskCount, m.OpenTaskCount
+				}
+			}
+			t.Fatal("không thấy thành viên trong danh sách")
+			return 0, 0
+		}
+		if a, o := counts(); a != 1 || o != 1 {
+			t.Fatalf("việc ở cột chưa xong: assigned=%d open=%d, muốn 1/1", a, o)
+		}
+		// Việc đã xong vẫn bị FK tính (chặn gỡ) nhưng không còn là việc dở.
+		if _, err := pool.Exec(ctx, `UPDATE task SET column_id = (
+			SELECT id FROM board_column WHERE project_id = $2 AND status_group = 'done' ORDER BY position LIMIT 1)
+			WHERE id = $1`, assigned.ID, p.ID); err != nil {
+			t.Fatal(err)
+		}
+		if a, o := counts(); a != 1 || o != 0 {
+			t.Fatalf("việc ở cột xong: assigned=%d open=%d, muốn 1/0", a, o)
+		}
+	})
+
 	t.Run("go_thanh_vien_dang_nhan_viec_tra_ErrProjectMemberHasTasks", func(t *testing.T) {
 		err := projects.RemoveMember(ctx, mgr, p.ID, memberID)
 		if !errors.Is(err, domain.ErrProjectMemberHasTasks) {

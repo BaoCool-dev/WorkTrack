@@ -279,6 +279,21 @@ describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
     expect(await within(dialog).findByText(ai.errors.AI_TIMEOUT)).toBeInTheDocument()
   })
 
+  it('Trợ lý AI đang tắt (409): nút vẫn hiện, bấm thì báo liên hệ Quản trị viên', async () => {
+    mockProject()
+    server.use(
+      mock.post(`${API}/api/v1/projects/p-1/ai/decompose`, () =>
+        HttpResponse.json({ error: { code: 'AI_DISABLED', message: 'disabled' } }, { status: 409 }),
+      ),
+    )
+    const { user, dialog } = await openDecompose()
+    await user.type(within(dialog).getByLabelText(td.requirement), REQUIREMENT)
+    await user.click(within(dialog).getByRole('button', { name: td.submit }))
+    expect(
+      await within(dialog).findByText('Trợ lý AI đang tắt. Liên hệ Quản trị viên để bật lại.'),
+    ).toBeInTheDocument()
+  })
+
   it('Dừng khi đang chờ AI: quay lại ô nhập', async () => {
     mockProject()
     server.use(
@@ -357,11 +372,41 @@ describe('Gợi ý người nhận bằng AI (CF-12)', () => {
     expect(puts[0]).toMatchObject({ assigneeId: 'u-3', title: 'Thiết kế API đăng nhập' })
   })
 
+  it('Gemini không phản hồi → mỗi người hiện lý do "Xếp hạng tự động…", vẫn giao được', async () => {
+    mockProject()
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-1/ai/suggest-assignees`, () =>
+        HttpResponse.json({
+          items: SUGGESTIONS.map((s) => ({ ...s, reason: ts.fallbackReason })),
+        }),
+      ),
+    )
+    const { user, dialog } = await openDetail('manager')
+    await user.click(await within(dialog).findByRole('button', { name: ts.open }))
+    const list = await within(dialog).findByRole('list', { name: ts.listLabel })
+    expect(within(list).getAllByText(ts.fallbackReason)).toHaveLength(3)
+    expect(within(list).getByRole('button', { name: ts.acceptFor('Phạm Minh Khoa') })).toBeEnabled()
+  })
+
   it.each<Role>(['member', 'ceo'])('%s không thấy nút Gợi ý người nhận', async (role) => {
     mockProject()
     const { dialog } = await openDetail(role)
     await within(dialog).findByText('Thiết kế API đăng nhập')
     expect(within(dialog).queryByRole('button', { name: ts.open })).not.toBeInTheDocument()
+  })
+
+  it('Trợ lý AI đang tắt (409): nút gợi ý vẫn hiện, bấm thì báo liên hệ Quản trị viên', async () => {
+    mockProject()
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-1/ai/suggest-assignees`, () =>
+        HttpResponse.json({ error: { code: 'AI_DISABLED', message: 'disabled' } }, { status: 409 }),
+      ),
+    )
+    const { user, dialog } = await openDetail('manager')
+    await user.click(await within(dialog).findByRole('button', { name: ts.open }))
+    expect(
+      await within(dialog).findByText('Trợ lý AI đang tắt. Liên hệ Quản trị viên để bật lại.'),
+    ).toBeInTheDocument()
   })
 
   it('dự án không có ứng viên (409): báo lỗi tiếng Việt, không giao việc [QA]', async () => {

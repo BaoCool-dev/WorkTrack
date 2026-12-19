@@ -27,6 +27,8 @@ type ReportTask struct {
 	DoneAt           *time.Time // lần vào nhóm done gần nhất; thiếu lịch sử → updated_at
 	Reviewed         bool       // đã nghiệm thu ít nhất một lần
 	Rejected         bool       // bị từ chối ít nhất một lần
+	OriginalDueDate  *time.Time // GV8: hạn đặt lần đầu, không đổi khi gia hạn; nil → dùng DueDate
+	ExtensionCount   int        // GV8: số lần đã lùi hạn
 }
 
 // DeadlineState là trạng thái thời hạn của một công việc.
@@ -41,13 +43,27 @@ const (
 
 // Deadline: so theo NGÀY lịch Việt Nam (B10) — xong 23:30 ngày đến hạn vẫn là đúng hạn.
 func (t ReportTask) Deadline() DeadlineState {
+	return t.deadlineAgainst(t.DueDate)
+}
+
+// OriginalDeadline (GV8): như Deadline nhưng so với hạn GỐC — gia hạn bao nhiêu lần thì việc
+// xong sau hạn gốc vẫn tính là trễ. Dữ liệu cũ thiếu hạn gốc thì dùng hạn hiện tại.
+func (t ReportTask) OriginalDeadline() DeadlineState {
+	due := t.OriginalDueDate
+	if due == nil {
+		due = t.DueDate
+	}
+	return t.deadlineAgainst(due)
+}
+
+func (t ReportTask) deadlineAgainst(due *time.Time) DeadlineState {
 	if t.StatusGroup != GroupDone {
 		return DeadlineOpen
 	}
-	if t.DueDate == nil {
+	if due == nil {
 		return DeadlineNoDue
 	}
-	if t.DoneAt != nil && vnDate(*t.DoneAt).After(dateOnly(*t.DueDate)) {
+	if t.DoneAt != nil && vnDate(*t.DoneAt).After(dateOnly(*due)) {
 		return DeadlineLate
 	}
 	return DeadlineOnTime
@@ -139,12 +155,35 @@ type ReportSummary struct {
 	Hours       HoursSummary
 	Rework      Rework
 	Overdue     int
+	// GV8 (b): "Đúng hạn theo hạn gốc" — cùng công thức và mẫu số với Compliance nhưng so với
+	// hạn gốc. Compliance giữ nguyên (KPI 3). Extensions = tổng số lần gia hạn của các việc.
+	OriginalCompliance Compliance
+	Extensions         int
 }
 
 // summaryAcc cộng dồn từng việc rồi chốt bằng finish — một chỗ duy nhất cho công thức.
 type summaryAcc struct {
-	s          ReportSummary
-	compliance struct{ onTime, late, noDue int }
+	s                    ReportSummary
+	compliance, original deadlineTally
+}
+
+// deadlineTally đếm việc Done theo trạng thái thời hạn.
+type deadlineTally struct{ onTime, late, noDue int }
+
+// countDeadline cộng một trạng thái thời hạn vào bộ đếm tuân thủ.
+func countDeadline(k *deadlineTally, d DeadlineState) {
+	switch d {
+	case DeadlineOnTime:
+		k.onTime++
+	case DeadlineLate:
+		k.late++
+	case DeadlineNoDue:
+		k.noDue++
+	}
+}
+
+func complianceOf(k deadlineTally) Compliance {
+	return Compliance{OnTime: k.onTime, Late: k.late, NoDue: k.noDue, Percent: percent(k.onTime, k.onTime+k.late+k.noDue)}
 }
 
 func (a *summaryAcc) add(t ReportTask, now time.Time) {
@@ -169,14 +208,9 @@ func (a *summaryAcc) add(t ReportTask, now time.Time) {
 		a.s.Hours.EstimatedMinutes += t.estimated()
 		a.s.Hours.ActualMinutes += t.ActualMinutes
 	}
-	switch t.Deadline() {
-	case DeadlineOnTime:
-		a.compliance.onTime++
-	case DeadlineLate:
-		a.compliance.late++
-	case DeadlineNoDue:
-		a.compliance.noDue++
-	}
+	countDeadline(&a.compliance, t.Deadline())
+	countDeadline(&a.original, t.OriginalDeadline())
+	a.s.Extensions += t.ExtensionCount
 	if t.Overdue(now) {
 		a.s.Overdue++
 	}
@@ -190,8 +224,8 @@ func (a *summaryAcc) add(t ReportTask, now time.Time) {
 
 func (a *summaryAcc) finish() ReportSummary {
 	s := a.s
-	k := a.compliance
-	s.Compliance = Compliance{OnTime: k.onTime, Late: k.late, NoDue: k.noDue, Percent: percent(k.onTime, k.onTime+k.late+k.noDue)}
+	s.Compliance = complianceOf(a.compliance)
+	s.OriginalCompliance = complianceOf(a.original)
 	s.Hours.DeviationMinutes = s.Hours.ActualMinutes - s.Hours.EstimatedMinutes
 	s.Hours.Level = HoursLevelOf(s.Hours.ActualMinutes, s.Hours.EstimatedMinutes)
 	s.Rework.Percent = percent(s.Rework.Rejected, s.Rework.Reviewed)
@@ -212,6 +246,83 @@ type AssigneeReport struct {
 	UserID  *uuid.UUID
 	Name    string
 	Summary ReportSummary
+	// CreditedStoryPoints (GV7 b): "SP được ghi nhận" — xem CreditStoryPoints. Người chỉ ghi giờ
+	// mà không nhận việc nào vẫn có dòng (Summary rỗng) để thấy phần đóng góp.
+	CreditedStoryPoints float64
+}
+
+// LogShare là tổng phút một người đã ghi trên một công việc gốc (gồm giờ ghi trên việc con).
+type LogShare struct {
+	TaskID   uuid.UUID // id công việc gốc
+	UserID   uuid.UUID
+	UserName string
+	Minutes  int
+}
+
+// CreditStoryPoints (GV7 b) chia Story Point của mỗi việc gốc ĐÃ DONE cho những người đã ghi giờ:
+//
+//	SP được ghi nhận của A = Σ SP việc × (phút A ghi trên việc + việc con) ÷ tổng phút mọi người ghi
+//
+// Vì sao chỉ việc Done: cùng nguyên tắc "SP Done" của báo cáo — việc chưa xong chưa tạo ra giá trị.
+// Không ai ghi giờ → toàn bộ SP thuộc người nhận việc (việc chưa giao → khóa uuid.Nil).
+// Cộng dồn ở dạng số thực rồi mới làm tròn 1 chữ số, để tổng không lệch vì làm tròn từng việc.
+func CreditStoryPoints(tasks []ReportTask, shares []LogShare) map[uuid.UUID]float64 {
+	byTask := map[uuid.UUID][]LogShare{}
+	for _, s := range shares {
+		if s.Minutes > 0 {
+			byTask[s.TaskID] = append(byTask[s.TaskID], s)
+		}
+	}
+	credit := map[uuid.UUID]float64{}
+	for _, t := range tasks {
+		if t.StatusGroup != GroupDone || t.StoryPoint == nil || *t.StoryPoint == 0 {
+			continue
+		}
+		sp := float64(*t.StoryPoint)
+		total := 0
+		for _, s := range byTask[t.ID] {
+			total += s.Minutes
+		}
+		if total == 0 {
+			owner := uuid.Nil
+			if t.AssigneeID != nil {
+				owner = *t.AssigneeID
+			}
+			credit[owner] += sp
+			continue
+		}
+		for _, s := range byTask[t.ID] {
+			credit[s.UserID] += sp * float64(s.Minutes) / float64(total)
+		}
+	}
+	for id, v := range credit {
+		credit[id] = math.Round(v*10) / 10
+	}
+	return credit
+}
+
+// FilterDoneBetween (GV5 a): khi có from/to, báo cáo chỉ tính việc gốc đã Done có NGÀY Done
+// (giờ VN, B10) nằm trong [from, to] — Story Point tính vào kỳ việc được Done. Việc chưa Done bị loại.
+// from/to nil → không giới hạn phía đó; cả hai nil → trả nguyên danh sách (hành vi cũ).
+func FilterDoneBetween(tasks []ReportTask, from, to *time.Time) []ReportTask {
+	if from == nil && to == nil {
+		return tasks
+	}
+	out := make([]ReportTask, 0, len(tasks))
+	for _, t := range tasks {
+		if t.StatusGroup != GroupDone || t.DoneAt == nil {
+			continue
+		}
+		d := vnDate(*t.DoneAt)
+		if from != nil && d.Before(dateOnly(*from)) {
+			continue
+		}
+		if to != nil && d.After(dateOnly(*to)) {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // TaskReport là một dòng bảng chi tiết: trạng thái hạn, độ lệch và màu giờ của từng việc.
@@ -230,8 +341,9 @@ type ProjectReport struct {
 	Tasks     []TaskReport
 }
 
-// BuildProjectReport gom số liệu dự án, theo từng người và từng việc.
-func BuildProjectReport(tasks []ReportTask, now time.Time) ProjectReport {
+// BuildProjectReport gom số liệu dự án, theo từng người và từng việc. shares là phút ghi theo
+// (việc gốc, người) để tính "SP được ghi nhận" (GV7); nil → mọi SP Done thuộc người nhận việc.
+func BuildProjectReport(tasks []ReportTask, shares []LogShare, now time.Time) ProjectReport {
 	var all summaryAcc
 	byUser := map[uuid.UUID]*summaryAcc{}
 	names := map[uuid.UUID]string{}
@@ -260,10 +372,19 @@ func BuildProjectReport(tasks []ReportTask, now time.Time) ProjectReport {
 		})
 	}
 
+	credit := CreditStoryPoints(tasks, shares)
+	// Người có SP được ghi nhận nhưng không nhận việc nào trong tập này: thêm dòng Summary rỗng.
+	for _, s := range shares {
+		if _, ok := byUser[s.UserID]; !ok && credit[s.UserID] > 0 {
+			byUser[s.UserID] = &summaryAcc{}
+			names[s.UserID] = s.UserName
+		}
+	}
+
 	people := make([]AssigneeReport, 0, len(byUser)+1)
 	for id, acc := range byUser {
 		uid := id
-		people = append(people, AssigneeReport{UserID: &uid, Name: names[id], Summary: acc.finish()})
+		people = append(people, AssigneeReport{UserID: &uid, Name: names[id], Summary: acc.finish(), CreditedStoryPoints: credit[id]})
 	}
 	// Thứ tự ổn định cho UI và test: theo tên, trùng tên thì theo id; "Chưa giao" luôn cuối.
 	sort.Slice(people, func(i, j int) bool {
@@ -273,7 +394,7 @@ func BuildProjectReport(tasks []ReportTask, now time.Time) ProjectReport {
 		return people[i].UserID.String() < people[j].UserID.String()
 	})
 	if unassigned != nil {
-		people = append(people, AssigneeReport{Name: "", Summary: unassigned.finish()})
+		people = append(people, AssigneeReport{Name: "", Summary: unassigned.finish(), CreditedStoryPoints: credit[uuid.Nil]})
 	}
 	return ProjectReport{Summary: all.finish(), Assignees: people, Tasks: rows}
 }

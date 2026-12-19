@@ -30,7 +30,6 @@ const emptyFilters: ProjectFilters = { search: '', status: '', archived: false }
 /** Danh sách dự án theo vai trò (CF-03): Manager/Member thấy dự án mình tham gia, CEO thấy tất cả. */
 export function ProjectList() {
   const canCreate = useCan('projects.create')
-  const viewAll = useCan('projects.view_all')
   const navigate = useNavigate()
   const [filters, setFilters] = useState<ProjectFilters>(emptyFilters)
   const [searchInput, setSearchInput] = useState('')
@@ -151,8 +150,7 @@ export function ProjectList() {
   return (
     <div className="flex flex-col gap-3">
       <header className="flex items-baseline gap-3">
-        <h1 className="text-lg font-semibold text-ink">{t.title}</h1>
-        <p className="text-sm text-ink-muted">{viewAll ? t.metaAll : t.meta}</p>
+        <h1 className="text-lg font-bold text-ink">{t.title}</h1>
       </header>
       <div className="flex flex-wrap items-end gap-3">
         <div className="relative w-72">

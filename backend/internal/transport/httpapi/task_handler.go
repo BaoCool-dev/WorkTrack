@@ -87,7 +87,8 @@ type taskResponse struct {
 	ID               string             `json:"id"`
 	ProjectID        string             `json:"projectId"`
 	ProjectName      string             `json:"projectName"`
-	ParentID         *string            `json:"parentId"` // CF-07: khác null → đây là việc con
+	ProjectStatus    string             `json:"projectStatus"` // K1: UI báo trước khi dự án đã đóng
+	ParentID         *string            `json:"parentId"`      // CF-07: khác null → đây là việc con
 	Title            string             `json:"title"`
 	Description      string             `json:"description"`
 	StoryPoint       *int               `json:"storyPoint"`
@@ -125,6 +126,8 @@ const (
 type settingsResponse struct {
 	StoryPointHours int       `json:"storyPointHours"`
 	UpdatedAt       time.Time `json:"updatedAt"`
+	// RunningProjectCount > 0: chưa đổi được StoryPointHours.
+	RunningProjectCount int `json:"runningProjectCount"`
 }
 
 type wipResponse struct {
@@ -137,7 +140,8 @@ func toTaskResponse(t domain.Task) taskResponse {
 		labels = append(labels, refResponse{ID: l.ID.String(), Name: l.Name})
 	}
 	return taskResponse{
-		ID: t.ID.String(), ProjectID: t.ProjectID.String(), ProjectName: t.ProjectName, ParentID: uuidString(t.ParentID),
+		ID: t.ID.String(), ProjectID: t.ProjectID.String(), ProjectName: t.ProjectName,
+		ProjectStatus: string(t.ProjectStatus), ParentID: uuidString(t.ParentID),
 		Title: t.Title, Description: t.Description, StoryPoint: t.StoryPoint, EstimatedMinutes: t.EstimatedMinutes,
 		Column:   taskColumnResponse{ID: t.ColumnID.String(), Name: t.ColumnName, StatusGroup: t.StatusGroup},
 		Assignee: toRef(t.AssigneeID, t.AssigneeName), DueDate: formatDate(t.DueDate), Labels: labels,
@@ -378,7 +382,9 @@ func writeSettings(w http.ResponseWriter, r *http.Request, s setting.Settings, e
 		writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, settingsResponse{StoryPointHours: s.HoursPerStoryPoint, UpdatedAt: s.UpdatedAt})
+	writeJSON(w, http.StatusOK, settingsResponse{
+		StoryPointHours: s.HoursPerStoryPoint, UpdatedAt: s.UpdatedAt, RunningProjectCount: s.RunningProjectCount,
+	})
 }
 
 func (h *taskHandler) getSettings(w http.ResponseWriter, r *http.Request) {

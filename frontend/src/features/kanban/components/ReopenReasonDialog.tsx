@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog } from '@/shared/ui'
+import { Button, Dialog, DiscardButtons, useDiscardGuard } from '@/shared/ui'
 
 const t = messages.kanban.move
 
@@ -40,6 +40,9 @@ export function ReopenReasonDialog({
   const reasonId = useId()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | undefined>()
+  // Nguyên tắc 5: đã gõ lý do mà bấm Hủy/Esc thì hỏi trước, tránh mất đoạn đã viết.
+  // Bỏ thay đổi = hủy việc chuyển cột như trước (onCancel đưa thẻ về chỗ cũ).
+  const guard = useDiscardGuard(reason.trim() !== '', onCancel)
 
   const body = (
     <form
@@ -87,18 +90,26 @@ export function ReopenReasonDialog({
   return (
     <Dialog
       open
-      onClose={onCancel}
+      onClose={guard.requestClose}
       size="lg"
-      title={t.reopenTitle}
-      description={t.reopenDescription(taskTitle, columnName)}
+      title={guard.asking ? messages.common.discardTitle : t.reopenTitle}
+      description={
+        guard.asking ? messages.common.discardHint : t.reopenDescription(taskTitle, columnName)
+      }
       body={body}
     >
-      <Button variant="secondary" onClick={onCancel}>
-        {t.reopenCancel}
-      </Button>
-      <Button type="submit" form={formId}>
-        {t.reopenConfirm}
-      </Button>
+      {guard.asking ? (
+        <DiscardButtons onKeep={guard.keepEditing} onDiscard={guard.discard} />
+      ) : (
+        <>
+          <Button variant="secondary" onClick={guard.requestClose}>
+            {t.reopenCancel}
+          </Button>
+          <Button type="submit" form={formId}>
+            {t.reopenConfirm}
+          </Button>
+        </>
+      )}
     </Dialog>
   )
 }

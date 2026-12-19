@@ -161,6 +161,34 @@ LEFT JOIN department d ON d.id = u.department_id
 LEFT JOIN job_title j ON j.id = u.job_title_id
 WHERE u.id = @id;
 
+-- name: ListManagedProjects :many
+-- CF-02: mọi dự án người này phụ trách (gồm dự án đã đóng), để cảnh báo trước khi đổi vai trò/khóa
+-- và để chuyển người phụ trách (A1).
+-- Đặt ở app_user.sql vì trả lời câu hỏi về một tài khoản và do UserRepo dùng.
+SELECT p.id, p.name, p.status
+FROM project p
+WHERE p.manager_id = @user_id
+ORDER BY p.name, p.id;
+
+-- name: GetUserWorkload :one
+-- CF-02: khối lượng trong các dự án còn hoạt động. Không có dòng nào = không có tài khoản.
+-- open_task_count đếm cả công việc cha lẫn con vì con cũng có người nhận riêng.
+SELECT
+  (SELECT count(*)
+   FROM project_member pm
+   JOIN project p ON p.id = pm.project_id
+   WHERE pm.user_id = u.id
+     AND p.status IN ('new', 'in_progress', 'paused')) AS member_project_count,
+  (SELECT count(*)
+   FROM task t
+   JOIN board_column c ON c.id = t.column_id
+   JOIN project p ON p.id = t.project_id
+   WHERE t.assignee_id = u.id
+     AND c.status_group <> 'done'
+     AND p.status IN ('new', 'in_progress', 'paused')) AS open_task_count
+FROM app_user u
+WHERE u.id = @user_id;
+
 -- name: UpdateUserProfile :execrows
 -- CF-02: email không sửa được sau khi tạo (mục C).
 UPDATE app_user

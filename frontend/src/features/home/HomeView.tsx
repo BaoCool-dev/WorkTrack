@@ -37,7 +37,11 @@ export function HomeView() {
 
   return (
     <div className="flex flex-col gap-5 px-5 py-4">
-      <HomeHero name={user.fullName} role={user.role} />
+      {user.role === 'admin' ? (
+        <AdminHero name={user.fullName} />
+      ) : (
+        <HomeHero name={user.fullName} role={user.role} />
+      )}
       {worker && <MyWork />}
       {user.role === 'ceo' && <CompanyOverview />}
       {(user.role === 'admin' || user.role === 'ceo') && <PeopleOverview />}
@@ -193,6 +197,12 @@ function CompanyOverview() {
   )
 }
 
+/** Admin: dải chào kèm dòng "Cần chú ý" khi có tài khoản chờ kích hoạt (dùng lại API danh sách người dùng). */
+function AdminHero({ name }: { name: string }) {
+  const pending = useUsers({ ...NO_USER_FILTER, status: 'pending' })
+  return <HomeHero name={name} role="admin" pendingAccounts={pending.data?.total ?? 0} />
+}
+
 const NO_USER_FILTER = {
   search: '',
   role: '',
@@ -209,15 +219,7 @@ function PeopleOverview() {
   const departments = useDepartments()
   return (
     <section aria-label={t.people} className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <h2 className="text-base font-semibold text-ink">{t.people}</h2>
-        <Link
-          to="/admin/users"
-          className="ml-auto text-sm font-semibold text-accent hover:text-accent-hover"
-        >
-          {t.manageUsers}
-        </Link>
-      </div>
+      <h2 className="text-base font-semibold text-ink">{t.people}</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile
           label={t.people}
@@ -241,7 +243,7 @@ function PeopleOverview() {
           loading={pending.isPending}
           value={pending.data?.total ?? '—'}
           note={t.pendingNote}
-          to="/admin/users"
+          to="/admin/users?status=pending"
         />
         <StatTile
           label={t.departments}

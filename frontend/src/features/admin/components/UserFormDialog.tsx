@@ -1,16 +1,47 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useId, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useAuth, useCan } from '@/features/auth'
+import { type Role, useAuth, useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
+import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, Input, Select, Skeleton, useToast } from '@/shared/ui'
-import { useCatalog, useCreateUser, useDepartments, useUpdateUser } from '../api/queries'
+import {
+  Button,
+  Dialog,
+  DiscardButtons,
+  FormAlert,
+  Input,
+  Select,
+  Skeleton,
+  useDiscardGuard,
+  useToast,
+} from '@/shared/ui'
+import {
+  useCatalog,
+  useCreateUser,
+  useDepartments,
+  useFetchUserImpact,
+  useUpdateUser,
+} from '../api/queries'
 import { departmentOptions, flattenDepartments } from '../model/departmentTree'
+import { openManagedProjects } from '../model/managedProjects'
 import { userFormSchema, type UserFormInput, type UserFormValues } from '../model/schemas'
-import { ROLES, type AdminUser, type CatalogItem, type Department } from '../model/types'
+import {
+  ROLES,
+  type AdminUser,
+  type CatalogItem,
+  type Department,
+  type UserImpact,
+} from '../model/types'
+import { ManagedProjectsNotice } from './ManagedProjectsNotice'
 
 const t = messages.admin.userForm
+
+/** Bước xác nhận đổi vai trò: giữ giá trị form đã hợp lệ + số liệu ảnh hưởng (null = không tải được). */
+interface RoleConfirm {
+  values: UserFormValues
+  impact: UserImpact | null
+}
 
 const FIELD_ERRORS = {
   DEPARTMENT_NOT_FOUND: 'departmentId',
@@ -78,7 +109,9 @@ function UserForm({
   const canAssignCeo = useCan('users.assign_ceo')
   const create = useCreateUser()
   const update = useUpdateUser()
+  const fetchImpact = useFetchUserImpact()
   const [serverError, setServerError] = useState<string | null>(null)
+  const [roleConfirm, setRoleConfirm] = useState<RoleConfirm | null>(null)
   const isSelf = user !== undefined && me?.id === user.id
 
   const deptOptions = useMemo(
@@ -100,7 +133,7 @@ function UserForm({
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<UserFormInput, unknown, UserFormValues>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
@@ -111,9 +144,12 @@ function UserForm({
       jobTitleId: user?.jobTitle?.id ?? '',
     },
   })
+  const guard = useDiscardGuard(isDirty, onClose)
 
-  const onSubmit = handleSubmit(async (values) => {
+  const save = async (values: UserFormValues) => {
     setServerError(null)
+    // Lỗi server hiện trong form, nên rời bước xác nhận (nếu đang ở đó) để người dùng thấy.
+    setRoleConfirm(null)
     try {
       if (user) {
         await update.mutateAsync({
@@ -134,7 +170,8 @@ function UserForm({
         setServerError(messages.errors.unknown)
         return
       }
-      if (err.code === 'EMAIL_TAKEN' && !user) {
+      // Mã backend là USER_EMAIL_TAKEN (bản cũ so 'EMAIL_TAKEN' nên lỗi không hiện dưới ô email).
+      if (err.code === 'USER_EMAIL_TAKEN' && !user) {
         setError('email', { message: t.emailTaken }, { shouldFocus: true })
         return
       }
@@ -142,17 +179,58 @@ function UserForm({
       if (field) setError(field, { message: err.message })
       else setServerError(err.message)
     }
+  }
+
+  /**
+   * Đổi vai trò người khác là đổi quyền → hỏi lại, nhưng chỉ khi người đó còn ở dự án đang chạy
+   * (nguyên tắc 16/12/2026). Không tải được số liệu thì vẫn hỏi (an toàn hơn lưu thẳng).
+   */
+  const onSubmit = handleSubmit(async (values) => {
+    setServerError(null)
+    if (user && !isSelf && values.role !== user.role) {
+      const impact = await fetchImpact(user.id).catch(() => null)
+      if (!impact || impact.memberProjectCount > 0 || openManagedProjects(impact).length > 0) {
+        setRoleConfirm({ values, impact })
+        return
+      }
+    }
+    await save(values)
   })
+
+  const closeOrBack = () => {
+    if (roleConfirm) setRoleConfirm(null)
+    else guard.requestClose()
+  }
 
   return (
     <Dialog
       open
-      onClose={onClose}
-      title={user ? t.editTitle : t.createTitle}
+      onClose={closeOrBack}
+      title={
+        roleConfirm && user
+          ? t.roleChangeTitle(
+              user.fullName,
+              messages.roles[user.role],
+              messages.roles[roleConfirm.values.role],
+            )
+          : guard.asking
+            ? messages.common.discardTitle
+            : user
+              ? t.editTitle
+              : t.createTitle
+      }
+      description={
+        roleConfirm && user ? (
+          <RoleChangeDetails from={user.role} impact={roleConfirm.impact} />
+        ) : guard.asking ? (
+          messages.common.discardHint
+        ) : undefined
+      }
       body={
         <form
           id={formId}
           noValidate
+          hidden={guard.asking || roleConfirm !== null}
           onSubmit={(e) => void onSubmit(e)}
           className="flex flex-col gap-3"
         >
@@ -193,12 +271,62 @@ function UserForm({
         </form>
       }
     >
-      <Button variant="secondary" onClick={onClose}>
-        {messages.common.cancel}
-      </Button>
-      <Button type="submit" form={formId} loading={isSubmitting}>
-        {user ? t.submitEdit : t.submitCreate}
-      </Button>
+      {roleConfirm && user ? (
+        <>
+          <Button
+            variant="secondary"
+            autoFocus
+            onClick={() => {
+              setRoleConfirm(null)
+            }}
+          >
+            {t.roleChangeBack}
+          </Button>
+          <Button
+            variant={isDemotion(user.role, roleConfirm.values.role) ? 'danger' : 'primary'}
+            loading={update.isPending}
+            onClick={() => void save(roleConfirm.values)}
+          >
+            {t.roleChangeConfirm}
+          </Button>
+        </>
+      ) : guard.asking ? (
+        <DiscardButtons onKeep={guard.keepEditing} onDiscard={guard.discard} />
+      ) : (
+        <>
+          <Button variant="secondary" onClick={guard.requestClose}>
+            {messages.common.cancel}
+          </Button>
+          <Button type="submit" form={formId} loading={isSubmitting}>
+            {user ? t.submitEdit : t.submitCreate}
+          </Button>
+        </>
+      )}
     </Dialog>
+  )
+}
+
+/**
+ * Thứ bậc quyền ghi để quyết định nút xác nhận có tô màu nguy hiểm không.
+ * CEO chỉ xem nên ngang Member; Admin > Manager > Member/CEO.
+ */
+const ROLE_RANK: Record<Role, number> = { admin: 3, manager: 2, member: 1, ceo: 1 }
+
+function isDemotion(from: Role, to: Role): boolean {
+  return ROLE_RANK[to] < ROLE_RANK[from]
+}
+
+function RoleChangeDetails({ from, impact }: { from: Role; impact: UserImpact | null }) {
+  if (!impact) return null
+  const managed = from === 'manager' ? openManagedProjects(impact) : []
+  return (
+    <>
+      {impact.memberProjectCount > 0 && (
+        <span className="block">
+          {t.roleChangeProjects(formatNumber(impact.memberProjectCount))}
+        </span>
+      )}
+      <ManagedProjectsNotice projects={managed} action={t.roleChangeManagedAction} />
+    </>
   )
 }

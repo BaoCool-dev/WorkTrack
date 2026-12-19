@@ -1,3 +1,6 @@
+/** Tên đã bắt đầu bằng "Phòng" thì không thêm nữa, tránh "Xóa phòng Phòng Backend". */
+const withDepartmentPrefix = (name: string) => (/^phòng\s/i.test(name) ? name : `phòng ${name}`)
+
 // Mọi chữ hiển thị cho người dùng đặt ở đây (tiếng Việt).
 export const messages = {
   appName: 'WorkTrack',
@@ -27,6 +30,10 @@ export const messages = {
     staleData: 'Dữ liệu bạn đang xem có thể đã cũ.',
     showPassword: 'Hiện mật khẩu',
     hidePassword: 'Ẩn mật khẩu',
+    discardTitle: 'Bỏ thay đổi chưa lưu?',
+    discardHint: 'Những gì bạn vừa nhập sẽ mất. Chọn "Tiếp tục sửa" để quay lại form.',
+    keepEditing: 'Tiếp tục sửa',
+    discard: 'Bỏ thay đổi',
   },
   roles: {
     admin: 'Quản trị viên',
@@ -86,7 +93,6 @@ export const messages = {
     backToMine: 'Về trang của tôi',
   },
   shell: {
-    groups: { work: 'Làm việc', track: 'Theo dõi', admin: 'Quản trị' },
     nav: {
       home: 'Trang của tôi',
       projects: 'Dự án',
@@ -97,16 +103,29 @@ export const messages = {
       departments: 'Phòng ban',
       jobTitles: 'Chức danh',
       skills: 'Kỹ năng',
-      labels: 'Nhãn',
+      userList: 'Danh sách',
       settings: 'Cấu hình',
+      storyPoint: 'Story Point',
+      labels: 'Nhãn',
+      aiSettings: 'Trợ lý AI',
     },
     mainNav: 'Điều hướng chính',
+    collapse: 'Thu gọn thanh bên',
+    expand: 'Mở rộng thanh bên',
     breadcrumb: 'Vị trí hiện tại',
   },
   home: {
     greetingAt: (part: 'morning' | 'afternoon' | 'evening', name: string) =>
       `${{ morning: 'Chào buổi sáng', afternoon: 'Chào buổi chiều', evening: 'Chào buổi tối' }[part]}, ${name}`,
     roleMeta: (role: string) => `Bạn đang đăng nhập với vai trò ${role}.`,
+    weekday: {
+      monday: 'Đầu tuần rồi, xem lại việc đang làm và lên kế hoạch cho tuần này nhé.',
+      midweek: 'Giữ nhịp đều: làm xong từng việc trước khi nhận việc mới.',
+      friday: 'Cuối tuần rồi, nhớ log giờ cho đủ trước khi nghỉ.',
+      weekend: 'Hôm nay là cuối tuần, nghỉ ngơi cũng là một phần của năng suất.',
+    },
+    attention: 'Cần chú ý',
+    pendingActivation: (n: string) => `Có ${n} tài khoản chờ kích hoạt`,
     todo: 'Chưa làm',
     doing: 'Đang làm',
     done: 'Đã xong',
@@ -131,7 +150,6 @@ export const messages = {
     people: 'Nhân sự',
     pendingAccounts: 'Chờ kích hoạt',
     pendingNote: 'Tài khoản chưa đặt mật khẩu',
-    manageUsers: 'Quản lý nhân sự',
     loadError: 'Không tải được số liệu',
     activeAccounts: 'Đang hoạt động',
     departments: 'Phòng ban',
@@ -146,7 +164,7 @@ export const messages = {
       addUser: { title: 'Thêm nhân sự', text: 'Tạo tài khoản, gửi email kích hoạt' },
       departments: { title: 'Phòng ban', text: 'Sắp xếp cơ cấu tổ chức' },
       skills: { title: 'Kỹ năng', text: 'Danh mục cho hồ sơ năng lực' },
-      settings: { title: 'Cấu hình', text: 'Quy đổi Story Point sang giờ' },
+      settings: { title: 'Cấu hình', text: 'Quy đổi Story Point và nhãn dùng chung' },
     },
     tips: {
       member: [
@@ -154,22 +172,38 @@ export const messages = {
         'Log giờ ngay sau mỗi phiên làm việc — chưa tới 20 giây mà báo cáo chính xác hơn nhiều.',
         'Việc lớn? Chia thành việc con để theo dõi tiến độ rõ ràng.',
         'Bị trả lại cũng bình thường — đọc lý do trong Lịch sử nghiệm thu rồi làm tiếp.',
+        'Việc ở cột chưa ai nhận? Bấm Nhận việc để tự nhận, miễn là bạn còn chỗ trong giới hạn WIP.',
+        'Việc con không tính vào giới hạn WIP, chỉ việc cha mới tính.',
+        'Sau khi việc vào Hoàn thành, bạn có 24 giờ để log nốt giờ còn thiếu.',
       ],
       manager: [
         'Thử "Phân rã bằng AI": dán yêu cầu của khách, nhận danh sách việc kèm Story Point.',
         'Dùng "Gợi ý người nhận" để giao việc cho người hợp kỹ năng và còn thời gian.',
         'Siết Luật chuyển để nhóm không nhảy cóc qua các bước.',
         'Giới hạn WIP vừa phải giúp nhóm làm xong việc nhanh hơn là làm nhiều việc cùng lúc.',
+        'Kéo việc từ Hoàn thành về sẽ phải ghi lý do mở lại, lý do được lưu trong nhật ký dự án.',
+        'Lùi hạn một việc cần ghi lý do; báo cáo đúng hạn tính theo hạn cuối cùng.',
+        'Story Point nên chọn theo dãy 1, 2, 3, 5, 8, 13: việc càng lớn càng khó ước lượng chính xác.',
+        'Duyệt nghiệm thu sớm giúp thành viên khỏi phải chờ và WIP của nhóm được giải phóng.',
       ],
       admin: [
         'Tạo phòng ban, chức danh và kỹ năng trước, rồi mới thêm nhân sự.',
-        'Người dùng không thấy thư kích hoạt? Nhắc họ xem mục Spam hoặc bấm "Gửi lại email kích hoạt".',
+        'Người dùng không thấy thư kích hoạt? Nhắc họ xem mục Spam hoặc bấm Gửi lại email kích hoạt.',
         'Hồ sơ kỹ năng đầy đủ giúp Trợ lý AI gợi ý người nhận chính xác hơn.',
+        'Nhân viên nghỉ việc thì khóa tài khoản, không xóa: dữ liệu và giờ đã ghi vẫn được giữ cho báo cáo.',
+        'Nhập sai mật khẩu 5 lần sẽ bị khóa tạm 15 phút và tự mở, không cần Quản trị viên can thiệp.',
+        'Đổi số giờ cho 1 Story Point chỉ áp dụng cho việc đặt Story Point sau đó, báo cáo cũ không bị đổi.',
+        'Phòng ban có thể lồng nhau: tạo khối lớn trước rồi thêm phòng con.',
+        'Nhãn dùng chung giúp mọi dự án phân loại việc giống nhau, dễ so sánh trên báo cáo.',
       ],
       ceo: [
         'Dashboard chỉ để theo dõi — mọi số liệu cập nhật theo thao tác thật của nhóm.',
         'Tỷ lệ đúng hạn thấp? Mở báo cáo từng dự án để xem việc nào đang trễ.',
         'Bạn có toàn bộ quyền của Quản trị viên, kể cả cấp tài khoản CEO.',
+        'So sánh giờ thực tế với giờ ước tính để biết dự án nào đang ước lượng thiếu.',
+        'Dự án có nhiều việc bị trả lại là dấu hiệu yêu cầu chưa rõ ngay từ đầu.',
+        'Dashboard công ty cộng dồn từ báo cáo từng dự án, số liệu luôn khớp nhau.',
+        'Số tài khoản chờ kích hoạt nhiều là dấu hiệu nhân sự mới chưa vào hệ thống.',
       ],
     },
   },
@@ -182,7 +216,6 @@ export const messages = {
   },
   admin: {
     title: 'Nhân sự & phòng ban',
-    meta: 'Quản lý tài khoản, phòng ban, chức danh và hồ sơ kỹ năng',
     tabs: {
       users: 'Nhân sự',
       departments: 'Phòng ban',
@@ -193,15 +226,16 @@ export const messages = {
     },
     tabsLabel: 'Mục quản trị',
     sections: {
-      users: { title: 'Nhân sự', meta: 'Tài khoản, vai trò, trạng thái và hồ sơ kỹ năng' },
-      departments: { title: 'Phòng ban', meta: 'Cơ cấu tổ chức dạng cây' },
-      'job-titles': { title: 'Chức danh', meta: 'Danh mục chức danh gán cho nhân sự' },
-      skills: { title: 'Kỹ năng', meta: 'Danh mục kỹ năng cho hồ sơ năng lực và Trợ lý AI' },
-      labels: { title: 'Nhãn', meta: 'Nhãn dùng chung để phân loại công việc' },
-      settings: { title: 'Cấu hình', meta: 'Tham số dùng chung của hệ thống' },
+      users: { title: 'Nhân sự' },
+      departments: { title: 'Phòng ban' },
+      'job-titles': { title: 'Chức danh' },
+      skills: { title: 'Kỹ năng' },
+      labels: { title: 'Nhãn' },
+      settings: { title: 'Story Point' },
+      'ai-settings': { title: 'Trợ lý AI' },
     },
     status: { pending: 'Chờ kích hoạt', active: 'Đang hoạt động', disabled: 'Đã khóa' },
-    levels: { beginner: 'Beginner', intermediate: 'Intermediate', senior: 'Senior' },
+    levels: { beginner: 'Cơ bản', intermediate: 'Trung cấp', senior: 'Cao cấp' },
     users: {
       add: 'Thêm nhân sự',
       search: 'Tìm theo họ tên hoặc email',
@@ -212,16 +246,18 @@ export const messages = {
       filterJobTitle: 'Chức danh',
       all: 'Tất cả',
       clearFilters: 'Xóa bộ lọc',
+      toolbarLabel: 'Tìm kiếm và lọc nhân sự',
+      clearFiltersCount: (n: string) => `Xóa lọc (${n})`,
       tableLabel: 'Danh sách nhân sự',
       colName: 'Họ tên',
       colRole: 'Vai trò',
       colDepartment: 'Phòng ban',
-      colJobTitle: 'Chức danh',
       colSkills: 'Kỹ năng',
       colStatus: 'Trạng thái',
       colActions: 'Thao tác',
       none: '—',
       edit: 'Sửa',
+      moreActions: 'Thao tác khác',
       editSkills: 'Kỹ năng',
       resend: 'Gửi lại email kích hoạt',
       resent: 'Đã gửi lại email kích hoạt',
@@ -230,6 +266,8 @@ export const messages = {
       lockTitle: (name: string) => `Khóa tài khoản ${name}?`,
       unlockTitle: (name: string) => `Mở khóa tài khoản ${name}?`,
       lockHint: 'Người này sẽ không đăng nhập được cho tới khi được mở khóa.',
+      lockManagedAction: 'Sau khi khóa, hãy chuyển các dự án này: menu ⋯ → Chuyển dự án.',
+      lockOpenTasks: (n: string) => `Người này đang có ${n} việc chưa xong.`,
       unlockHint: 'Người này sẽ đăng nhập và làm việc lại bình thường.',
       locked: 'Đã khóa tài khoản',
       unlocked: 'Đã mở khóa tài khoản',
@@ -247,6 +285,38 @@ export const messages = {
       noMatchHint: 'Thử đổi từ khóa hoặc xóa bớt bộ lọc.',
       total: (n: string) => `${n} nhân sự`,
       moreSkills: (n: string) => `+${n}`,
+      moreSkillsLabel: (n: string, name: string) => `+${n} kỹ năng khác của ${name}`,
+      skillsOf: (name: string) => `Kỹ năng của ${name}`,
+      transfer: 'Chuyển dự án',
+    },
+    /** Khung cảnh báo dùng chung của hộp khóa và hộp đổi vai trò. */
+    managedNotice: {
+      title: (n: string) => `Đang phụ trách ${n} dự án`,
+      more: (n: string) => `+${n} dự án khác`,
+    },
+    transfer: {
+      title: (name: string) => `Chuyển dự án của ${name}`,
+      hint: 'Người nhận phụ trách dự án thay người này. Người cũ vẫn là thành viên dự án.',
+      listLabel: 'Dự án đang phụ trách',
+      loading: 'Đang tải dự án…',
+      empty: 'Người này không phụ trách dự án nào.',
+      loadError: 'Không tải được danh sách dự án',
+      recipientsError: 'Không tải được danh sách Quản lý',
+      noRecipients:
+        'Chưa có Quản lý dự án nào khác đang hoạt động. Tạo hoặc nâng quyền một người trước.',
+      recipientLabel: (project: string) => `Người nhận dự án ${project}`,
+      choose: 'Chọn người nhận',
+      submit: 'Chuyển',
+      submitLabel: (project: string) => `Chuyển ${project}`,
+      confirm: (project: string, to: string, from: string) =>
+        `Chuyển dự án ${project} cho ${to}? ${from} sẽ không còn sửa được dự án này.`,
+      confirmSubmit: 'Chuyển dự án',
+      done: (to: string) => `Đã chuyển cho ${to}`,
+      errors: {
+        PROJECT_MANAGER_INVALID:
+          'Người nhận phải là Quản lý dự án đang hoạt động. Chọn người khác.',
+        PROJECT_MANAGER_SAME: 'Người này đang phụ trách dự án rồi.',
+      } as Record<string, string>,
     },
     userForm: {
       createTitle: 'Thêm nhân sự',
@@ -265,7 +335,15 @@ export const messages = {
       emailRequired: 'Vui lòng nhập email.',
       emailInvalid: 'Email chưa đúng định dạng.',
       emailTooLong: 'Email tối đa 254 ký tự.',
-      emailTaken: 'Email đã tồn tại',
+      emailTaken:
+        'Email này đã có tài khoản. Hãy tìm người đó trong Danh sách nhân sự hoặc dùng email khác.',
+      roleChangeTitle: (name: string, from: string, to: string) =>
+        `Đổi vai trò ${name} từ ${from} sang ${to}?`,
+      roleChangeProjects: (m: string) => `Người này đang ở ${m} dự án còn hoạt động.`,
+      roleChangeManagedAction:
+        'Trước khi đổi vai trò, hãy chuyển các dự án này: menu ⋯ → Chuyển dự án.',
+      roleChangeConfirm: 'Đổi vai trò',
+      roleChangeBack: 'Quay lại',
       fullNameRequired: 'Vui lòng nhập họ tên.',
       fullNameTooLong: 'Họ tên tối đa 100 ký tự.',
       created: 'Đã tạo tài khoản và gửi email kích hoạt',
@@ -293,18 +371,29 @@ export const messages = {
       rename: 'Đổi tên',
       remove: 'Xóa',
       nameRequired: 'Vui lòng nhập tên.',
-      nameTooLong: 'Tên tối đa 200 ký tự.',
+      nameTooLong: 'Tên tối đa 100 ký tự.',
       save: 'Lưu',
       created: 'Đã thêm',
       updated: 'Đã lưu thay đổi',
       deleted: 'Đã xóa',
       confirmDeleteTitle: (name: string) => `Xóa “${name}”?`,
-      confirmDelete: 'Không xóa được nếu còn nhân sự hoặc mục con đang dùng.',
+      confirmDelete: 'Thao tác này không hoàn tác được.',
+      /** Số đã qua formatNumber. */
+      jobTitleInUse: (n: string) =>
+        `Chức danh đang gán cho ${n} người. Đổi chức danh của họ trước rồi xóa.`,
+      skillInUse: (n: string) =>
+        `Kỹ năng đang có trong hồ sơ của ${n} người. Gỡ kỹ năng khỏi hồ sơ của họ trước rồi xóa.`,
+      departmentHasChildren: (k: string) =>
+        `Phòng ban còn ${k} phòng ban con. Chuyển hoặc xóa các phòng ban con trước.`,
+      departmentHasMembers: (n: string) =>
+        `Phòng ban còn ${n} nhân sự. Chuyển họ sang phòng ban khác trước.`,
       loadError: 'Không tải được danh mục',
     },
     departments: {
       add: 'Thêm phòng ban',
-      addChild: 'Thêm phòng ban con',
+      addChildTo: (name: string) => `Thêm phòng con cho ${name}`,
+      renameOf: (name: string) => `Đổi tên ${withDepartmentPrefix(name)}`,
+      removeOf: (name: string) => `Xóa ${withDepartmentPrefix(name)}`,
       createTitle: 'Thêm phòng ban',
       editTitle: 'Sửa phòng ban',
       parent: 'Phòng ban cha',
@@ -312,6 +401,13 @@ export const messages = {
       tableLabel: 'Cây phòng ban',
       emptyTitle: 'Chưa có phòng ban nào',
       emptyHint: 'Tạo phòng ban cấp cao nhất rồi thêm phòng ban con bên trong.',
+      expandChildren: (name: string) => `Mở phòng ban con của ${name}`,
+      collapseChildren: (name: string) => `Thu gọn phòng ban con của ${name}`,
+      /** Chip cạnh tên phòng; n đã qua formatNumber. */
+      memberCount: (n: string) => `${n} người`,
+      /** Title chip của phòng có con; số đã qua formatNumber. */
+      memberCountTitle: (direct: string, sub: string) =>
+        `${direct} người trực tiếp, ${sub} người ở các phòng con`,
     },
     jobTitles: {
       add: 'Thêm chức danh',
@@ -332,8 +428,6 @@ export const messages = {
   },
   projects: {
     title: 'Dự án',
-    meta: 'Danh sách dự án bạn quản lý hoặc tham gia',
-    metaAll: 'Toàn bộ dự án của công ty (chỉ xem)',
     status: {
       new: 'Mới tạo',
       in_progress: 'Đang tiến hành',
@@ -386,6 +480,19 @@ export const messages = {
       create: 'Tạo dự án',
       created: 'Đã tạo dự án',
       updated: 'Đã lưu thông tin dự án',
+      // H5: dự án đã đóng chỉ được đổi trạng thái để mở lại (backend giữ nguyên các trường khác).
+      closedOnlyStatus: (status: string) =>
+        `Dự án đang ở trạng thái "${status}" nên tên, mô tả và ngày đã khóa. Chọn một trạng thái đang mở (Mới tạo, Đang tiến hành, Tạm dừng) để mở lại dự án, rồi sửa tiếp.`,
+      // H4/H7: hỏi lại trước khi đóng hoặc mở lại dự án (nguyên tắc 4: đổi cấu hình dùng chung).
+      confirmCloseTitle: (status: string) => `Chuyển dự án sang "${status}"?`,
+      confirmCloseHint:
+        'Sau khi đóng, thông tin, cột, thành viên, WIP, luật chuyển cột và nhãn của dự án bị khóa; không tạo, sửa hay kéo thả công việc, không log giờ và không nghiệm thu được nữa. Bình luận vẫn dùng được. Muốn sửa tiếp thì mở lại dự án.',
+      confirmClose: (status: string) => `Chuyển sang "${status}"`,
+      confirmReopenTitle: (status: string) => `Mở lại dự án sang "${status}"?`,
+      confirmReopenHint:
+        'Mở lại thì thành viên được tạo, sửa, kéo thả công việc, log giờ và nghiệm thu như trước; cấu hình dự án sửa được trở lại. Số liệu báo cáo của dự án có thể thay đổi theo.',
+      confirmReopen: 'Mở lại dự án',
+      backToForm: 'Quay lại',
     },
     detail: {
       back: 'Danh sách dự án',
@@ -400,6 +507,9 @@ export const messages = {
       },
       edit: 'Sửa thông tin',
       readOnly: 'Chỉ Quản lý dự án phụ trách được thay đổi cấu hình này.',
+      // H5: dự án đóng thì khóa cấu hình; chỉ còn đổi trạng thái để mở lại.
+      configLocked: (status: string) =>
+        `Dự án đang ở trạng thái "${status}" nên thông tin, cột, thành viên, WIP, luật chuyển cột và nhãn đã khóa. Bấm "Sửa thông tin" và đổi trạng thái về "Đang tiến hành" để mở lại rồi sửa tiếp.`,
       notFoundTitle: 'Không tìm thấy dự án',
       notFoundHint: 'Dự án không tồn tại hoặc bạn không phải thành viên của dự án.',
       loadError: 'Không tải được dự án',
@@ -420,7 +530,9 @@ export const messages = {
       managerTag: 'Phụ trách',
       remove: 'Bỏ khỏi dự án',
       removeTitle: (name: string) => `Bỏ ${name} khỏi dự án?`,
-      removeHint: 'Người này sẽ không còn thấy dự án. Công việc và giờ đã ghi vẫn được giữ.',
+      removeHint: 'Người này sẽ không còn thấy dự án. Giờ đã ghi trước đó vẫn được giữ.',
+      removeBlocked: (n: string) =>
+        `Đang được giao ${n} công việc trong dự án. Chuyển các việc đó cho người khác rồi mới bỏ được.`,
       removed: 'Đã bỏ thành viên khỏi dự án',
       added: 'Đã thêm thành viên',
       loadError: 'Không tải được danh sách thành viên',
@@ -457,7 +569,7 @@ export const messages = {
         'Nhóm quyết định cách tính tiến độ; chỉ Quản lý dự án chuyển việc sang nhóm "Hoàn thành".',
       nameRequired: 'Vui lòng nhập tên cột.',
       nameTooLong: 'Tên cột tối đa 50 ký tự.',
-      nameTaken: 'Tên cột đã có trong dự án',
+      nameTaken: 'Tên cột đã có trong dự án. Hãy đặt tên khác (không phân biệt hoa thường).',
       save: 'Lưu',
       created: 'Đã thêm cột',
       updated: 'Đã lưu cột',
@@ -546,6 +658,16 @@ export const messages = {
       descriptionTooLong: 'Mô tả tối đa 5000 ký tự.',
       storyPointInvalid: 'Story Point phải thuộc thang 1, 2, 3, 5, 8, 13, 21.',
       storyPointLocked: 'Công việc đã hoàn thành nên không đổi được Story Point.',
+      // GV7/GV8: khớp câu TASK_ASSIGNEE_LOCKED / TASK_DUE_DATE_LOCKED của backend.
+      assigneeLocked:
+        'Công việc đã hoàn thành nên không đổi được người nhận, vì Story Point đã ghi nhận cho người làm. Mở lại công việc (đưa về cột đang làm) nếu cần giao lại.',
+      dueDateLocked:
+        'Công việc đã hoàn thành nên không đổi được hạn chót, để giữ đúng số liệu đúng hạn/trễ hạn. Mở lại công việc nếu cần đổi hạn.',
+      // H2/H3: chỉ cảnh báo, vẫn lưu được.
+      duePast: (today: string) =>
+        `Hạn chót đã qua (hôm nay là ${today}). Vẫn lưu được, nhưng công việc sẽ tính là trễ hạn ngay.`,
+      dueAfterProjectEnd: (end: string) =>
+        `Hạn chót sau ngày kết thúc dự án (${end}). Vẫn lưu được; nên gia hạn dự án hoặc chọn hạn sớm hơn.`,
       dueDateReason: 'Lý do gia hạn',
       dueDateReasonHint: 'Bắt buộc khi lùi hoặc bỏ hạn chót; ghi vào lịch sử hoạt động.',
       dueDateReasonRequired: 'Vui lòng nhập lý do gia hạn.',
@@ -576,6 +698,9 @@ export const messages = {
       close: 'Đóng',
       claim: 'Nhận việc',
       claimed: 'Đã nhận việc',
+      /** Dùng chung cho Kanban, danh sách việc và chi tiết việc khi dự án completed/cancelled. */
+      projectClosed: (status: string) =>
+        `Dự án đang ở trạng thái "${status}" nên công việc chỉ còn để xem: không tạo, sửa, kéo thả, thêm việc con, log giờ hay nghiệm thu được; bình luận vẫn dùng được. Manager phụ trách đổi dự án về "Đang tiến hành" nếu cần làm tiếp.`,
     },
     subtasks: {
       title: 'Công việc con',
@@ -643,13 +768,25 @@ export const messages = {
       negative: 'Không được log số giờ âm.',
       hoursInvalid: 'Số giờ không hợp lệ.',
       tooMany: 'Tối đa 24 giờ cho một lần log.',
+      // H1: server trả TIME_LOG_DAILY_LIMIT khi tổng giờ của bạn trong ngày đó vượt 24 giờ.
+      dailyLimit:
+        'Tổng giờ bạn đã log trong ngày này sẽ vượt 24 giờ. Giảm số giờ hoặc chọn đúng ngày làm việc.',
+      // H6: dự án đã hoàn thành/hủy → khóa log và xóa giờ, lý do hiện cạnh nút.
+      projectClosedReason: (status: string) =>
+        `Dự án đang ở trạng thái "${status}" nên không log thêm hoặc xóa giờ được. Nhờ Manager mở lại dự án nếu cần ghi bổ sung.`,
       dateRequired: 'Vui lòng chọn ngày làm.',
       dateFuture: 'Không log giờ cho ngày trong tương lai.',
+      dateBeforeCreated: (date: string) =>
+        `Công việc được tạo ngày ${date}, không log giờ cho ngày trước đó. Chọn ngày từ ${date} tới hôm nay.`,
+      dateRangeHint: (date: string) => `Chọn ngày từ ${date} (ngày tạo công việc) tới hôm nay.`,
       noteRequired: 'Vui lòng nhập ghi chú.',
       noteTooLong: (max: string) => `Ghi chú tối đa ${max} ký tự.`,
       closedTitle: 'Không thể log giờ',
       closedHint:
         'Công việc đã hoàn thành quá 24 giờ nên không nhận thêm giờ. Liên hệ Quản lý dự án nếu cần điều chỉnh.',
+      // Lý do hiện ngay cạnh nút Log giờ/Xóa bị tắt (design-system §5 "Nút vô hiệu").
+      closedReason:
+        'Việc đã hoàn thành quá 24 giờ nên không log thêm hoặc xóa giờ được. Nhờ Manager mở lại việc nếu cần ghi bổ sung.',
     },
     comments: {
       title: 'Bình luận',
@@ -668,7 +805,6 @@ export const messages = {
     },
     mine: {
       title: 'Công việc của tôi',
-      meta: 'Công việc cha được giao cho bạn ở mọi dự án',
       loadError: 'Không tải được công việc của bạn',
       emptyTitle: 'Bạn chưa có công việc nào',
       emptyHint: 'Mở một dự án và nhận việc ở cột Backlog, hoặc chờ Quản lý dự án giao việc.',
@@ -747,6 +883,13 @@ export const messages = {
       readOnly: 'Chỉ Admin và CEO được sửa cấu hình này.',
       loadError: 'Không tải được cấu hình',
       updatedAt: (d: string) => `Cập nhật lần cuối ${d}`,
+      projectsRunning: (n: string) =>
+        `Đang có ${n} dự án chạy dở. Chỉ đổi được khi các dự án đã hoàn thành hoặc hủy.`,
+      confirmTitle: (from: string, to: string) =>
+        `Đổi 1 Story Point từ ${from} giờ thành ${to} giờ?`,
+      confirmHint:
+        'Số mới chỉ áp dụng cho công việc đặt Story Point sau khi đổi. Giờ ước tính của việc đã có và báo cáo cũ giữ nguyên.',
+      confirm: 'Đổi số giờ',
     },
   },
   notifications: {
@@ -833,6 +976,8 @@ export const messages = {
         `Nhập số nguyên từ ${String(min)} đến ${String(max)}.`,
       save: 'Lưu',
       saved: 'Đã lưu giới hạn WIP',
+      lockedClosed: (status: string) =>
+        `Đã khóa vì dự án ở trạng thái "${status}". Mở lại dự án để đổi.`,
       fullTitle: 'Không thể nhận thêm việc',
       fullBody: (name: string, max: number) =>
         `${name} đang có ${String(max)}/${String(max)} việc đang làm — đã đủ giới hạn WIP của dự án. Hoàn thành bớt việc đang làm trước khi nhận việc mới.`,
@@ -873,7 +1018,6 @@ export const messages = {
   reports: {
     // Cùng chữ với mục menu và breadcrumb (#21) để người dùng thấy một tên cho một màn.
     title: 'Báo cáo hiệu suất',
-    meta: 'Tuân thủ thời hạn và độ lệch giờ — chỉ tính công việc gốc, giờ việc con đã cộng lên cha',
     projectSelect: 'Dự án',
     projectPlaceholder: 'Chọn dự án',
     noProjectsTitle: 'Chưa có dự án để báo cáo',
@@ -904,14 +1048,15 @@ export const messages = {
     hoursChart: 'Giờ dự kiến và thực tế theo người',
     seriesEstimated: 'Dự kiến',
     seriesActual: 'Thực tế',
+    // D4: biểu đồ vòng tuân thủ thời hạn, từ summary.compliance.
+    complianceChart: 'Tuân thủ thời hạn công việc gốc',
+    chartTotal: 'Tổng',
+    chartDetail: (label: string, value: string) => `${label}: ${value}`,
     assigneesTitle: 'Theo người thực hiện',
     assigneesTable: 'Báo cáo theo người thực hiện',
-    tasksTitle: 'Từng công việc',
-    tasksTable: 'Báo cáo từng công việc',
     unassigned: 'Chưa giao',
     col: {
       person: 'Người thực hiện',
-      task: 'Công việc',
       status: 'Trạng thái',
       tasks: 'Việc',
       done: 'Xong',
@@ -920,12 +1065,21 @@ export const messages = {
       actual: 'Thực tế',
       deviation: 'Lệch',
       level: 'Mức giờ',
-      due: 'Hạn',
-      deadline: 'Thời hạn',
-      storyPoint: 'SP',
       manager: 'Manager',
-      project: 'Dự án',
       endDate: 'Kết thúc',
+      // GV7: SP của việc gốc đã Done chia theo tỷ lệ giờ mỗi người đã log.
+      creditedStoryPoints: 'SP được ghi nhận',
+      // GV8: so với hạn đặt lần đầu, trước mọi lần gia hạn.
+      originalCompliance: 'Đúng hạn theo hạn gốc',
+      extensions: 'Số lần gia hạn',
+    },
+    // GV5: lọc báo cáo theo khoảng ngày (YYYY-MM-DD); để trống = không lọc.
+    period: {
+      label: 'Khoảng thời gian',
+      from: 'Từ ngày',
+      to: 'Đến ngày',
+      clear: 'Xóa bộ lọc ngày',
+      invalid: 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Chọn lại một trong hai ngày.',
     },
     deadline: {
       on_time: 'Đúng hạn',
@@ -933,17 +1087,13 @@ export const messages = {
       no_due: 'Không đặt hạn',
       open: 'Chưa xong',
     },
-    overdueBadge: 'Quá hạn',
-    rejectedBadge: 'Bị trả lại',
     company: {
       title: 'Dashboard công ty',
-      meta: 'Toàn bộ dự án của công ty',
       readOnly: 'Màn hình này chỉ để theo dõi',
       readOnlyDetail:
         'Số liệu tính trên công việc gốc của mọi dự án. Mọi thay đổi do Manager thực hiện trong dự án.',
       statusTitle: 'Dự án theo trạng thái',
-      projectsTitle: 'Các dự án',
-      projectsTable: 'Báo cáo các dự án',
+      hoursChart: 'Giờ dự kiến và thực tế theo dự án',
       emptyTitle: 'Công ty chưa có dự án',
       emptyDescription: 'Dashboard hiển thị khi Manager tạo dự án đầu tiên.',
       forbiddenDescription: 'Dashboard toàn công ty chỉ dành cho CEO.',
@@ -970,6 +1120,28 @@ export const messages = {
       AI_NO_CANDIDATES: 'Dự án chưa có thành viên nào để gợi ý.',
       AI_SUGGEST_ROOT_ONLY: 'Chỉ gợi ý người nhận cho công việc cha, không áp dụng cho việc con.',
       AI_REQUIREMENT_INVALID: 'Yêu cầu phải dài từ 10 đến 5.000 ký tự.',
+      AI_DISABLED: 'Trợ lý AI đang tắt. Liên hệ Quản trị viên để bật lại.',
+    },
+    settings: {
+      form: 'Cấu hình Trợ lý AI',
+      intro: 'Áp dụng ngay cho lần gọi AI kế tiếp.',
+      enabled: 'Bật Trợ lý AI',
+      enabledHint: 'Khi tắt, Manager không dùng được phân rã yêu cầu và gợi ý người nhận.',
+      model: 'Mô hình AI',
+      modelRequired: 'Chọn một mô hình AI.',
+      timeout: 'Thời gian chờ tối đa (giây)',
+      timeoutHint: 'Từ 5 đến 29 giây.',
+      timeoutInvalid: 'Nhập số nguyên từ 5 đến 29.',
+      keyConfigured: 'Đã cấu hình API key',
+      keyMissing: 'Chưa có API key, đang dùng AI giả lập',
+      save: 'Lưu cấu hình',
+      saved: 'Đã lưu cấu hình',
+      loadError: 'Không tải được cấu hình',
+      updatedAt: (d: string) => `Cập nhật lần cuối ${d}`,
+      disableTitle: 'Tắt Trợ lý AI?',
+      disableHint:
+        'Mọi người sẽ không dùng được nút AI (chia việc, gợi ý người nhận) cho tới khi bật lại.',
+      disableConfirm: 'Tắt Trợ lý AI',
     },
     decompose: {
       open: 'Phân rã bằng AI',
@@ -1002,6 +1174,9 @@ export const messages = {
       workload: (tasks: string, hours: string) => `${tasks} việc đang làm · ${hours} tuần này`,
       acceptFor: (name: string) => `Giao cho ${name}`,
       assigned: (name: string) => `Đã giao công việc cho ${name}`,
+      // GV10: server gửi đúng câu này làm `reason` khi Gemini lỗi/hết giờ và Top 3 lấy từ
+      // bảng xếp hạng theo luật (domain.AIFallbackReason). Giữ hai bên trùng chữ.
+      fallbackReason: 'Xếp hạng tự động do Trợ lý AI không phản hồi',
     },
   },
   placeholder: {

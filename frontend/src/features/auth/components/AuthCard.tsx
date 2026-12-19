@@ -38,7 +38,9 @@ export function AuthCard({
 
           <div className="flex items-center gap-2.5">
             <BrandMark tone="dark" className="h-8" />
-            <span className="font-brand text-base tracking-wide">{messages.appName}</span>
+            <span className="font-brand text-base font-semibold tracking-tight">
+              {messages.appName}
+            </span>
           </div>
 
           <div className="flex flex-col gap-7">
@@ -80,7 +82,7 @@ export function AuthCard({
           <div className="flex w-full max-w-90 flex-col gap-6">
             <header className="flex flex-col gap-1">
               {eyebrow && <p className="text-sm font-semibold text-accent">{eyebrow}</p>}
-              <h1 className="text-lg font-semibold text-ink">{title}</h1>
+              <h1 className="text-lg font-bold text-ink">{title}</h1>
               <p className="text-sm text-ink-muted">{subtitle}</p>
             </header>
             {children}

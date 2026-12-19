@@ -33,13 +33,26 @@ type Service struct {
 	store     Store
 	projects  Projects
 	tasks     Tasks
-	timeout   time.Duration
+	config    ConfigReader
 	now       func() time.Time
 }
 
-// NewService tạo Service. timeout là tổng thời gian tối đa cho một yêu cầu (kể cả lần thử lại).
-func NewService(assistant Assistant, store Store, projects Projects, tasks Tasks, timeout time.Duration, now func() time.Time) *Service {
-	return &Service{assistant: assistant, store: store, projects: projects, tasks: tasks, timeout: timeout, now: now}
+// NewService tạo Service. Bật/tắt, mô hình và timeout lấy từ config ở mỗi yêu cầu.
+func NewService(assistant Assistant, store Store, projects Projects, tasks Tasks, config ConfigReader, now func() time.Time) *Service {
+	return &Service{assistant: assistant, store: store, projects: projects, tasks: tasks, config: config, now: now}
+}
+
+// activeConfig đọc cấu hình hiệu lực; AI đang tắt → ErrAIDisabled.
+// Gọi SAU khi kiểm quyền dự án: người không có quyền vẫn nhận 403/404, không biết AI đang bật hay tắt.
+func (s *Service) activeConfig(ctx context.Context) (Config, error) {
+	cfg, err := s.config.AIConfig(ctx)
+	if err != nil {
+		return Config{}, fmt.Errorf("ai config: %w", err)
+	}
+	if !cfg.Enabled {
+		return Config{}, domain.ErrAIDisabled
+	}
+	return cfg, nil
 }
 
 // Decompose phân rã một yêu cầu thành danh sách công việc cha có Story Point (bản xem trước).
@@ -52,15 +65,19 @@ func (s *Service) Decompose(ctx context.Context, actor authz.Principal, projectI
 	if err := authz.RequireProjectManager(actor, p.ManagerID); err != nil {
 		return nil, err
 	}
+	cfg, err := s.activeConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
 	req, err := domain.NormalizeAIRequirement(requirement)
 	if err != nil {
 		return nil, err
 	}
 	// Che email/số điện thoại trước khi rời hệ thống.
-	in := DecomposeInput{ProjectName: domain.RedactSensitive(p.Name), Requirement: domain.RedactSensitive(req)}
+	in := DecomposeInput{Model: cfg.Model, ProjectName: domain.RedactSensitive(p.Name), Requirement: domain.RedactSensitive(req)}
 
 	var drafts []domain.AIDraftTask
-	err = s.run(ctx, actor.UserID, projectID, domain.AIKindDecompose, func(ctx context.Context) error {
+	err = s.run(ctx, cfg, actor.UserID, projectID, domain.AIKindDecompose, func(ctx context.Context) error {
 		out, err := s.assistant.Decompose(ctx, in)
 		if err != nil {
 			return err
@@ -88,6 +105,10 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 	if err := authz.RequireProjectManager(actor, p.ManagerID); err != nil {
 		return nil, err
 	}
+	cfg, err := s.activeConfig(ctx)
+	if err != nil {
+		return nil, err
+	}
 	// Việc con do Member tự tạo và tự làm — chỉ gợi ý cho công việc gốc.
 	if t.ParentID != nil {
 		return nil, domain.ErrAISuggestRootOnly
@@ -101,9 +122,12 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 		return nil, domain.ErrAINoCandidates
 	}
 
-	in, refs := buildSuggestInput(t, cands)
+	// GV10: xếp hạng bằng luật trước — chỉ AIPromptCandidateMax người đứng đầu vào prompt.
+	ranked := rankCandidates(t, cands)
+	in, refs := buildSuggestInput(t, ranked[:min(len(ranked), domain.AIPromptCandidateMax)])
+	in.Model = cfg.Model
 	var picked []domain.AISuggestion
-	err = s.run(ctx, actor.UserID, p.ID, domain.AIKindSuggestAssignees, func(ctx context.Context) error {
+	err = s.run(ctx, cfg, actor.UserID, p.ID, domain.AIKindSuggestAssignees, func(ctx context.Context) error {
 		raw, err := s.assistant.SuggestAssignees(ctx, in)
 		if err != nil {
 			return err
@@ -111,7 +135,13 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 		picked, err = domain.ResolveAISuggestions(raw, refs)
 		return err
 	})
-	if err != nil {
+	switch {
+	case err == nil:
+	case aiFailed(err):
+		// Gemini lỗi/hết giờ: vẫn trả Top 3 theo bảng xếp hạng, lý do nói rõ không phải AI chọn.
+		// Lần gọi lỗi đã được ghi ai_usage_log trong run.
+		picked = fallbackSuggestions(ranked)
+	default:
 		return nil, err
 	}
 
@@ -128,6 +158,48 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 	return out, nil
 }
 
+// rankCandidates xếp ứng viên theo luật domain.RankCandidates (GV10), trả lại đúng kiểu Candidate.
+func rankCandidates(t domain.Task, cands []Candidate) []Candidate {
+	in := make([]domain.RankCandidate, len(cands))
+	byID := make(map[uuid.UUID]Candidate, len(cands))
+	for i, c := range cands {
+		skills := make([]string, len(c.Skills))
+		for j, sk := range c.Skills {
+			skills[j] = sk.Name
+		}
+		in[i] = domain.RankCandidate{UserID: c.UserID, Skills: skills, ActiveTasks: c.ActiveTasks,
+			TodoTasks: c.TodoTasks, OpenStoryPoints: c.OpenStoryPoints, WeekMinutes: c.WeekMinutes}
+		byID[c.UserID] = c
+	}
+	labels := make([]string, len(t.Labels))
+	for i, l := range t.Labels {
+		labels[i] = l.Name
+	}
+	ranked := domain.RankCandidates(in, t.Title, labels)
+	out := make([]Candidate, len(ranked))
+	for i, r := range ranked {
+		out[i] = byID[r.UserID]
+	}
+	return out
+}
+
+// aiFailed: lỗi phía Trợ lý AI (hết giờ, không gọi được, đầu ra sai sau lần thử lại) — trường hợp
+// được thay bằng xếp hạng tự động. Lỗi khác (hủy yêu cầu, không ghi được nhật ký) vẫn trả về.
+func aiFailed(err error) bool {
+	return errors.Is(err, domain.ErrAITimeout) || errors.Is(err, domain.ErrAIUnavailable) ||
+		errors.Is(err, domain.ErrAIBadOutput)
+}
+
+// fallbackSuggestions lấy Top AISuggestionCount của bảng xếp hạng làm gợi ý dự phòng.
+func fallbackSuggestions(ranked []Candidate) []domain.AISuggestion {
+	n := min(len(ranked), domain.AISuggestionCount)
+	out := make([]domain.AISuggestion, n)
+	for i := range n {
+		out[i] = domain.AISuggestion{UserID: ranked[i].UserID, Reason: domain.AIFallbackReason}
+	}
+	return out
+}
+
 // buildSuggestInput dựng prompt input ẩn danh và bảng mã → người thật.
 func buildSuggestInput(t domain.Task, cands []Candidate) (SuggestInput, map[string]uuid.UUID) {
 	refs := make(map[string]uuid.UUID, len(cands))
@@ -135,7 +207,8 @@ func buildSuggestInput(t domain.Task, cands []Candidate) (SuggestInput, map[stri
 	for i, c := range cands {
 		ref := "U" + strconv.Itoa(i+1)
 		refs[ref] = c.UserID
-		pcs = append(pcs, PromptCandidate{Ref: ref, Skills: c.Skills, ActiveTasks: c.ActiveTasks, WeekMinutes: c.WeekMinutes})
+		pcs = append(pcs, PromptCandidate{Ref: ref, Skills: c.Skills, ActiveTasks: c.ActiveTasks,
+			TodoTasks: c.TodoTasks, OpenStoryPoints: c.OpenStoryPoints, WeekMinutes: c.WeekMinutes})
 	}
 	labels := make([]string, 0, len(t.Labels))
 	for _, l := range t.Labels {
@@ -152,8 +225,8 @@ func buildSuggestInput(t domain.Task, cands []Candidate) (SuggestInput, map[stri
 
 // run gọi AI với timeout tổng, thử lại 1 lần khi đầu ra sai, và ghi ai_usage_log cho MỖI lần gọi.
 // Ghi nhật ký thất bại thì cả yêu cầu thất bại — luật "mọi lần gọi đều có nhật ký" không được lặng lẽ vỡ.
-func (s *Service) run(ctx context.Context, userID, projectID uuid.UUID, kind domain.AIKind, call func(context.Context) error) error {
-	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+func (s *Service) run(ctx context.Context, cfg Config, userID, projectID uuid.UUID, kind domain.AIKind, call func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, cfg.Timeout)
 	defer cancel()
 
 	var err error
@@ -161,7 +234,7 @@ func (s *Service) run(ctx context.Context, userID, projectID uuid.UUID, kind dom
 		start := time.Now()
 		err = classify(ctx, call(ctx))
 		entry := UsageLog{
-			UserID: userID, ProjectID: projectID, Kind: kind, Model: s.assistant.Model(),
+			UserID: userID, ProjectID: projectID, Kind: kind, Model: s.assistant.Model(cfg.Model),
 			DurationMs: int(time.Since(start).Milliseconds()), Success: err == nil, ErrorCode: errorCode(err),
 		}
 		// WithoutCancel: vẫn ghi được nhật ký khi ctx của yêu cầu đã hết giờ.

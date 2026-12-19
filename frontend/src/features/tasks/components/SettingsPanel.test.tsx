@@ -20,12 +20,33 @@ afterEach(() => {
   current = undefined
 })
 
-function mockSettings(hours = 4) {
+function mockSettings(hours = 4, runningProjectCount = 0) {
   server.use(
     mock.get(`${API}/api/v1/settings`, () =>
-      HttpResponse.json({ storyPointHours: hours, updatedAt: '2026-11-20T02:00:00Z' }),
+      HttpResponse.json({
+        storyPointHours: hours,
+        updatedAt: '2026-11-20T02:00:00Z',
+        runningProjectCount,
+      }),
     ),
   )
+}
+
+/** Ghi lại các body PUT; trả về giá trị mới. */
+function mockSave() {
+  const bodies: unknown[] = []
+  server.use(
+    mock.put(`${API}/api/v1/settings`, async ({ request }) => {
+      const body = (await request.json()) as { storyPointHours: number }
+      bodies.push(body)
+      return HttpResponse.json({
+        storyPointHours: body.storyPointHours,
+        updatedAt: '2026-11-21T02:00:00Z',
+        runningProjectCount: 0,
+      })
+    }),
+  )
+  return bodies
 }
 
 describe('Tab Cấu hình B1 (CF-06)', () => {
@@ -62,14 +83,74 @@ describe('Tab Cấu hình B1 (CF-06)', () => {
     expect(called).toBe(false)
   })
 
-  it('lưu hệ số mới gửi PUT dạng số và hiện toast', async () => {
+  it('đổi hệ số: hỏi lại, xác nhận thì gửi PUT dạng số và hiện toast', async () => {
     mockSettings(4)
-    let body: unknown
+    const bodies = mockSave()
+    setup()
+    const user = userEvent.setup()
+    const input = await screen.findByLabelText(t.hours)
+    await user.clear(input)
+    await user.type(input, '6')
+    await user.click(screen.getByRole('button', { name: t.save }))
+    const dialog = await screen.findByRole('dialog', { name: t.confirmTitle('4', '6') })
+    expect(within(dialog).getByText(t.confirmHint)).toBeVisible()
+    // S1 (a): số mới chỉ áp dụng cho việc đặt SP sau khi đổi, không tính lại việc cũ.
+    expect(t.confirmHint).toMatch(/sau khi đổi/)
+    expect(t.confirmHint).not.toMatch(/tính lại/)
+    expect(bodies).toEqual([])
+    await user.click(within(dialog).getByRole('button', { name: t.confirm }))
+    expect(await screen.findByText(t.saved)).toBeInTheDocument()
+    expect(bodies).toEqual([{ storyPointHours: 6 }])
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('đổi hệ số rồi bấm Hủy trong hộp hỏi → không gửi request, giữ số đã nhập', async () => {
+    mockSettings(4)
+    const bodies = mockSave()
+    setup()
+    const user = userEvent.setup()
+    const input = await screen.findByLabelText(t.hours)
+    await user.clear(input)
+    await user.type(input, '6')
+    await user.click(screen.getByRole('button', { name: t.save }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: messages.common.cancel }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(bodies).toEqual([])
+    expect(input).toHaveValue(6)
+  })
+
+  it('giữ nguyên số cũ mà bấm Lưu → lưu thẳng, không hỏi', async () => {
+    mockSettings(4)
+    const bodies = mockSave()
+    setup()
+    const user = userEvent.setup()
+    await screen.findByLabelText(t.hours)
+    await user.click(screen.getByRole('button', { name: t.save }))
+    expect(await screen.findByText(t.saved)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(bodies).toEqual([{ storyPointHours: 4 }])
+  })
+
+  it('còn dự án chạy dở → khóa ô và nút Lưu, nêu lý do', async () => {
+    mockSettings(4, 3)
+    setup()
+    const input = await screen.findByLabelText(t.hours)
+    expect(input).toBeDisabled()
+    expect(screen.getByRole('button', { name: t.save })).toBeDisabled()
+    expect(screen.getByText(t.projectsRunning('3'))).toBeVisible()
+  })
+
+  it('lỗi SETTING_PROJECTS_RUNNING (dự án vừa chạy) hiện bằng FormAlert', async () => {
+    mockSettings(4)
+    const msg = 'Đang có dự án chạy dở nên chưa đổi được số giờ cho 1 Story Point.'
     server.use(
-      mock.put(`${API}/api/v1/settings`, async ({ request }) => {
-        body = await request.json()
-        return HttpResponse.json({ storyPointHours: 6, updatedAt: '2026-11-21T02:00:00Z' })
-      }),
+      mock.put(`${API}/api/v1/settings`, () =>
+        HttpResponse.json(
+          { error: { code: 'SETTING_PROJECTS_RUNNING', message: msg } },
+          { status: 409 },
+        ),
+      ),
     )
     setup()
     const user = userEvent.setup()
@@ -77,8 +158,12 @@ describe('Tab Cấu hình B1 (CF-06)', () => {
     await user.clear(input)
     await user.type(input, '6')
     await user.click(screen.getByRole('button', { name: t.save }))
-    expect(await screen.findByText(t.saved)).toBeInTheDocument()
-    expect(body).toEqual({ storyPointHours: 6 })
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: t.confirm }),
+    )
+    const form = screen.getByRole('form', { name: t.title })
+    expect(await within(form).findByRole('alert')).toHaveTextContent(msg)
+    expect(input).not.toHaveAttribute('aria-invalid', 'true')
   })
 
   it('lỗi server SETTING_INVALID gắn vào ô nhập', async () => {
@@ -97,6 +182,9 @@ describe('Tab Cấu hình B1 (CF-06)', () => {
     await user.clear(input)
     await user.type(input, '8')
     await user.click(screen.getByRole('button', { name: t.save }))
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: t.confirm }),
+    )
     const form = screen.getByRole('form', { name: t.title })
     expect(await within(form).findByText('Hệ số không hợp lệ')).toBeInTheDocument()
   })

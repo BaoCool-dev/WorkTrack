@@ -20,6 +20,15 @@ type ActivityLog struct {
 	CreatedAt  pgtype.Timestamptz `json:"createdAt"`
 }
 
+type AiSetting struct {
+	ID             int16              `json:"id"`
+	Enabled        bool               `json:"enabled"`
+	Model          pgtype.Text        `json:"model"`
+	TimeoutSeconds pgtype.Int4        `json:"timeoutSeconds"`
+	UpdatedBy      uuid.NullUUID      `json:"updatedBy"`
+	UpdatedAt      pgtype.Timestamptz `json:"updatedAt"`
+}
+
 type AiUsageLog struct {
 	ID         uuid.UUID          `json:"id"`
 	UserID     uuid.UUID          `json:"userId"`
@@ -158,6 +167,8 @@ type Task struct {
 	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt        pgtype.Timestamptz `json:"updatedAt"`
 	Version          int32              `json:"version"`
+	OriginalDueDate  pgtype.Date        `json:"originalDueDate"`
+	ExtensionCount   int32              `json:"extensionCount"`
 }
 
 type TaskComment struct {
@@ -219,6 +230,7 @@ type TaskView struct {
 	ActualMinutes    int32              `json:"actualMinutes"`
 	SubtaskCount     int32              `json:"subtaskCount"`
 	SubtaskDoneCount int32              `json:"subtaskDoneCount"`
+	ProjectStatus    string             `json:"projectStatus"`
 }
 
 type TimeLog struct {

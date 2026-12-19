@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -98,7 +99,8 @@ func (f *fakeProjects) SetWIPLimit(_ context.Context, a authz.Principal, id uuid
 func (f *fakeProjects) ListMembers(_ context.Context, a authz.Principal, _ uuid.UUID) ([]domain.ProjectMember, error) {
 	f.hit(a)
 	return []domain.ProjectMember{{UserID: uuid.New(), FullName: "Lê Thành Viên", Email: "tv@worktrack.local",
-		Role: domain.RoleMember, Status: domain.UserStatusActive, AddedAt: testNow}}, f.err
+		Role: domain.RoleMember, Status: domain.UserStatusActive, AddedAt: testNow,
+		AssignedTaskCount: 3, OpenTaskCount: 2}}, f.err
 }
 
 func (f *fakeProjects) ListCandidates(_ context.Context, a authz.Principal, _ uuid.UUID, search string) ([]domain.MemberCandidate, error) {
@@ -152,6 +154,82 @@ func (f *fakeProjects) ReplaceTransitions(_ context.Context, a authz.Principal, 
 	f.hit(a)
 	f.gotTs = ts
 	return sampleBoard(), f.err
+}
+
+func (f *fakeProjects) TransferManager(_ context.Context, a authz.Principal, id, managerID uuid.UUID) (domain.Project, error) {
+	f.hit(a)
+	f.gotUserID = managerID
+	p := sampleProject(id, project.Input{})
+	p.ManagerID = managerID
+	return p, f.err
+}
+
+func TestProjectAPI_TransferManager_CF03(t *testing.T) {
+	pid, uid := uuid.New(), uuid.New()
+	path := "/api/v1/projects/" + pid.String() + "/manager"
+	body := fmt.Sprintf(`{"managerId":%q}`, uid)
+
+	for _, tok := range []string{"valid-admin", "valid-ceo"} {
+		t.Run("200 "+tok, func(t *testing.T) {
+			a, fp := newProjectAPI(t)
+			rec := a.do(t, http.MethodPut, path, body, withToken(tok))
+			if rec.Code != http.StatusOK || fp.gotUserID != uid || fp.gotActor.UserID != tokenUserID(tok) {
+				t.Fatalf("status %d, managerId %v, actor %+v: %s", rec.Code, fp.gotUserID, fp.gotActor, rec.Body)
+			}
+			if s := rec.Body.String(); !strings.Contains(s, pid.String()) || !strings.Contains(s, uid.String()) {
+				t.Fatalf("phải trả dự án với người phụ trách mới: %s", s)
+			}
+		})
+	}
+
+	bad := []struct{ name, path, body, code string }{
+		{"mã dự án sai", "/api/v1/projects/abc/manager", body, "PROJECT_ID_INVALID"},
+		{"thiếu managerId", path, `{}`, "VALIDATION_FAILED"},
+		{"managerId sai dạng", path, `{"managerId":"abc"}`, ""},
+		{"JSON hỏng", path, `{`, "INVALID_JSON"},
+	}
+	for _, tc := range bad {
+		t.Run(tc.name, func(t *testing.T) {
+			a, fp := newProjectAPI(t)
+			rec := a.do(t, http.MethodPut, tc.path, tc.body, withToken("valid-admin"))
+			if rec.Code != http.StatusBadRequest || fp.calls != 0 {
+				t.Fatalf("status %d, gọi service %d lần: %s", rec.Code, fp.calls, rec.Body)
+			}
+			if tc.code != "" && errCode(t, rec) != tc.code {
+				t.Fatalf("mã lỗi %s, muốn %s", errCode(t, rec), tc.code)
+			}
+		})
+	}
+
+	t.Run("401 chưa đăng nhập", func(t *testing.T) {
+		a, fp := newProjectAPI(t)
+		if rec := a.do(t, http.MethodPut, path, body); rec.Code != http.StatusUnauthorized || fp.calls != 0 {
+			t.Fatalf("status %d, gọi service %d lần", rec.Code, fp.calls)
+		}
+	})
+
+	errs := []struct {
+		err       error
+		status    int
+		code, msg string
+	}{
+		{domain.ErrForbidden, http.StatusForbidden, "FORBIDDEN", ""},
+		{domain.ErrProjectNotFound, http.StatusNotFound, "PROJECT_NOT_FOUND", ""},
+		{domain.ErrInvalidProjectManager, http.StatusUnprocessableEntity, "PROJECT_MANAGER_INVALID",
+			"Người nhận phải là Quản lý dự án đang hoạt động. Chọn người khác."},
+		{domain.ErrProjectManagerSame, http.StatusUnprocessableEntity, "PROJECT_MANAGER_SAME",
+			"Người này đang phụ trách dự án rồi."},
+	}
+	for _, tc := range errs {
+		t.Run(tc.code, func(t *testing.T) {
+			a, fp := newProjectAPI(t)
+			fp.err = tc.err
+			rec := a.do(t, http.MethodPut, path, body, withToken("valid-admin"))
+			if rec.Code != tc.status || !strings.Contains(rec.Body.String(), tc.msg) || errCode(t, rec) != tc.code {
+				t.Fatalf("status %d: %s", rec.Code, rec.Body)
+			}
+		})
+	}
 }
 
 func newProjectAPI(t *testing.T) (testAPI, *fakeProjects) {
@@ -290,6 +368,16 @@ func TestProjectAPI_ResponseShape(t *testing.T) {
 	if len(ms.Items) != 1 || ms.Items[0].AddedAt == nil || ms.Items[0].Email != "tv@worktrack.local" {
 		t.Fatalf("members json: %s", rec.Body.String())
 	}
+	// Số việc đang giao giúp giao diện báo trước nút "Gỡ" sẽ bị chặn (PROJECT_MEMBER_HAS_TASKS).
+	if !strings.Contains(rec.Body.String(), `"assignedTaskCount":3`) || !strings.Contains(rec.Body.String(), `"openTaskCount":2`) {
+		t.Fatalf("members json thiếu số việc: %s", rec.Body.String())
+	}
+
+	// Danh sách ứng viên không mang số việc.
+	rec = a.do(t, http.MethodGet, "/api/v1/projects/"+pid.String()+"/member-candidates", "", withToken(mgrTok))
+	if strings.Contains(rec.Body.String(), "assignedTaskCount") {
+		t.Fatalf("candidates json không được có số việc: %s", rec.Body.String())
+	}
 }
 
 func TestProjectAPI_RequiresAuth(t *testing.T) {
@@ -366,6 +454,11 @@ func TestProjectAPI_ErrorMapping(t *testing.T) {
 		{domain.ErrInvalidProjectStatus, http.StatusUnprocessableEntity, "PROJECT_STATUS_INVALID"},
 		{domain.ErrProjectClosed, http.StatusConflict, "PROJECT_CLOSED"},
 		{domain.ErrStoryPointLocked, http.StatusConflict, "TASK_STORY_POINT_LOCKED"},
+		// Vòng D1: H5 (cấu hình dự án đã đóng), H1 (24 giờ/ngày), GV7-d, GV8-d.
+		{fmt.Errorf("bọc: %w", domain.ErrProjectConfigClosed), http.StatusConflict, "PROJECT_CLOSED"},
+		{domain.ErrDailyLogLimit, http.StatusConflict, "TIME_LOG_DAILY_LIMIT"},
+		{domain.ErrAssigneeLocked, http.StatusConflict, "TASK_ASSIGNEE_LOCKED"},
+		{domain.ErrDueDateLocked, http.StatusConflict, "TASK_DUE_DATE_LOCKED"},
 		{domain.ErrInvalidProjectManager, http.StatusUnprocessableEntity, "PROJECT_MANAGER_INVALID"},
 		{domain.ErrInvalidProjectMember, http.StatusUnprocessableEntity, "PROJECT_MEMBER_INVALID"},
 		{domain.ErrCannotRemoveProjectManager, http.StatusUnprocessableEntity, "PROJECT_CANNOT_REMOVE_MANAGER"},

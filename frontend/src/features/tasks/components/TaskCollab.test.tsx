@@ -94,7 +94,8 @@ describe('Công việc con trong chi tiết công việc (CF-07)', () => {
     await user.click(within(dialog).getByRole('button', { name: ts.save }))
     expect(await within(dialog).findByText(ts.titleRequired)).toBeInTheDocument()
 
-    await user.type(within(dialog).getByLabelText(ts.addTitle), '  Viết migration  ')
+    // Tên được cắt và gộp khoảng trắng như backend.
+    await user.type(within(dialog).getByLabelText(ts.addTitle), '  Viết    migration  ')
     await user.click(within(dialog).getByRole('button', { name: ts.save }))
     expect(await screen.findByText(ts.created)).toBeInTheDocument()
     expect(body).toEqual({ title: 'Viết migration', description: '' })

@@ -63,6 +63,20 @@ func (q *Queries) CountProjects(ctx context.Context, arg CountProjectsParams) (i
 	return count, err
 }
 
+const countRunningProjects = `-- name: CountRunningProjects :one
+SELECT count(*)
+FROM project
+WHERE status IN ('in_progress', 'paused')
+`
+
+// Dự án chạy dở: còn thì chưa được đổi số giờ cho 1 Story Point (B1).
+func (q *Queries) CountRunningProjects(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countRunningProjects)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createProject = `-- name: CreateProject :one
 INSERT INTO project (name, description, status, start_date, end_date, manager_id, created_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -111,6 +125,29 @@ type GetMemberCandidateRow struct {
 func (q *Queries) GetMemberCandidate(ctx context.Context, id uuid.UUID) (GetMemberCandidateRow, error) {
 	row := q.db.QueryRow(ctx, getMemberCandidate, id)
 	var i GetMemberCandidateRow
+	err := row.Scan(&i.ID, &i.RoleCode, &i.Status)
+	return i, err
+}
+
+const getMemberCandidateForShare = `-- name: GetMemberCandidateForShare :one
+SELECT u.id, (SELECT r.code FROM role r WHERE r.id = u.role_id)::text AS role_code, u.status
+FROM app_user u
+WHERE u.id = $1
+FOR SHARE OF u
+`
+
+type GetMemberCandidateForShareRow struct {
+	ID       uuid.UUID `json:"id"`
+	RoleCode string    `json:"roleCode"`
+	Status   string    `json:"status"`
+}
+
+// A1: đọc người nhận dự án và giữ khóa FOR SHARE tới hết transaction, để khóa tài khoản/đổi vai trò
+// (FOR UPDATE) phải chờ. Lấy vai trò bằng truy vấn con, không JOIN: nếu phải chờ một lần đổi vai trò,
+// Postgres đọc lại hàng mới và vẫn trả đúng vai trò mới, còn JOIN sẽ rơi mất dòng.
+func (q *Queries) GetMemberCandidateForShare(ctx context.Context, id uuid.UUID) (GetMemberCandidateForShareRow, error) {
+	row := q.db.QueryRow(ctx, getMemberCandidateForShare, id)
+	var i GetMemberCandidateForShareRow
 	err := row.Scan(&i.ID, &i.RoleCode, &i.Status)
 	return i, err
 }
@@ -242,23 +279,42 @@ func (q *Queries) ListMemberCandidates(ctx context.Context, arg ListMemberCandid
 }
 
 const listProjectMembers = `-- name: ListProjectMembers :many
-SELECT u.id, u.full_name, u.email, r.code AS role_code, u.status, pm.added_at
+SELECT u.id, u.full_name, u.email, r.code AS role_code, u.status, pm.added_at,
+       COALESCE(tc.assigned, 0)::int AS assigned_task_count,
+       COALESCE(tc.open, 0)::int AS open_task_count
 FROM project_member pm
 JOIN app_user u ON u.id = pm.user_id
 JOIN role r ON r.id = u.role_id
+LEFT JOIN (
+    SELECT t.assignee_id,
+           count(*) AS assigned,
+           count(*) FILTER (WHERE c.status_group <> 'done') AS open
+    FROM task t
+    JOIN board_column c ON c.id = t.column_id
+    WHERE t.project_id = $1 AND t.assignee_id IS NOT NULL
+    GROUP BY t.assignee_id
+) tc ON tc.assignee_id = pm.user_id
 WHERE pm.project_id = $1
 ORDER BY lower(u.full_name), u.id
 `
 
 type ListProjectMembersRow struct {
-	ID       uuid.UUID          `json:"id"`
-	FullName string             `json:"fullName"`
-	Email    string             `json:"email"`
-	RoleCode string             `json:"roleCode"`
-	Status   string             `json:"status"`
-	AddedAt  pgtype.Timestamptz `json:"addedAt"`
+	ID                uuid.UUID          `json:"id"`
+	FullName          string             `json:"fullName"`
+	Email             string             `json:"email"`
+	RoleCode          string             `json:"roleCode"`
+	Status            string             `json:"status"`
+	AddedAt           pgtype.Timestamptz `json:"addedAt"`
+	AssignedTaskCount int32              `json:"assignedTaskCount"`
+	OpenTaskCount     int32              `json:"openTaskCount"`
 }
 
+// assigned_task_count: mọi việc (cha + con, kể cả đã xong) đang giao cho người này trong dự án —
+//
+//	đúng tập mà FK fk_task_assignee_member (RESTRICT) dùng để chặn gỡ thành viên,
+//	nên giao diện biết trước được nút "Gỡ" sẽ bị chặn.
+//
+// open_task_count: phần trong số đó chưa ở nhóm hoàn thành, để nói rõ khối lượng còn dở.
 func (q *Queries) ListProjectMembers(ctx context.Context, projectID uuid.UUID) ([]ListProjectMembersRow, error) {
 	rows, err := q.db.Query(ctx, listProjectMembers, projectID)
 	if err != nil {
@@ -275,6 +331,8 @@ func (q *Queries) ListProjectMembers(ctx context.Context, projectID uuid.UUID) (
 			&i.RoleCode,
 			&i.Status,
 			&i.AddedAt,
+			&i.AssignedTaskCount,
+			&i.OpenTaskCount,
 		); err != nil {
 			return nil, err
 		}
@@ -443,6 +501,24 @@ func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) (i
 		arg.EndDate,
 		arg.ID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateProjectManager = `-- name: UpdateProjectManager :execrows
+UPDATE project SET manager_id = $1, updated_at = now() WHERE id = $2
+`
+
+type UpdateProjectManagerParams struct {
+	ManagerID uuid.UUID `json:"managerId"`
+	ID        uuid.UUID `json:"id"`
+}
+
+// A1: đổi người phụ trách. Khóa ngoại fk_project_manager_member đòi người mới là thành viên khi commit.
+func (q *Queries) UpdateProjectManager(ctx context.Context, arg UpdateProjectManagerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateProjectManager, arg.ManagerID, arg.ID)
 	if err != nil {
 		return 0, err
 	}

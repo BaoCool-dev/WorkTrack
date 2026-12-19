@@ -87,7 +87,20 @@ type fakeAssistant struct {
 	block       bool // chờ ctx hết hạn
 }
 
-func (f *fakeAssistant) Model() string { return "fake-model" }
+func (f *fakeAssistant) Model(configured string) string {
+	if configured == "" {
+		return "fake-model"
+	}
+	return configured
+}
+
+// fakeConfig là cấu hình AI hiệu lực; test đổi cfg giữa hai lần gọi để mô phỏng Admin bấm lưu.
+type fakeConfig struct {
+	cfg ai.Config
+	err error
+}
+
+func (f *fakeConfig) AIConfig(context.Context) (ai.Config, error) { return f.cfg, f.err }
 
 func (f *fakeAssistant) next(ctx context.Context) (int, error) {
 	i := f.calls
@@ -123,7 +136,11 @@ func (f *fakeAssistant) SuggestAssignees(ctx context.Context, in ai.SuggestInput
 func pr(id uuid.UUID, r domain.Role) authz.Principal { return authz.Principal{UserID: id, Role: r} }
 
 func newSvc(a *fakeAssistant, st *fakeStore, timeout time.Duration) *ai.Service {
-	return ai.NewService(a, st, fakeProjects{}, fakeTasks{}, timeout, func() time.Time { return now })
+	return newSvcWithConfig(a, st, &fakeConfig{cfg: ai.Config{Enabled: true, Timeout: timeout}})
+}
+
+func newSvcWithConfig(a *fakeAssistant, st *fakeStore, cfg *fakeConfig) *ai.Service {
+	return ai.NewService(a, st, fakeProjects{}, fakeTasks{}, cfg, func() time.Time { return now })
 }
 
 var goodDrafts = []domain.AIDraftTask{
@@ -327,6 +344,75 @@ func TestSuggestAnonymizesAndMapsBack(t *testing.T) {
 	}
 	if len(st.logs) != 1 || st.logs[0].Kind != domain.AIKindSuggestAssignees || !st.logs[0].Success {
 		t.Fatalf("logs = %+v", st.logs)
+	}
+}
+
+// GV10: Gemini lỗi/hết giờ → vẫn trả Top 3 theo xếp hạng luật, lý do ghi rõ là xếp hạng tự động.
+// Ứng viên mẫu: A tải 3×1 + 600/240 = 5; B tải 3×3 + 1200/240 = 14; không ai khớp kỹ năng → A trước B.
+func TestSuggestFallbackWhenAIFails_GV10(t *testing.T) {
+	cases := []struct {
+		name     string
+		a        *fakeAssistant
+		wantCode string
+		wantLogs int
+	}{
+		{"hết giờ", &fakeAssistant{block: true}, "timeout", 1},
+		{"không gọi được", &fakeAssistant{errs: []error{domain.ErrAIUnavailable}}, "", 1},
+		{"đầu ra sai cả 2 lần", &fakeAssistant{suggestions: [][]domain.AIRawSuggestion{
+			{{Ref: "U7", Reason: "bịa"}}, {{Ref: "U8", Reason: "bịa"}},
+		}}, "bad_output", 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			st := &fakeStore{candidates: candidates()}
+			got, err := newSvc(tc.a, st, 20*time.Millisecond).SuggestAssignees(context.Background(), pr(managerID, domain.RoleManager), rootTask)
+			if err != nil {
+				t.Fatalf("err = %v, want dự phòng", err)
+			}
+			if len(got) != 2 || got[0].UserID != userA || got[1].UserID != userB || got[0].FullName != "Nguyễn An" {
+				t.Fatalf("got = %+v", got)
+			}
+			for _, g := range got {
+				if g.Reason != "Xếp hạng tự động do Trợ lý AI không phản hồi" {
+					t.Fatalf("reason = %q", g.Reason)
+				}
+			}
+			// Lần gọi lỗi vẫn phải có ai_usage_log (CLAUDE.md §5.9).
+			if len(st.logs) != tc.wantLogs || st.logs[len(st.logs)-1].Success {
+				t.Fatalf("logs = %+v", st.logs)
+			}
+			if tc.wantCode != "" && st.logs[0].ErrorCode != tc.wantCode {
+				t.Fatalf("error code = %q, want %q", st.logs[0].ErrorCode, tc.wantCode)
+			}
+		})
+	}
+}
+
+// GV10: tối đa 15 người vào prompt, chọn theo xếp hạng luật (người khớp kỹ năng lên đầu).
+func TestSuggestSendsTop15ToPrompt_GV10(t *testing.T) {
+	cands := make([]ai.Candidate, 20)
+	for i := range cands {
+		cands[i] = ai.Candidate{UserID: uuid.New(), FullName: "NV", ActiveTasks: i}
+	}
+	// Người cuối danh sách khớp nhãn "backend" và đang rảnh → hạng 1.
+	expert := uuid.New()
+	cands[19] = ai.Candidate{UserID: expert, FullName: "Chuyên gia", Skills: []ai.CandidateSkill{{Name: "Backend"}}}
+	a := &fakeAssistant{suggestions: [][]domain.AIRawSuggestion{{{Ref: "U1", Reason: "Khớp backend"}}}}
+	st := &fakeStore{candidates: cands}
+	got, err := newSvc(a, st, time.Second).SuggestAssignees(context.Background(), pr(managerID, domain.RoleManager), rootTask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := a.lastSug.Candidates
+	if len(in) != domain.AIPromptCandidateMax {
+		t.Fatalf("prompt có %d ứng viên, want %d", len(in), domain.AIPromptCandidateMax)
+	}
+	// Sau chuyên gia: ActiveTasks 0..13 (14 người tải thấp nhất); người tải 14..18 bị loại.
+	if len(in[0].Skills) != 1 || in[1].ActiveTasks != 0 || in[14].ActiveTasks != 13 {
+		t.Fatalf("thứ tự prompt sai: đầu %+v, cuối %+v", in[0], in[14])
+	}
+	if len(got) != 1 || got[0].UserID != expert || got[0].Reason != "Khớp backend" {
+		t.Fatalf("got = %+v", got)
 	}
 }
 

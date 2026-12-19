@@ -69,19 +69,25 @@ ORDER BY position
 LIMIT 1;
 
 -- name: CreateTask :one
+-- GV8: hạn đặt lúc tạo cũng là hạn gốc (original_due_date).
 INSERT INTO task (project_id, column_id, title, description, story_point, estimated_minutes,
-                  assignee_id, due_date, position, created_by)
+                  assignee_id, due_date, original_due_date, position, created_by)
 VALUES (@project_id, @column_id, @title, @description, sqlc.narg(story_point), sqlc.narg(estimated_minutes),
-        sqlc.narg(assignee_id), sqlc.narg(due_date),
+        sqlc.narg(assignee_id), sqlc.narg(due_date), sqlc.narg(due_date),
         (SELECT COALESCE(max(t.position) + 1, 0) FROM task t WHERE t.project_id = @project_id AND t.column_id = @column_id),
         @created_by)
 RETURNING id;
 
 -- name: UpdateTask :execrows
+-- GV8: original_due_date chỉ ghi lần đầu có hạn (COALESCE giữ giá trị cũ); extension_count tăng
+-- khi use case xác định đây là lần gia hạn (domain.IsDeadlineExtension, so trên dòng đã khóa).
 UPDATE task
 SET title = @title, description = @description, story_point = sqlc.narg(story_point),
     estimated_minutes = sqlc.narg(estimated_minutes), assignee_id = sqlc.narg(assignee_id),
-    due_date = sqlc.narg(due_date), version = version + 1, updated_at = now()
+    due_date = sqlc.narg(due_date),
+    original_due_date = COALESCE(original_due_date, sqlc.narg(due_date)),
+    extension_count = extension_count + CASE WHEN @deadline_extended::boolean THEN 1 ELSE 0 END,
+    version = version + 1, updated_at = now()
 WHERE id = @id;
 
 -- name: SetTaskAssignee :execrows

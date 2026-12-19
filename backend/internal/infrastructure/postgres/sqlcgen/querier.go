@@ -29,6 +29,8 @@ type Querier interface {
 	// đang ở cột nhóm in_progress. Gọi sau khi đã khóa dòng dự án để hai lần kéo song song không cùng lọt.
 	CountProjectWIP(ctx context.Context, arg CountProjectWIPParams) (int64, error)
 	CountProjects(ctx context.Context, arg CountProjectsParams) (int64, error)
+	// Dự án chạy dở: còn thì chưa được đổi số giờ cho 1 Story Point (B1).
+	CountRunningProjects(ctx context.Context) (int64, error)
 	CountTaskComments(ctx context.Context, taskID uuid.UUID) (int64, error)
 	// IN (subquery) thay cho OR qua hai bảng để planner dùng được ix_task_parent + ix_time_log_task.
 	CountTaskTimeLogs(ctx context.Context, taskID uuid.UUID) (int64, error)
@@ -46,6 +48,7 @@ type Querier interface {
 	CreateSkill(ctx context.Context, name string) (uuid.UUID, error)
 	// Con kế thừa dự án và người nhận của cha; story_point luôn NULL (ck_task_story_point_parent_only).
 	CreateSubtask(ctx context.Context, arg CreateSubtaskParams) (uuid.UUID, error)
+	// GV8: hạn đặt lúc tạo cũng là hạn gốc (original_due_date).
 	CreateTask(ctx context.Context, arg CreateTaskParams) (uuid.UUID, error)
 	CreateTaskComment(ctx context.Context, arg CreateTaskCommentParams) (CreateTaskCommentRow, error)
 	// CF-08 — Log time trên công việc cha và con.
@@ -64,6 +67,8 @@ type Querier interface {
 	DeleteWorkflowTransitions(ctx context.Context, projectID uuid.UUID) error
 	// Công việc mới nằm ở cột đầu tiên thuộc nhóm todo.
 	FirstTodoColumn(ctx context.Context, projectID uuid.UUID) (uuid.UUID, error)
+	// CF-12: cấu hình Trợ lý AI (bảng một dòng). model, timeout_seconds NULL = dùng giá trị từ biến môi trường.
+	GetAISetting(ctx context.Context) (GetAISettingRow, error)
 	// Vai trò và trạng thái của một thành viên dự án (kiểm người nhận việc / người tự nhận).
 	GetAssignableMember(ctx context.Context, arg GetAssignableMemberParams) (GetAssignableMemberRow, error)
 	// Nhóm trạng thái của một cột trong dự án (cột khác dự án → không có dòng).
@@ -74,6 +79,10 @@ type Querier interface {
 	GetIntSetting(ctx context.Context, key string) (GetIntSettingRow, error)
 	// Kiểm tra một người cụ thể trước khi thêm vào dự án.
 	GetMemberCandidate(ctx context.Context, id uuid.UUID) (GetMemberCandidateRow, error)
+	// A1: đọc người nhận dự án và giữ khóa FOR SHARE tới hết transaction, để khóa tài khoản/đổi vai trò
+	// (FOR UPDATE) phải chờ. Lấy vai trò bằng truy vấn con, không JOIN: nếu phải chờ một lần đổi vai trò,
+	// Postgres đọc lại hàng mới và vẫn trả đúng vai trò mới, còn JOIN sẽ rơi mất dòng.
+	GetMemberCandidateForShare(ctx context.Context, id uuid.UUID) (GetMemberCandidateForShareRow, error)
 	GetProject(ctx context.Context, id uuid.UUID) (GetProjectRow, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash []byte) (GetRefreshTokenByHashRow, error)
 	// Chỉ dùng cho make seed.
@@ -94,6 +103,9 @@ type Querier interface {
 	// Truy vấn nhỏ cho middleware xác thực: mỗi request kiểm lại tài khoản còn active không và
 	// vai trò hiện tại, để khóa tài khoản / đổi vai trò có hiệu lực ngay chứ không chờ access token hết hạn.
 	GetUserStatus(ctx context.Context, id uuid.UUID) (GetUserStatusRow, error)
+	// CF-02: khối lượng trong các dự án còn hoạt động. Không có dòng nào = không có tài khoản.
+	// open_task_count đếm cả công việc cha lẫn con vì con cũng có người nhận riêng.
+	GetUserWorkload(ctx context.Context, userID uuid.UUID) (GetUserWorkloadRow, error)
 	// CF-12: mỗi lần gọi Trợ lý AI ghi một dòng, kể cả khi lỗi/timeout (CLAUDE.md §5.9).
 	InsertAIUsageLog(ctx context.Context, arg InsertAIUsageLogParams) error
 	// Nhật ký thao tác (YCPCN-15): chỉ INSERT và đọc; trigger ở CSDL chặn UPDATE/DELETE.
@@ -137,6 +149,10 @@ type Querier interface {
 	// @visible_to NULL = xem tất cả (CEO); có giá trị = dự án người đó là thành viên hoặc phụ trách.
 	// Vì sao: đếm toàn công ty sẽ lộ quy mô công việc của dự án người xem không được vào.
 	ListLabels(ctx context.Context, visibleTo uuid.NullUUID) ([]ListLabelsRow, error)
+	// CF-02: mọi dự án người này phụ trách (gồm dự án đã đóng), để cảnh báo trước khi đổi vai trò/khóa
+	// và để chuyển người phụ trách (A1).
+	// Đặt ở app_user.sql vì trả lời câu hỏi về một tài khoản và do UserRepo dùng.
+	ListManagedProjects(ctx context.Context, userID uuid.UUID) ([]ListManagedProjectsRow, error)
 	// Nhân sự có thể thêm vào dự án: Manager/Member chưa bị khóa, chưa là thành viên.
 	ListMemberCandidates(ctx context.Context, arg ListMemberCandidatesParams) ([]ListMemberCandidatesRow, error)
 	// "Công việc của tôi": việc cha giao cho @user_id ở các dự án người đó còn là thành viên.
@@ -148,6 +164,13 @@ type Querier interface {
 	// task_count chỉ đếm công việc của dự án này (nhãn chung dùng ở nhiều dự án; người xem
 	// dự án này không được biết số công việc ở dự án khác).
 	ListProjectLabels(ctx context.Context, projectID uuid.UUID) ([]ListProjectLabelsRow, error)
+	// GV7 (b): phút mỗi người đã ghi trên từng công việc gốc của dự án (giờ ghi trên con cộng về cha)
+	// — dữ liệu cho "SP được ghi nhận". Công thức chia nằm ở domain.CreditStoryPoints.
+	ListProjectLogShares(ctx context.Context, projectID uuid.UUID) ([]ListProjectLogSharesRow, error)
+	// assigned_task_count: mọi việc (cha + con, kể cả đã xong) đang giao cho người này trong dự án —
+	//   đúng tập mà FK fk_task_assignee_member (RESTRICT) dùng để chặn gỡ thành viên,
+	//   nên giao diện biết trước được nút "Gỡ" sẽ bị chặn.
+	// open_task_count: phần trong số đó chưa ở nhóm hoàn thành, để nói rõ khối lượng còn dở.
 	ListProjectMembers(ctx context.Context, projectID uuid.UUID) ([]ListProjectMembersRow, error)
 	// CF-10, CF-11 — dữ liệu thô cho báo cáo. Công thức tính nằm ở domain/report.go (test KPI 3),
 	// SQL chỉ lấy dòng: CHỈ công việc gốc (parent_task_id IS NULL, CLAUDE.md §5.8),
@@ -192,6 +215,10 @@ type Querier interface {
 	LockProjectBoard(ctx context.Context, id uuid.UUID) (LockProjectBoardRow, error)
 	// Khóa dòng công việc tới hết transaction (nhận việc / sửa chạy tuần tự).
 	LockTask(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// H1: khóa tư vấn theo (người, ngày log) tới hết transaction — hai lần ghi song song của cùng một
+	// người trong cùng một ngày phải xếp hàng, để tổng phút kiểm sau khóa không lọt quá 1440.
+	// Dùng khóa tư vấn thay vì khóa dòng vì chưa có dòng nào đại diện cho "một ngày của một người".
+	LockUserLogDay(ctx context.Context, arg LockUserLogDayParams) error
 	MarkAllNotificationsRead(ctx context.Context, userID uuid.UUID) (int64, error)
 	// Điều kiện user_id chống IDOR: thông báo của người khác → 0 dòng → 404.
 	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (int64, error)
@@ -225,20 +252,27 @@ type Querier interface {
 	SetTaskPositions(ctx context.Context, arg SetTaskPositionsParams) error
 	// CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
 	SetUserStatus(ctx context.Context, arg SetUserStatusParams) (int64, error)
+	// H1: tổng phút một người đã log trong một ngày (theo work_date), trên mọi dự án.
+	SumUserLogMinutesOnDate(ctx context.Context, arg SumUserLogMinutesOnDateParams) (int32, error)
 	// Tổng phút người dùng đã ghi trong khoảng ngày làm việc [from, to] — khối "Giờ của tôi tuần này".
 	SumUserMinutesBetween(ctx context.Context, arg SumUserMinutesBetweenParams) (int32, error)
 	// Lỗi A8: việc đã có giờ log thì không được xóa (giữ dữ liệu bảng công).
 	TaskHasTimeLogs(ctx context.Context, taskID uuid.UUID) (bool, error)
 	TransitionAllowed(ctx context.Context, arg TransitionAllowedParams) (bool, error)
+	UpdateAISetting(ctx context.Context, arg UpdateAISettingParams) (int64, error)
 	UpdateBoardColumn(ctx context.Context, arg UpdateBoardColumnParams) (int64, error)
 	UpdateDepartment(ctx context.Context, arg UpdateDepartmentParams) (int64, error)
 	UpdateJobTitle(ctx context.Context, arg UpdateJobTitleParams) (int64, error)
 	UpdateLabel(ctx context.Context, arg UpdateLabelParams) (int64, error)
 	UpdateProject(ctx context.Context, arg UpdateProjectParams) (int64, error)
 	UpdateProjectLabel(ctx context.Context, arg UpdateProjectLabelParams) (int64, error)
+	// A1: đổi người phụ trách. Khóa ngoại fk_project_manager_member đòi người mới là thành viên khi commit.
+	UpdateProjectManager(ctx context.Context, arg UpdateProjectManagerParams) (int64, error)
 	// CF-05: giới hạn WIP mỗi người trong dự án (1–20, CHECK ở CSDL).
 	UpdateProjectWIPLimit(ctx context.Context, arg UpdateProjectWIPLimitParams) (int64, error)
 	UpdateSkill(ctx context.Context, arg UpdateSkillParams) (int64, error)
+	// GV8: original_due_date chỉ ghi lần đầu có hạn (COALESCE giữ giá trị cũ); extension_count tăng
+	// khi use case xác định đây là lần gia hạn (domain.IsDeadlineExtension, so trên dòng đã khóa).
 	UpdateTask(ctx context.Context, arg UpdateTaskParams) (int64, error)
 	// CF-02: email không sửa được sau khi tạo (mục C).
 	UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (int64, error)

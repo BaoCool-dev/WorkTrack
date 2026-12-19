@@ -2,10 +2,11 @@
 
 @theme {
   --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
-  /* CHỈ cho chữ logo "WorkTrack" (quyết định 2026-12-13). Varela Round chỉ có 400 và thiếu dấu tiếng Việt → không dùng cho nội dung. */
-  --font-brand: 'Varela Round', 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
+  /* Chữ logo "WorkTrack": cùng họ Be Vietnam Pro (quyết định 2026-12-15 — toàn app một họ font, bỏ Varela Round). Logo dùng 600 + tracking-tight. */
+  --font-brand: 'Be Vietnam Pro', ui-sans-serif, system-ui, sans-serif;
 
   /* Cỡ chữ: CHỈ 3 cỡ */
+  --text-xs: 11px; /* CHỈ tiêu đề nhóm menu sidebar (chữ hoa) — ngoại lệ §10 */
   --text-sm: 12px; /* phụ chú, nhãn, tiêu đề cột, badge */
   --text-base: 14px; /* nội dung, ô bảng, nút, tên công việc */
   --text-lg: 20px; /* tiêu đề trang, số liệu lớn */

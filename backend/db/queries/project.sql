@@ -27,6 +27,12 @@ WHERE (sqlc.narg(visible_to)::uuid IS NULL
   -- @archived: true = chỉ dự án đã lưu trữ (hoàn thành/đã hủy); false = ẩn chúng; NULL = không lọc.
   AND (sqlc.narg(archived)::boolean IS NULL OR (p.status IN ('completed', 'cancelled')) = sqlc.narg(archived)::boolean);
 
+-- name: CountRunningProjects :one
+-- Dự án chạy dở: còn thì chưa được đổi số giờ cho 1 Story Point (B1).
+SELECT count(*)
+FROM project
+WHERE status IN ('in_progress', 'paused');
+
 -- name: GetProject :one
 SELECT p.id, p.name, p.description, p.status, p.start_date, p.end_date, p.manager_id,
        m.full_name AS manager_name, p.created_at, p.updated_at,
@@ -60,14 +66,33 @@ WHERE id = @id;
 -- CF-05: giới hạn WIP mỗi người trong dự án (1–20, CHECK ở CSDL).
 UPDATE project SET wip_limit = @wip_limit, updated_at = now() WHERE id = @id;
 
+-- name: UpdateProjectManager :execrows
+-- A1: đổi người phụ trách. Khóa ngoại fk_project_manager_member đòi người mới là thành viên khi commit.
+UPDATE project SET manager_id = @manager_id, updated_at = now() WHERE id = @id;
+
 -- name: IsProjectMember :one
 SELECT EXISTS (SELECT 1 FROM project_member WHERE project_id = @project_id AND user_id = @user_id);
 
 -- name: ListProjectMembers :many
-SELECT u.id, u.full_name, u.email, r.code AS role_code, u.status, pm.added_at
+-- assigned_task_count: mọi việc (cha + con, kể cả đã xong) đang giao cho người này trong dự án —
+--   đúng tập mà FK fk_task_assignee_member (RESTRICT) dùng để chặn gỡ thành viên,
+--   nên giao diện biết trước được nút "Gỡ" sẽ bị chặn.
+-- open_task_count: phần trong số đó chưa ở nhóm hoàn thành, để nói rõ khối lượng còn dở.
+SELECT u.id, u.full_name, u.email, r.code AS role_code, u.status, pm.added_at,
+       COALESCE(tc.assigned, 0)::int AS assigned_task_count,
+       COALESCE(tc.open, 0)::int AS open_task_count
 FROM project_member pm
 JOIN app_user u ON u.id = pm.user_id
 JOIN role r ON r.id = u.role_id
+LEFT JOIN (
+    SELECT t.assignee_id,
+           count(*) AS assigned,
+           count(*) FILTER (WHERE c.status_group <> 'done') AS open
+    FROM task t
+    JOIN board_column c ON c.id = t.column_id
+    WHERE t.project_id = @project_id AND t.assignee_id IS NOT NULL
+    GROUP BY t.assignee_id
+) tc ON tc.assignee_id = pm.user_id
 WHERE pm.project_id = @project_id
 ORDER BY lower(u.full_name), u.id;
 
@@ -100,6 +125,15 @@ SELECT u.id, r.code AS role_code, u.status
 FROM app_user u
 JOIN role r ON r.id = u.role_id
 WHERE u.id = @id;
+
+-- name: GetMemberCandidateForShare :one
+-- A1: đọc người nhận dự án và giữ khóa FOR SHARE tới hết transaction, để khóa tài khoản/đổi vai trò
+-- (FOR UPDATE) phải chờ. Lấy vai trò bằng truy vấn con, không JOIN: nếu phải chờ một lần đổi vai trò,
+-- Postgres đọc lại hàng mới và vẫn trả đúng vai trò mới, còn JOIN sẽ rơi mất dòng.
+SELECT u.id, (SELECT r.code FROM role r WHERE r.id = u.role_id)::text AS role_code, u.status
+FROM app_user u
+WHERE u.id = @id
+FOR SHARE OF u;
 
 -- name: GetSeedProjectIDByName :one
 -- Chỉ dùng cho make seed.

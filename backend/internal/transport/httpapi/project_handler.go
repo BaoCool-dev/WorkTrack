@@ -32,6 +32,7 @@ type ProjectService interface {
 	ReorderColumns(ctx context.Context, actor authz.Principal, id uuid.UUID, ids []uuid.UUID) (project.Board, error)
 	ReplaceTransitions(ctx context.Context, actor authz.Principal, id uuid.UUID, ts []domain.Transition) (project.Board, error)
 	SetWIPLimit(ctx context.Context, actor authz.Principal, id uuid.UUID, limit int) (domain.Project, error)
+	TransferManager(ctx context.Context, actor authz.Principal, id, managerID uuid.UUID) (domain.Project, error)
 }
 
 type projectHandler struct {
@@ -55,6 +56,10 @@ type projectRequest struct {
 	Status      string  `json:"status" validate:"max=20"`
 	StartDate   *string `json:"startDate"`
 	EndDate     *string `json:"endDate"`
+}
+
+type transferManagerRequest struct {
+	ManagerID uuid.UUID `json:"managerId" validate:"required"`
 }
 
 type addMemberRequest struct {
@@ -102,6 +107,9 @@ type projectMemberResponse struct {
 	Role     domain.Role       `json:"role"`
 	Status   domain.UserStatus `json:"status"`
 	AddedAt  *time.Time        `json:"addedAt,omitempty"`
+	// Chỉ có ở danh sách thành viên (không có ở ứng viên). assignedTaskCount > 0 nghĩa là gỡ sẽ bị chặn.
+	AssignedTaskCount *int `json:"assignedTaskCount,omitempty"`
+	OpenTaskCount     *int `json:"openTaskCount,omitempty"`
 }
 
 type columnResponse struct {
@@ -284,9 +292,10 @@ func (h *projectHandler) listMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]projectMemberResponse, 0, len(ms))
 	for _, m := range ms {
-		added := m.AddedAt
+		added, assigned, open := m.AddedAt, m.AssignedTaskCount, m.OpenTaskCount
 		items = append(items, projectMemberResponse{
 			UserID: m.UserID.String(), FullName: m.FullName, Email: m.Email, Role: m.Role, Status: m.Status, AddedAt: &added,
+			AssignedTaskCount: &assigned, OpenTaskCount: &open,
 		})
 	}
 	writeJSON(w, http.StatusOK, itemsResponse[projectMemberResponse]{Items: items})
@@ -311,6 +320,27 @@ func (h *projectHandler) listCandidates(w http.ResponseWriter, r *http.Request) 
 		})
 	}
 	writeJSON(w, http.StatusOK, itemsResponse[projectMemberResponse]{Items: items})
+}
+
+// transferManager chuyển người phụ trách dự án (A1).
+func (h *projectHandler) transferManager(w http.ResponseWriter, r *http.Request) {
+	actor, _ := principalFrom(r.Context())
+	id, err := pathUUID(r, "projectID", errProjectIDInvalid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	var req transferManagerRequest
+	if err := decodeAndValidate(w, r, h.validate, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	p, err := h.svc.TransferManager(r.Context(), actor, id, req.ManagerID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toProjectResponse(p))
 }
 
 func (h *projectHandler) addMember(w http.ResponseWriter, r *http.Request) {

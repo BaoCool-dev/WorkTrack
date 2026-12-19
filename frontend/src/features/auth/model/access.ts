@@ -4,6 +4,8 @@ import type { CurrentUser, Permission, Role } from './types'
 export interface AccessRule {
   roles?: readonly Role[]
   permission?: Permission
+  /** Có ít nhất một trong các quyền này (vd. trang "Cấu hình" gộp hai khối). */
+  anyPermission?: readonly Permission[]
 }
 
 export function hasPermission(user: CurrentUser | null, permission: Permission): boolean {
@@ -15,6 +17,7 @@ export function canAccess(user: CurrentUser | null, rule: AccessRule = {}): bool
   if (!user) return false
   if (rule.roles && !rule.roles.includes(user.role)) return false
   if (rule.permission && !hasPermission(user, rule.permission)) return false
+  if (rule.anyPermission && !rule.anyPermission.some((p) => hasPermission(user, p))) return false
   return true
 }
 

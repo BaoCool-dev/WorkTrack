@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+echo "Script giai đoạn dựng tính năng, đã xong. Dùng role-run.sh / audit-night.sh / fix.sh."
+exit 1
 # Gộp LẦN LƯỢT các nhánh vào một nhánh tích hợp mới (mặc định release/v1, KHÔNG đụng main).
 # Sau MỖI lần gộp: chạy lại toàn bộ test, rà cấu hình, tìm và dọn code rác, chạy lại test, viết báo cáo,
 # gắn tag integ/NN-<nhánh> và đẩy nhánh sao lưu integration/NN-<nhánh> lên GitHub: git diff integ/03-auth integ/04-org

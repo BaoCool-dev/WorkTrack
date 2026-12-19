@@ -212,6 +212,27 @@ func (r *UserRepo) GetProfile(ctx context.Context, id uuid.UUID) (domain.User, e
 	return toProfile(row), nil
 }
 
+// GetImpact đọc khối lượng trước: không có dòng nào nghĩa là không có tài khoản.
+func (r *UserRepo) GetImpact(ctx context.Context, id uuid.UUID) (account.UserImpact, error) {
+	w, err := r.q.GetUserWorkload(ctx, id)
+	if err != nil {
+		return account.UserImpact{}, notFound(err)
+	}
+	rows, err := r.q.ListManagedProjects(ctx, id)
+	if err != nil {
+		return account.UserImpact{}, fmt.Errorf("postgres.UserRepo.GetImpact: %w", err)
+	}
+	managed := make([]account.ProjectRef, len(rows))
+	for i, p := range rows {
+		managed[i] = account.ProjectRef{ID: p.ID, Name: p.Name, Status: domain.ProjectStatus(p.Status)}
+	}
+	return account.UserImpact{
+		ManagedProjects:    managed,
+		MemberProjectCount: int(w.MemberProjectCount),
+		OpenTaskCount:      int(w.OpenTaskCount),
+	}, nil
+}
+
 func (r *UserRepo) UpdateProfile(ctx context.Context, u account.ProfileUpdate) error {
 	n, err := r.q.UpdateUserProfile(ctx, sqlcgen.UpdateUserProfileParams{
 		FullName: u.FullName, RoleCode: string(u.Role),

@@ -28,7 +28,10 @@ func NewService(store Store, projects Projects, now func() time.Time) *Service {
 //  1. không xem được dự án (Admin, người ngoài) → 404, không lộ dự án tồn tại;
 //  2. xem được nhưng không phải Manager phụ trách và không phải CEO (Member) → 403 —
 //     báo cáo theo từng người là thông tin đánh giá, Member không xem hiệu suất đồng nghiệp.
-func (s *Service) ProjectReport(ctx context.Context, actor authz.Principal, projectID uuid.UUID) (domain.ProjectReport, error) {
+//
+// period (GV5): lọc theo ngày Done; để trống cả hai đầu thì giữ hành vi cũ (mọi công việc gốc).
+// SP được ghi nhận (GV7) chia theo toàn bộ phút đã ghi trên việc gốc và việc con của nó.
+func (s *Service) ProjectReport(ctx context.Context, actor authz.Principal, projectID uuid.UUID, period Period) (domain.ProjectReport, error) {
 	p, err := s.projects.Get(ctx, actor, projectID)
 	if err != nil {
 		return domain.ProjectReport{}, err
@@ -42,11 +45,17 @@ func (s *Service) ProjectReport(ctx context.Context, actor authz.Principal, proj
 	if err != nil {
 		return domain.ProjectReport{}, fmt.Errorf("project report tasks: %w", err)
 	}
-	return domain.BuildProjectReport(tasks, s.now()), nil
+	shares, err := s.store.ProjectLogShares(ctx, projectID)
+	if err != nil {
+		return domain.ProjectReport{}, fmt.Errorf("project report log shares: %w", err)
+	}
+	tasks = domain.FilterDoneBetween(tasks, period.From, period.To)
+	return domain.BuildProjectReport(tasks, shares, s.now()), nil
 }
 
 // CompanyReport trả Dashboard toàn công ty — chỉ CEO (quyền ViewCompanyDashboard), chỉ đọc.
-func (s *Service) CompanyReport(ctx context.Context, actor authz.Principal) (domain.CompanyReport, error) {
+// period (GV5): như ProjectReport.
+func (s *Service) CompanyReport(ctx context.Context, actor authz.Principal, period Period) (domain.CompanyReport, error) {
 	if err := authz.Require(actor, authz.ViewCompanyDashboard); err != nil {
 		return domain.CompanyReport{}, err
 	}
@@ -58,6 +67,7 @@ func (s *Service) CompanyReport(ctx context.Context, actor authz.Principal) (dom
 	if err != nil {
 		return domain.CompanyReport{}, fmt.Errorf("company report tasks: %w", err)
 	}
+	tasks = domain.FilterDoneBetween(tasks, period.From, period.To)
 	return domain.BuildCompanyReport(projects, tasks, s.now()), nil
 }
 

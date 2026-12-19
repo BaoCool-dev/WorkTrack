@@ -3,13 +3,20 @@ import { useCallback, useState } from 'react'
 import { Link } from 'react-router'
 import { AiDecomposeDialog } from '@/features/ai'
 import { useCan } from '@/features/auth'
-import { PAGE_SIZE, STATUS_GROUPS, useProjectMembers, type Project } from '@/features/projects'
+import {
+  isProjectClosed,
+  PAGE_SIZE,
+  STATUS_GROUPS,
+  useProjectMembers,
+  type Project,
+} from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { Button, EmptyState, ErrorState, Pagination, Select, TableSkeleton } from '@/shared/ui'
 import { useCreateTask, useProjectLabels, useProjectTasks } from '../api/queries'
 import type { Task, TaskFilters } from '../model/types'
+import { ProjectClosedNote } from './ProjectClosedNote'
 import { TaskDetailDialog } from './TaskDetailDialog'
 import { TaskFormDialog } from './TaskFormDialog'
 import { TaskSearchInput } from './TaskSearchInput'
@@ -26,7 +33,10 @@ export interface ProjectTasksPanelProps {
 }
 
 /** Tab "Công việc" của dự án (CF-06): bảng công việc cha có lọc + phân trang. Không phải Kanban. */
-export function ProjectTasksPanel({ project, canManage }: ProjectTasksPanelProps) {
+export function ProjectTasksPanel({ project, canManage: canManagePerm }: ProjectTasksPanelProps) {
+  // Dự án đã hoàn thành/hủy: server chặn tạo việc (kể cả phân rã AI) → ẩn nút, nêu lý do.
+  const closed = isProjectClosed(project.status)
+  const canManage = canManagePerm && !closed
   const [filters, setFilters] = useState<TaskFilters>(emptyFilters)
   const [page, setPage] = useState(1)
   const [resetKey, setResetKey] = useState(0)
@@ -204,6 +214,7 @@ export function ProjectTasksPanel({ project, canManage }: ProjectTasksPanelProps
           </div>
         )}
       </div>
+      {closed && <ProjectClosedNote status={project.status} />}
       {content}
       {creating && (
         <TaskFormDialog
@@ -235,7 +246,8 @@ export function ProjectTasksPanel({ project, canManage }: ProjectTasksPanelProps
       {open && (
         <TaskDetailDialog
           initial={open}
-          canEdit={canManage}
+          canEdit={canManagePerm}
+          projectStatus={project.status}
           onClose={() => {
             setOpen(null)
           }}

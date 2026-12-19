@@ -1,20 +1,41 @@
-import { Plus, Search, Users } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import {
+  ArrowRightLeft,
+  BadgeCheck,
+  Lock,
+  LockOpen,
+  MailPlus,
+  Pencil,
+  Plus,
+  Search,
+  Users,
+  X,
+} from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useAuth, useCan } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
+import { cn } from '@/shared/lib/cn'
 import {
+  ActionMenu,
   Avatar,
   Badge,
   Button,
+  cellClass,
+  DataTable,
+  TableSkeleton,
   EmptyState,
   ErrorState,
   Pagination,
   Select,
+  FloatingPanel,
   FormAlert,
+  IconButton,
   useToast,
+  type ActionMenuItem,
   type BadgeTone,
+  type SelectOption,
 } from '@/shared/ui'
 import { useCatalog, useDepartments, useResendActivation, useUsers } from '../api/queries'
 import { departmentOptions, flattenDepartments } from '../model/departmentTree'
@@ -27,15 +48,21 @@ import {
   type UserFilters,
   type UserStatus,
 } from '../model/types'
-import { cellClass, DataTable, TableSkeleton } from '@/shared/ui'
 import { LockUserDialog } from './LockUserDialog'
 import { canLockRole } from '../model/lockRules'
 import { SkillsDialog } from './SkillsDialog'
+import { TransferProjectsDialog } from './TransferProjectsDialog'
 import { UserFormDialog } from './UserFormDialog'
 
 const t = messages.admin.users
 const SEARCH_DEBOUNCE_MS = 300
-const SHOWN_SKILLS = 3
+/** Ô Kỹ năng chỉ hiện 1 chip để bảng vừa màn hình; phần còn lại gom vào chip "+N". */
+const SHOWN_SKILLS = 1
+
+// Dưới 1280px: ẩn cột Vai trò, giữ cột Họ tên và Thao tác đứng yên khi bảng cuộn ngang.
+const roleColClass = 'hidden xl:table-cell'
+const stickyNameClass = 'max-xl:sticky max-xl:left-0'
+const stickyActionsClass = 'max-xl:sticky max-xl:right-0'
 
 const statusTone: Record<UserStatus, BadgeTone> = {
   pending: 'warn',
@@ -48,9 +75,52 @@ type Dialog =
   | { kind: 'edit'; user: AdminUser }
   | { kind: 'skills'; user: AdminUser }
   | { kind: 'lock'; user: AdminUser }
+  | { kind: 'transfer'; user: AdminUser }
 
-function hasFilters(f: UserFilters): boolean {
-  return Object.values(f).some((v) => v !== '')
+/** Số bộ lọc đang khác mặc định (rỗng = "Tất cả"), tính cả ô tìm kiếm. */
+function countFilters(f: UserFilters): number {
+  return Object.values(f).filter((v) => v !== '').length
+}
+
+/** Ô lọc 160px; chữ dài bị cắt thì rê chuột xem đủ qua `title`. Thiếu chỗ thì các ô co đều. */
+function FilterSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: readonly SelectOption[]
+  onChange: (value: string) => void
+}) {
+  return (
+    // px tường minh vì cỡ chữ gốc là 14px (`w-40` chỉ rộng 140px); min-w-0 để co lại khi hàng chật.
+    <div className="w-[160px] min-w-0">
+      <Select
+        label={label}
+        value={value}
+        options={options}
+        active={value !== ''}
+        // trim: nhãn phòng ban con có khoảng trắng thụt lề ở đầu.
+        title={options.find((o) => o.value === value)?.label.trim()}
+        className="min-h-[40px] truncate"
+        onChange={(e) => {
+          onChange(e.target.value)
+        }}
+      />
+    </div>
+  )
+}
+
+function initialFilters(status: string | null): UserFilters {
+  const valid = STATUSES.find((s) => s === status)
+  return valid ? { ...emptyFilters, status: valid } : emptyFilters
+}
+
+/** Ô trống cùng cỡ nút icon, thay cho nút không hiện để các nút thẳng cột giữa các hàng. */
+function ActionSlot() {
+  return <span aria-hidden className="size-[32px] shrink-0" />
 }
 
 /** Danh sách nhân sự: tìm kiếm, lọc, phân trang (B9), thêm/sửa, hồ sơ kỹ năng (CF-02). */
@@ -58,9 +128,12 @@ export function UsersPanel() {
   const canManage = useCan('users.manage')
   const canAssignCeo = useCan('users.assign_ceo')
   const canLock = useCan('users.lock')
+  const canTransfer = useCan('projects.transfer')
   const me = useAuth().user
   const toast = useToast()
-  const [filters, setFilters] = useState<UserFilters>(emptyFilters)
+  // ?status=pending (liên kết "Cần chú ý" ở Trang của tôi) lọc sẵn theo trạng thái khi mở trang.
+  const [params] = useSearchParams()
+  const [filters, setFilters] = useState<UserFilters>(() => initialFilters(params.get('status')))
   const [searchInput, setSearchInput] = useState('')
   const [page, setPage] = useState(1)
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -102,7 +175,9 @@ export function UsersPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `all` là hằng theo messages
     [departments.data],
   )
-  const filtered = hasFilters(filters)
+  const filtered = countFilters(filters) > 0
+  // Đếm theo chữ đang gõ, không chờ debounce, để nút "Xóa lọc" hiện và ẩn ngay.
+  const activeFilters = countFilters({ ...filters, search: searchInput })
   const canEdit = (u: AdminUser) => canManage && (u.role !== 'ceo' || canAssignCeo)
   // Không tự khóa mình; tài khoản pending chưa kích hoạt thì chưa có gì để khóa;
   // chỉ khóa vai trò thấp hơn mình (canLockRole). Backend vẫn kiểm tra lại
@@ -119,6 +194,44 @@ export function UsersPanel() {
       // Lỗi cần đọc kỹ: hiện dải lỗi, không dùng toast (design-system §5).
       setResendError(err instanceof ApiError ? err.message : messages.errors.unknown)
     }
+  }
+
+  /** Các mục trong menu "⋯" của một hàng; rỗng thì hàng đó không có nút "⋯". */
+  const menuItems = (u: AdminUser): ActionMenuItem[] => {
+    const items: ActionMenuItem[] = []
+    if (canEdit(u)) {
+      items.push({
+        label: t.editSkills,
+        icon: BadgeCheck,
+        onSelect: () => {
+          open({ kind: 'skills', user: u })
+        },
+      })
+    }
+    if (u.status === 'pending' && canEdit(u)) {
+      items.push({ label: t.resend, icon: MailPlus, onSelect: () => void onResend(u) })
+    }
+    // Luôn có ở hàng Manager, kể cả đã khóa; số dự án chỉ tải khi mở hộp thoại.
+    if (canTransfer && u.role === 'manager') {
+      items.push({
+        label: t.transfer,
+        icon: ArrowRightLeft,
+        onSelect: () => {
+          open({ kind: 'transfer', user: u })
+        },
+      })
+    }
+    if (canToggleLock(u)) {
+      const disabled = u.status === 'disabled'
+      items.push({
+        label: disabled ? t.unlock : t.lock,
+        icon: disabled ? LockOpen : Lock,
+        onSelect: () => {
+          open({ kind: 'lock', user: u })
+        },
+      })
+    }
+    return items
   }
 
   let content
@@ -168,86 +281,75 @@ export function UsersPanel() {
         <DataTable
           label={t.tableLabel}
           head={[
-            { label: t.colName },
-            { label: t.colRole },
+            { label: t.colName, className: cn(stickyNameClass, 'max-xl:bg-subtle') },
+            { label: t.colRole, className: roleColClass },
             { label: t.colDepartment },
-            { label: t.colJobTitle },
             { label: t.colSkills },
-            { label: t.colStatus },
-            ...(canManage ? [{ label: t.colActions }] : []),
+            { label: t.colStatus, className: 'whitespace-nowrap' },
+            ...(canManage
+              ? [
+                  {
+                    label: t.colActions,
+                    className: cn(stickyActionsClass, 'whitespace-nowrap max-xl:bg-subtle'),
+                  },
+                ]
+              : []),
           ]}
         >
           {users.data.items.map((u) => (
             <tr key={u.id}>
-              <td className={cellClass}>
-                <div className="flex items-center gap-2">
+              <td className={cn(cellClass, stickyNameClass, 'max-xl:bg-surface')}>
+                <div className="flex max-w-[260px] items-center gap-2">
                   <Avatar name={u.fullName} />
                   <div className="flex min-w-0 flex-col">
-                    <span className="truncate font-semibold text-ink">{u.fullName}</span>
-                    <span className="truncate text-sm text-ink-muted">{u.email}</span>
+                    <span title={u.fullName} className="line-clamp-2 font-semibold text-ink">
+                      {u.fullName}
+                    </span>
+                    <span title={u.email} className="truncate text-sm text-ink-muted">
+                      {u.email}
+                    </span>
                   </div>
                 </div>
               </td>
-              <td className={cellClass}>{messages.roles[u.role]}</td>
-              <td className={cellClass}>{u.department?.name ?? t.none}</td>
-              <td className={cellClass}>{u.jobTitle?.name ?? t.none}</td>
-              <td className={`${cellClass} text-sm text-ink-muted`}>
-                {u.skills.length === 0
-                  ? t.none
-                  : u.skills
-                      .slice(0, SHOWN_SKILLS)
-                      .map((s) => `${s.name} · ${messages.admin.levels[s.level]}`)
-                      .join(', ')}
-                {u.skills.length > SHOWN_SKILLS &&
-                  ` ${t.moreSkills(formatNumber(u.skills.length - SHOWN_SKILLS))}`}
+              <td className={cn(cellClass, roleColClass, 'whitespace-nowrap')}>
+                {messages.roles[u.role]}
               </td>
               <td className={cellClass}>
+                {/* Giữ bề rộng tối thiểu: màn hẹp thì bảng cuộn ngang, không ép chữ thành cột dọc. */}
+                <div className="flex flex-col max-xl:min-w-[180px]">
+                  <span>{u.department?.name ?? t.none}</span>
+                  {u.jobTitle && <span className="text-sm text-ink-faint">{u.jobTitle.name}</span>}
+                </div>
+              </td>
+              <td className={cellClass}>
+                <SkillChips skills={u.skills} userName={u.fullName} />
+              </td>
+              <td className={`${cellClass} whitespace-nowrap`}>
                 <Badge tone={statusTone[u.status]}>{messages.admin.status[u.status]}</Badge>
               </td>
               {canManage && (
-                <td className={cellClass}>
+                <td className={cn(cellClass, stickyActionsClass, 'max-xl:bg-surface')}>
                   <div className="flex gap-1">
-                    {canEdit(u) && (
-                      <>
-                        <Button
-                          variant="ghost"
-                          aria-label={`${t.edit} ${u.fullName}`}
-                          onClick={() => {
-                            open({ kind: 'edit', user: u })
-                          }}
-                        >
-                          {t.edit}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          aria-label={`${t.editSkills} ${u.fullName}`}
-                          onClick={() => {
-                            open({ kind: 'skills', user: u })
-                          }}
-                        >
-                          {t.editSkills}
-                        </Button>
-                      </>
-                    )}
-                    {u.status === 'pending' && canEdit(u) && (
-                      <Button
-                        variant="ghost"
-                        aria-label={`${t.resend} ${u.fullName}`}
-                        onClick={() => void onResend(u)}
-                      >
-                        {t.resend}
-                      </Button>
-                    )}
-                    {canToggleLock(u) && (
-                      <Button
-                        variant="ghost"
-                        aria-label={`${u.status === 'disabled' ? t.unlock : t.lock} ${u.fullName}`}
+                    {canEdit(u) ? (
+                      <IconButton
+                        icon={Pencil}
+                        label={`${t.edit} ${u.fullName}`}
+                        tooltip={t.edit}
                         onClick={() => {
-                          open({ kind: 'lock', user: u })
+                          open({ kind: 'edit', user: u })
                         }}
-                      >
-                        {u.status === 'disabled' ? t.unlock : t.lock}
-                      </Button>
+                      />
+                    ) : (
+                      <ActionSlot />
+                    )}
+                    {menuItems(u).length > 0 ? (
+                      <ActionMenu
+                        label={`${t.moreActions} ${u.fullName}`}
+                        tooltip={t.moreActions}
+                        items={menuItems(u)}
+                      />
+                    ) : (
+                      <ActionSlot />
                     )}
                   </div>
                 </td>
@@ -270,9 +372,13 @@ export function UsersPanel() {
     )
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="relative w-72">
+    <div className="flex flex-col gap-4">
+      <div
+        role="group"
+        aria-label={t.toolbarLabel}
+        className="flex flex-wrap items-end gap-2 xl:flex-nowrap"
+      >
+        <div className="relative max-w-[320px] min-w-[200px] flex-1">
           <Search
             size={16}
             strokeWidth={2}
@@ -287,59 +393,57 @@ export function UsersPanel() {
             onChange={(e) => {
               setSearchInput(e.target.value)
             }}
-            className="h-10 w-full rounded-md border border-line-strong bg-surface pr-3 pl-9 text-base text-ink placeholder:text-ink-faint focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+            className="h-[40px] w-full rounded-md border border-line-strong bg-surface pr-3 pl-9 text-base text-ink placeholder:text-ink-faint focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
           />
         </div>
-        <div className="w-40">
-          <Select
+        {/* Dưới 1280px: ô lọc và nút xuống dòng cùng nhau (basis-full), nút Thêm không đứng riêng.
+            Từ 1280px: `contents` đưa tất cả lên cùng một hàng với ô tìm kiếm. */}
+        <div className="flex min-w-0 basis-full items-end gap-2 xl:contents">
+          <FilterSelect
             label={t.filterRole}
             value={filters.role}
             options={[all, ...ROLES.map((r) => ({ value: r, label: messages.roles[r] }))]}
-            onChange={(e) => {
-              const v = ROLES.find((r) => r === e.target.value)
-              setFilter('role', v ?? '')
+            onChange={(value) => {
+              setFilter('role', ROLES.find((r) => r === value) ?? '')
             }}
           />
-        </div>
-        <div className="w-40">
-          <Select
+          <FilterSelect
             label={t.filterStatus}
             value={filters.status}
             options={[all, ...STATUSES.map((s) => ({ value: s, label: messages.admin.status[s] }))]}
-            onChange={(e) => {
-              const v = STATUSES.find((s) => s === e.target.value)
-              setFilter('status', v ?? '')
+            onChange={(value) => {
+              setFilter('status', STATUSES.find((s) => s === value) ?? '')
             }}
           />
-        </div>
-        <div className="w-48">
-          <Select
+          <FilterSelect
             label={t.filterDepartment}
             value={filters.departmentId}
             options={deptOptions}
-            onChange={(e) => {
-              setFilter('departmentId', e.target.value)
+            onChange={(value) => {
+              setFilter('departmentId', value)
             }}
           />
-        </div>
-        <div className="w-44">
-          <Select
+          <FilterSelect
             label={t.filterJobTitle}
             value={filters.jobTitleId}
             options={[all, ...(jobTitles.data ?? []).map((j) => ({ value: j.id, label: j.name }))]}
-            onChange={(e) => {
-              setFilter('jobTitleId', e.target.value)
+            onChange={(value) => {
+              setFilter('jobTitleId', value)
             }}
           />
-        </div>
-        {filtered && (
-          <Button variant="ghost" onClick={clearFilters}>
-            {t.clearFilters}
-          </Button>
-        )}
-        {canManage && (
-          <div className="ml-auto">
+          {activeFilters > 0 && (
             <Button
+              variant="secondary"
+              className="h-[40px] shrink-0 whitespace-nowrap"
+              icon={<X size={16} strokeWidth={2} aria-hidden />}
+              onClick={clearFilters}
+            >
+              {t.clearFiltersCount(formatNumber(activeFilters))}
+            </Button>
+          )}
+          {canManage && (
+            <Button
+              className="ml-auto h-[40px] shrink-0 whitespace-nowrap"
               icon={<Plus size={16} strokeWidth={2} aria-hidden />}
               onClick={() => {
                 open({ kind: 'create' })
@@ -347,8 +451,8 @@ export function UsersPanel() {
             >
               {t.add}
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       <FormAlert message={resendError} />
       {content}
@@ -378,6 +482,15 @@ export function UsersPanel() {
           }}
         />
       )}
+      {dialog?.kind === 'transfer' && (
+        <TransferProjectsDialog
+          key={dialogKey}
+          user={dialog.user}
+          onClose={() => {
+            setDialog(null)
+          }}
+        />
+      )}
       {dialog?.kind === 'skills' && (
         <SkillsDialog
           key={dialogKey}
@@ -386,6 +499,62 @@ export function UsersPanel() {
             setDialog(null)
           }}
         />
+      )}
+    </div>
+  )
+}
+
+type UserSkill = AdminUser['skills'][number]
+
+const skillText = (s: UserSkill) => `${s.name} · ${messages.admin.levels[s.level]}`
+
+/** Tối đa SHOWN_SKILLS chip trên một dòng; bấm "+N" mở popover liệt kê đủ mọi kỹ năng. */
+function SkillChips({ skills, userName }: { skills: UserSkill[]; userName: string }) {
+  const [opened, setOpened] = useState(false)
+  const moreRef = useRef<HTMLButtonElement>(null)
+  const popoverId = useId()
+  if (skills.length === 0) {
+    return <span className="text-sm text-ink-muted">{t.none}</span>
+  }
+  const rest = skills.length - SHOWN_SKILLS
+  return (
+    <div className="flex items-center gap-1 whitespace-nowrap">
+      {skills.slice(0, SHOWN_SKILLS).map((s) => (
+        <Badge key={s.skillId}>{skillText(s)}</Badge>
+      ))}
+      {rest > 0 && (
+        <button
+          ref={moreRef}
+          type="button"
+          aria-label={t.moreSkillsLabel(formatNumber(rest), userName)}
+          aria-haspopup="dialog"
+          aria-expanded={opened}
+          aria-controls={opened ? popoverId : undefined}
+          onClick={() => {
+            setOpened((v) => !v)
+          }}
+          className="rounded-sm border border-line-strong bg-surface px-2 py-0.5 text-sm font-semibold text-ink-muted outline-none hover:bg-subtle hover:text-ink focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {t.moreSkills(formatNumber(rest))}
+        </button>
+      )}
+      {opened && (
+        <FloatingPanel
+          id={popoverId}
+          anchorRef={moreRef}
+          role="dialog"
+          label={t.skillsOf(userName)}
+          onClose={() => {
+            setOpened(false)
+          }}
+          className="max-w-80 p-3"
+        >
+          <ul className="flex flex-col gap-1 text-base text-ink">
+            {skills.map((s) => (
+              <li key={s.skillId}>{skillText(s)}</li>
+            ))}
+          </ul>
+        </FloatingPanel>
       )}
     </div>
   )

@@ -1,4 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { projectKeys } from '@/features/projects'
+import { reportKeys } from '@/features/reports'
 import type { SkillLevel, UpdateUserInput } from '../model/types'
 import { adminApi, type CatalogKind, type UserListParams } from './adminApi'
 
@@ -6,6 +8,7 @@ export const adminKeys = {
   all: ['admin'] as const,
   users: () => [...adminKeys.all, 'users'] as const,
   userList: (p: UserListParams) => [...adminKeys.users(), 'list', p] as const,
+  userImpact: (id: string) => [...adminKeys.users(), 'impact', id] as const,
   departments: () => [...adminKeys.all, 'departments'] as const,
   catalog: (kind: CatalogKind) => [...adminKeys.all, kind] as const,
 }
@@ -72,12 +75,53 @@ export function useResendActivation() {
 }
 
 /** Khóa (`lock: true`) hoặc mở khóa tài khoản; xong thì làm mới danh sách để badge trạng thái đổi. */
+/**
+ * Ảnh hưởng khi khóa/đổi vai trò một người (dự án phụ trách, số dự án, việc chưa xong).
+ * staleTime 0: số liệu phải mới tại lúc hỏi xác nhận, không dùng bản cũ.
+ */
+export function useUserImpact(userId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: adminKeys.userImpact(userId),
+    queryFn: () => adminApi.getUserImpact(userId),
+    enabled,
+    staleTime: 0,
+    retry: false,
+  })
+}
+
+/** Lấy ảnh hưởng theo yêu cầu (lúc bấm Lưu), dùng chung cache với useUserImpact. */
+export function useFetchUserImpact() {
+  const qc = useQueryClient()
+  return (userId: string) =>
+    qc.query({
+      queryKey: adminKeys.userImpact(userId),
+      queryFn: () => adminApi.getUserImpact(userId),
+      staleTime: 0,
+      retry: false,
+    })
+}
+
 export function useSetUserLocked() {
   const invalidate = useInvalidateAdmin()
   return useMutation({
     mutationFn: ({ id, lock }: { id: string; lock: boolean }) =>
       lock ? adminApi.lockUser(id) : adminApi.unlockUser(id),
     onSuccess: invalidate,
+  })
+}
+
+/** Chuyển một dự án `fromUserId` đang phụ trách cho Manager khác. */
+export function useTransferManager(fromUserId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ projectId, managerId }: { projectId: string; managerId: string }) =>
+      adminApi.transferManager(projectId, managerId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: adminKeys.userImpact(fromUserId) })
+      void qc.invalidateQueries({ queryKey: projectKeys.all })
+      // Dashboard công ty hiện tên người phụ trách từng dự án.
+      void qc.invalidateQueries({ queryKey: reportKeys.all })
+    },
   })
 }
 

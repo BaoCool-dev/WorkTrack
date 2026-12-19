@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import type { Role, Session } from '@/features/auth'
@@ -31,10 +31,12 @@ interface Mocks {
   task?: Task
   subtasks?: Task[]
   logs?: TimeLog[]
+  closed?: boolean
 }
 
-function mockAll({ task = parent, subtasks = [], logs = [] }: Mocks = {}) {
+function mockAll({ task = parent, subtasks = [], logs = [], closed = false }: Mocks = {}) {
   server.use(
+    mock.get(`${API}/api/v1/tasks/${task.id}/time-log-window`, () => HttpResponse.json({ closed })),
     mock.get(`${API}/api/v1/me/tasks`, () => HttpResponse.json(page([task]))),
     mock.get(`${API}/api/v1/me/wip`, () => HttpResponse.json({ count: 1 })),
     mock.get(`${API}/api/v1/tasks/${task.id}`, () => HttpResponse.json(task)),
@@ -107,6 +109,25 @@ describe('Hộp Log giờ (CF-08)', () => {
     expect(await within(form).findByText(tl.negative)).toBeInTheDocument()
     expect(within(form).getByLabelText(tl.hours)).toHaveAttribute('aria-invalid', 'true')
     expect(posted).toBe(false)
+  })
+
+  it('H1: vượt 24 giờ trong ngày → lỗi hiện ngay dưới ô Số giờ, form giữ nguyên', async () => {
+    mockAll()
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-1/time-logs`, () =>
+        HttpResponse.json(
+          { error: { code: 'TIME_LOG_DAILY_LIMIT', message: 'vượt 24 giờ' } },
+          { status: 409 },
+        ),
+      ),
+    )
+    const { user, form } = await openLogDialog()
+    await user.type(within(form).getByLabelText(tl.hours), '20')
+    await user.type(within(form).getByLabelText(tl.note), 'Sửa lỗi')
+    await user.click(within(form).getByRole('button', { name: tl.submit }))
+    expect(await within(form).findByText(tl.dailyLimit)).toBeInTheDocument()
+    expect(within(form).getByLabelText(tl.hours)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('dialog', { name: tl.dialogTitle })).toBeInTheDocument()
   })
 
   it('ghi 1,5 giờ = 90 phút, báo toast và trở về chi tiết', async () => {
@@ -298,5 +319,91 @@ describe('Log giờ — ca âm và đoán lỗi (QA) [CF-08]', () => {
     expect(await within(dialog).findByText(tl.emptyTitle)).toBeInTheDocument()
     expect(within(dialog).queryByRole('button', { name: tl.log })).not.toBeInTheDocument()
     expect(within(dialog).getByText(tl.emptyHintReadOnly)).toBeInTheDocument()
+  })
+})
+
+// Vòng R3 — UI báo trước thay vì đợi server chặn [CF-08].
+describe('Log giờ — báo trước khi không ghi được (R3) [CF-08]', () => {
+  it('việc đã hoàn thành quá 24 giờ: nút Log giờ và Xóa bị vô hiệu kèm lý do', async () => {
+    mockAll({ closed: true, logs: [makeTimeLog()] })
+    const { dialog } = await openDetail()
+    expect(await within(dialog).findByText(tl.closedReason)).toBeInTheDocument()
+    const logButton = within(dialog).getByRole('button', { name: tl.log })
+    expect(logButton).toBeDisabled()
+    expect(logButton).toHaveAccessibleDescription(tl.closedReason)
+    const list = await within(dialog).findByRole('list', { name: tl.listLabel })
+    expect(within(list).getByRole('button', { name: /^Xóa log giờ/ })).toBeDisabled()
+  })
+
+  it('K1/H6: mở từ Công việc của tôi, dự án đã hoàn thành → ghi chú dự án đóng, Log giờ và Xóa bị khóa kèm lý do', async () => {
+    const task = { ...parent, projectStatus: 'completed' as const }
+    mockAll({ task, logs: [makeTimeLog()] })
+    const { dialog } = await openDetail()
+    const status = messages.projects.status.completed
+    expect(await within(dialog).findByText(t.detail.projectClosed(status))).toBeInTheDocument()
+    const reason = tl.projectClosedReason(status)
+    const logButton = within(dialog).getByRole('button', { name: tl.log })
+    expect(logButton).toBeDisabled()
+    expect(logButton).toHaveAccessibleDescription(reason)
+    const list = await within(dialog).findByRole('list', { name: tl.listLabel })
+    expect(within(list).getByRole('button', { name: /^Xóa log giờ/ })).toBeDisabled()
+  })
+
+  it('việc còn mở: nút Log giờ dùng được, không hiện lý do khóa', async () => {
+    mockAll()
+    const { dialog } = await openDetail()
+    expect(await within(dialog).findByRole('button', { name: tl.log })).toBeEnabled()
+    expect(within(dialog).queryByText(tl.closedReason)).not.toBeInTheDocument()
+  })
+
+  it('ngày làm trước ngày tạo việc: báo lỗi ngay, không gửi', async () => {
+    mockAll()
+    let posted = false
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-1/time-logs`, () => {
+        posted = true
+        return HttpResponse.json(makeTimeLog(), { status: 201 })
+      }),
+    )
+    const { user, form } = await openLogDialog()
+    // parent tạo lúc 2026-11-20T02:00Z → ngày 20/11/2026 giờ Việt Nam.
+    const date = within(form).getByLabelText(tl.workDate)
+    expect(date).toHaveAttribute('min', '2026-11-20')
+    expect(within(form).getByText(tl.dateRangeHint('20/11/2026'))).toBeInTheDocument()
+    fireEvent.change(date, { target: { value: '2026-11-19' } })
+    await user.type(within(form).getByLabelText(tl.hours), '1')
+    await user.type(within(form).getByLabelText(tl.note), 'Bổ sung')
+    await user.click(within(form).getByRole('button', { name: tl.submit }))
+    expect(await within(form).findByText(tl.dateBeforeCreated('20/11/2026'))).toBeInTheDocument()
+    expect(posted).toBe(false)
+  })
+
+  it('form chưa nhập gì: Hủy đóng ngay', async () => {
+    mockAll()
+    const { user, form } = await openLogDialog()
+    await user.click(within(form).getByRole('button', { name: tl.cancelDialog }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: tl.dialogTitle })).not.toBeInTheDocument()
+    })
+  })
+
+  it('form đã nhập: Hủy hỏi bỏ thay đổi, Tiếp tục sửa giữ dữ liệu', async () => {
+    mockAll()
+    const { user, form } = await openLogDialog()
+    await user.type(within(form).getByLabelText(tl.hours), '2')
+    await user.click(within(form).getByRole('button', { name: tl.cancelDialog }))
+    const asking = await screen.findByRole('dialog', { name: messages.common.discardTitle })
+    await user.click(within(asking).getByRole('button', { name: messages.common.keepEditing }))
+    const again = await screen.findByRole('dialog', { name: tl.dialogTitle })
+    expect(within(again).getByLabelText(tl.hours)).toHaveValue('2')
+    await user.click(within(again).getByRole('button', { name: tl.cancelDialog }))
+    const asking2 = await screen.findByRole('dialog', { name: messages.common.discardTitle })
+    await user.click(within(asking2).getByRole('button', { name: messages.common.discard }))
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: messages.common.discardTitle }),
+      ).not.toBeInTheDocument()
+    })
+    expect(screen.queryByRole('dialog', { name: tl.dialogTitle })).not.toBeInTheDocument()
   })
 })

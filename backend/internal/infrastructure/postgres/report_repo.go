@@ -87,5 +87,19 @@ func toReportTask(x sqlcgen.ListProjectReportTasksRow) domain.ReportTask {
 		StoryPoint:  int2Ptr(x.StoryPoint), EstimatedMinutes: int4Ptr(x.EstimatedMinutes),
 		ActualMinutes: int(x.ActualMinutes), DueDate: datePtr(x.DueDate), DoneAt: timePtr(x.DoneAt),
 		Reviewed: x.Reviewed, Rejected: x.Rejected,
+		OriginalDueDate: datePtr(x.OriginalDueDate), ExtensionCount: int(x.ExtensionCount),
 	}
+}
+
+// ProjectLogShares trả phút mỗi người đã ghi trên từng việc gốc (đã gộp việc con) — GV7.
+func (r ReportRepo) ProjectLogShares(ctx context.Context, projectID uuid.UUID) ([]domain.LogShare, error) {
+	rows, err := r.q.ListProjectLogShares(ctx, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("postgres.ReportRepo log shares: %w", err)
+	}
+	out := make([]domain.LogShare, len(rows))
+	for i, x := range rows {
+		out[i] = domain.LogShare{TaskID: x.RootTaskID, UserID: x.UserID, UserName: x.UserName, Minutes: int(x.Minutes)}
+	}
+	return out, nil
 }

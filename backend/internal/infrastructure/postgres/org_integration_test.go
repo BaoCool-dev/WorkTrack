@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/org"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
@@ -74,6 +76,32 @@ func TestOrgRepo_DepartmentTree_CF02(t *testing.T) {
 	got, total, err := users.List(ctx, account.UserFilter{DepartmentID: &root}, domain.NewPageRequest(1, 20))
 	if err != nil || total != 1 || len(got) != 1 || got[0].ID != uid || got[0].DepartmentName != "Nhóm Backend" {
 		t.Fatalf("lọc cây: %+v %d %v", got, total, err)
+	}
+}
+
+// Đi qua Service thật vì chuẩn hóa NFC/khoảng trắng nằm ở domain, còn so hoa thường do lower() của Postgres.
+func TestOrgService_JobTitleVietnameseDuplicate_CF02(t *testing.T) {
+	pool := newTestPool(t)
+	ctx := t.Context()
+	svc := org.NewService(NewOrgRepo(pool))
+	admin := authz.Principal{UserID: uuid.New(), Role: domain.RoleAdmin}
+
+	for _, name := range []string{"Điện tử", "Kế toán"} {
+		if _, err := svc.CreateJobTitle(ctx, admin, name); err != nil {
+			t.Fatalf("tạo %q: %v", name, err)
+		}
+	}
+	tests := []struct{ name, in string }{
+		{"khác hoa thường có dấu", "ĐIỆN TỬ"},
+		{"thừa khoảng trắng", "  điện   tử "},
+		{"dấu tổ hợp NFD", "Kế toán"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := svc.CreateJobTitle(ctx, admin, tt.in); !errors.Is(err, domain.ErrJobTitleNameTaken) {
+				t.Fatalf("tạo %+q: err = %v, muốn ErrJobTitleNameTaken", tt.in, err)
+			}
+		})
 	}
 }
 

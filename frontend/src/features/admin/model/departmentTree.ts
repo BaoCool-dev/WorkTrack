@@ -50,9 +50,55 @@ export function descendantsOf(items: readonly Department[], id: string): Set<str
   return out
 }
 
+/** Số phòng ban con trực tiếp — backend chặn xóa phòng còn con, nên giao diện báo trước. */
+export function childCountOf(items: readonly Department[], id: string): number {
+  return items.filter((d) => d.parentId === id).length
+}
+
 /** Nhãn ô chọn có thụt lề theo cấp (dùng chung cho bộ lọc và form). */
 export function departmentOptions(
   rows: readonly DepartmentRow[],
 ): { value: string; label: string }[] {
   return rows.map((d) => ({ value: d.id, label: `${'  '.repeat(d.depth)}${d.name}` }))
+}
+
+export interface DepartmentHeadcount {
+  /** Nhân sự gắn thẳng vào phòng (memberCount từ API). */
+  direct: number
+  /** Tổng nhân sự ở mọi phòng con cháu (đệ quy). */
+  descendants: number
+  /** direct + descendants — số hiện trên chip của phòng có con. */
+  total: number
+}
+
+/**
+ * Tổng nhân sự theo cây: mỗi phòng cộng mọi phòng con cháu. Tính từ memberCount đã có,
+ * không gọi thêm API. Có chặn vòng (dữ liệu lỗi parentId trỏ vòng) để không đệ quy vô hạn.
+ */
+export function departmentHeadcounts(
+  items: readonly Department[],
+): Map<string, DepartmentHeadcount> {
+  const children = new Map<string, Department[]>()
+  for (const d of items) {
+    if (d.parentId === null) continue
+    const list = children.get(d.parentId) ?? []
+    list.push(d)
+    children.set(d.parentId, list)
+  }
+  const out = new Map<string, DepartmentHeadcount>()
+  const visiting = new Set<string>()
+  const totalOf = (d: Department): number => {
+    const done = out.get(d.id)
+    if (done) return done.total
+    if (visiting.has(d.id)) return 0 // vòng: không cộng lặp
+    visiting.add(d.id)
+    let descendants = 0
+    for (const c of children.get(d.id) ?? []) descendants += totalOf(c)
+    visiting.delete(d.id)
+    const total = d.memberCount + descendants
+    out.set(d.id, { direct: d.memberCount, descendants, total })
+    return total
+  }
+  for (const d of items) totalOf(d)
+  return out
 }

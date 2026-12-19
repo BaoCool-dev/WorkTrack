@@ -1,5 +1,5 @@
 import { messages } from '@/shared/lib/messages'
-import { parseHours, todayValue, validateTimeLog } from './timeLogForm'
+import { createdDayValue, parseHours, todayValue, validateTimeLog } from './timeLogForm'
 
 const t = messages.tasks.timeLog
 
@@ -46,6 +46,23 @@ describe('validateTimeLog', () => {
 
   it('todayValue theo giờ máy', () => {
     expect(todayValue(new Date(2026, 0, 5))).toBe('2026-01-05')
+  })
+
+  // R09: ngày làm nằm trong [ngày tạo việc, hôm nay] — khớp domain.ResolveWorkDate.
+  it('ngày làm trước ngày tạo công việc bị chặn, đúng ngày tạo thì hợp lệ', () => {
+    expect(
+      validateTimeLog('1', 'x', '2026-11-09', '2026-11-28', '2026-11-10').errors.workDate,
+    ).toBe(t.dateBeforeCreated('10/11/2026'))
+    expect(validateTimeLog('1', 'x', '2026-11-10', '2026-11-28', '2026-11-10').errors).toEqual({})
+    // Không biết ngày tạo → không chặn ở client (server vẫn kiểm).
+    expect(validateTimeLog('1', 'x', '2020-01-01', '2026-11-28', '').errors).toEqual({})
+  })
+
+  it('createdDayValue lấy ngày theo giờ Việt Nam, không theo giờ máy', () => {
+    // 17:30 UTC ngày 09 = 00:30 ngày 10 ở Việt Nam (UTC+7).
+    expect(createdDayValue('2026-11-09T17:30:00Z')).toBe('2026-11-10')
+    expect(createdDayValue('2026-11-09T16:59:00Z')).toBe('2026-11-09')
+    expect(createdDayValue('không phải ngày')).toBe('')
   })
 })
 

@@ -187,8 +187,13 @@ func TestBuildProjectReport_KPI3(t *testing.T) {
 	if len(fixtureRows) < 30 {
 		t.Fatalf("KPI 3 cần ≥ 30 công việc, có %d", len(fixtureRows))
 	}
-	rep := domain.BuildProjectReport(fixtureTasks(), reportNow)
+	rep := domain.BuildProjectReport(fixtureTasks(), nil, reportNow)
 	s := rep.Summary
+	// GV8: bảng tay không có lần gia hạn nào → hạn gốc = hạn hiện tại, hai chỉ số phải trùng.
+	if s.Extensions != 0 || s.OriginalCompliance.OnTime != 12 || s.OriginalCompliance.Late != 6 || s.OriginalCompliance.NoDue != 2 {
+		t.Errorf("OriginalCompliance = %+v, Extensions = %d", s.OriginalCompliance, s.Extensions)
+	}
+	pct(t, "OriginalCompliance.Percent", s.OriginalCompliance.Percent, 60.0)
 
 	if s.Counts != (domain.GroupCounts{Todo: 5, InProgress: 7, Done: 20, Total: 32}) {
 		t.Errorf("Counts = %+v", s.Counts)
@@ -244,6 +249,10 @@ func TestBuildProjectReport_KPI3(t *testing.T) {
 			t.Errorf("%q: Counts = %+v, Compliance = %+v", w.name, gs.Counts, gs.Compliance)
 		}
 		pct(t, w.name+" compliance", gs.Compliance.Percent, w.compliance)
+		// GV7: không có dữ liệu giờ ghi theo người → SP được ghi nhận = SP Done của người nhận việc.
+		if got.CreditedStoryPoints != float64(gs.StoryPoints.Done) {
+			t.Errorf("%q: CreditedStoryPoints = %v, muốn %d", w.name, got.CreditedStoryPoints, gs.StoryPoints.Done)
+		}
 		if gs.Hours != (domain.HoursSummary{EstimatedMinutes: w.est, ActualMinutes: w.act, DeviationMinutes: w.dev, Level: w.level}) {
 			t.Errorf("%q: Hours = %+v", w.name, gs.Hours)
 		}
@@ -368,5 +377,144 @@ func TestSummarizeTasks_OpenTaskHoursExcluded(t *testing.T) {
 	s := domain.SummarizeTasks(tasks, reportNow)
 	if s.Hours.ActualMinutes != 400 || s.Hours.EstimatedMinutes != 480 {
 		t.Errorf("Hours = %+v, muốn thực tế 400 / dự kiến 480", s.Hours)
+	}
+}
+
+func nov(day, hour, min int) *time.Time {
+	d := time.Date(2026, 11, day, hour, min, 0, 0, vn)
+	return &d
+}
+
+func novDate(day int) *time.Time {
+	d := time.Date(2026, 11, day, 0, 0, 0, 0, time.UTC)
+	return &d
+}
+
+// GV8 (b) — số tính tay:
+//
+//	việc | hạn gốc | hạn hiện tại | gia hạn | Done        | theo hạn hiện tại | theo hạn gốc
+//	1    | 10/11   | 15/11        | 2       | 14/11 9:00  | đúng hạn          | trễ
+//	2    | 10/11   | 10/11        | 0       | 10/11 23:30 | đúng hạn          | đúng hạn
+//	3    | —       | —            | 0       | 12/11       | không hạn         | không hạn
+//	4    | (thiếu) | 12/11        | 0       | 13/11 8:00  | trễ               | trễ (dùng hạn hiện tại)
+//	5    | 20/11   | 25/11        | 1       | chưa Done   | —                 | —
+//
+// Hiện tại: 2 đúng / 1 trễ / 1 không hạn → 50,0%. Theo hạn gốc: 1 / 2 / 1 → 25,0%. Gia hạn: 3 lần.
+func TestSummarizeTasks_OriginalDeadline_GV8(t *testing.T) {
+	done := domain.GroupDone
+	tasks := []domain.ReportTask{
+		{ID: uuid.New(), StatusGroup: done, OriginalDueDate: novDate(10), DueDate: novDate(15), ExtensionCount: 2, DoneAt: nov(14, 9, 0)},
+		{ID: uuid.New(), StatusGroup: done, OriginalDueDate: novDate(10), DueDate: novDate(10), DoneAt: nov(10, 23, 30)},
+		{ID: uuid.New(), StatusGroup: done, DoneAt: nov(12, 9, 0)},
+		{ID: uuid.New(), StatusGroup: done, DueDate: novDate(12), DoneAt: nov(13, 8, 0)},
+		{ID: uuid.New(), StatusGroup: domain.GroupInProgress, OriginalDueDate: novDate(20), DueDate: novDate(25), ExtensionCount: 1},
+	}
+	s := domain.SummarizeTasks(tasks, reportNow)
+	if s.Compliance.OnTime != 2 || s.Compliance.Late != 1 || s.Compliance.NoDue != 1 {
+		t.Errorf("Compliance = %+v", s.Compliance)
+	}
+	pct(t, "Compliance.Percent", s.Compliance.Percent, 50.0)
+	if s.OriginalCompliance.OnTime != 1 || s.OriginalCompliance.Late != 2 || s.OriginalCompliance.NoDue != 1 {
+		t.Errorf("OriginalCompliance = %+v", s.OriginalCompliance)
+	}
+	pct(t, "OriginalCompliance.Percent", s.OriginalCompliance.Percent, 25.0)
+	if s.Extensions != 3 {
+		t.Errorf("Extensions = %d, muốn 3", s.Extensions)
+	}
+}
+
+// GV7 (b) — số tính tay (phút ghi đã gộp giờ việc con về việc gốc):
+//
+//	việc | SP | trạng thái | người nhận | phút ghi              | chia SP
+//	X    | 5  | Done       | A          | A 100, B 50           | A 3,333…  B 1,666…
+//	Y    | 3  | Done       | B          | (không ai ghi)        | B 3 (toàn bộ cho người nhận)
+//	Z    | 8  | Đang làm   | A          | A 300                 | — (chưa Done, không ghi nhận)
+//	W    | 2  | Done       | B          | C 30                  | C 2 (C không nhận việc nào)
+//	V    | 1  | Done       | chưa giao  | (không ai ghi)        | "Chưa giao" 1
+//
+// Làm tròn tổng theo người: A 3,3 · B 4,7 · C 2,0 · Chưa giao 1,0 (tổng 11 = SP Done 5+3+2+1).
+func TestBuildProjectReport_CreditedStoryPoints_GV7(t *testing.T) {
+	sp := func(n int) *int { return &n }
+	x, y, z, w, v := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	done := domain.GroupDone
+	tasks := []domain.ReportTask{
+		{ID: x, StatusGroup: done, StoryPoint: sp(5), AssigneeID: &userA, AssigneeName: names["A"], DoneAt: nov(20, 9, 0)},
+		{ID: y, StatusGroup: done, StoryPoint: sp(3), AssigneeID: &userB, AssigneeName: names["B"], DoneAt: nov(20, 9, 0)},
+		{ID: z, StatusGroup: domain.GroupInProgress, StoryPoint: sp(8), AssigneeID: &userA, AssigneeName: names["A"]},
+		{ID: w, StatusGroup: done, StoryPoint: sp(2), AssigneeID: &userB, AssigneeName: names["B"], DoneAt: nov(20, 9, 0)},
+		{ID: v, StatusGroup: done, StoryPoint: sp(1), DoneAt: nov(20, 9, 0)},
+	}
+	shares := []domain.LogShare{
+		{TaskID: x, UserID: userA, UserName: names["A"], Minutes: 100},
+		{TaskID: x, UserID: userB, UserName: names["B"], Minutes: 50},
+		{TaskID: z, UserID: userA, UserName: names["A"], Minutes: 300},
+		{TaskID: w, UserID: userC, UserName: names["C"], Minutes: 30},
+	}
+	rep := domain.BuildProjectReport(tasks, shares, reportNow)
+	want := []struct {
+		name   string
+		credit float64
+		done   int
+	}{
+		{names["A"], 3.3, 1}, {names["B"], 4.7, 2}, {names["C"], 2.0, 0}, {"", 1.0, 1},
+	}
+	if len(rep.Assignees) != len(want) {
+		t.Fatalf("Assignees = %+v", rep.Assignees)
+	}
+	for i, wp := range want {
+		got := rep.Assignees[i]
+		if got.Name != wp.name || got.CreditedStoryPoints != wp.credit || got.Summary.Counts.Done != wp.done {
+			t.Errorf("[%d] = %q credit %v done %d, muốn %q credit %v done %d",
+				i, got.Name, got.CreditedStoryPoints, got.Summary.Counts.Done, wp.name, wp.credit, wp.done)
+		}
+	}
+	// Cột cũ giữ nguyên: SP Done theo người nhận việc.
+	if rep.Assignees[1].Summary.StoryPoints.Done != 5 {
+		t.Errorf("SP Done của B = %d, muốn 5", rep.Assignees[1].Summary.StoryPoints.Done)
+	}
+}
+
+// GV5 (a): lọc theo NGÀY Done giờ VN, hai đầu bao gồm; việc chưa Done bị loại khi có from/to.
+func TestFilterDoneBetween_GV5(t *testing.T) {
+	mk := func(day, hour, min int) domain.ReportTask {
+		return domain.ReportTask{ID: uuid.New(), Title: strconv.Itoa(day) + "/" + strconv.Itoa(hour), StatusGroup: domain.GroupDone, DoneAt: nov(day, hour, min)}
+	}
+	before := mk(9, 23, 59) // 9/11 23:59 VN → ngoài
+	first := mk(10, 0, 30)  // 10/11 00:30 VN (= 9/11 UTC) → trong
+	last := mk(20, 23, 59)  // 20/11 23:59 VN → trong
+	after := mk(21, 0, 1)   // 21/11 → ngoài
+	open := domain.ReportTask{ID: uuid.New(), StatusGroup: domain.GroupInProgress}
+	all := []domain.ReportTask{before, first, last, after, open}
+
+	ids := func(ts []domain.ReportTask) map[uuid.UUID]bool {
+		m := map[uuid.UUID]bool{}
+		for _, t := range ts {
+			m[t.ID] = true
+		}
+		return m
+	}
+	tests := []struct {
+		name     string
+		from, to *time.Time
+		want     []domain.ReportTask
+	}{
+		{"không lọc", nil, nil, all},
+		{"cả hai đầu", novDate(10), novDate(20), []domain.ReportTask{first, last}},
+		{"chỉ from", novDate(21), nil, []domain.ReportTask{after}},
+		{"chỉ to", nil, novDate(9), []domain.ReportTask{before}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := domain.FilterDoneBetween(all, tt.from, tt.to)
+			g, w := ids(got), ids(tt.want)
+			if len(g) != len(w) {
+				t.Fatalf("lấy %d việc, muốn %d", len(g), len(w))
+			}
+			for id := range w {
+				if !g[id] {
+					t.Errorf("thiếu việc %s", id)
+				}
+			}
+		})
 	}
 }

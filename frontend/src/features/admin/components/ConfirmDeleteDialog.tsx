@@ -5,19 +5,27 @@ import { Button, Dialog, FormAlert, useToast } from '@/shared/ui'
 
 const t = messages.admin.org
 
-/** Xác nhận xóa; lỗi từ server (vd. còn phòng ban con) hiện ngay trong hộp thoại. */
+/**
+ * Xác nhận xóa, theo mẫu DeleteLabelDialog.
+ * Biết trước mục đang được dùng (blockedReason) thì khóa nút và nói lý do ngay trong mô tả,
+ * vì backend chắc chắn sẽ chặn. Lỗi từ server (dữ liệu vừa đổi) vẫn hiện trong hộp thoại.
+ */
 export function ConfirmDeleteDialog({
   name,
   onConfirm,
   onClose,
+  blockedReason,
 }: {
   name: string
   onConfirm: () => Promise<unknown>
   onClose: () => void
+  /** Có giá trị → không xóa được, nút Xóa bị khóa và câu này là mô tả. */
+  blockedReason?: string
 }) {
   const toast = useToast()
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const blocked = Boolean(blockedReason)
   const confirm = async () => {
     setPending(true)
     setError(null)
@@ -35,13 +43,13 @@ export function ConfirmDeleteDialog({
       open
       onClose={onClose}
       title={t.confirmDeleteTitle(name)}
-      description={t.confirmDelete}
+      description={blockedReason ?? t.confirmDelete}
       body={error ? <FormAlert message={error} /> : undefined}
     >
       <Button variant="secondary" onClick={onClose}>
         {messages.common.cancel}
       </Button>
-      <Button variant="danger" loading={pending} onClick={() => void confirm()}>
+      <Button variant="danger" disabled={blocked} loading={pending} onClick={() => void confirm()}>
         {t.remove}
       </Button>
     </Dialog>

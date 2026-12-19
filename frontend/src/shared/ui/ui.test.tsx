@@ -1,8 +1,32 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { Avatar, Badge, Button, Dialog, EmptyState, ErrorState, Input, ToastProvider } from '.'
+import {
+  Avatar,
+  Badge,
+  Button,
+  DataTable,
+  Dialog,
+  EmptyState,
+  ErrorState,
+  Input,
+  ToastProvider,
+} from '.'
 import { useToast } from './toast/useToast'
+
+describe('DataTable', () => {
+  it('cột nhãn rỗng hoặc trùng nhau không gây cảnh báo key của React', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    render(
+      <DataTable label="Bảng" head={[{ label: '' }, { label: 'Tên' }, { label: '' }]}>
+        {null}
+      </DataTable>,
+    )
+    expect(screen.getAllByRole('columnheader')).toHaveLength(3)
+    expect(error).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+})
 
 describe('Button', () => {
   it('đang xử lý → vô hiệu hóa và báo aria-busy', () => {

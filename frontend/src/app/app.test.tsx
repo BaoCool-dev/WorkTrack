@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
-import type { Session } from '@/features/auth'
+import type { Role, Session } from '@/features/auth'
 import { makeSession } from '@/test/fixtures'
+import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 
@@ -61,9 +62,16 @@ describe('Route guard [CF-01]', () => {
   })
 })
 
-const ADMIN_ITEMS = ['Nhân sự', 'Phòng ban', 'Chức danh', 'Kỹ năng', 'Nhãn', 'Cấu hình']
+// Nhóm "Nhân sự" là nút mở/đóng: con ẩn khi nhóm đóng nên không nằm trong danh sách link.
+// "Cấu hình" là nút nhóm (không phải link) nên không nằm trong danh sách link.
+const ADMIN_ITEMS: string[] = []
+const PEOPLE_CHILDREN = ['Danh sách', 'Phòng ban', 'Chức danh', 'Kỹ năng']
 
 describe('Sidebar theo vai trò [CF-01]', () => {
+  afterEach(() => {
+    localStorage.clear()
+  })
+
   it.each([
     ['admin', ['Trang của tôi', ...ADMIN_ITEMS]],
     ['ceo', ['Trang của tôi', 'Dự án', 'Dashboard', ...ADMIN_ITEMS]],
@@ -72,6 +80,152 @@ describe('Sidebar theo vai trò [CF-01]', () => {
   ] as const)('%s thấy đúng các mục', async (role, expected) => {
     setup('/', role)
     expect(await sidebarLinks()).toEqual(expected)
+  })
+
+  it('menu là một danh sách phẳng: không tiêu đề nhóm, mục cấp 1 đúng thứ tự', async () => {
+    setup('/', 'admin')
+    const nav = await screen.findByRole('navigation', { name: messages.shell.mainNav })
+    expect(within(nav).queryByRole('heading', { name: 'Làm việc' })).not.toBeInTheDocument()
+    expect(within(nav).queryByRole('heading', { name: 'Quản trị' })).not.toBeInTheDocument()
+
+    // Danh sách đầu tiên là menu cấp 1; phần tử đầu của mỗi <li> là liên kết hoặc nút nhóm.
+    const [topList] = within(nav).getAllByRole('list')
+    const labels = Array.from(topList?.children ?? []).map(
+      (li) => li.firstElementChild?.textContent,
+    )
+    expect(labels).toEqual(['Trang của tôi', 'Nhân sự', 'Cấu hình'])
+  })
+
+  it('bấm "Nhân sự" mở/đóng nhóm, aria-expanded đổi theo', async () => {
+    const user = userEvent.setup()
+    setup('/', 'admin')
+    const toggle = await screen.findByRole('button', { name: 'Nhân sự' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(await sidebarLinks()).toEqual(['Trang của tôi', ...PEOPLE_CHILDREN, ...ADMIN_ITEMS])
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('đang ở trang con (/admin/departments) → nhóm Nhân sự tự mở', async () => {
+    setup('/admin/departments', 'admin')
+    expect(await screen.findByRole('button', { name: 'Nhân sự' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(screen.getByRole('link', { name: 'Phòng ban' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('nhóm Nhân sự ẩn mục con không có quyền (chỉ org.manage → không có Danh sách)', async () => {
+    const user = userEvent.setup()
+    const base = makeSession('admin')
+    const session = {
+      ...base,
+      user: {
+        ...base.user,
+        permissions: base.user.permissions.filter((p) => p !== 'users.manage'),
+      },
+    }
+    const r = renderApp('/', 'admin', session)
+    current = r.session
+    await user.click(await screen.findByRole('button', { name: 'Nhân sự' }))
+    const links = await sidebarLinks()
+    expect(links).toEqual(expect.arrayContaining(['Phòng ban', 'Chức danh', 'Kỹ năng']))
+    expect(links).not.toContain('Danh sách')
+  })
+
+  it('thu gọn thanh bên → lưu "true" vào localStorage, mở lại → "false"', async () => {
+    const user = userEvent.setup()
+    setup('/', 'admin')
+    await user.click(await screen.findByRole('button', { name: 'Thu gọn thanh bên' }))
+    expect(localStorage.getItem('wt.sidebar.collapsed')).toBe('true')
+    await user.click(screen.getByRole('button', { name: 'Mở rộng thanh bên' }))
+    expect(localStorage.getItem('wt.sidebar.collapsed')).toBe('false')
+  })
+
+  it('đọc trạng thái thu gọn đã lưu khi tải lại; icon Nhân sự dẫn tới /admin/users', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('wt.sidebar.collapsed', 'true')
+    const { router } = setup('/', 'admin')
+    expect(await screen.findByRole('button', { name: 'Mở rộng thanh bên' })).toBeInTheDocument()
+    // Trang của tôi (admin) cũng có lối tắt "Nhân sự" → chỉ tìm trong menu điều hướng.
+    const nav = screen.getByRole('navigation', { name: messages.shell.mainNav })
+    await user.click(within(nav).getByRole('link', { name: 'Nhân sự' }))
+    expect(router.state.location.pathname).toBe('/admin/users')
+  })
+
+  it('/admin/labels là trang Nhãn riêng, không chuyển hướng', async () => {
+    const { router } = setup('/admin/labels', 'admin')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nhãn' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/labels')
+  })
+
+  it('/admin/settings là trang Story Point', async () => {
+    setup('/admin/settings', 'admin')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Story Point' }),
+    ).toBeInTheDocument()
+  })
+
+  it.each<Role>(['admin', 'ceo'])(
+    '%s: nhóm Cấu hình mở ra Story Point, Nhãn, Trợ lý AI đúng thứ tự',
+    async (role) => {
+      const user = userEvent.setup()
+      setup('/', role)
+      const toggle = await screen.findByRole('button', { name: 'Cấu hình' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await user.click(toggle)
+      const names = ['Story Point', 'Nhãn', 'Trợ lý AI']
+      const links = await sidebarLinks()
+      expect(links.filter((l) => names.includes(l))).toEqual(names)
+    },
+  )
+
+  it.each<Role>(['manager', 'member'])('%s không có nhóm Cấu hình và Trợ lý AI', async (role) => {
+    setup('/', role)
+    const links = await sidebarLinks()
+    expect(links).not.toContain('Trợ lý AI')
+    expect(screen.queryByRole('button', { name: 'Cấu hình' })).not.toBeInTheDocument()
+  })
+
+  it('ở /admin/settings/ai chỉ mục Trợ lý AI sáng, Story Point thì không', async () => {
+    setup('/admin/settings/ai', 'admin')
+    expect(await screen.findByRole('link', { name: 'Trợ lý AI' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Story Point' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('nhóm Cấu hình ẩn mục con không có quyền (chỉ org.manage → không có Story Point)', async () => {
+    const user = userEvent.setup()
+    const base = makeSession('admin')
+    const session = {
+      ...base,
+      user: {
+        ...base.user,
+        permissions: base.user.permissions.filter((p) => p !== 'settings.manage'),
+      },
+    }
+    const r = renderApp('/', 'admin', session)
+    current = r.session
+    await user.click(await screen.findByRole('button', { name: 'Cấu hình' }))
+    const links = await sidebarLinks()
+    expect(links).toContain('Nhãn')
+    expect(links).not.toContain('Story Point')
+    expect(links).not.toContain('Trợ lý AI')
+  })
+
+  it('nút thu gọn nổi ở mép phải thanh bên, nhãn đổi theo trạng thái', async () => {
+    const user = userEvent.setup()
+    setup('/', 'admin')
+    const btn = await screen.findByRole('button', { name: messages.shell.collapse })
+    expect(btn).toHaveClass('absolute', 'top-1/2', '-translate-y-1/2', 'rounded-full')
+    // Nằm ngoài <aside> (aside cắt tràn) nhưng cạnh nó, trong cùng khung bọc.
+    expect(btn.closest('aside')).toBeNull()
+    await user.click(btn)
+    expect(screen.getByRole('button', { name: messages.shell.expand })).toBe(btn)
   })
 
   it('mục đang chọn có aria-current, breadcrumb hiện tên mục', async () => {

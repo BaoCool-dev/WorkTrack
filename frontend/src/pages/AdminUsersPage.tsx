@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { AdminOrgView, AdminPageShell } from '@/features/admin'
+import { AiSettingsPanel } from '@/features/ai'
 import { LabelsPanel, SettingsPanel } from '@/features/tasks'
 
 const OLD_TABS = ['departments', 'job-titles', 'skills', 'labels', 'settings']
@@ -46,21 +47,37 @@ export function AdminSkillsPage() {
 }
 
 // Danh mục nhãn và tham số B1 thuộc feature tasks (CF-06) nhưng nằm trong nhóm Quản trị.
-export function AdminLabelsPage() {
-  return (
-    <Page>
-      <AdminPageShell section="labels">
-        <LabelsPanel />
-      </AdminPageShell>
-    </Page>
-  )
-}
+// 15/12/2026: "Cấu hình" là nhóm hai trang riêng — Story Point (settings.manage)
+// và Nhãn (org.manage). Backend vẫn kiểm tra quyền thật ở từng API.
 
+/** /admin/settings — Quy đổi Story Point sang giờ dự kiến. */
 export function AdminSettingsPage() {
   return (
     <Page>
       <AdminPageShell section="settings">
         <SettingsPanel />
+      </AdminPageShell>
+    </Page>
+  )
+}
+
+/** /admin/settings/ai — Bật/tắt, mô hình và thời gian chờ của Trợ lý AI (CF-12, UC16). */
+export function AdminAiSettingsPage() {
+  return (
+    <Page>
+      <AdminPageShell section="ai-settings">
+        <AiSettingsPanel />
+      </AdminPageShell>
+    </Page>
+  )
+}
+
+/** /admin/labels — Nhãn dùng chung toàn công ty. */
+export function AdminLabelsPage() {
+  return (
+    <Page>
+      <AdminPageShell section="labels">
+        <LabelsPanel />
       </AdminPageShell>
     </Page>
   )

@@ -1,3 +1,4 @@
+import type { ProjectStatus } from '@/features/projects'
 import type { Permission, Role } from '@/features/auth'
 
 export type UserStatus = 'pending' | 'active' | 'disabled'
@@ -80,6 +81,22 @@ export interface CreateUserInput {
 }
 
 export type UpdateUserInput = Omit<CreateUserInput, 'email'>
+
+export interface ManagedProject {
+  id: string
+  name: string
+  status: ProjectStatus
+}
+
+/**
+ * GET /users/{id}/impact. `managedProjects` gồm cả dự án đã đóng (để chuyển người phụ trách);
+ * hai số đếm chỉ tính dự án còn hoạt động.
+ */
+export interface UserImpact {
+  managedProjects: ManagedProject[]
+  memberProjectCount: number
+  openTaskCount: number
+}
 
 export interface CreateUserResult {
   user: AdminUser

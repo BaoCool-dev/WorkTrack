@@ -96,7 +96,8 @@ func search(q string) pgtype.Text {
 
 func toTask(v sqlcgen.TaskView) domain.Task {
 	return domain.Task{
-		ID: v.ID, ProjectID: v.ProjectID, ProjectName: v.ProjectName, ParentID: uuidPtr(v.ParentTaskID),
+		ID: v.ID, ProjectID: v.ProjectID, ProjectName: v.ProjectName, ProjectStatus: domain.ProjectStatus(v.ProjectStatus),
+		ParentID: uuidPtr(v.ParentTaskID),
 		ColumnID: v.ColumnID, ColumnName: v.ColumnName, StatusGroup: domain.StatusGroup(v.StatusGroup),
 		Title: v.Title, Description: v.Description,
 		StoryPoint: int2Ptr(v.StoryPoint), EstimatedMinutes: int4Ptr(v.EstimatedMinutes),
@@ -261,6 +262,7 @@ func (r *TaskRepo) Update(ctx context.Context, id uuid.UUID, f task.Fields) erro
 		ID: id, Title: f.Title, Description: f.Description,
 		StoryPoint: int2(f.StoryPoint), EstimatedMinutes: int4(f.EstimatedMinutes),
 		AssigneeID: nullUUID(f.AssigneeID), DueDate: date(f.DueDate),
+		DeadlineExtended: f.DeadlineExtended,
 	})
 	if err != nil {
 		if fkViolation(err) == fkTaskAssigneeMember { // lọt qua checkAssignee (vd. vừa bị gỡ khỏi dự án)
@@ -447,4 +449,13 @@ func (r *SettingRepo) SetInt(ctx context.Context, key string, v int, by uuid.UUI
 		return fmt.Errorf("postgres.SettingRepo set: %w", err)
 	}
 	return affected(n, domain.ErrInvalidSetting)
+}
+
+// CountRunningProjects đếm dự án đang thực hiện hoặc tạm dừng.
+func (r *SettingRepo) CountRunningProjects(ctx context.Context) (int, error) {
+	n, err := r.q.CountRunningProjects(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("postgres.SettingRepo count running projects: %w", err)
+	}
+	return int(n), nil
 }

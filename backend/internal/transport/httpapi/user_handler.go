@@ -19,6 +19,7 @@ type AccountService interface {
 	CreateUser(ctx context.Context, actor authz.Principal, in account.CreateUserInput) (account.CreateUserResult, error)
 	ListUsers(ctx context.Context, actor authz.Principal, f account.UserFilter, p domain.PageRequest) (domain.Page[domain.User], error)
 	GetUser(ctx context.Context, actor authz.Principal, id uuid.UUID) (domain.User, error)
+	GetUserImpact(ctx context.Context, actor authz.Principal, id uuid.UUID) (account.UserImpact, error)
 	UpdateUser(ctx context.Context, actor authz.Principal, id uuid.UUID, in account.UpdateUserInput) (domain.User, error)
 	SetUserSkills(ctx context.Context, actor authz.Principal, id uuid.UUID, in []domain.UserSkillInput) ([]domain.UserSkill, error)
 	ResendActivation(ctx context.Context, actor authz.Principal, id uuid.UUID) error
@@ -157,6 +158,40 @@ func (h *userHandler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toUserResponse(u))
+}
+
+type managedProjectResponse struct {
+	ID     uuid.UUID            `json:"id"`
+	Name   string               `json:"name"`
+	Status domain.ProjectStatus `json:"status"`
+}
+
+type userImpactResponse struct {
+	ManagedProjects    []managedProjectResponse `json:"managedProjects"`
+	MemberProjectCount int                      `json:"memberProjectCount"`
+	OpenTaskCount      int                      `json:"openTaskCount"`
+}
+
+// impact trả số liệu để giao diện cảnh báo trước khi đổi vai trò hoặc khóa tài khoản.
+func (h *userHandler) impact(w http.ResponseWriter, r *http.Request) {
+	actor, _ := principalFrom(r.Context())
+	id, err := uuid.Parse(chi.URLParam(r, "userID"))
+	if err != nil {
+		writeError(w, r, errUserIDInvalid)
+		return
+	}
+	im, err := h.svc.GetUserImpact(r.Context(), actor, id)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	managed := make([]managedProjectResponse, len(im.ManagedProjects)) // rỗng → [] chứ không null
+	for i, p := range im.ManagedProjects {
+		managed[i] = managedProjectResponse{ID: p.ID, Name: p.Name, Status: p.Status}
+	}
+	writeJSON(w, http.StatusOK, userImpactResponse{
+		ManagedProjects: managed, MemberProjectCount: im.MemberProjectCount, OpenTaskCount: im.OpenTaskCount,
+	})
 }
 
 func (h *userHandler) update(w http.ResponseWriter, r *http.Request) {

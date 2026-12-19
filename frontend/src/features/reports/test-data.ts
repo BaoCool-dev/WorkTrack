@@ -11,6 +11,8 @@ export function makeSummary(over: Partial<ReportSummary> = {}): ReportSummary {
     counts: { todo: 1, inProgress: 1, done: 2, total: 4 },
     storyPoints: { done: 8, total: 13 },
     compliance: { onTime: 1, late: 1, noDue: 0, percent: 50 },
+    originalCompliance: { onTime: 0, late: 2, noDue: 0, percent: 0 },
+    extensions: 3,
     hours: { estimatedMinutes: 600, actualMinutes: 720, deviationMinutes: 120, level: 'warn' },
     rework: { rejected: 1, reviewed: 3, percent: 33.3 },
     overdue: 1,
@@ -40,8 +42,8 @@ export function makeTaskRow(over: Partial<TaskReportRow> = {}): TaskReportRow {
 
 export function makeProjectReport(): ProjectReport {
   const assignees: AssigneeReport[] = [
-    { userId: 'u-2', name: 'Đỗ Thu Hà', summary: makeSummary() },
-    { userId: null, name: '', summary: makeSummary({ overdue: 0 }) },
+    { userId: 'u-2', name: 'Đỗ Thu Hà', summary: makeSummary(), creditedStoryPoints: 6.5 },
+    { userId: null, name: '', summary: makeSummary({ overdue: 0 }), creditedStoryPoints: 0 },
   ]
   return {
     summary: makeSummary(),
