@@ -217,3 +217,25 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
     expect(await screen.findByLabelText(t.realtime.presence(2))).toBeInTheDocument()
   })
 })
+
+// 19/12: người nhận gom vào một nút mở danh sách tích chọn thay cho hàng chip tên.
+describe('Bộ lọc người nhận dạng danh sách (19/12)', () => {
+  it('Manager: mở "Người nhận", tích một người thì chỉ còn thẻ của người đó, nút hiện số đang lọc', async () => {
+    setup('manager')
+    await column('Backlog')
+    const user = userEvent.setup()
+    // Tên người không còn là chip trên hàng lọc.
+    expect(screen.queryByRole('button', { name: 'Lê Mạnh' })).not.toBeInTheDocument()
+    const btn = screen.getByRole('button', { name: t.filters.assignees })
+    expect(btn).toHaveAttribute('aria-expanded', 'false')
+    await user.click(btn)
+    const panel = await screen.findByRole('dialog', { name: t.filters.assignees })
+    await user.click(within(panel).getByRole('checkbox', { name: 'Lê Mạnh' }))
+    const backlog = await column('Backlog')
+    expect(within(backlog).getByText('Viết trang hồ sơ')).toBeInTheDocument()
+    expect(within(backlog).queryByText('Thiết kế API đăng nhập')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t.filters.assigneesCount(1) })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: t.filters.assignees })).not.toBeInTheDocument()
+  })
+})

@@ -1,8 +1,9 @@
 import { statusGroupTone } from '@/features/projects'
 import { formatDate, formatMinutesAsHours, formatNumber, overdueDays } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Badge, cellClass, DataTable, LabelChip } from '@/shared/ui'
+import { Badge, cellClass, DataTable } from '@/shared/ui'
 import type { Task } from '../model/types'
+import { ProjectTaskLabels } from './TaskLabels'
 
 const t = messages.tasks
 
@@ -81,11 +82,7 @@ export function TaskTable({ tasks, showProject = false, onOpen }: TaskTableProps
             {task.labels.length === 0 ? (
               <span className="text-ink-faint">{t.list.none}</span>
             ) : (
-              <span className="flex flex-wrap gap-1">
-                {task.labels.map((l) => (
-                  <LabelChip key={l.id} name={l.name} />
-                ))}
-              </span>
+              <ProjectTaskLabels projectId={task.projectId} labels={task.labels} />
             )}
           </td>
         </tr>

@@ -100,3 +100,40 @@ describe('Thẻ Kanban — quá hạn (CF-06)', () => {
     expect(screen.queryByText(/Quá hạn/)).not.toBeInTheDocument()
   })
 })
+
+// 19/12: nhãn tách hàng riêng, tối đa 2 chip + "+N"; màu theo thứ tự nhãn của dự án.
+describe('Thẻ Kanban — hàng nhãn (19/12)', () => {
+  const labels = [
+    { id: 'l-1', name: 'Backend' },
+    { id: 'l-2', name: 'Kiểm thử' },
+    { id: 'l-3', name: 'Mobile' },
+  ]
+
+  it('hiện 2 nhãn đầu, nhãn còn lại gom thành "+1" có tên trong title', () => {
+    render(<TaskCardView task={makeTask({ labels })} />)
+    expect(screen.getByText('Backend')).toBeInTheDocument()
+    expect(screen.getByText('Kiểm thử')).toBeInTheDocument()
+    expect(screen.queryByText('Mobile')).not.toBeInTheDocument()
+    expect(screen.getByText('+1')).toHaveAttribute('title', 'Mobile')
+  })
+
+  it('chip nhãn không xuống dòng (trước đây "Kiểm thử" gãy thành chữ dọc)', () => {
+    render(<TaskCardView task={makeTask({ labels })} />)
+    expect(screen.getByText('Kiểm thử')).toHaveClass('whitespace-nowrap', 'truncate')
+  })
+
+  it('màu chip lấy theo bảng thứ tự nhãn được truyền vào', () => {
+    const tones = new Map([
+      ['l-1', 0],
+      ['l-2', 1],
+    ])
+    render(<TaskCardView task={makeTask({ labels })} tones={tones} />)
+    expect(screen.getByText('Backend')).toHaveClass('bg-label-1-bg')
+    expect(screen.getByText('Kiểm thử')).toHaveClass('bg-label-2-bg')
+  })
+
+  it('không có nhãn thì không có hàng nhãn', () => {
+    render(<TaskCardView task={makeTask({ labels: [] })} />)
+    expect(screen.queryByText(/^\+\d/)).not.toBeInTheDocument()
+  })
+})
