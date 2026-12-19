@@ -9,7 +9,16 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    // Chỉ dùng khi chạy dev: VITE_API_BASE_URL để trống thì giao diện gọi /api cùng cổng 5173,
+    // Vite chuyển tiếp sang API ở 8080 (kể cả WebSocket). Cách này tránh lỗi gọi chéo cổng
+    // trong trình duyệt nhúng. Bản build production không dùng proxy này.
+    proxy: {
+      '/api': { target: 'http://localhost:8080', ws: true },
+      '/healthz': { target: 'http://localhost:8080' },
+    },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
