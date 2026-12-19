@@ -256,6 +256,9 @@ type Querier interface {
 	SumUserLogMinutesOnDate(ctx context.Context, arg SumUserLogMinutesOnDateParams) (int32, error)
 	// Tổng phút người dùng đã ghi trong khoảng ngày làm việc [from, to] — khối "Giờ của tôi tuần này".
 	SumUserMinutesBetween(ctx context.Context, arg SumUserMinutesBetweenParams) (int32, error)
+	// Người nhận việc con theo việc cha (kể cả con đã Done, nếu không người cũ không gỡ được khỏi dự án).
+	// Không đổi updated_at: luật khóa log giờ 24 giờ dùng cột này làm mốc Done dự phòng.
+	SyncSubtaskAssignee(ctx context.Context, arg SyncSubtaskAssigneeParams) (int64, error)
 	// Lỗi A8: việc đã có giờ log thì không được xóa (giữ dữ liệu bảng công).
 	TaskHasTimeLogs(ctx context.Context, taskID uuid.UUID) (bool, error)
 	TransitionAllowed(ctx context.Context, arg TransitionAllowedParams) (bool, error)

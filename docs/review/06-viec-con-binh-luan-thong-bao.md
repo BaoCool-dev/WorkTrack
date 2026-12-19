@@ -164,7 +164,7 @@ Nếu không kịp làm, hãy ghi trong quyển phần hạn chế: *"Xóa việ
 Quyển D14 và R16 đã giải thích: cây vô hạn làm vỡ cách tính năng suất. Story Point chỉ ở việc cha, việc con là cách Member tự chia nhỏ việc của mình, không phải đơn vị đo.
 
 💬 **Quyền tạo con đi theo người nhận của cha. Cha giao lại cho người khác thì các con cũ ra sao?**
-Người nhận mới quản luôn các con (`CheckSubtaskActor` đọc người nhận **hiện tại** của cha). `assignee_id` của các con cũ vẫn là người cũ cho đến khi được sửa. Đây là điểm bạn có thể nêu như một cải tiến.
+Người nhận mới quản luôn các con (`CheckSubtaskActor` đọc người nhận **hiện tại** của cha). `assignee_id` của mọi việc con, kể cả con đã Done, cũng đổi theo người nhận mới trong cùng transaction (`syncSubtasks`). Giờ đã ghi vẫn thuộc người cũ, vì `time_log` lưu theo người ghi.
 
 💬 **Vì sao thông báo không đẩy qua WebSocket?**
 WebSocket hiện tổ chức theo "phòng dự án". Thông báo lại theo **người**, nên cần thêm phòng theo người dùng. Polling 30 giây đơn giản và đủ cho quy mô SME. Đánh đổi: thông báo trễ tối đa 30 giây.

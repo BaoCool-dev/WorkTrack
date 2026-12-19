@@ -93,6 +93,12 @@ WHERE id = @id;
 -- name: SetTaskAssignee :execrows
 UPDATE task SET assignee_id = sqlc.narg(assignee_id), version = version + 1, updated_at = now() WHERE id = @id;
 
+-- name: SyncSubtaskAssignee :execrows
+-- Người nhận việc con theo việc cha (kể cả con đã Done, nếu không người cũ không gỡ được khỏi dự án).
+-- Không đổi updated_at: luật khóa log giờ 24 giờ dùng cột này làm mốc Done dự phòng.
+UPDATE task SET assignee_id = sqlc.narg(assignee_id)
+WHERE parent_task_id = @parent_task_id::uuid AND assignee_id IS DISTINCT FROM sqlc.narg(assignee_id);
+
 -- name: GetAssignableMember :one
 -- Vai trò và trạng thái của một thành viên dự án (kiểm người nhận việc / người tự nhận).
 SELECT r.code AS role_code, u.status

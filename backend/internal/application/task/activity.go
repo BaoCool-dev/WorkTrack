@@ -34,6 +34,18 @@ func logAssign(ctx context.Context, st Store, actor authz.Principal, projectID, 
 		"người nhận: "+userText(old)+" -> "+userText(cur))
 }
 
+// logSubtasksReassigned ghi trên việc CHA số việc con vừa đổi người nhận theo cha; không con nào đổi thì không ghi.
+func logSubtasksReassigned(ctx context.Context, st Store, actor authz.Principal, projectID, parentID uuid.UUID, n int, cur *uuid.UUID) error {
+	if n == 0 {
+		return nil
+	}
+	detail := fmt.Sprintf("đã chuyển %d việc con sang %s", n, userText(cur))
+	if cur == nil {
+		detail = fmt.Sprintf("đã bỏ người nhận của %d việc con", n)
+	}
+	return logTask(ctx, st, actor, activity.ActionAssign, projectID, parentID, detail)
+}
+
 // logLabels ghi attach/detach cho từng nhãn khác nhau giữa trước và sau.
 // Log trên thực thể nhãn (EntityID = nhãn), detail ghi công việc bị tác động.
 func logLabels(ctx context.Context, st Store, actor authz.Principal, projectID, taskID uuid.UUID, old, cur []uuid.UUID) error {
