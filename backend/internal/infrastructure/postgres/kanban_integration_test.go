@@ -273,3 +273,39 @@ func TestKanbanRepo_SetPositions_IgnoresOtherProject_CF04(t *testing.T) {
 		t.Fatalf("việc đúng dự án position = %d, want 1", got.Position)
 	}
 }
+
+// CLAUDE.md §5.5: người đứng tên phụ trách dự án nhưng đã bị hạ xuống Member thì không còn luật manager,
+// không kéo được việc của người khác sang Done (đổi vai trò không bị chặn, xem decisions.md mục A, A1).
+func TestKanban_DemotedManagerCannotMoveToDone_CF04(t *testing.T) {
+	e := newKanbanEnv(t)
+	ctx := t.Context()
+	tk := e.newTask(t, "Việc của người khác")
+	for _, col := range []string{"Cần làm", "Đang làm", "Chờ nghiệm thu"} {
+		cur, err := e.repo.Get(ctx, tk.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.kanban.Move(ctx, e.mgr, tk.ID, kanban.MoveInput{ColumnID: e.cols[col], Version: cur.Version}); err != nil {
+			t.Fatalf("sang %s: %v", col, err)
+		}
+	}
+	if _, err := e.db.Exec(ctx, `UPDATE app_user SET role_id = (SELECT id FROM role WHERE code = 'member') WHERE id = $1`, e.mgr.UserID); err != nil {
+		t.Fatal(err)
+	}
+	demoted := authz.Principal{UserID: e.mgr.UserID, Role: domain.RoleMember}
+	before, err := e.repo.Get(ctx, tk.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.kanban.Move(ctx, demoted, tk.ID, kanban.MoveInput{ColumnID: e.cols["Hoàn thành"], Version: before.Version})
+	if !errors.Is(err, domain.ErrTaskNotAssignee) {
+		t.Fatalf("err = %v, want ErrTaskNotAssignee", err)
+	}
+	after, err := e.repo.Get(ctx, tk.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.ColumnID != before.ColumnID {
+		t.Fatalf("thẻ vẫn bị chuyển sang nhóm %s", after.StatusGroup)
+	}
+}

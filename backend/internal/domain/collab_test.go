@@ -26,6 +26,8 @@ func TestCheckSubtaskActor_CF07(t *testing.T) {
 		{"member không phải người nhận", other, domain.RoleMember, &member, domain.ErrSubtaskNotAllowed},
 		{"member, việc chưa giao", member, domain.RoleMember, nil, domain.ErrSubtaskNotAllowed},
 		{"manager khác dự án", other, domain.RoleManager, &member, domain.ErrSubtaskNotAllowed},
+		{"người phụ trách bị hạ xuống Member, việc của người khác", pm, domain.RoleMember, &member, domain.ErrSubtaskNotAllowed},
+		{"người phụ trách bị hạ xuống Member, việc của mình", pm, domain.RoleMember, &pm, nil},
 		{"CEO chỉ xem", pm, domain.RoleCEO, &member, domain.ErrForbidden},
 		{"Admin", pm, domain.RoleAdmin, &member, domain.ErrForbidden},
 	}

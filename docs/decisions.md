@@ -109,6 +109,8 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-16 | GV10 (b): hàm thuần ở domain xếp hạng ứng viên: điểm = khớp kỹ năng (tên kỹ năng so với nhãn/tiêu đề việc, không phân biệt hoa thường, bỏ dấu không bắt buộc) trừ tải (việc in_progress, việc todo, SP còn mở, phút tuần này). Gửi tối đa N = 15 người vào prompt. AI lỗi/timeout thì trả 3 người đầu danh sách xếp hạng, lý do "Xếp hạng tự động do Trợ lý AI không phản hồi". Truy vấn thêm `todo_tasks`, `open_story_points`; không migration |
 | 2026-12-17 | A1: Admin/CEO chuyển người phụ trách dự án (quyền `projects.transfer`, `PUT /api/v1/projects/{id}/manager`, cả dự án đã đóng) cho Manager đang hoạt động; người cũ vẫn là thành viên. `GET /users/{id}/impact` trả mọi dự án đang phụ trách kèm `status`; hộp khóa và hộp đổi vai trò chỉ nhắc dự án còn hoạt động, không chặn |
 | 2026-12-19 | Dữ liệu demo (GV10): công ty mẫu là doanh nghiệp vừa và nhỏ, dưới 200 người → `seed-demo` 150 nhân sự, dự án lớn ~60 thành viên; tên dự án mẫu dạng "Sản phẩm – Khách hàng" (khách hàng hư cấu) |
+| 2026-12-19 | DUAN-2 (a): giữ nguyên, ghi là **hạn chế**. Thành viên đã có việc Done thì không gỡ khỏi dự án được (409 `PROJECT_MEMBER_HAS_TASKS`), vì FK `fk_task_assignee_member` tính cả việc Done còn GV7-d khóa đổi người nhận việc Done. Người nghỉ việc thì khóa tài khoản; người chuyển dự án vẫn xem được dự án cũ. Hướng phát triển: trạng thái "đã rời" cho thành viên |
+| 2026-12-19 | GIO-3 (b): giữ nguyên. Dashboard công ty VẪN tính "Quá hạn" cho việc chưa xong của dự án `cancelled`/`completed` (`BuildCompanyReport` không lọc theo trạng thái dự án) |
 
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 

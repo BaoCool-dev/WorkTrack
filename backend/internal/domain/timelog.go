@@ -102,7 +102,7 @@ func CheckTimeLogActor(actorID uuid.UUID, role Role, managerID uuid.UUID, assign
 	if role != RoleManager && role != RoleMember {
 		return ErrForbidden
 	}
-	if actorID == managerID {
+	if role == RoleManager && actorID == managerID { // bị hạ xuống Member thì theo luật Member (như BoardRole)
 		return nil
 	}
 	if assigneeID == nil || *assigneeID != actorID {
