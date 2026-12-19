@@ -46,6 +46,7 @@ export const taskKeys = {
 export function afterTaskWrite(qc: QueryClient, task: Task) {
   qc.setQueryData(taskKeys.detail(task.id), task)
   void qc.invalidateQueries({ queryKey: taskKeys.project(task.projectId) })
+  void qc.invalidateQueries({ queryKey: taskKeys.subtasks(task.id) }) // con theo người nhận của cha
   void qc.invalidateQueries({ queryKey: taskKeys.mine() })
   void qc.invalidateQueries({ queryKey: projectKeys.board(task.projectId) })
   void qc.invalidateQueries({ queryKey: taskKeys.labels })

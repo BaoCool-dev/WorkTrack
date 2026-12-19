@@ -681,6 +681,26 @@ func (q *Queries) SetTaskPositions(ctx context.Context, arg SetTaskPositionsPara
 	return err
 }
 
+const syncSubtaskAssignee = `-- name: SyncSubtaskAssignee :execrows
+UPDATE task SET assignee_id = $1
+WHERE parent_task_id = $2::uuid AND assignee_id IS DISTINCT FROM $1
+`
+
+type SyncSubtaskAssigneeParams struct {
+	AssigneeID   uuid.NullUUID `json:"assigneeId"`
+	ParentTaskID uuid.UUID     `json:"parentTaskId"`
+}
+
+// Người nhận việc con theo việc cha (kể cả con đã Done, nếu không người cũ không gỡ được khỏi dự án).
+// Không đổi updated_at: luật khóa log giờ 24 giờ dùng cột này làm mốc Done dự phòng.
+func (q *Queries) SyncSubtaskAssignee(ctx context.Context, arg SyncSubtaskAssigneeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, syncSubtaskAssignee, arg.AssigneeID, arg.ParentTaskID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const transitionAllowed = `-- name: TransitionAllowed :one
 SELECT EXISTS (
     SELECT 1 FROM workflow_transition

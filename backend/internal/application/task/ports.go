@@ -71,6 +71,8 @@ type Store interface {
 	Update(ctx context.Context, id uuid.UUID, f Fields) error
 	// SetAssignee trả ErrTaskNotFound.
 	SetAssignee(ctx context.Context, id uuid.UUID, userID *uuid.UUID) error
+	// SyncSubtaskAssignee gán người nhận của mọi việc con theo việc cha; trả số việc con đã đổi.
+	SyncSubtaskAssignee(ctx context.Context, parentID uuid.UUID, userID *uuid.UUID) (int, error)
 	// GetAssignable trả ok=false khi userID không là thành viên dự án.
 	GetAssignable(ctx context.Context, projectID, userID uuid.UUID) (a Assignable, ok bool, err error)
 	CountWIP(ctx context.Context, userID uuid.UUID) (int, error)

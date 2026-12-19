@@ -373,12 +373,25 @@ func (s *Service) Update(ctx context.Context, actor authz.Principal, id uuid.UUI
 		if err := logUpdate(ctx, st, actor, locked, f, strings.TrimSpace(in.DueDateReason)); err != nil {
 			return err
 		}
+		if err := syncSubtasks(ctx, st, actor, locked.ProjectID, id, f.AssigneeID); err != nil {
+			return err
+		}
 		return notifyAssigned(ctx, st, actor, locked.ProjectID, id, locked.AssigneeID, f.AssigneeID)
 	})
 	if err != nil {
 		return domain.Task{}, err
 	}
 	return s.reloadAndPublish(ctx, domain.EventTaskUpdated, actor, id)
+}
+
+// syncSubtasks cho việc con theo người nhận của việc cha và ghi MỘT dòng nhật ký trên việc cha.
+// Vì sao cần: việc con còn tên người cũ thì không gỡ được người đó khỏi dự án.
+func syncSubtasks(ctx context.Context, st Store, actor authz.Principal, projectID, parentID uuid.UUID, assignee *uuid.UUID) error {
+	n, err := st.SyncSubtaskAssignee(ctx, parentID, assignee)
+	if err != nil {
+		return fmt.Errorf("sync subtask assignee: %w", err)
+	}
+	return logSubtasksReassigned(ctx, st, actor, projectID, parentID, n, assignee)
 }
 
 // notifyAssigned báo "được giao việc" cho người nhận mới (CF-07). Ghi cùng transaction với thay đổi
@@ -438,7 +451,10 @@ func (s *Service) Claim(ctx context.Context, actor authz.Principal, id uuid.UUID
 		if err := st.SetAssignee(ctx, id, &uid); err != nil {
 			return fmt.Errorf("set assignee: %w", err)
 		}
-		return logAssign(ctx, st, actor, t.ProjectID, id, nil, &uid)
+		if err := logAssign(ctx, st, actor, t.ProjectID, id, nil, &uid); err != nil {
+			return err
+		}
+		return syncSubtasks(ctx, st, actor, t.ProjectID, id, &uid)
 	})
 	if err != nil {
 		return domain.Task{}, err

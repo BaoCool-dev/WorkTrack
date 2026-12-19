@@ -167,6 +167,19 @@ func (f *fakeStore) SetAssignee(_ context.Context, id uuid.UUID, uid *uuid.UUID)
 	return nil
 }
 
+func (f *fakeStore) SyncSubtaskAssignee(_ context.Context, parentID uuid.UUID, uid *uuid.UUID) (int, error) {
+	n := 0
+	for id, t := range f.tasks {
+		same := (t.AssigneeID == nil && uid == nil) || (t.AssigneeID != nil && uid != nil && *t.AssigneeID == *uid)
+		if t.ParentID != nil && *t.ParentID == parentID && !same {
+			t.AssigneeID = uid
+			f.tasks[id] = t
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (f *fakeStore) GetAssignable(_ context.Context, pid, uid uuid.UUID) (task.Assignable, bool, error) {
 	a, ok := f.members[pid][uid]
 	return a, ok, nil

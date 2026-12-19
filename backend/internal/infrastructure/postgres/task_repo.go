@@ -288,6 +288,15 @@ func (r *TaskRepo) SetAssignee(ctx context.Context, id uuid.UUID, assignee *uuid
 	return affected(n, domain.ErrTaskNotFound)
 }
 
+// SyncSubtaskAssignee gán người nhận của mọi việc con theo việc cha; trả số việc con đã đổi.
+func (r *TaskRepo) SyncSubtaskAssignee(ctx context.Context, parentID uuid.UUID, assignee *uuid.UUID) (int, error) {
+	n, err := r.q.SyncSubtaskAssignee(ctx, sqlcgen.SyncSubtaskAssigneeParams{ParentTaskID: parentID, AssigneeID: nullUUID(assignee)})
+	if err != nil {
+		return 0, fmt.Errorf("postgres.TaskRepo sync subtask assignee: %w", err)
+	}
+	return int(n), nil
+}
+
 // GetAssignable trả vai trò + trạng thái của thành viên dự án; ok = false nếu không phải thành viên.
 func (r *TaskRepo) GetAssignable(ctx context.Context, projectID, userID uuid.UUID) (task.Assignable, bool, error) {
 	x, err := r.q.GetAssignableMember(ctx, sqlcgen.GetAssignableMemberParams{ProjectID: projectID, UserID: userID})
