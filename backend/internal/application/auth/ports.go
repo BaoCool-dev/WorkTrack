@@ -21,6 +21,9 @@ type UserStore interface {
 	// Activate đặt mật khẩu và chuyển sang active nếu token còn khớp và còn hạn tại now;
 	// ngược lại domain.ErrActivationTokenInvalid.
 	Activate(ctx context.Context, id uuid.UUID, tokenHash []byte, passwordHash string, now time.Time) error
+	// ResetPassword đổi mật khẩu của tài khoản đang active, gỡ khóa đăng nhập tạm và thu hồi mọi refresh token
+	// trong cùng một thao tác, nếu token còn khớp và còn hạn tại now; ngược lại domain.ErrActivationTokenInvalid.
+	ResetPassword(ctx context.Context, id uuid.UUID, tokenHash []byte, passwordHash string, now time.Time) error
 	// RegisterLoginFailure tăng bộ đếm sai mật khẩu nguyên tử; lần thứ maxFailures (≥ 1) khóa tới
 	// now+lockFor và đặt lại bộ đếm. Trả locked_until sau cập nhật (nil nếu chưa từng khóa).
 	// Đang khóa tại now → domain.ErrAccountLocked, không cộng dồn; user không còn → domain.ErrUserNotFound.

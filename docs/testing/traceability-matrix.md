@@ -47,6 +47,9 @@
 | 19 | Gửi lại kích hoạt: UUID sai → 400 | âm | api `TestResendActivation_BadUUID_Returns400_CF01`; acc `TestResendActivation_Errors_CF01` | — |
 | 20 | B11: seed 1 tài khoản mỗi vai trò, mật khẩu ngẫu nhiên đạt chính sách | dương | seed `TestSeedUsers_OnePerRole_B11`; tok `TestNewPassword_SatisfiesPolicyAndIsRandom_CF01_B11` | — |
 | 21 | Trạng thái giao diện: skeleton khi kiểm tra phiên, 404 trong app shell, một `h1` | UX | app "đang kiểm tra phiên → hiện skeleton…", "đường dẫn không tồn tại…", "chỉ có một tiêu đề trang…"; ảnh `docs/testing/evidence/feature-auth/` | — |
+| 22 | QUYEN-1: link đặt lại mật khẩu cho tài khoản active: đổi mật khẩu, thu hồi mọi phiên cũ, gỡ khóa 15 phút, dùng một lần, hết hạn 72 giờ | dương/âm/biên | auth `TestActivate_ResetsPasswordOfActiveUser_CF01`, `TestActivate_ResetTokenRejected_CF01`; api `TestActivationVerify_ReturnsPurpose_CF01`; repo `TestPasswordReset_RevokesSessions_CF01`; app "link đặt lại mật khẩu → chữ của màn đặt lại…" | — |
+| 23 | QUYEN-1: khóa tài khoản hủy link đang chờ; token gắn đúng một người | âm | repo `TestPasswordReset_LockCancelsLink_CF01`, `TestPasswordReset_PendingTokenCannotResetOther_CF01` | — |
+| 24 | QUYEN-1: log máy chủ và activity_log không chứa token, link, mật khẩu | bảo mật | repo `TestPasswordReset_NoTokenInLogs_CF01`; log nginx kiểm tay bằng container | — |
 
 **Khoảng trống đã biết:** chưa có E2E Playwright tự động (đã đi tay bằng Playwright MCP, ảnh trong `evidence/feature-auth/`). Màn tạo người dùng thuộc CF-02 nên chỉ kiểm qua API (mục C, 2026-11-20).
 

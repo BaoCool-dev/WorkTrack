@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { Link2Off } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -9,6 +9,7 @@ import { messages } from '@/shared/lib/messages'
 import { Button, EmptyState, ErrorState, FormAlert, Input, Skeleton, useToast } from '@/shared/ui'
 import { authApi } from '../api/auth'
 import { activateSchema, type ActivateValues } from '../model/schemas'
+import type { ActivationInfo } from '../model/types'
 import { AuthCard } from './AuthCard'
 
 const t = messages.auth
@@ -16,6 +17,7 @@ const t = messages.auth
 /**
  * /activate?token=… — token đọc một lần rồi xóa khỏi thanh địa chỉ
  * (không nằm lại trong lịch sử trình duyệt hay bị chia sẻ nhầm).
+ * Dùng chung cho kích hoạt lần đầu và đặt lại mật khẩu; server cho biết link thuộc loại nào (`purpose`).
  */
 export function ActivateView() {
   const [params, setParams] = useSearchParams()
@@ -25,9 +27,23 @@ export function ActivateView() {
     if (params.has('token')) setParams({}, { replace: true })
   }, [params, setParams])
 
+  const verify = useQuery({
+    queryKey: ['auth', 'activation', token],
+    queryFn: () => authApi.verifyActivation(token),
+    enabled: token !== '',
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+  const text = t.setPassword[verify.data?.purpose ?? 'unknown']
+
   return (
-    <AuthCard title={t.activateTitle} subtitle={t.activateSubtitle}>
-      {token ? <VerifiedActivation token={token} /> : <LinkProblem title={t.linkMissingTitle} />}
+    <AuthCard title={text.title} subtitle={text.subtitle}>
+      {token ? (
+        <VerifiedActivation token={token} verify={verify} />
+      ) : (
+        <LinkProblem title={t.linkMissingTitle} />
+      )}
     </AuthCard>
   )
 }
@@ -61,15 +77,13 @@ function LinkProblem({
   )
 }
 
-function VerifiedActivation({ token }: { token: string }) {
-  const verify = useQuery({
-    queryKey: ['auth', 'activation', token],
-    queryFn: () => authApi.verifyActivation(token),
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-  })
-
+function VerifiedActivation({
+  token,
+  verify,
+}: {
+  token: string
+  verify: UseQueryResult<ActivationInfo>
+}) {
   if (verify.isPending) {
     return (
       <div role="status" aria-label={t.verifying} className="flex flex-col gap-4">
@@ -103,18 +117,12 @@ function VerifiedActivation({ token }: { token: string }) {
       />
     )
   }
-  return <ActivateForm token={token} email={verify.data.email} fullName={verify.data.fullName} />
+  return <ActivateForm token={token} info={verify.data} />
 }
 
-function ActivateForm({
-  token,
-  email,
-  fullName,
-}: {
-  token: string
-  email: string
-  fullName: string
-}) {
+function ActivateForm({ token, info }: { token: string; info: ActivationInfo }) {
+  const { email, fullName } = info
+  const text = t.setPassword[info.purpose]
   const navigate = useNavigate()
   const toast = useToast()
   const {
@@ -125,7 +133,7 @@ function ActivateForm({
   const activate = useMutation({
     mutationFn: (password: string) => authApi.activate(token, password),
     onSuccess: () => {
-      toast.show(t.activated)
+      toast.show(text.done)
       void navigate('/login', { replace: true })
     },
   })
@@ -169,7 +177,7 @@ function ActivateForm({
         {...register('confirm')}
       />
       <Button type="submit" loading={activate.isPending}>
-        {activate.isPending ? t.submittingActivate : t.submitActivate}
+        {activate.isPending ? text.submitting : text.submit}
       </Button>
     </form>
   )

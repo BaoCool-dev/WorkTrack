@@ -58,7 +58,7 @@ var domainErrors = []struct {
 	{domain.ErrAccountNotActive, httpError{http.StatusForbidden, "AUTH_ACCOUNT_NOT_ACTIVE", "Tài khoản chưa được kích hoạt, vui lòng kiểm tra email"}},
 	{domain.ErrSessionAccountDisabled, httpError{http.StatusUnauthorized, "ACCOUNT_DISABLED", "Tài khoản đã bị khóa, vui lòng liên hệ quản trị viên"}},
 	{domain.ErrAccountDisabled, httpError{http.StatusForbidden, "AUTH_ACCOUNT_DISABLED", "Tài khoản đã bị vô hiệu hóa, vui lòng liên hệ quản trị viên"}},
-	{domain.ErrActivationTokenInvalid, httpError{http.StatusBadRequest, "ACTIVATION_TOKEN_INVALID", "Liên kết kích hoạt không hợp lệ hoặc đã hết hạn"}},
+	{domain.ErrActivationTokenInvalid, httpError{http.StatusBadRequest, "ACTIVATION_TOKEN_INVALID", "Liên kết không hợp lệ hoặc đã hết hạn"}},
 	{domain.ErrPasswordTooWeak, httpError{http.StatusUnprocessableEntity, "PASSWORD_TOO_WEAK", "Mật khẩu cần tối thiểu 8 ký tự, có cả chữ và số"}},
 	{domain.ErrEmailTaken, httpError{http.StatusConflict, "USER_EMAIL_TAKEN", "Email này đã có tài khoản. Hãy tìm người đó trong Danh sách nhân sự hoặc dùng email khác."}},
 	{domain.ErrInvalidRole, httpError{http.StatusUnprocessableEntity, "USER_ROLE_INVALID", "Vai trò không hợp lệ"}},

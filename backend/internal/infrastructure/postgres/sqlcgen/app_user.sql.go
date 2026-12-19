@@ -594,6 +594,48 @@ func (q *Queries) RegisterLoginFailure(ctx context.Context, arg RegisterLoginFai
 	return locked_until, err
 }
 
+const resetUserPassword = `-- name: ResetUserPassword :one
+WITH target AS (
+    UPDATE app_user
+    SET password_hash = $1,
+        activation_token_hash = NULL,
+        activation_expires_at = NULL,
+        failed_login_count = 0,
+        locked_until = NULL,
+        updated_at = now()
+    WHERE app_user.id = $2 AND activation_token_hash = $3 AND status = 'active'
+      AND activation_expires_at > $4
+    RETURNING app_user.id
+), revoked AS (
+    UPDATE refresh_token
+    SET revoked_at = $4
+    WHERE user_id IN (SELECT target.id FROM target) AND revoked_at IS NULL
+)
+SELECT target.id FROM target
+`
+
+type ResetUserPasswordParams struct {
+	PasswordHash pgtype.Text        `json:"passwordHash"`
+	ID           uuid.UUID          `json:"id"`
+	TokenHash    []byte             `json:"tokenHash"`
+	Now          pgtype.Timestamptz `json:"now"`
+}
+
+// Đặt lại mật khẩu bằng link (QUYEN-1): tài khoản active dùng lại cột activation_token_hash.
+// Đổi mật khẩu và thu hồi mọi refresh token trong MỘT câu lệnh nên không thể chỉ xong một nửa.
+// Không có dòng nào = token sai, đã dùng, hết hạn, hoặc tài khoản không active.
+func (q *Queries) ResetUserPassword(ctx context.Context, arg ResetUserPasswordParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resetUserPassword,
+		arg.PasswordHash,
+		arg.ID,
+		arg.TokenHash,
+		arg.Now,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const setActivationToken = `-- name: SetActivationToken :execrows
 UPDATE app_user
 SET activation_token_hash = $1,
@@ -636,7 +678,10 @@ func (q *Queries) SetSeedUserOrg(ctx context.Context, arg SetSeedUserOrgParams) 
 
 const setUserStatus = `-- name: SetUserStatus :execrows
 UPDATE app_user
-SET status = $1::text, updated_at = now()
+SET status = $1::text,
+    activation_token_hash = NULL,
+    activation_expires_at = NULL,
+    updated_at = now()
 WHERE id = $2
   AND status = $3::text
   AND $3::text IN ('active', 'disabled')
@@ -650,6 +695,7 @@ type SetUserStatusParams struct {
 }
 
 // CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
+// Xóa luôn link đặt lại mật khẩu đang chờ: khóa rồi mở khóa thì link cũ không dùng lại được (QUYEN-1).
 func (q *Queries) SetUserStatus(ctx context.Context, arg SetUserStatusParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setUserStatus, arg.ToStatus, arg.ID, arg.FromStatus)
 	if err != nil {

@@ -65,6 +65,28 @@ SET status = 'active',
 WHERE id = @id AND activation_token_hash = @token_hash AND status = 'pending'
   AND activation_expires_at > @now;
 
+-- name: ResetUserPassword :one
+-- Đặt lại mật khẩu bằng link (QUYEN-1): tài khoản active dùng lại cột activation_token_hash.
+-- Đổi mật khẩu và thu hồi mọi refresh token trong MỘT câu lệnh nên không thể chỉ xong một nửa.
+-- Không có dòng nào = token sai, đã dùng, hết hạn, hoặc tài khoản không active.
+WITH target AS (
+    UPDATE app_user
+    SET password_hash = @password_hash,
+        activation_token_hash = NULL,
+        activation_expires_at = NULL,
+        failed_login_count = 0,
+        locked_until = NULL,
+        updated_at = now()
+    WHERE app_user.id = @id AND activation_token_hash = @token_hash AND status = 'active'
+      AND activation_expires_at > @now
+    RETURNING app_user.id
+), revoked AS (
+    UPDATE refresh_token
+    SET revoked_at = @now
+    WHERE user_id IN (SELECT target.id FROM target) AND revoked_at IS NULL
+)
+SELECT target.id FROM target;
+
 -- name: SetActivationToken :execrows
 UPDATE app_user
 SET activation_token_hash = @token_hash,
@@ -207,8 +229,12 @@ WHERE id = @id;
 
 -- name: SetUserStatus :execrows
 -- CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
+-- Xóa luôn link đặt lại mật khẩu đang chờ: khóa rồi mở khóa thì link cũ không dùng lại được (QUYEN-1).
 UPDATE app_user
-SET status = @to_status::text, updated_at = now()
+SET status = @to_status::text,
+    activation_token_hash = NULL,
+    activation_expires_at = NULL,
+    updated_at = now()
 WHERE id = @id
   AND status = @from_status::text
   AND @from_status::text IN ('active', 'disabled')

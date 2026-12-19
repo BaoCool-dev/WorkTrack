@@ -366,7 +366,7 @@ describe('Đăng xuất [CF-01]', () => {
 describe('Kích hoạt tài khoản [CF-01][UC02]', () => {
   it('chỉ có một tiêu đề trang (không lồng khung)', async () => {
     setup('/activate')
-    await screen.findByRole('heading', { name: 'Thiếu liên kết kích hoạt' })
+    await screen.findByRole('heading', { name: 'Thiếu liên kết đặt mật khẩu' })
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
   })
 
@@ -378,7 +378,11 @@ describe('Kích hoạt tài khoản [CF-01][UC02]', () => {
         calls++
         return calls === 1
           ? HttpResponse.error()
-          : HttpResponse.json({ email: 'ha.do@worktrack.local', fullName: 'Đỗ Thu Hà' })
+          : HttpResponse.json({
+              email: 'ha.do@worktrack.local',
+              fullName: 'Đỗ Thu Hà',
+              purpose: 'activation',
+            })
       }),
     )
     setup('/activate?token=tok-abc')
@@ -389,7 +393,7 @@ describe('Kích hoạt tài khoản [CF-01][UC02]', () => {
   it('thiếu token → báo thiếu liên kết, có nút về đăng nhập', async () => {
     setup('/activate')
     expect(
-      await screen.findByRole('heading', { name: 'Thiếu liên kết kích hoạt' }),
+      await screen.findByRole('heading', { name: 'Thiếu liên kết đặt mật khẩu' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Về trang đăng nhập' })).toBeInTheDocument()
   })
@@ -401,7 +405,7 @@ describe('Kích hoạt tài khoản [CF-01][UC02]', () => {
           {
             error: {
               code: 'AUTH_ACTIVATION_INVALID',
-              message: 'Liên kết kích hoạt không hợp lệ hoặc đã hết hạn',
+              message: 'Liên kết không hợp lệ hoặc đã hết hạn',
             },
           },
           { status: 400 },
@@ -410,9 +414,9 @@ describe('Kích hoạt tài khoản [CF-01][UC02]', () => {
     )
     setup('/activate?token=cu')
     expect(
-      await screen.findByRole('heading', { name: 'Liên kết kích hoạt không dùng được' }),
+      await screen.findByRole('heading', { name: 'Liên kết không dùng được' }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Liên kết kích hoạt không hợp lệ hoặc đã hết hạn')).toBeInTheDocument()
+    expect(screen.getByText('Liên kết không hợp lệ hoặc đã hết hạn')).toBeInTheDocument()
   })
 
   it('token hợp lệ → xóa token khỏi URL, đặt mật khẩu, toast và về /login', async () => {
@@ -420,7 +424,11 @@ describe('Kích hoạt tài khoản [CF-01][UC02]', () => {
     const activate = vi.fn<(body: unknown) => void>()
     server.use(
       mock.post(`${API}/api/v1/auth/activation/verify`, () =>
-        HttpResponse.json({ email: 'ha.do@worktrack.local', fullName: 'Đỗ Thu Hà' }),
+        HttpResponse.json({
+          email: 'ha.do@worktrack.local',
+          fullName: 'Đỗ Thu Hà',
+          purpose: 'activation',
+        }),
       ),
       mock.post(`${API}/api/v1/auth/activation`, async ({ request }) => {
         activate(await request.json())
@@ -450,5 +458,40 @@ describe('Kích hoạt tài khoản [CF-01][UC02]', () => {
     })
     expect(activate).toHaveBeenCalledWith({ token: 'tok-abc', password: 'matkhau123' })
     expect(screen.getByText('Đã kích hoạt tài khoản. Vui lòng đăng nhập.')).toBeInTheDocument()
+  })
+
+  it('link đặt lại mật khẩu → chữ của màn đặt lại, không nhắc kích hoạt', async () => {
+    const user = userEvent.setup()
+    const submit = vi.fn<(body: unknown) => void>()
+    server.use(
+      mock.post(`${API}/api/v1/auth/activation/verify`, () =>
+        HttpResponse.json({
+          email: 'ha.do@worktrack.local',
+          fullName: 'Đỗ Thu Hà',
+          purpose: 'password_reset',
+        }),
+      ),
+      mock.post(`${API}/api/v1/auth/activation`, async ({ request }) => {
+        submit(await request.json())
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { router } = setup('/activate?token=tok-reset')
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Đặt lại mật khẩu' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/kích hoạt/i)).not.toBeInTheDocument()
+    expect(router.state.location.search).toBe('')
+
+    await user.type(screen.getByLabelText('Mật khẩu mới'), 'matkhaumoi9')
+    await user.type(screen.getByLabelText('Nhập lại mật khẩu'), 'matkhaumoi9')
+    await user.click(screen.getByRole('button', { name: 'Đặt lại mật khẩu' }))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/login')
+    })
+    expect(submit).toHaveBeenCalledWith({ token: 'tok-reset', password: 'matkhaumoi9' })
+    expect(
+      screen.getByText('Đã đặt lại mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới.'),
+    ).toBeInTheDocument()
   })
 })

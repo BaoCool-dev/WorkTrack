@@ -77,10 +77,13 @@ func (f *fakeAuth) Me(_ context.Context, p authz.Principal) (domain.User, error)
 }
 
 func (f *fakeAuth) InspectActivation(_ context.Context, raw string) (domain.User, error) {
-	if raw != "good" {
-		return domain.User{}, domain.ErrActivationTokenInvalid
+	switch raw {
+	case "good":
+		return domain.User{Email: "moi@worktrack.local", FullName: "Lê Văn Cường", Status: domain.UserStatusPending}, nil
+	case "reset":
+		return domain.User{Email: "cu@worktrack.local", FullName: "Trần Thị Bình", Status: domain.UserStatusActive}, nil
 	}
-	return domain.User{Email: "moi@worktrack.local", FullName: "Lê Văn Cường"}, nil
+	return domain.User{}, domain.ErrActivationTokenInvalid
 }
 
 func (f *fakeAuth) Activate(_ context.Context, _, _ string) error { return f.activErr }
@@ -437,6 +440,16 @@ func TestActivationVerify_CF01(t *testing.T) {
 	rec = a.do(t, http.MethodPost, "/api/v1/auth/activation/verify", `{"token":"bad"}`)
 	if rec.Code != http.StatusBadRequest || errCode(t, rec) != "ACTIVATION_TOKEN_INVALID" {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body)
+	}
+}
+
+// QUYEN-1: giao diện dựa vào purpose để hiện "Kích hoạt" hay "Đặt lại mật khẩu".
+func TestActivationVerify_ReturnsPurpose_CF01(t *testing.T) {
+	for token, want := range map[string]string{"good": "activation", "reset": "password_reset"} {
+		rec := newTestAPI(t).do(t, http.MethodPost, "/api/v1/auth/activation/verify", `{"token":"`+token+`"}`)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"purpose":"`+want+`"`) {
+			t.Errorf("token %s: status = %d body=%s, want purpose %s", token, rec.Code, rec.Body, want)
+		}
 	}
 }
 

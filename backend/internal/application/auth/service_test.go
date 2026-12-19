@@ -354,9 +354,72 @@ func TestActivate_InvalidToken_CF01_B7(t *testing.T) {
 		}
 	}
 	u, raw := pendingWithToken(e, t0.Add(time.Hour))
-	e.users.byID[u.ID].Status = domain.UserStatusActive
+	e.users.byID[u.ID].Status = domain.UserStatusDisabled
 	if _, err := e.svc.InspectActivation(ctx, raw); !errors.Is(err, domain.ErrActivationTokenInvalid) {
-		t.Fatalf("đã active: %v", err)
+		t.Fatalf("đã bị khóa: %v", err)
+	}
+}
+
+// QUYEN-1: token của tài khoản đang active là token đặt lại mật khẩu.
+func activeWithResetToken(e *env, u domain.User, exp time.Time) string {
+	raw, hash, _ := securetoken.New()
+	u.ActivationExpiresAt = &exp
+	e.users.byID[u.ID] = &u
+	e.users.tokenHash[u.ID] = hash
+	return raw
+}
+
+func TestActivate_ResetsPasswordOfActiveUser_CF01(t *testing.T) {
+	e := newEnv()
+	ctx := context.Background()
+	u := activeUser(domain.RoleMember)
+	raw := activeWithResetToken(e, u, t0.Add(domain.ActivationTokenTTL))
+
+	got, err := e.svc.InspectActivation(ctx, raw)
+	if err != nil || got.ID != u.ID || got.Status != domain.UserStatusActive {
+		t.Fatalf("inspect: %+v %v", got, err)
+	}
+	if err := e.svc.Activate(ctx, raw, "matkhaumoi9"); err != nil {
+		t.Fatal(err)
+	}
+	if e.users.resetCalls != 1 {
+		t.Fatalf("phải đi qua ResetPassword (thu hồi phiên), gọi %d lần", e.users.resetCalls)
+	}
+	if _, err := e.svc.Login(ctx, u.Email, testPassword); !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("mật khẩu cũ phải bị từ chối: %v", err)
+	}
+	if _, err := e.svc.Login(ctx, u.Email, "matkhaumoi9"); err != nil {
+		t.Fatalf("mật khẩu mới: %v", err)
+	}
+}
+
+func TestActivate_ResetTokenRejected_CF01(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(e *env, id uuid.UUID, raw string)
+	}{
+		{"đúng lúc hết hạn", func(e *env, _ uuid.UUID, _ string) { *e.now = t0.Add(domain.ActivationTokenTTL) }},
+		{"dùng lần hai", func(e *env, _ uuid.UUID, raw string) {
+			if err := e.svc.Activate(context.Background(), raw, "landautien1"); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"tài khoản bị khóa", func(e *env, id uuid.UUID, _ string) { e.users.byID[id].Status = domain.UserStatusDisabled }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := newEnv()
+			u := activeUser(domain.RoleMember)
+			raw := activeWithResetToken(e, u, t0.Add(domain.ActivationTokenTTL))
+			tt.setup(e, u.ID, raw)
+			before := e.users.byID[u.ID].PasswordHash
+			if err := e.svc.Activate(context.Background(), raw, "matkhaumoi9"); !errors.Is(err, domain.ErrActivationTokenInvalid) {
+				t.Fatalf("got %v, want ErrActivationTokenInvalid", err)
+			}
+			if e.users.byID[u.ID].PasswordHash != before {
+				t.Fatal("mật khẩu không được đổi")
+			}
+		})
 	}
 }
 

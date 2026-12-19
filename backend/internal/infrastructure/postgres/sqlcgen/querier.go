@@ -235,6 +235,10 @@ type Querier interface {
 	RemoveProjectMember(ctx context.Context, arg RemoveProjectMemberParams) (int64, error)
 	// Một câu lệnh (nguyên tử): xóa kỹ năng không còn trong danh sách, thêm/cập nhật phần còn lại.
 	ReplaceUserSkills(ctx context.Context, arg ReplaceUserSkillsParams) error
+	// Đặt lại mật khẩu bằng link (QUYEN-1): tài khoản active dùng lại cột activation_token_hash.
+	// Đổi mật khẩu và thu hồi mọi refresh token trong MỘT câu lệnh nên không thể chỉ xong một nửa.
+	// Không có dòng nào = token sai, đã dùng, hết hạn, hoặc tài khoản không active.
+	ResetUserPassword(ctx context.Context, arg ResetUserPasswordParams) (uuid.UUID, error)
 	RevokeRefreshTokenFamily(ctx context.Context, arg RevokeRefreshTokenFamilyParams) error
 	// Thu hồi nguyên tử: 0 dòng nghĩa là token đã bị dùng (xoay vòng B4).
 	RevokeRefreshTokenIfActive(ctx context.Context, arg RevokeRefreshTokenIfActiveParams) (int64, error)
@@ -251,6 +255,7 @@ type Querier interface {
 	// Điều kiện project_id: id lạ của dự án khác lọt vào mảng thì bị bỏ qua, không ghi chéo dự án.
 	SetTaskPositions(ctx context.Context, arg SetTaskPositionsParams) error
 	// CF-01 khóa/mở: chỉ chuyển active <-> disabled; 0 dòng = trạng thái hiện tại không khớp @from_status.
+	// Xóa luôn link đặt lại mật khẩu đang chờ: khóa rồi mở khóa thì link cũ không dùng lại được (QUYEN-1).
 	SetUserStatus(ctx context.Context, arg SetUserStatusParams) (int64, error)
 	// H1: tổng phút một người đã log trong một ngày (theo work_date), trên mọi dự án.
 	SumUserLogMinutesOnDate(ctx context.Context, arg SumUserLogMinutesOnDateParams) (int32, error)
