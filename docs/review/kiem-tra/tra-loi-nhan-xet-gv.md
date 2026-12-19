@@ -21,12 +21,14 @@ Tóm tắt:
 
 Các mã `H-GV*` nằm trong mục "Cần anh quyết" của `docs/review/kiem-tra/audit-validation-role-khac.md`.
 
+**Về "nhật ký" ở mục 1, 2, 7, 8:** nhật ký hoạt động lưu ở bảng `activity_log` và xem qua API `GET /api/v1/projects/{projectID}/activity` (chỉ đọc, dành cho Manager phụ trách dự án và CEO). Giao diện chưa có màn hình xem nhật ký, dự kiến làm ở bản sau.
+
 ---
 
 ## 1. "Trường hợp nếu done mà sau thì chưa thấy done thì phải giải quyết như thế nào"
 
 **Hiện trạng trong code**
-- Việc cha đã Done vẫn kéo về cột đang làm được, nhưng phải nhập lý do. Logic nằm ở `BE/domain/kanban.go:63` (`IsReopen`) và `BE/domain/kanban.go:89` (`ValidateReopenReason`, 1–500 ký tự). Thiếu lý do thì trả 422 `TASK_REOPEN_REASON_REQUIRED` (`BE/transport/httpapi/errors.go:134`).
+- Việc cha đã Done vẫn kéo về cột đang làm được, nhưng phải nhập lý do. Logic nằm ở `BE/domain/kanban.go:63` (`IsReopen`) và `BE/domain/kanban.go:89` (`ValidateReopenReason`, 1–500 ký tự). Thiếu lý do thì trả 422 `TASK_REOPEN_REASON_REQUIRED` (`BE/transport/httpapi/errors.go:139`).
 - Giao diện mở hộp nhập lý do khi kéo việc ra khỏi nhóm done (`FE/features/kanban/components/KanbanBoard.tsx:281`, `ReopenReasonDialog`). Lý do được ghi vào nhật ký hoạt động.
 - Báo cáo lấy **lần vào Done gần nhất** làm ngày hoàn thành (`backend/db/queries/report.sql:7,16-23`). Việc mở lại rồi Done lần nữa sẽ tính theo ngày Done mới.
 - Việc mở lại mà từng được nghiệm thu thì bị tính vào tỷ lệ làm lại (cột `rejected`, `report.sql:14`).
@@ -39,7 +41,7 @@ Các mã `H-GV*` nằm trong mục "Cần anh quyết" của `docs/review/kiem-t
 
 **Hiện trạng trong code**
 - Manager sửa được Story Point ở mọi cột trước Done. Mỗi lần sửa ghi `SP: cũ -> mới` vào nhật ký. Giờ ước tính được tính lại theo SP mới (`BE/application/task/service.go:343-351`).
-- Việc đã Done thì khóa SP (`BE/domain/task.go:105-110`, 409 `TASK_STORY_POINT_LOCKED`, `errors.go:119`). Câu báo hướng dẫn mở lại việc nếu cần đổi. Ô SP trên form bị vô hiệu kèm lý do (`FE/features/tasks/components/TaskFormDialog.tsx:129-130,193`).
+- Việc đã Done thì khóa SP (`BE/domain/task.go:105-110`, 409 `TASK_STORY_POINT_LOCKED`, `errors.go:122`). Câu báo hướng dẫn mở lại việc nếu cần đổi. Ô SP trên form bị vô hiệu kèm lý do (`FE/features/tasks/components/TaskFormDialog.tsx:129-130,193`).
 
 **Đã làm:** commit `f04cc4f`.
 
@@ -52,7 +54,7 @@ Các mã `H-GV*` nằm trong mục "Cần anh quyết" của `docs/review/kiem-t
   - Domain kiểm trùng trong cùng yêu cầu (`BE/domain/project.go:188`).
   - CSDL có unique index trên `lower(name)` (`backend/db/migrations/20261120003549_create_project_tables.sql:58`).
   - Repo đổi lỗi vi phạm unique thành `ErrColumnNameTaken` (`BE/infrastructure/postgres/project_repo.go:77`).
-- Lỗi trả 409 `COLUMN_NAME_TAKEN` kèm câu "Tên cột đã có trong dự án. Hãy đặt tên khác (không phân biệt hoa thường)." (`errors.go:102`). Form cột hiện lỗi ngay tại ô Tên cột.
+- Lỗi trả 409 `COLUMN_NAME_TAKEN` kèm câu "Tên cột đã có trong dự án. Hãy đặt tên khác (không phân biệt hoa thường)." (`errors.go:105`). Form cột hiện lỗi ngay tại ô Tên cột.
 
 **Đã làm:** commit `d8bae64`.
 
@@ -86,7 +88,7 @@ Em đề xuất **(a)**.
 
 **Cập nhật 16/12 (đợt 2): đã làm theo phương án anh chốt `H-GV5(a)`.** Commit `502d830` (API) và `e3f12eb` (giao diện).
 - Báo cáo dự án và Dashboard CEO nhận tham số `from`/`to` (`parsePeriod`, `BE/transport/httpapi/report_handler.go:28`). SP và việc Done được lọc theo ngày Done (`done_at`).
-- Nếu "từ" lớn hơn "đến", API trả 422 `PERIOD_INVALID` và form báo lỗi ngay.
+- Nếu "từ" lớn hơn "đến", API trả 400 `PERIOD_INVALID` và form báo lỗi ngay.
 - Vẫn không có bảng sprint.
 
 **Câu trả lời:** "WorkTrack dùng Kanban liên tục, không chia sprint. Theo cách làm của Scrum, task kéo dài qua 2 sprint thì sprint đầu không được tính điểm. Toàn bộ SP được ghi cho kỳ mà task Done, nên không có chuyện tính 2 lần hay chia nhỏ. Báo cáo có bộ lọc từ ngày đến ngày theo ngày Done, nên thầy chọn kỳ nào thì SP hiện đúng kỳ đó."
@@ -121,7 +123,7 @@ Em đề xuất **(a)**.
 Em đề xuất **(b)** và khóa người nhận sau Done.
 
 **Cập nhật 16/12 (đợt 2): đã làm theo phương án anh chốt `H-GV7(b)` và `H-GV7(d)`.**
-- (d) Sau khi việc Done thì không đổi được người nhận. API trả 422 `TASK_ASSIGNEE_LOCKED`, form khóa ô người nhận và ghi lý do. Commit `d0c5cc1` (API), `e3f12eb` (giao diện).
+- (d) Sau khi việc Done thì không đổi được người nhận. API trả 409 `TASK_ASSIGNEE_LOCKED`, form khóa ô người nhận và ghi lý do. Commit `d0c5cc1` (API), `e3f12eb` (giao diện).
 - (b) Bảng theo người trong báo cáo có thêm cột "SP được ghi nhận". SP của việc gốc đã Done được chia theo tỷ lệ phút mỗi người đã log trên việc đó. Không đổi CSDL. Commit `502d830` (API), `e3f12eb` (giao diện).
 
 **Câu trả lời:** "Hệ thống không tính lương. Nó cung cấp dữ liệu minh bạch để người quản lý quyết định. Khi thay người giữa chừng, SP của task được chia theo tỷ lệ giờ thực tế mỗi người đã log, và báo cáo hiện cột 'SP được ghi nhận' cho từng người. Sau khi task Done thì người nhận bị khóa, nên số liệu đã chốt không đổi được."
@@ -130,7 +132,7 @@ Em đề xuất **(b)** và khóa người nhận sau Done.
 
 **Hiện trạng trong code**
 - Thẻ Kanban hiện "Quá hạn N ngày" cho việc chưa Done (`FE/features/kanban/components/TaskCard.tsx:80`).
-- Gia hạn hoặc bỏ hạn bắt buộc nhập lý do. Logic ở `BE/domain/task.go:120-135`; thiếu lý do trả 422 `TASK_DUE_DATE_REASON_REQUIRED` (`errors.go:120`). Form có ô lý do (`TaskFormDialog.tsx:206-225`). Lý do chỉ ghi vào nhật ký hoạt động.
+- Gia hạn hoặc bỏ hạn bắt buộc nhập lý do. Logic ở `BE/domain/task.go:120-135`; thiếu lý do trả 422 `TASK_DUE_DATE_REASON_REQUIRED` (`errors.go:125`). Form có ô lý do (`TaskFormDialog.tsx:206-225`). Lý do chỉ ghi vào nhật ký hoạt động.
 - Báo cáo tuân thủ (CF-10) xếp việc Done thành đúng hạn / trễ / không có hạn theo **ngày Done so với hạn hiện tại** (`BE/domain/report.go:43-53`). Việc chưa Done mà quá hạn được đếm riêng ở ô "Quá hạn" (`report.go:56-58,180-181`), cả theo dự án lẫn theo từng người.
 
 **Còn 2 chỗ trễ hạn không được ghi nhận** (đưa vào `H-GV8`):
@@ -142,7 +144,7 @@ Ngoài ra hệ thống chưa có cảnh báo trễ hạn chủ động (không c
 **Đã làm:** commit `e8a6c67` (quá hạn N ngày, gia hạn bắt buộc lý do).
 
 **Cập nhật 16/12 (đợt 2): đã làm theo phương án anh chốt `H-GV8(b)` và `H-GV8(d)`.**
-- (d) Việc đã Done không đổi được hạn. API trả 422 `TASK_DUE_DATE_LOCKED`, form khóa ô hạn và ghi lý do. Commit `d0c5cc1` (API), `e3f12eb` (giao diện).
+- (d) Việc đã Done không đổi được hạn. API trả 409 `TASK_DUE_DATE_LOCKED`, form khóa ô hạn và ghi lý do. Commit `d0c5cc1` (API), `e3f12eb` (giao diện).
 - (b) Migration mới thêm `original_due_date` (hạn gốc, giữ nguyên khi gia hạn) và `extension_count` (số lần gia hạn). Báo cáo có thêm cột "Đúng hạn theo hạn gốc" và "Số lần gia hạn", bên cạnh tỷ lệ đúng hạn theo hạn hiện tại. Commit `502d830` (API), `e3f12eb` (giao diện).
 
 **Câu trả lời:** "Trễ hạn được xử lý qua 3 bước:
