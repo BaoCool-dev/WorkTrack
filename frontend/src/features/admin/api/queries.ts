@@ -1,4 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { projectKeys } from '@/features/projects'
+import { reportKeys } from '@/features/reports'
 import type { SkillLevel, UpdateUserInput } from '../model/types'
 import { adminApi, type CatalogKind, type UserListParams } from './adminApi'
 
@@ -105,6 +107,21 @@ export function useSetUserLocked() {
     mutationFn: ({ id, lock }: { id: string; lock: boolean }) =>
       lock ? adminApi.lockUser(id) : adminApi.unlockUser(id),
     onSuccess: invalidate,
+  })
+}
+
+/** Chuyển một dự án `fromUserId` đang phụ trách cho Manager khác. */
+export function useTransferManager(fromUserId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ projectId, managerId }: { projectId: string; managerId: string }) =>
+      adminApi.transferManager(projectId, managerId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: adminKeys.userImpact(fromUserId) })
+      void qc.invalidateQueries({ queryKey: projectKeys.all })
+      // Dashboard công ty hiện tên người phụ trách từng dự án.
+      void qc.invalidateQueries({ queryKey: reportKeys.all })
+    },
   })
 }
 

@@ -32,6 +32,7 @@ type ProjectService interface {
 	ReorderColumns(ctx context.Context, actor authz.Principal, id uuid.UUID, ids []uuid.UUID) (project.Board, error)
 	ReplaceTransitions(ctx context.Context, actor authz.Principal, id uuid.UUID, ts []domain.Transition) (project.Board, error)
 	SetWIPLimit(ctx context.Context, actor authz.Principal, id uuid.UUID, limit int) (domain.Project, error)
+	TransferManager(ctx context.Context, actor authz.Principal, id, managerID uuid.UUID) (domain.Project, error)
 }
 
 type projectHandler struct {
@@ -55,6 +56,10 @@ type projectRequest struct {
 	Status      string  `json:"status" validate:"max=20"`
 	StartDate   *string `json:"startDate"`
 	EndDate     *string `json:"endDate"`
+}
+
+type transferManagerRequest struct {
+	ManagerID uuid.UUID `json:"managerId" validate:"required"`
 }
 
 type addMemberRequest struct {
@@ -315,6 +320,27 @@ func (h *projectHandler) listCandidates(w http.ResponseWriter, r *http.Request) 
 		})
 	}
 	writeJSON(w, http.StatusOK, itemsResponse[projectMemberResponse]{Items: items})
+}
+
+// transferManager chuyển người phụ trách dự án (A1).
+func (h *projectHandler) transferManager(w http.ResponseWriter, r *http.Request) {
+	actor, _ := principalFrom(r.Context())
+	id, err := pathUUID(r, "projectID", errProjectIDInvalid)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	var req transferManagerRequest
+	if err := decodeAndValidate(w, r, h.validate, &req); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	p, err := h.svc.TransferManager(r.Context(), actor, id, req.ManagerID)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toProjectResponse(p))
 }
 
 func (h *projectHandler) addMember(w http.ResponseWriter, r *http.Request) {

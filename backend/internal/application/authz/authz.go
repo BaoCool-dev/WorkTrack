@@ -41,9 +41,11 @@ const (
 	ClaimTask Permission = "tasks.claim"
 	// LockUsers: khóa/mở tài khoản (CF-01). Admin và CEO (CEO kế thừa quyền Admin theo B2).
 	LockUsers Permission = "users.lock"
+	// TransferProject: chuyển người phụ trách dự án (A1). Admin và CEO, kể cả dự án họ không tham gia.
+	TransferProject Permission = "projects.transfer"
 )
 
-var adminPerms = []Permission{ManageUsers, ManageOrg, ManageSettings, LockUsers}
+var adminPerms = []Permission{ManageUsers, ManageOrg, ManageSettings, LockUsers, TransferProject}
 
 // B2: CEO có toàn bộ quyền Admin + xem mọi dự án + Dashboard toàn công ty (chỉ xem).
 // Admin không tạo dự án; chỉ Manager tạo dự án (CLAUDE.md §5.3).

@@ -161,13 +161,13 @@ LEFT JOIN department d ON d.id = u.department_id
 LEFT JOIN job_title j ON j.id = u.job_title_id
 WHERE u.id = @id;
 
--- name: ListActiveManagedProjects :many
--- CF-02: dự án còn hoạt động người này phụ trách, để cảnh báo trước khi đổi vai trò/khóa.
+-- name: ListManagedProjects :many
+-- CF-02: mọi dự án người này phụ trách (gồm dự án đã đóng), để cảnh báo trước khi đổi vai trò/khóa
+-- và để chuyển người phụ trách (A1).
 -- Đặt ở app_user.sql vì trả lời câu hỏi về một tài khoản và do UserRepo dùng.
-SELECT p.id, p.name
+SELECT p.id, p.name, p.status
 FROM project p
 WHERE p.manager_id = @user_id
-  AND p.status IN ('new', 'in_progress', 'paused')
 ORDER BY p.name, p.id;
 
 -- name: GetUserWorkload :one

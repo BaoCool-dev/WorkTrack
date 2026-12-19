@@ -413,31 +413,32 @@ func (q *Queries) GetUserWorkload(ctx context.Context, userID uuid.UUID) (GetUse
 	return i, err
 }
 
-const listActiveManagedProjects = `-- name: ListActiveManagedProjects :many
-SELECT p.id, p.name
+const listManagedProjects = `-- name: ListManagedProjects :many
+SELECT p.id, p.name, p.status
 FROM project p
 WHERE p.manager_id = $1
-  AND p.status IN ('new', 'in_progress', 'paused')
 ORDER BY p.name, p.id
 `
 
-type ListActiveManagedProjectsRow struct {
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
+type ListManagedProjectsRow struct {
+	ID     uuid.UUID `json:"id"`
+	Name   string    `json:"name"`
+	Status string    `json:"status"`
 }
 
-// CF-02: dự án còn hoạt động người này phụ trách, để cảnh báo trước khi đổi vai trò/khóa.
+// CF-02: mọi dự án người này phụ trách (gồm dự án đã đóng), để cảnh báo trước khi đổi vai trò/khóa
+// và để chuyển người phụ trách (A1).
 // Đặt ở app_user.sql vì trả lời câu hỏi về một tài khoản và do UserRepo dùng.
-func (q *Queries) ListActiveManagedProjects(ctx context.Context, userID uuid.UUID) ([]ListActiveManagedProjectsRow, error) {
-	rows, err := q.db.Query(ctx, listActiveManagedProjects, userID)
+func (q *Queries) ListManagedProjects(ctx context.Context, userID uuid.UUID) ([]ListManagedProjectsRow, error) {
+	rows, err := q.db.Query(ctx, listManagedProjects, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListActiveManagedProjectsRow{}
+	items := []ListManagedProjectsRow{}
 	for rows.Next() {
-		var i ListActiveManagedProjectsRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+		var i ListManagedProjectsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Status); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

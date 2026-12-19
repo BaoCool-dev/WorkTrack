@@ -156,6 +156,82 @@ func (f *fakeProjects) ReplaceTransitions(_ context.Context, a authz.Principal, 
 	return sampleBoard(), f.err
 }
 
+func (f *fakeProjects) TransferManager(_ context.Context, a authz.Principal, id, managerID uuid.UUID) (domain.Project, error) {
+	f.hit(a)
+	f.gotUserID = managerID
+	p := sampleProject(id, project.Input{})
+	p.ManagerID = managerID
+	return p, f.err
+}
+
+func TestProjectAPI_TransferManager_CF03(t *testing.T) {
+	pid, uid := uuid.New(), uuid.New()
+	path := "/api/v1/projects/" + pid.String() + "/manager"
+	body := fmt.Sprintf(`{"managerId":%q}`, uid)
+
+	for _, tok := range []string{"valid-admin", "valid-ceo"} {
+		t.Run("200 "+tok, func(t *testing.T) {
+			a, fp := newProjectAPI(t)
+			rec := a.do(t, http.MethodPut, path, body, withToken(tok))
+			if rec.Code != http.StatusOK || fp.gotUserID != uid || fp.gotActor.UserID != tokenUserID(tok) {
+				t.Fatalf("status %d, managerId %v, actor %+v: %s", rec.Code, fp.gotUserID, fp.gotActor, rec.Body)
+			}
+			if s := rec.Body.String(); !strings.Contains(s, pid.String()) || !strings.Contains(s, uid.String()) {
+				t.Fatalf("phải trả dự án với người phụ trách mới: %s", s)
+			}
+		})
+	}
+
+	bad := []struct{ name, path, body, code string }{
+		{"mã dự án sai", "/api/v1/projects/abc/manager", body, "PROJECT_ID_INVALID"},
+		{"thiếu managerId", path, `{}`, "VALIDATION_FAILED"},
+		{"managerId sai dạng", path, `{"managerId":"abc"}`, ""},
+		{"JSON hỏng", path, `{`, "INVALID_JSON"},
+	}
+	for _, tc := range bad {
+		t.Run(tc.name, func(t *testing.T) {
+			a, fp := newProjectAPI(t)
+			rec := a.do(t, http.MethodPut, tc.path, tc.body, withToken("valid-admin"))
+			if rec.Code != http.StatusBadRequest || fp.calls != 0 {
+				t.Fatalf("status %d, gọi service %d lần: %s", rec.Code, fp.calls, rec.Body)
+			}
+			if tc.code != "" && errCode(t, rec) != tc.code {
+				t.Fatalf("mã lỗi %s, muốn %s", errCode(t, rec), tc.code)
+			}
+		})
+	}
+
+	t.Run("401 chưa đăng nhập", func(t *testing.T) {
+		a, fp := newProjectAPI(t)
+		if rec := a.do(t, http.MethodPut, path, body); rec.Code != http.StatusUnauthorized || fp.calls != 0 {
+			t.Fatalf("status %d, gọi service %d lần", rec.Code, fp.calls)
+		}
+	})
+
+	errs := []struct {
+		err       error
+		status    int
+		code, msg string
+	}{
+		{domain.ErrForbidden, http.StatusForbidden, "FORBIDDEN", ""},
+		{domain.ErrProjectNotFound, http.StatusNotFound, "PROJECT_NOT_FOUND", ""},
+		{domain.ErrInvalidProjectManager, http.StatusUnprocessableEntity, "PROJECT_MANAGER_INVALID",
+			"Người nhận phải là Quản lý dự án đang hoạt động. Chọn người khác."},
+		{domain.ErrProjectManagerSame, http.StatusUnprocessableEntity, "PROJECT_MANAGER_SAME",
+			"Người này đang phụ trách dự án rồi."},
+	}
+	for _, tc := range errs {
+		t.Run(tc.code, func(t *testing.T) {
+			a, fp := newProjectAPI(t)
+			fp.err = tc.err
+			rec := a.do(t, http.MethodPut, path, body, withToken("valid-admin"))
+			if rec.Code != tc.status || !strings.Contains(rec.Body.String(), tc.msg) || errCode(t, rec) != tc.code {
+				t.Fatalf("status %d: %s", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
 func newProjectAPI(t *testing.T) (testAPI, *fakeProjects) {
 	t.Helper()
 	fp := &fakeProjects{}

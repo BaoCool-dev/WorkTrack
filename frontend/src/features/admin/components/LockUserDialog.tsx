@@ -5,7 +5,9 @@ import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { Button, Dialog, FormAlert, useToast } from '@/shared/ui'
 import { useSetUserLocked, useUserImpact } from '../api/queries'
+import { openManagedProjects } from '../model/managedProjects'
 import type { AdminUser, UserImpact } from '../model/types'
+import { ManagedProjectsNotice } from './ManagedProjectsNotice'
 
 const t = messages.admin.users
 
@@ -46,9 +48,14 @@ export function LockUserDialog({ user, onClose }: { user: AdminUser; onClose: ()
       description={lock ? <LockDetails impact={impact.data} /> : t.unlockHint}
       icon={
         lock ? (
-          <Lock size={16} strokeWidth={2} aria-hidden className="text-bad" />
+          <Lock size={16} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0 text-bad" />
         ) : (
-          <LockOpen size={16} strokeWidth={2} aria-hidden className="text-ink-muted" />
+          <LockOpen
+            size={16}
+            strokeWidth={2}
+            aria-hidden
+            className="mt-0.5 shrink-0 text-ink-muted"
+          />
         )
       }
       body={error ? <FormAlert message={error} /> : undefined}
@@ -68,20 +75,21 @@ export function LockUserDialog({ user, onClose }: { user: AdminUser; onClose: ()
 }
 
 /**
- * Mô tả khi khóa: câu mặc định + dự án đang phụ trách + số việc chưa xong (nguyên tắc 16/12/2026:
+ * Mô tả khi khóa: câu mặc định + số việc chưa xong + khung dự án đang phụ trách (nguyên tắc 16/12/2026:
  * vẫn cho khóa nhưng nói rõ ảnh hưởng). Chưa có số liệu (đang tải/lỗi) → chỉ câu mặc định.
  */
 function LockDetails({ impact }: { impact: UserImpact | undefined }) {
   return (
     <>
       <span className="block">{t.lockHint}</span>
-      {impact && impact.managedProjects.length > 0 && (
-        <span className="block">
-          {t.lockManaged(impact.managedProjects.map((p) => p.name).join(', '))}
-        </span>
-      )}
       {impact && impact.openTaskCount > 0 && (
         <span className="block">{t.lockOpenTasks(formatNumber(impact.openTaskCount))}</span>
+      )}
+      {impact && (
+        <ManagedProjectsNotice
+          projects={openManagedProjects(impact)}
+          action={t.lockManagedAction}
+        />
       )}
     </>
   )

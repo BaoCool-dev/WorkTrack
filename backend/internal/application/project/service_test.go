@@ -27,6 +27,8 @@ type fakeStore struct {
 	locks       int
 	lastFilter  project.Filter
 	acts        []activity.Entry
+	shareLocks  []uuid.UUID // người được đọc bằng GetCandidateForShare
+	onLock      func()      // giả lập yêu cầu khác commit ngay trước khi ta lấy được khóa
 }
 
 func newFake() *fakeStore {
@@ -110,6 +112,9 @@ func (f *fakeStore) Lock(_ context.Context, id uuid.UUID) error {
 		return domain.ErrProjectNotFound
 	}
 	f.locks++
+	if f.onLock != nil {
+		f.onLock()
+	}
 	return nil
 }
 
@@ -141,6 +146,16 @@ func (f *fakeStore) UpdateWIPLimit(_ context.Context, id uuid.UUID, limit int) e
 		return domain.ErrProjectNotFound
 	}
 	p.WIPLimit = limit
+	f.projects[id] = p
+	return nil
+}
+
+func (f *fakeStore) UpdateManager(_ context.Context, id, managerID uuid.UUID) error {
+	p, ok := f.projects[id]
+	if !ok {
+		return domain.ErrProjectNotFound
+	}
+	p.ManagerID, p.ManagerName = managerID, f.users[managerID].FullName
 	f.projects[id] = p
 	return nil
 }
@@ -183,6 +198,11 @@ func (f *fakeStore) GetCandidate(_ context.Context, uid uuid.UUID) (domain.Membe
 		return domain.MemberCandidate{}, domain.ErrUserNotFound
 	}
 	return c, nil
+}
+
+func (f *fakeStore) GetCandidateForShare(ctx context.Context, uid uuid.UUID) (domain.MemberCandidate, error) {
+	f.shareLocks = append(f.shareLocks, uid)
+	return f.GetCandidate(ctx, uid)
 }
 
 func (f *fakeStore) ListColumns(_ context.Context, pid uuid.UUID) ([]domain.BoardColumn, error) {
@@ -873,6 +893,177 @@ func TestSetWIPLimit_Range_CF05(t *testing.T) {
 		if _, err := svc.SetWIPLimit(context.Background(), mgrA, p.ID, n); err != nil {
 			t.Fatalf("wip %d: %v", n, err)
 		}
+	}
+}
+
+// setupTransfer: dự án do mgrA phụ trách, mgrB là Manager đang hoạt động nhưng chưa tham gia.
+func setupTransfer(t *testing.T) (*project.Service, *fakeStore, domain.Project) {
+	t.Helper()
+	svc, st, p := setup(t)
+	st.users[mgrA.UserID] = domain.MemberCandidate{UserID: mgrA.UserID, FullName: "An", Role: domain.RoleManager, Status: domain.UserStatusActive}
+	st.users[mgrB.UserID] = domain.MemberCandidate{UserID: mgrB.UserID, FullName: "Bình", Role: domain.RoleManager, Status: domain.UserStatusActive}
+	p.ManagerName = "An"
+	st.projects[p.ID] = p
+	st.acts, st.locks = nil, 0
+	return svc, st, p
+}
+
+func TestTransferManager_Success_CF03(t *testing.T) {
+	for _, actor := range []authz.Principal{admin, ceo} {
+		t.Run(string(actor.Role), func(t *testing.T) {
+			svc, st, p := setupTransfer(t)
+			got, err := svc.TransferManager(context.Background(), actor, p.ID, mgrB.UserID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.ManagerID != mgrB.UserID || got.ManagerName != "Bình" || st.projects[p.ID].ManagerID != mgrB.UserID {
+				t.Fatalf("người phụ trách = %+v", got)
+			}
+			if !st.members[p.ID][mgrA.UserID] || !st.members[p.ID][mgrB.UserID] {
+				t.Fatalf("người cũ và người mới đều phải là thành viên: %v", st.members[p.ID])
+			}
+			if st.locks != 1 {
+				t.Fatalf("phải khóa dự án đúng một lần, nhận %d", st.locks)
+			}
+			if len(st.shareLocks) != 1 || st.shareLocks[0] != mgrB.UserID {
+				t.Fatalf("phải đọc người nhận kèm khóa FOR SHARE, nhận %v", st.shareLocks)
+			}
+			if len(st.acts) != 1 {
+				t.Fatalf("nhật ký = %+v", st.acts)
+			}
+			e := st.acts[0]
+			if e.ActorID != actor.UserID || e.Action != activity.ActionUpdate || e.EntityType != activity.EntityProject ||
+				e.EntityID != p.ID || !strings.Contains(e.Detail, "chuyển người phụ trách An → Bình") {
+				t.Fatalf("nhật ký = %+v", e)
+			}
+		})
+	}
+}
+
+func TestTransferManager_AlreadyMember_CF03(t *testing.T) {
+	svc, st, p := setupTransfer(t)
+	st.members[p.ID][mgrB.UserID] = true
+	if _, err := svc.TransferManager(context.Background(), admin, p.ID, mgrB.UserID); err != nil {
+		t.Fatal(err)
+	}
+	if st.projects[p.ID].ManagerID != mgrB.UserID || len(st.members[p.ID]) != 2 {
+		t.Fatalf("dự án %+v, thành viên %v", st.projects[p.ID], st.members[p.ID])
+	}
+}
+
+func TestTransferManager_InvalidRecipient_CF03(t *testing.T) {
+	cases := []struct {
+		name string
+		user *domain.MemberCandidate // nil: không tồn tại
+	}{
+		{"không tồn tại", nil},
+		{"Member", &domain.MemberCandidate{Role: domain.RoleMember, Status: domain.UserStatusActive}},
+		{"Admin", &domain.MemberCandidate{Role: domain.RoleAdmin, Status: domain.UserStatusActive}},
+		{"CEO", &domain.MemberCandidate{Role: domain.RoleCEO, Status: domain.UserStatusActive}},
+		{"Manager chờ kích hoạt", &domain.MemberCandidate{Role: domain.RoleManager, Status: domain.UserStatusPending}},
+		{"Manager đã khóa", &domain.MemberCandidate{Role: domain.RoleManager, Status: domain.UserStatusDisabled}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, st, p := setupTransfer(t)
+			id := uuid.New()
+			if tc.user != nil {
+				tc.user.UserID = id
+				st.users[id] = *tc.user
+			}
+			_, err := svc.TransferManager(context.Background(), admin, p.ID, id)
+			expectErr(t, err, domain.ErrInvalidProjectManager)
+			if st.projects[p.ID].ManagerID != mgrA.UserID || st.members[p.ID][id] || len(st.acts) != 0 {
+				t.Fatal("bị từ chối thì không được đổi gì")
+			}
+		})
+	}
+}
+
+func TestTransferManager_SameManager_CF03(t *testing.T) {
+	svc, st, p := setupTransfer(t)
+	// Người đang phụ trách đã bị khóa: vẫn báo trùng, vì xét trùng trước rồi mới xét hợp lệ.
+	locked := st.users[mgrA.UserID]
+	locked.Status = domain.UserStatusDisabled
+	st.users[mgrA.UserID] = locked
+	_, err := svc.TransferManager(context.Background(), admin, p.ID, mgrA.UserID)
+	expectErr(t, err, domain.ErrProjectManagerSame)
+	if len(st.acts) != 0 {
+		t.Fatal("không đổi thì không ghi nhật ký")
+	}
+}
+
+func TestTransferManager_Forbidden_CF03(t *testing.T) {
+	svc, st, p := setupTransfer(t)
+	for name, actor := range map[string]authz.Principal{"Manager phụ trách": mgrA, "Manager khác": mgrB, "Member": member} {
+		t.Run(name, func(t *testing.T) {
+			// Dự án không có cũng trả 403, để không dò được dự án nào tồn tại.
+			for _, id := range []uuid.UUID{p.ID, uuid.New()} {
+				_, err := svc.TransferManager(context.Background(), actor, id, mgrB.UserID)
+				expectErr(t, err, domain.ErrForbidden)
+			}
+		})
+	}
+	if st.projects[p.ID].ManagerID != mgrA.UserID || st.locks != 0 {
+		t.Fatal("không có quyền thì không được đụng tới dự án")
+	}
+}
+
+func TestTransferManager_ClosedProject_CF03(t *testing.T) {
+	for _, status := range []domain.ProjectStatus{"completed", "cancelled"} {
+		t.Run(string(status), func(t *testing.T) {
+			svc, st, p := setupTransfer(t)
+			p.Status = status
+			st.projects[p.ID] = p
+			got, err := svc.TransferManager(context.Background(), admin, p.ID, mgrB.UserID)
+			if err != nil || got.ManagerID != mgrB.UserID || got.Status != status {
+				t.Fatalf("dự án đã đóng vẫn chuyển được và giữ trạng thái: %+v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestTransferManager_NotFound_CF03(t *testing.T) {
+	svc, _, _ := setupTransfer(t)
+	for _, actor := range []authz.Principal{admin, ceo} {
+		_, err := svc.TransferManager(context.Background(), actor, uuid.New(), mgrB.UserID)
+		expectErr(t, err, domain.ErrProjectNotFound)
+	}
+}
+
+// Dự án được chuyển đi ngay khi Manager cũ đang chờ khóa: mọi thao tác cấu hình của người cũ phải nhận 403.
+func TestTransferManager_OldManagerLosesRace_CF03(t *testing.T) {
+	ops := map[string]func(*project.Service, uuid.UUID) error{
+		"sửa dự án": func(s *project.Service, id uuid.UUID) error {
+			_, err := s.Update(context.Background(), mgrA, id, project.Input{Name: "Tên mới"})
+			return err
+		},
+		"đặt WIP": func(s *project.Service, id uuid.UUID) error {
+			_, err := s.SetWIPLimit(context.Background(), mgrA, id, 3)
+			return err
+		},
+		"thêm cột": func(s *project.Service, id uuid.UUID) error {
+			_, err := s.AddColumn(context.Background(), mgrA, id, "QA", "in_progress")
+			return err
+		},
+		"gỡ người vừa nhận dự án": func(s *project.Service, id uuid.UUID) error {
+			return s.RemoveMember(context.Background(), mgrA, id, mgrB.UserID)
+		},
+	}
+	for name, op := range ops {
+		t.Run(name, func(t *testing.T) {
+			svc, st, p := setupTransfer(t)
+			st.members[p.ID][mgrB.UserID] = true
+			st.onLock = func() {
+				if err := st.UpdateManager(context.Background(), p.ID, mgrB.UserID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			expectErr(t, op(svc, p.ID), domain.ErrForbidden)
+			if !st.members[p.ID][mgrB.UserID] || len(st.acts) != 0 {
+				t.Fatal("bị từ chối thì không được đổi gì")
+			}
+		})
 	}
 }
 

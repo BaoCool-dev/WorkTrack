@@ -24,6 +24,7 @@ import {
   useUpdateUser,
 } from '../api/queries'
 import { departmentOptions, flattenDepartments } from '../model/departmentTree'
+import { openManagedProjects } from '../model/managedProjects'
 import { userFormSchema, type UserFormInput, type UserFormValues } from '../model/schemas'
 import {
   ROLES,
@@ -32,6 +33,7 @@ import {
   type Department,
   type UserImpact,
 } from '../model/types'
+import { ManagedProjectsNotice } from './ManagedProjectsNotice'
 
 const t = messages.admin.userForm
 
@@ -187,7 +189,7 @@ function UserForm({
     setServerError(null)
     if (user && !isSelf && values.role !== user.role) {
       const impact = await fetchImpact(user.id).catch(() => null)
-      if (!impact || impact.memberProjectCount > 0 || impact.managedProjects.length > 0) {
+      if (!impact || impact.memberProjectCount > 0 || openManagedProjects(impact).length > 0) {
         setRoleConfirm({ values, impact })
         return
       }
@@ -316,7 +318,7 @@ function isDemotion(from: Role, to: Role): boolean {
 
 function RoleChangeDetails({ from, impact }: { from: Role; impact: UserImpact | null }) {
   if (!impact) return null
-  const managed = from === 'manager' ? impact.managedProjects : []
+  const managed = from === 'manager' ? openManagedProjects(impact) : []
   return (
     <>
       {impact.memberProjectCount > 0 && (
@@ -324,9 +326,7 @@ function RoleChangeDetails({ from, impact }: { from: Role; impact: UserImpact | 
           {t.roleChangeProjects(formatNumber(impact.memberProjectCount))}
         </span>
       )}
-      {managed.length > 0 && (
-        <span className="block">{t.roleChangeManaged(managed.map((p) => p.name).join(', '))}</span>
-      )}
+      <ManagedProjectsNotice projects={managed} action={t.roleChangeManagedAction} />
     </>
   )
 }

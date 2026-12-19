@@ -12,3 +12,4 @@ Mỗi chỗ code khác báo cáo / Bản cam kết: Claude nêu cách làm + ư�
 | 6 | Admin | Màn nhân sự: danh sách trái/chi tiết phải, nút "ghi nhận nghỉ việc" (4.3.11.8) | Wireframe | Bảng + hộp thoại, nút "Khóa" | **Chưa chốt** | — | — | — |
 | 7 | Admin | Thanh trên chứa tài khoản (Bảng 4.40) | Topbar | Tài khoản ở đáy sidebar | Sửa quyển (đề xuất) | 5 phút | Chưa chốt | — |
 | 8 | Chung | Phím tắt `N` tạo việc, `/` tìm kiếm (design-system §8, checklist G12) | Có trong thiết kế | Chưa làm (không có chỗ bắt phím) | **Chưa chốt** — Làm (~30 phút) hay bỏ khỏi thiết kế | ~30 phút | — | — |
+| 9 | Admin, CEO | A1: chuyển người phụ trách dự án (CF-02, CF-03) | Không nêu bàn giao dự án | Admin/CEO chuyển từng dự án ở trang Nhân sự; người cũ vẫn là thành viên | Làm | — | Code xong 19/12 (fix/chuyen-phu-trach), chờ kiểm tay | Thêm vào quyền của Quản trị viên và Giám đốc: chuyển người phụ trách dự án |

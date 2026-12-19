@@ -26,6 +26,7 @@ func TestCan_Matrix_CF01_B2(t *testing.T) {
 		{authz.ManageSettings, []domain.Role{domain.RoleAdmin, domain.RoleCEO}},
 		{authz.ClaimTask, []domain.Role{domain.RoleMember}},
 		{authz.LockUsers, []domain.Role{domain.RoleAdmin, domain.RoleCEO}},
+		{authz.TransferProject, []domain.Role{domain.RoleAdmin, domain.RoleCEO}},
 	}
 	for _, tc := range cases {
 		for _, role := range domain.Roles {

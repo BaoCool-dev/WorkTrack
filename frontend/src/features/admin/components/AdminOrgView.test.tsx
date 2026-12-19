@@ -880,7 +880,7 @@ describe('Validation và hộp xác nhận (chốt 16/12/2026)', () => {
   })
 
   function mockImpact(impact: {
-    managedProjects: { id: string; name: string }[]
+    managedProjects: { id: string; name: string; status: string }[]
     memberProjectCount: number
     openTaskCount: number
   }) {
@@ -913,6 +913,8 @@ describe('Validation và hộp xác nhận (chốt 16/12/2026)', () => {
     let ask = within(await screen.findByRole('dialog', { name: title }))
     expect(calls).toEqual(['u-1'])
     expect(ask.getByText(messages.admin.userForm.roleChangeProjects('2'))).toBeVisible()
+    // Không phụ trách dự án nào → không có khung cảnh báo.
+    expect(ask.queryByText(/Đang phụ trách/)).toBeNull()
     await user.click(ask.getByRole('button', { name: messages.admin.userForm.roleChangeBack }))
     expect(await screen.findByRole('dialog', { name: 'Sửa thông tin nhân sự' })).toBeVisible()
     expect(cap.bodies).toEqual([])
@@ -969,8 +971,10 @@ describe('Validation và hộp xác nhận (chốt 16/12/2026)', () => {
     const cap = mockAdminApi()
     mockImpact({
       managedProjects: [
-        { id: 'p-1', name: 'Cổng thông tin khách hàng' },
-        { id: 'p-2', name: 'Tích hợp VNPay' },
+        { id: 'p-1', name: 'Cổng thông tin khách hàng', status: 'in_progress' },
+        { id: 'p-2', name: 'Tích hợp VNPay', status: 'new' },
+        // Dự án đã đóng không nhắc khi đổi vai trò.
+        { id: 'p-3', name: 'Website cũ', status: 'cancelled' },
       ],
       memberProjectCount: 2,
       openTaskCount: 0,
@@ -990,10 +994,13 @@ describe('Validation và hộp xác nhận (chốt 16/12/2026)', () => {
         ),
       }),
     )
+    expect(ask.getByText('Đang phụ trách 2 dự án')).toBeVisible()
+    expect(ask.getAllByRole('listitem').map((i) => i.textContent)).toEqual([
+      'Cổng thông tin khách hàng',
+      'Tích hợp VNPay',
+    ])
     expect(
-      ask.getByText(
-        messages.admin.userForm.roleChangeManaged('Cổng thông tin khách hàng, Tích hợp VNPay'),
-      ),
+      ask.getByText('Trước khi đổi vai trò, hãy chuyển các dự án này: menu ⋯ → Chuyển dự án.'),
     ).toBeVisible()
     await user.click(ask.getByRole('button', { name: messages.admin.userForm.roleChangeConfirm }))
     expect(await screen.findByText('Đã lưu thông tin nhân sự')).toBeInTheDocument()

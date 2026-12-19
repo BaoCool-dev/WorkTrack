@@ -4,10 +4,12 @@ package postgres
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/account"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
@@ -48,6 +50,166 @@ func TestProjectRepo_NameNFCDuplicate_CF03(t *testing.T) {
 	}
 	if _, err := svc.AddColumn(ctx, mgr, p.ID, "Chờ duyệt", "in_progress"); !errors.Is(err, domain.ErrColumnNameTaken) {
 		t.Fatalf("trùng tên cột dạng tổ hợp NFD: %v", err)
+	}
+}
+
+// A1: chuyển người phụ trách trên Postgres thật, gồm khóa ngoại fk_project_manager_member lúc COMMIT.
+func TestProjectRepo_TransferManager_CF03(t *testing.T) {
+	pool := newTestPool(t)
+	ctx := t.Context()
+	users := NewUserRepo(pool)
+	oldID := newIntegrationUser(t, users, "transfer-old@worktrack.local", domain.RoleManager)
+	newID := newIntegrationUser(t, users, "transfer-new@worktrack.local", domain.RoleManager)
+	admin := authz.Principal{UserID: newIntegrationUser(t, users, "transfer-admin@worktrack.local", domain.RoleAdmin), Role: domain.RoleAdmin}
+	svc := project.NewService(NewProjectRepo(pool), NewProjectTx(pool))
+	p, err := svc.Create(ctx, authz.Principal{UserID: oldID, Role: domain.RoleManager}, project.Input{Name: "Dự án chuyển giao"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Người nhận còn chờ kích hoạt: từ chối, không để lại thành viên thừa.
+	if _, err := svc.TransferManager(ctx, admin, p.ID, newID); !errors.Is(err, domain.ErrInvalidProjectManager) {
+		t.Fatalf("người nhận chờ kích hoạt: %v", err)
+	}
+	if ok, err := NewProjectRepo(pool).IsMember(ctx, p.ID, newID); err != nil || ok {
+		t.Fatalf("bị từ chối thì không được thêm thành viên: %v, %v", ok, err)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE app_user SET status = 'active', password_hash = 'x' WHERE id = $1`, newID); err != nil {
+		t.Fatal(err)
+	}
+	setProjectStatus(t, pool, p.ID, "completed") // dự án đã đóng vẫn chuyển được
+	got, err := svc.TransferManager(ctx, admin, p.ID, newID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ManagerID != newID || got.ManagerName != "transfer-new@worktrack.local" || got.MemberCount != 2 || got.Status != "completed" {
+		t.Errorf("dự án trả về = %+v", got)
+	}
+	// Đọc lại ngoài transaction để chắc đã COMMIT; người cũ vẫn là thành viên.
+	repo := NewProjectRepo(pool)
+	if saved, err := repo.Get(ctx, p.ID); err != nil || saved.ManagerID != newID {
+		t.Errorf("sau commit: %+v, %v", saved, err)
+	}
+	if ok, err := repo.IsMember(ctx, p.ID, oldID); err != nil || !ok {
+		t.Errorf("người cũ phải còn là thành viên: %v, %v", ok, err)
+	}
+	var logs int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM activity_log WHERE project_id = $1 AND actor_id = $2
+		AND action = 'update' AND entity_type = 'project' AND detail LIKE '%chuyển người phụ trách%'`, p.ID, admin.UserID).Scan(&logs); err != nil || logs != 1 {
+		t.Errorf("nhật ký = %d dòng, %v", logs, err)
+	}
+
+	if _, err := svc.TransferManager(ctx, admin, p.ID, newID); !errors.Is(err, domain.ErrProjectManagerSame) {
+		t.Errorf("chuyển cho chính người đang phụ trách: %v", err)
+	}
+	if err := repo.UpdateManager(ctx, uuid.New(), newID); !errors.Is(err, domain.ErrProjectNotFound) {
+		t.Errorf("dự án không tồn tại: %v", err)
+	}
+}
+
+// Người nhận bị khóa hoặc đổi vai trò (chưa commit) đúng lúc đang chuyển: lệnh chuyển phải chờ rồi xét
+// theo trạng thái mới, không để dự án rơi vào tay người vừa mất quyền.
+func TestProjectRepo_TransferManager_RecipientChangedConcurrently_CF03(t *testing.T) {
+	pool := newTestPool(t)
+	ctx := t.Context()
+	users := NewUserRepo(pool)
+	svc := project.NewService(NewProjectRepo(pool), NewProjectTx(pool))
+	owner := authz.Principal{UserID: activeUser(t, pool, users, "race-owner@it.local", domain.RoleManager), Role: domain.RoleManager}
+	admin := authz.Principal{UserID: activeUser(t, pool, users, "race-admin@it.local", domain.RoleAdmin), Role: domain.RoleAdmin}
+	const setRole = `UPDATE app_user SET role_id = (SELECT id FROM role WHERE code = '%s') WHERE id = $1`
+
+	cases := []struct {
+		name, email string
+		role        domain.Role
+		change      string
+		want        error
+	}{
+		{"bị khóa", "race-1@it.local", domain.RoleManager, `UPDATE app_user SET status = 'disabled' WHERE id = $1`, domain.ErrInvalidProjectManager},
+		{"bị hạ vai trò", "race-2@it.local", domain.RoleManager, fmt.Sprintf(setRole, "member"), domain.ErrInvalidProjectManager},
+		{"vừa được nâng quyền", "race-3@it.local", domain.RoleMember, fmt.Sprintf(setRole, "manager"), nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			to := activeUser(t, pool, users, tc.email, tc.role)
+			p, err := svc.Create(ctx, owner, project.Input{Name: "Dự án " + tc.name})
+			if err != nil {
+				t.Fatal(err)
+			}
+			tx, err := pool.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = tx.Rollback(ctx) }()
+			var pid int32
+			if err := tx.QueryRow(ctx, `SELECT pg_backend_pid()`).Scan(&pid); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tx.Exec(ctx, tc.change, to); err != nil {
+				t.Fatal(err)
+			}
+
+			done := make(chan error, 1)
+			go func() {
+				_, err := svc.TransferManager(ctx, admin, p.ID, to)
+				done <- err
+			}()
+			// Chỉ commit khi lệnh chuyển thật sự đang chờ khóa của transaction này.
+			deadline := time.Now().Add(5 * time.Second)
+			for waiting := 0; waiting == 0; {
+				select {
+				case err := <-done:
+					t.Fatalf("lệnh chuyển không chờ người nhận: %v", err)
+				case <-time.After(10 * time.Millisecond):
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("quá 5 giây mà lệnh chuyển chưa chờ khóa")
+				}
+				if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))`, pid).Scan(&waiting); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := tx.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-done; !errors.Is(err, tc.want) {
+				t.Fatalf("lỗi = %v, muốn %v", err, tc.want)
+			}
+			wantManager := owner.UserID
+			if tc.want == nil {
+				wantManager = to
+			}
+			if saved, err := NewProjectRepo(pool).Get(ctx, p.ID); err != nil || saved.ManagerID != wantManager {
+				t.Fatalf("người phụ trách sau commit: %+v, %v", saved, err)
+			}
+		})
+	}
+}
+
+// Chiều ngược lại: đã đọc người nhận thì lệnh khóa tài khoản/đổi vai trò (FOR UPDATE) phải chờ.
+func TestProjectRepo_TransferManager_RecipientLocked_CF03(t *testing.T) {
+	pool := newTestPool(t)
+	ctx := t.Context()
+	id := activeUser(t, pool, NewUserRepo(pool), "share@it.local", domain.RoleManager)
+	err := NewProjectTx(pool).InTx(ctx, func(st project.Store) error {
+		c, err := st.GetCandidateForShare(ctx, id)
+		if err != nil {
+			return err
+		}
+		if c.UserID != id || c.Role != domain.RoleManager || c.Status != domain.UserStatusActive {
+			t.Errorf("người nhận = %+v", c)
+		}
+		var pgErr *pgconn.PgError
+		if _, err := pool.Exec(ctx, `SELECT 1 FROM app_user WHERE id = $1 FOR UPDATE NOWAIT`, id); !errors.As(err, &pgErr) || pgErr.Code != "55P03" {
+			t.Errorf("muốn lock_not_available (55P03), nhận %v", err)
+		}
+		if _, err := st.GetCandidateForShare(ctx, uuid.New()); !errors.Is(err, domain.ErrUserNotFound) {
+			t.Errorf("không tồn tại: %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
