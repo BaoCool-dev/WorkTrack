@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { projectKeys } from '@/features/projects'
 import {
   COMMENT_PAGE_SIZE,
@@ -15,6 +16,7 @@ import {
   type TimeLog,
   type TimeLogInput,
 } from '../model/types'
+import { labelToneMap } from '../model/labelTones'
 import { tasksApi, type MyTaskListParams, type TaskListParams } from './tasksApi'
 
 export const taskKeys = {
@@ -139,6 +141,12 @@ export function useProjectLabels(projectId: string) {
     queryKey: taskKeys.projectLabels(projectId),
     queryFn: async () => (await tasksApi.projectLabels(projectId)).items,
   })
+}
+
+/** Bảng màu nhãn của một dự án: id nhãn → chỉ số màu (19/12, gán theo thứ tự). Dùng lại cache nhãn dự án. */
+export function useLabelTones(projectId: string): ReadonlyMap<string, number> {
+  const { data } = useProjectLabels(projectId)
+  return useMemo(() => labelToneMap(data ?? []), [data])
 }
 
 /** Tạo (không có id) hoặc đổi tên (có id) một nhãn riêng của dự án. */

@@ -18,7 +18,6 @@ import {
   EmptyState,
   ErrorState,
   FormAlert,
-  LabelChip,
   Skeleton,
   useToast,
 } from '@/shared/ui'
@@ -33,6 +32,7 @@ import { SubtasksSection } from './SubtasksSection'
 import { ProjectClosedNote } from './ProjectClosedNote'
 import { TaskFormDialog } from './TaskFormDialog'
 import { TimeLogSection } from './TimeLogSection'
+import { ProjectTaskLabels } from './TaskLabels'
 
 const t = messages.tasks.detail
 const tl = messages.tasks
@@ -246,11 +246,7 @@ export function TaskDetailDialog({
             {task.labels.length === 0 ? (
               <span className="text-ink-faint">{tl.list.none}</span>
             ) : (
-              <span className="flex flex-wrap gap-1">
-                {task.labels.map((l) => (
-                  <LabelChip key={l.id} name={l.name} />
-                ))}
-              </span>
+              <ProjectTaskLabels projectId={task.projectId} labels={task.labels} />
             )}
           </Field>
         </dl>

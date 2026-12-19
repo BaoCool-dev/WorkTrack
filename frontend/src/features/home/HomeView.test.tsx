@@ -86,4 +86,32 @@ describe('Trang của tôi (S03)', () => {
     ).toHaveAttribute('href', '/admin/settings')
     expect(screen.queryByRole('heading', { name: t.doingTitle })).not.toBeInTheDocument()
   })
+
+  it('CEO: Bắt đầu nhanh có đủ các màn CEO vào được trong menu, kể cả Cấu hình (19/12)', async () => {
+    current = renderApp('/', 'ceo').session
+    const quick = await screen.findByRole('region', { name: t.quickTitle })
+    const hrefs = within(quick)
+      .getAllByRole('link')
+      .map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual([
+      '/projects',
+      '/company',
+      '/admin/users',
+      '/admin/departments',
+      '/admin/job-titles',
+      '/admin/skills',
+      '/admin/settings',
+      '/admin/labels',
+      '/admin/settings/ai',
+    ])
+  })
+
+  it('Member: Bắt đầu nhanh chỉ có màn Member vào được', async () => {
+    current = renderApp('/', 'member').session
+    const quick = await screen.findByRole('region', { name: t.quickTitle })
+    const hrefs = within(quick)
+      .getAllByRole('link')
+      .map((a) => a.getAttribute('href'))
+    expect(hrefs).toEqual(['/projects', '/my-tasks'])
+  })
 })

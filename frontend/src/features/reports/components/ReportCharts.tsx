@@ -1,8 +1,20 @@
 import type { ReactNode } from 'react'
 import { PROJECT_STATUSES, projectStatusTone } from '@/features/projects'
-import { formatDate, formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
+import { cn } from '@/shared/lib/cn'
+import {
+  formatDate,
+  formatHoursValue,
+  formatMinutesAsHours,
+  formatNumber,
+} from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { DonutChart, GroupedBarChart, type BarSeries, type ChartTone } from '@/shared/ui'
+import {
+  DonutChart,
+  GroupedBarChart,
+  type BarGroup,
+  type BarSeries,
+  type ChartTone,
+} from '@/shared/ui'
 import { formatPercent, personName } from '../model/format'
 import type { AssigneeReport, CompanyProjectRow, CompanyReport, Compliance } from '../model/types'
 
@@ -15,6 +27,18 @@ const HOURS_SERIES: BarSeries[] = [
   { key: 'estimated', label: t.seriesEstimated, tone: 'accentSoft' },
   { key: 'actual', label: t.seriesActual, tone: 'accent' },
 ]
+
+/** Số ở cuối hàng theo mẫu "thực tế/dự kiến h" (§2); vượt dự kiến thì màu bad kèm chữ "vượt". */
+function hoursText(g: BarGroup) {
+  const est = g.values.estimated ?? 0
+  const actual = g.values.actual ?? 0
+  const over = est > 0 && actual > est
+  return (
+    <span className={cn(over && 'font-semibold text-bad')}>
+      {formatHoursValue(actual / 60)}/{formatHoursValue(est / 60)}h{over && ` ${t.overrun}`}
+    </span>
+  )
+}
 
 // Màu trạng thái của Badge đổi sang tông biểu đồ ('accent' của Badge không dùng ở đây).
 const statusChartTone: Record<string, ChartTone> = {
@@ -79,6 +103,7 @@ export function AssigneeHoursChart({ assignees }: { assignees: AssigneeReport[] 
         label={t.hoursChart}
         series={HOURS_SERIES}
         format={formatMinutesAsHours}
+        valueText={hoursText}
         groups={assignees.map((a) => ({
           key: a.userId ?? 'unassigned',
           label: personName(a.userId, a.name),
@@ -110,6 +135,7 @@ export function ProjectHoursChart({ projects }: { projects: CompanyProjectRow[] 
         label={tc.hoursChart}
         series={HOURS_SERIES}
         format={formatMinutesAsHours}
+        valueText={hoursText}
         groups={projects.map((p) => {
           const s = p.summary
           return {

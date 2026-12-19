@@ -21,7 +21,7 @@ import { messages } from '@/shared/lib/messages'
 import { Badge, Skeleton } from '@/shared/ui'
 import { HomeHero } from './HomeHero'
 import { Panel, StatTile } from './HomeWidgets'
-import { QuickActions } from './QuickActions'
+import { QuickActions, type ShortcutPage } from './QuickActions'
 import { isPastDay, useNow } from './useNow'
 
 const t = messages.home
@@ -30,7 +30,7 @@ const t = messages.home
  * S03 "Trang làm việc" (mục 4.3.3): điểm xuất phát của mọi vai trò — mở ra là biết hôm nay cần làm gì
  * và đi tiếp tới đâu. Chỉ dùng các API đã có; mỗi khối tự tải và tự báo lỗi, không chặn cả trang.
  */
-export function HomeView() {
+export function HomeView({ shortcuts }: { shortcuts: readonly ShortcutPage[] }) {
   const { user } = useAuth()
   if (!user) return null
   const worker = user.role === 'member' || user.role === 'manager'
@@ -45,7 +45,7 @@ export function HomeView() {
       {worker && <MyWork />}
       {user.role === 'ceo' && <CompanyOverview />}
       {(user.role === 'admin' || user.role === 'ceo') && <PeopleOverview />}
-      <QuickActions role={user.role} />
+      <QuickActions user={user} pages={shortcuts} />
       {(user.role === 'manager' || user.role === 'ceo') && (
         <ProjectsPanel title={user.role === 'ceo' ? t.companyProjects : t.myProjects} />
       )}

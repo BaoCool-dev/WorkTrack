@@ -34,6 +34,8 @@ export const messages = {
     discardHint: 'Những gì bạn vừa nhập sẽ mất. Chọn "Tiếp tục sửa" để quay lại form.',
     keepEditing: 'Tiếp tục sửa',
     discard: 'Bỏ thay đổi',
+    showAll: (n: number) => `Xem tất cả (${String(n)})`,
+    showLess: 'Thu gọn',
   },
   roles: {
     admin: 'Quản trị viên',
@@ -163,8 +165,11 @@ export const messages = {
       dashboard: { title: 'Dashboard', text: 'Bức tranh toàn công ty' },
       addUser: { title: 'Thêm nhân sự', text: 'Tạo tài khoản, gửi email kích hoạt' },
       departments: { title: 'Phòng ban', text: 'Sắp xếp cơ cấu tổ chức' },
+      jobTitles: { title: 'Chức danh', text: 'Danh mục chức danh cho hồ sơ nhân sự' },
       skills: { title: 'Kỹ năng', text: 'Danh mục cho hồ sơ năng lực' },
-      settings: { title: 'Cấu hình', text: 'Quy đổi Story Point và nhãn dùng chung' },
+      settings: { title: 'Story Point', text: 'Quy đổi Story Point sang giờ' },
+      labels: { title: 'Nhãn dùng chung', text: 'Nhãn phân loại việc cho mọi dự án' },
+      aiSettings: { title: 'Trợ lý AI', text: 'Cấu hình Trợ lý AI cho toàn công ty' },
     },
     tips: {
       member: [
@@ -951,6 +956,7 @@ export const messages = {
     subtasks: (done: number, total: number) => `${String(done)}/${String(total)} con`,
     overdue: (days: string) => `Quá hạn ${days} ngày`,
     unassigned: 'Chưa giao',
+    moreLabels: (names: string) => `Nhãn khác: ${names}`,
     hoursLevel: {
       legend: 'Mức giờ',
       ok: 'Trong định mức',
@@ -961,6 +967,9 @@ export const messages = {
       label: 'Bộ lọc',
       labels: 'Nhãn',
       assignees: 'Người nhận',
+      assigneesCount: (n: number) => `Người nhận · ${String(n)}`,
+      searchPerson: 'Tìm tên',
+      noPerson: 'Không có người khớp',
       mine: 'Việc của tôi',
       clear: 'Xóa lọc',
       remove: (name: string) => `Bỏ lọc ${name}`,
@@ -1048,6 +1057,7 @@ export const messages = {
     hoursChart: 'Giờ dự kiến và thực tế theo người',
     seriesEstimated: 'Dự kiến',
     seriesActual: 'Thực tế',
+    overrun: 'vượt',
     // D4: biểu đồ vòng tuân thủ thời hạn, từ summary.compliance.
     complianceChart: 'Tuân thủ thời hạn công việc gốc',
     chartTotal: 'Tổng',
