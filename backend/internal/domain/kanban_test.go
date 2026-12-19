@@ -39,6 +39,8 @@ func TestBoardRole_CF04(t *testing.T) {
 		{"Member kéo thẻ chưa có người nhận", member, domain.RoleMember, nil, "", domain.ErrTaskNotAssignee},
 		{"Member kéo thẻ của người khác", other, domain.RoleMember, mine, "", domain.ErrTaskNotAssignee},
 		{"Manager không phụ trách dùng luật member", member, domain.RoleManager, mine, domain.TransitionMember, nil},
+		{"người phụ trách bị hạ xuống Member, thẻ của người khác", pm, domain.RoleMember, mine, "", domain.ErrTaskNotAssignee},
+		{"người phụ trách bị hạ xuống Member, thẻ của mình dùng luật member", pm, domain.RoleMember, &pm, domain.TransitionMember, nil},
 		{"CEO chỉ xem", other, domain.RoleCEO, nil, "", domain.ErrForbidden},
 		{"Admin không thao tác bảng", other, domain.RoleAdmin, nil, "", domain.ErrForbidden},
 	}

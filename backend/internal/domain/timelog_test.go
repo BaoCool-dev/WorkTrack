@@ -131,6 +131,8 @@ func TestCheckTimeLogActor_CF08(t *testing.T) {
 		{"Member khác", other, domain.RoleMember, &member, domain.ErrTimeLogNotAllowed},
 		{"Member, việc chưa giao", member, domain.RoleMember, nil, domain.ErrTimeLogNotAllowed},
 		{"Manager không phụ trách", other, domain.RoleManager, &member, domain.ErrTimeLogNotAllowed},
+		{"người phụ trách bị hạ xuống Member, việc của người khác", pm, domain.RoleMember, &member, domain.ErrTimeLogNotAllowed},
+		{"người phụ trách bị hạ xuống Member, việc của mình", pm, domain.RoleMember, &pm, nil},
 		{"CEO chỉ xem", other, domain.RoleCEO, &other, domain.ErrForbidden},
 		{"Admin", other, domain.RoleAdmin, &other, domain.ErrForbidden},
 	}
