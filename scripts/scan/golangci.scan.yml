@@ -1,0 +1,54 @@
+# Cấu hình CHỈ để quét (scripts/scan-code.sh). Không thay thế backend/.golangci.yml.
+version: "2"
+
+run:
+  timeout: 10m
+  tests: false
+  relative-path-mode: wd
+
+linters:
+  default: none
+  enable:
+    # code thừa
+    - unused        # hàm/biến/hằng/kiểu không dùng
+    - unparam       # tham số hoặc giá trị trả về không bao giờ dùng/luôn giống nhau
+    - ineffassign   # gán rồi không dùng
+    - wastedassign
+    - dupl          # khối code lặp
+    - goconst       # chuỗi lặp nhiều lần nên thành hằng
+    # logic lồng nhau / phức tạp
+    - gocognit
+    - gocyclo
+    - nestif
+    - funlen
+    # hiệu năng
+    - prealloc      # slice append trong vòng lặp mà biết trước kích thước
+    - perfsprint    # fmt.Sprintf thay được bằng hàm nhanh hơn
+    - gocritic      # tag performance + diagnostic
+  settings:
+    gocognit:
+      min-complexity: 20
+    gocyclo:
+      min-complexity: 15
+    nestif:
+      min-complexity: 5
+    funlen:
+      lines: 100
+      statements: 60
+    dupl:
+      threshold: 120
+    goconst:
+      min-len: 3
+      min-occurrences: 4
+    gocritic:
+      enabled-tags:
+        - performance
+        - diagnostic
+  exclusions:
+    generated: strict
+    paths:
+      - sqlcgen
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
