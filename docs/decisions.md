@@ -115,6 +115,8 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-20 | QUYEN-1: đặt lại mật khẩu thu hồi ngay mọi refresh token, nhưng access token đã cấp còn dùng được tối đa **15 phút** (B4). Chấp nhận, không thêm migration. Cần chặn tức thì thì khóa tài khoản |
 | 2026-12-20 | QUYEN-1, **hạn chế**: CEO duy nhất quên mật khẩu thì không ai gửi link được, phải xử lý trên máy chủ. Lệnh đặt lại trong `deploy.sh` (phương án c) để sau 31/12 |
 | 2026-12-20 | QUYEN-1, **hạn chế**: đăng nhập bằng mật khẩu cũ hoặc làm mới phiên đúng lúc mật khẩu đang được đặt lại thì refresh token mới có thể được tạo ngay sau bước thu hồi, phiên đó sống tiếp và gia hạn được. Khe hở rất hẹp, chấp nhận, không sửa `Login`/`Refresh`. Cách gỡ: Admin khóa tài khoản (thu hồi mọi phiên), rồi mở khóa |
+| 2026-12-20 | GIO-4, **hạn chế**: người đã bị gỡ khỏi dự án không xóa được dòng giờ mình ghi nhầm ở dự án đó, và người khác cũng không xóa thay được (`timelog/service.go` kiểm tư cách thành viên). Giữ nguyên tới sau 31/12. Cách gỡ: Manager thêm người đó lại vào dự án để họ tự xóa, rồi gỡ ra |
+| 2026-12-20 | DUAN-6, **hạn chế**: đổi phòng ban, chức danh, kỹ năng (cả kỹ năng gán cho nhân sự) và cài đặt số giờ/Story Point chưa ghi `activity_log`, khác với dòng activity_log ở trên ("ghi mọi thao tác chính"). Giữ nguyên tới sau 31/12, bổ sung nhật ký cho các danh mục này vào Hướng phát triển |
 
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 
