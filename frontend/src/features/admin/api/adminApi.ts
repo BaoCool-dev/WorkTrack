@@ -49,6 +49,8 @@ export const adminApi = {
     }),
   resendActivation: (userId: string) =>
     http<undefined>(`${BASE}/users/${id(userId)}/activation-email`, { method: 'POST' }),
+  sendPasswordReset: (userId: string) =>
+    http<undefined>(`${BASE}/users/${id(userId)}/password-reset-email`, { method: 'POST' }),
   lockUser: (userId: string) =>
     http<undefined>(`${BASE}/users/${id(userId)}/lock`, { method: 'POST' }),
   unlockUser: (userId: string) =>

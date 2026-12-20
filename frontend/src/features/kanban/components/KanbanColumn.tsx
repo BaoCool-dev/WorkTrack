@@ -34,7 +34,7 @@ export function KanbanColumn({ column, count, dropState, onAdd, children }: Prop
       aria-label={column.name}
       data-drop={valid ? 'valid' : blocked ? 'blocked' : undefined}
       className={cn(
-        'flex w-[min(272px,100%)] min-w-56 shrink-0 flex-col gap-2 rounded-md border bg-subtle p-2.5',
+        'flex max-w-80 min-w-60 flex-1 basis-0 flex-col gap-2 rounded-md border bg-subtle p-2.5',
         valid && 'border-2 border-accent bg-accent-subtle p-[9px]',
         blocked && 'border-dashed border-line-strong opacity-60',
         !valid && !blocked && 'border-line',

@@ -26,4 +26,6 @@ export const server = setupServer(
   mock.get(`${API}/api/v1/projects`, () => HttpResponse.json(EMPTY_PAGE)),
   mock.get(`${API}/api/v1/users`, () => HttpResponse.json(EMPTY_PAGE)),
   mock.get(`${API}/api/v1/departments`, () => HttpResponse.json({ items: [] })),
+  // Chip nhãn trên thẻ/bảng việc đọc danh sách nhãn dự án để gán màu theo thứ tự (19/12).
+  mock.get(`${API}/api/v1/projects/:projectId/labels`, () => HttpResponse.json({ items: [] })),
 )

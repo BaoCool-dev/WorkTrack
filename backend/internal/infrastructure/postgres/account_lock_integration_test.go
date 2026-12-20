@@ -24,6 +24,10 @@ type noopMailer struct{}
 
 func (noopMailer) SendActivation(_ context.Context, _ account.ActivationEmail) error { return nil }
 
+func (noopMailer) SendPasswordReset(_ context.Context, _ account.PasswordResetEmail) error {
+	return nil
+}
+
 // activeUser tạo tài khoản rồi chuyển sang active (luồng kích hoạt không phải đối tượng test ở đây).
 func activeUser(t *testing.T, pool interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)

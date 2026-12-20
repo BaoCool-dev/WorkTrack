@@ -26,6 +26,7 @@ import {
   TaskDetailDialog,
   TaskFormDialog,
   useCreateTask,
+  useLabelTones,
   type Task,
 } from '@/features/tasks'
 import { ApiError } from '@/shared/api/http'
@@ -112,6 +113,7 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
   const boardRole: BoardRole = user ? boardRoleOf(user, project.manager.id) : null
   const members = useProjectMembers(project.id)
   const socket = useProjectSocket(project.id)
+  const tones = useLabelTones(project.id)
   const create = useCreateTask(project.id)
   const navigate = useNavigate()
 
@@ -153,6 +155,7 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
           filters={filters}
           onChange={setFilters}
           mineId={boardRole === 'member' ? viewerId : undefined}
+          tones={tones}
         />
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <HoursLegend />
@@ -244,6 +247,7 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
                         task={task}
                         draggable={!closed && canDragTask(boardRole, viewerId, task)}
                         onOpen={setOpened}
+                        tones={tones}
                       />
                     ))}
                     {cards.length === 0 && (
@@ -280,7 +284,9 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
                 )
               })}
             </div>
-            <DragOverlay>{drag.active && <TaskCardView task={drag.active} lifted />}</DragOverlay>
+            <DragOverlay>
+              {drag.active && <TaskCardView task={drag.active} lifted tones={tones} />}
+            </DragOverlay>
           </DndContext>
         </>
       )}

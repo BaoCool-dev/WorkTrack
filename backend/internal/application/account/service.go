@@ -357,11 +357,57 @@ func (s *Service) ResendActivation(ctx context.Context, actor authz.Principal, i
 	return nil
 }
 
+// SendPasswordReset gửi link đặt lại mật khẩu cho một tài khoản đang active (QUYEN-1). Chỉ gửi được cho
+// vai trò thấp hơn mình (requireLockableRole). Mật khẩu và phiên cũ giữ nguyên tới khi người dùng đặt
+// xong mật khẩu mới (auth.Activate). Không ghi token hay link vào log.
+func (s *Service) SendPasswordReset(ctx context.Context, actor authz.Principal, id uuid.UUID) error {
+	if err := authz.Require(actor, authz.ManageUsers); err != nil {
+		return err
+	}
+	raw, hash, err := securetoken.New()
+	if err != nil {
+		return fmt.Errorf("generate password reset token: %w", err)
+	}
+	exp := s.now().Add(domain.ActivationTokenTTL)
+	var u domain.User
+	err = s.tx.InTx(ctx, func(st UserStore) error {
+		var err error
+		if u, err = st.GetByIDForUpdate(ctx, id); err != nil {
+			return err
+		}
+		if err := requireLockableRole(actor, u.Role); err != nil {
+			return err
+		}
+		if u.Status != domain.UserStatusActive {
+			return domain.ErrUserNotActive
+		}
+		if err := st.SetPasswordResetToken(ctx, id, hash, exp); err != nil {
+			return err
+		}
+		return logUser(ctx, st, actor, activity.ActionUpdate, id, "yêu cầu đặt lại mật khẩu")
+	})
+	if err != nil {
+		return fmt.Errorf("send password reset: %w", err)
+	}
+	// Gửi SAU khi commit: không giữ khóa hàng trong lúc chờ máy chủ thư.
+	if err := s.mailer.SendPasswordReset(ctx, PasswordResetEmail{
+		To: u.Email, FullName: u.FullName, ExpiresAt: exp, Link: s.passwordLink(raw),
+	}); err != nil {
+		s.log.WarnContext(ctx, "send password reset email failed", "user_id", id, "err", err)
+		return domain.ErrEmailDeliveryFailed
+	}
+	return nil
+}
+
 func (s *Service) send(ctx context.Context, u domain.User, raw string, exp time.Time) error {
 	return s.mailer.SendActivation(ctx, ActivationEmail{
-		To: u.Email, FullName: u.FullName, ExpiresAt: exp,
-		Link: s.baseURL + "/activate?token=" + url.QueryEscape(raw),
+		To: u.Email, FullName: u.FullName, ExpiresAt: exp, Link: s.passwordLink(raw),
 	})
+}
+
+// passwordLink là trang đặt mật khẩu, dùng chung cho kích hoạt và đặt lại mật khẩu.
+func (s *Service) passwordLink(raw string) string {
+	return s.baseURL + "/activate?token=" + url.QueryEscape(raw)
 }
 
 // logUser ghi nhật ký quản lý tài khoản (YCPCN-15); không thuộc dự án nên ProjectID nil.
@@ -435,7 +481,7 @@ func lockTarget(ctx context.Context, st UserStore, id uuid.UUID) (domain.User, i
 	return u, n, nil
 }
 
-// requireLockableRole: chỉ khóa/mở được tài khoản có vai trò thấp hơn mình
+// requireLockableRole (dùng cho khóa/mở, đổi vai trò, gửi link đặt lại mật khẩu): chỉ khóa/mở được tài khoản có vai trò thấp hơn mình
 // (quyết định người dùng 2026-12-12). CEO khóa/mở được mọi vai trò, kể cả CEO
 // khác; Admin chỉ khóa/mở được Manager và Member. Vì sao: khóa thì thu hồi
 // token ngay, nếu Admin khóa được CEO hay Admin khác thì một Admin có thể

@@ -108,6 +108,20 @@ func (r *UserRepo) Activate(ctx context.Context, id uuid.UUID, h []byte, passwor
 	return nil
 }
 
+// ResetPassword đổi mật khẩu và thu hồi mọi refresh token trong một câu lệnh (QUYEN-1).
+func (r *UserRepo) ResetPassword(ctx context.Context, id uuid.UUID, h []byte, passwordHash string, now time.Time) error {
+	_, err := r.q.ResetUserPassword(ctx, sqlcgen.ResetUserPasswordParams{
+		ID: id, TokenHash: h, PasswordHash: pgtype.Text{String: passwordHash, Valid: true}, Now: ts(now),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrActivationTokenInvalid
+	}
+	if err != nil {
+		return fmt.Errorf("postgres.UserRepo.ResetPassword: %w", err)
+	}
+	return nil
+}
+
 // RegisterLoginFailure tăng bộ đếm trong một câu UPDATE nên các request song song không ghi đè nhau (B8).
 // Không có dòng nào được cập nhật: user không còn → ErrUserNotFound, ngược lại đang khóa → ErrAccountLocked.
 func (r *UserRepo) RegisterLoginFailure(ctx context.Context, id uuid.UUID, now time.Time, maxFailures int, lockFor time.Duration) (*time.Time, error) {
@@ -317,6 +331,18 @@ func (r *UserRepo) SetActivationToken(ctx context.Context, id uuid.UUID, h []byt
 	}
 	if n == 0 {
 		return domain.ErrUserAlreadyActive
+	}
+	return nil
+}
+
+// SetPasswordResetToken chỉ ghi khi tài khoản đang active (điều kiện nằm trong câu SQL).
+func (r *UserRepo) SetPasswordResetToken(ctx context.Context, id uuid.UUID, h []byte, exp time.Time) error {
+	n, err := r.q.SetPasswordResetToken(ctx, sqlcgen.SetPasswordResetTokenParams{ID: id, TokenHash: h, ExpiresAt: ts(exp)})
+	if err != nil {
+		return fmt.Errorf("postgres.UserRepo.SetPasswordResetToken: %w", err)
+	}
+	if n == 0 {
+		return domain.ErrUserNotActive
 	}
 	return nil
 }

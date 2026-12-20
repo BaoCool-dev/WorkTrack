@@ -108,7 +108,7 @@ function projectLines(dialog: HTMLElement) {
 
 describe('Khóa / mở khóa tài khoản (CF-01)', () => {
   it.each([
-    ['active', 'Nguyễn Văn An', ['Kỹ năng', 'Khóa']],
+    ['active', 'Nguyễn Văn An', ['Kỹ năng', 'Gửi link đặt lại mật khẩu', 'Khóa']],
     ['disabled', 'Lê Thị Cúc', ['Kỹ năng', 'Mở khóa']],
     ['pending', 'Trần Bình', ['Kỹ năng', 'Gửi lại email kích hoạt']],
     ['chính mình', 'Trần Thị Mai', ['Kỹ năng']],

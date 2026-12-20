@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-import type { Task } from '@/features/tasks'
+import type { Ref, Task } from '@/features/tasks'
 import { cn } from '@/shared/lib/cn'
 import { messages } from '@/shared/lib/messages'
-import { Avatar, HoursLegend } from '@/shared/ui'
+import { Avatar, dotClass, FloatingPanel, hashTone, HoursLegend } from '@/shared/ui'
 
-import { filterOptions, type BoardFilters } from '../model/boardState'
+import { filterOptions, UNASSIGNED, type BoardFilters } from '../model/boardState'
 import type { SocketStatus } from '../model/types'
 
 const t = messages.kanban
@@ -46,11 +47,20 @@ interface FilterBarProps {
   tasks: readonly Task[]
   filters: BoardFilters
   onChange: (f: BoardFilters) => void
-  /** Member: hiện chip "Việc của tôi" thay vì cả danh sách người nhận. */
+  /** Member: hiện chip "Việc của tôi" thay vì danh sách người nhận. */
   mineId?: string
+  /** Màu nhãn theo thứ tự (cùng màu với chip trên thẻ). */
+  tones?: ReadonlyMap<string, number>
 }
 
-export function FilterBar({ tasks, filters, onChange, mineId }: FilterBarProps) {
+/** Ô tìm tên chỉ hiện khi danh sách người nhận dài hơn số này. */
+const SEARCH_FROM = 8
+
+/**
+ * Hàng lọc (19/12): nhãn là chip có chấm màu; người nhận gom vào một nút mở danh sách tích chọn,
+ * để dự án 15–20 người không đẩy bộ lọc thành 2–3 hàng chip.
+ */
+export function FilterBar({ tasks, filters, onChange, mineId, tones }: FilterBarProps) {
   const { labels, people } = filterOptions(tasks)
   const active = filters.labelIds.length + filters.assigneeIds.length > 0
   return (
@@ -66,7 +76,21 @@ export function FilterBar({ tasks, filters, onChange, mineId }: FilterBarProps) 
           {t.filters.mine}
         </Chip>
       )}
-      {labels.length > 0 && <span className="text-sm text-ink-faint">{t.filters.labels}</span>}
+      {mineId === undefined && people.length > 0 && (
+        <AssigneePicker
+          people={people}
+          selected={filters.assigneeIds}
+          onChange={(assigneeIds) => {
+            onChange({ ...filters, assigneeIds })
+          }}
+        />
+      )}
+      {labels.length > 0 && (
+        <>
+          <span aria-hidden className="mx-1 h-5 w-px bg-line" />
+          <span className="text-sm text-ink-faint">{t.filters.labels}</span>
+        </>
+      )}
       {labels.map((l) => (
         <Chip
           key={l.id}
@@ -75,24 +99,16 @@ export function FilterBar({ tasks, filters, onChange, mineId }: FilterBarProps) 
             onChange({ ...filters, labelIds: toggle(filters.labelIds, l.id) })
           }}
         >
+          <span
+            aria-hidden
+            className={cn(
+              'size-2 shrink-0 rounded-full',
+              dotClass(tones?.get(l.id) ?? hashTone(l.name)),
+            )}
+          />
           {l.name}
         </Chip>
       ))}
-      {mineId === undefined && people.length > 0 && (
-        <span className="text-sm text-ink-faint">{t.filters.assignees}</span>
-      )}
-      {mineId === undefined &&
-        people.map((p) => (
-          <Chip
-            key={p.id}
-            pressed={filters.assigneeIds.includes(p.id)}
-            onClick={() => {
-              onChange({ ...filters, assigneeIds: toggle(filters.assigneeIds, p.id) })
-            }}
-          >
-            {p.name}
-          </Chip>
-        ))}
       {active && (
         <button
           type="button"
@@ -105,6 +121,116 @@ export function FilterBar({ tasks, filters, onChange, mineId }: FilterBarProps) 
         </button>
       )}
     </div>
+  )
+}
+
+function AssigneePicker({
+  people,
+  selected,
+  onChange,
+}: {
+  people: readonly Ref[]
+  selected: readonly string[]
+  onChange: (ids: string[]) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
+  const count = selected.length
+  const q = query.trim().toLocaleLowerCase('vi')
+  const list = q === '' ? people : people.filter((p) => p.name.toLocaleLowerCase('vi').includes(q))
+
+  // Mũi tên lên/xuống đi giữa các ô tích (Tab đóng danh sách, theo FloatingPanel).
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const boxes = [...e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    if (boxes.length === 0) return
+    e.preventDefault()
+    const at = boxes.indexOf(document.activeElement as HTMLInputElement)
+    const next = e.key === 'ArrowDown' ? at + 1 : at - 1
+    boxes[(next + boxes.length) % boxes.length]?.focus()
+  }
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => {
+          setOpen((v) => !v)
+        }}
+        className={cn(
+          'inline-flex h-7 items-center gap-1 rounded-sm border px-2 text-sm font-semibold',
+          count > 0
+            ? 'border-accent-border bg-accent-subtle text-accent-hover'
+            : 'border-line-strong bg-surface text-ink-muted hover:bg-subtle',
+        )}
+      >
+        {count > 0 ? t.filters.assigneesCount(count) : t.filters.assignees}
+        <ChevronDown size={14} strokeWidth={2} aria-hidden />
+      </button>
+      {open && (
+        <FloatingPanel
+          id={panelId}
+          anchorRef={btnRef}
+          role="dialog"
+          label={t.filters.assignees}
+          onClose={() => {
+            setOpen(false)
+            setQuery('')
+          }}
+          onKeyDown={onKeyDown}
+          className="w-64 p-1.5"
+        >
+          {people.length > SEARCH_FROM && (
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+              }}
+              placeholder={t.filters.searchPerson}
+              aria-label={t.filters.searchPerson}
+              className="mb-1 h-8 w-full rounded-sm border border-line-strong px-2 text-sm outline-none focus-visible:border-accent"
+            />
+          )}
+          <ul className="flex flex-col">
+            {list.map((p) => (
+              <li key={p.id}>
+                <label className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-ink hover:bg-subtle">
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(p.id)}
+                    onChange={() => {
+                      onChange(toggle([...selected], p.id))
+                    }}
+                    className="size-4 accent-accent"
+                  />
+                  {p.id === UNASSIGNED ? (
+                    <span
+                      className="size-6 shrink-0 rounded-full border border-dashed border-line-strong"
+                      aria-hidden
+                    />
+                  ) : (
+                    <span aria-hidden className="inline-flex">
+                      <Avatar name={p.name} size={24} />
+                    </span>
+                  )}
+                  <span className="truncate">{p.name}</span>
+                </label>
+              </li>
+            ))}
+            {list.length === 0 && (
+              <li className="px-2 py-1.5 text-sm text-ink-faint">{t.filters.noPerson}</li>
+            )}
+          </ul>
+        </FloatingPanel>
+      )}
+    </>
   )
 }
 

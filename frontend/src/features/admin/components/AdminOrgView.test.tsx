@@ -447,6 +447,8 @@ describe('Thêm / sửa nhân sự [CF-02]', () => {
     expect(await table()).not.toContainElement(screen.getByRole('menu'))
     expect(menu.getByRole('menuitem', { name: 'Kỹ năng' })).toHaveFocus()
     await user.keyboard('{ArrowDown}')
+    expect(menu.getByRole('menuitem', { name: 'Gửi link đặt lại mật khẩu' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
     expect(menu.getByRole('menuitem', { name: 'Khóa' })).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(menu.getByRole('menuitem', { name: 'Kỹ năng' })).toHaveFocus()

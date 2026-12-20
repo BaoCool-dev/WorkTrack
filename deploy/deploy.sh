@@ -18,6 +18,17 @@ for v in DOMAIN POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB JWT_SECRET; do
 done
 C="docker compose -f docker-compose.prod.yml --env-file .env"
 HIST=.deploy-history
+# Phải khớp domain.AIModels ở backend (deploy_script_test.go giữ hai nơi khớp nhau).
+GEMINI_MODELS="gemini-3.8-flash gemini-3.6-flash gemini-3.5-flash-lite"
+# Backend ở production từ chối khởi động khi thiếu key hoặc sai tên mô hình, nên kiểm trước khi đụng tới bản đang chạy.
+# Chỉ lệnh "up" gọi hàm này: rollback, backup, logs, psql, admin phải dùng được cả khi cấu hình AI đang hỏng.
+check_gemini() {
+  [ -n "${GEMINI_API_KEY:-}" ] || { echo "✗ deploy/.env thiếu GEMINI_API_KEY (bắt buộc) — chưa build, bản đang chạy giữ nguyên"; return 1; }
+  [ -n "${GEMINI_MODEL:-}" ] || return 0
+  local m
+  for m in $GEMINI_MODELS; do [ "$GEMINI_MODEL" != "$m" ] || return 0; done
+  echo "✗ GEMINI_MODEL='$GEMINI_MODEL' trong deploy/.env không hợp lệ — để trống hoặc chọn một trong: $GEMINI_MODELS"; return 1
+}
 health() {
   for i in $(seq 1 30); do
     if curl -fsS "https://$DOMAIN/healthz" >/dev/null 2>&1; then echo "✓ https://$DOMAIN/healthz phản hồi"; return 0; fi
@@ -29,6 +40,7 @@ health() {
 cmd="${1:-up}"; shift || true
 case "$cmd" in
   up)
+    check_gemini
     export TAG="$(git rev-parse --short HEAD)"
     echo "▶ Deploy $TAG"
     $C build api web migrate
@@ -68,7 +80,11 @@ SQL
   backup)
     mkdir -p backups
     f="backups/worktrack-$(date +%Y%m%d-%H%M).dump"
-    $C exec -T postgres pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB" > "$f"
+    # Ghi ra file tạm, xong mới đổi tên: file .dump nào có mặt cũng là bản đầy đủ.
+    trap 'rm -f "$f.tmp"' EXIT
+    $C exec -T postgres pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB" > "$f.tmp" \
+      || { echo "✗ Sao lưu thất bại — không tạo file mới, các bản cũ giữ nguyên"; exit 1; }
+    mv "$f.tmp" "$f"
     ls -1t backups/*.dump | tail -n +15 | xargs -r rm --
     echo "✓ $f" ;;
   logs) $C logs --tail=200 -f "${1:-api}" ;;

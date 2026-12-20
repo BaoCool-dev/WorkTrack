@@ -101,6 +101,39 @@ func TestSMTPMailer_SendActivation_CF01_B7(t *testing.T) {
 	}
 }
 
+// QUYEN-1: email có link, hạn dùng và câu báo quản trị viên; không chứa mật khẩu.
+func TestSMTPMailer_SendPasswordReset_CF01(t *testing.T) {
+	port, got := fakeSMTP(t)
+	m, err := NewSMTPMailer(Config{Host: "127.0.0.1", Port: port, From: "WorkTrack <no-reply@worktrack.local>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link := "http://localhost:5173/activate?token=abc"
+	if err := m.SendPasswordReset(t.Context(), account.PasswordResetEmail{
+		To: "an@worktrack.local", FullName: "Nguyễn Văn An", Link: link,
+		ExpiresAt: time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	msg, err := mail.ReadMessage(strings.NewReader(<-got))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if subj, _ := new(mime.WordDecoder).DecodeHeader(msg.Header.Get("Subject")); subj != "Đặt lại mật khẩu WorkTrack" {
+		t.Errorf("tiêu đề: %q", subj)
+	}
+	body, _ := io.ReadAll(quotedprintable.NewReader(msg.Body))
+	for _, want := range []string{"Nguyễn Văn An", link, "10:00 23/12/2026", "Nếu bạn không yêu cầu, hãy báo quản trị viên"} {
+		if !strings.Contains(string(body), want) {
+			t.Errorf("thân thư thiếu %q:\n%s", want, body)
+		}
+	}
+	// Mailer không nhận mật khẩu nào; chặn cả trường hợp sau này có người thêm dòng "Mật khẩu: …" vào mẫu thư.
+	if strings.Contains(strings.ToLower(string(body)), "mật khẩu:") {
+		t.Errorf("thân thư không được chứa mật khẩu:\n%s", body)
+	}
+}
+
 func TestSMTPMailer_Unreachable_ReturnsDeliveryFailed_CF01_B7(t *testing.T) {
 	ln, _ := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	port := ln.Addr().(*net.TCPAddr).Port

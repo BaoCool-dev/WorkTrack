@@ -23,6 +23,7 @@ type AccountService interface {
 	UpdateUser(ctx context.Context, actor authz.Principal, id uuid.UUID, in account.UpdateUserInput) (domain.User, error)
 	SetUserSkills(ctx context.Context, actor authz.Principal, id uuid.UUID, in []domain.UserSkillInput) ([]domain.UserSkill, error)
 	ResendActivation(ctx context.Context, actor authz.Principal, id uuid.UUID) error
+	SendPasswordReset(ctx context.Context, actor authz.Principal, id uuid.UUID) error
 	LockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error
 	UnlockUser(ctx context.Context, actor authz.Principal, id uuid.UUID) error
 }
@@ -242,30 +243,26 @@ func (h *userHandler) setSkills(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *userHandler) resendActivation(w http.ResponseWriter, r *http.Request) {
-	actor, _ := principalFrom(r.Context())
-	id, err := uuid.Parse(chi.URLParam(r, "userID"))
-	if err != nil {
-		writeError(w, r, errUserIDInvalid)
-		return
-	}
-	if err := h.svc.ResendActivation(r.Context(), actor, id); err != nil {
-		writeError(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	h.runOnUser(w, r, h.svc.ResendActivation)
+}
+
+// sendPasswordReset: POST /users/{userID}/password-reset-email — Admin/CEO, chỉ vai trò thấp hơn mình (CF-01).
+func (h *userHandler) sendPasswordReset(w http.ResponseWriter, r *http.Request) {
+	h.runOnUser(w, r, h.svc.SendPasswordReset)
 }
 
 // lock: POST /users/{userID}/lock — Admin/CEO, chỉ vai trò thấp hơn mình (CF-01). 204 khi thành công.
 func (h *userHandler) lock(w http.ResponseWriter, r *http.Request) {
-	h.setLocked(w, r, h.svc.LockUser)
+	h.runOnUser(w, r, h.svc.LockUser)
 }
 
 // unlock: POST /users/{userID}/unlock — Admin/CEO, chỉ vai trò thấp hơn mình (CF-01). 204 khi thành công.
 func (h *userHandler) unlock(w http.ResponseWriter, r *http.Request) {
-	h.setLocked(w, r, h.svc.UnlockUser)
+	h.runOnUser(w, r, h.svc.UnlockUser)
 }
 
-func (h *userHandler) setLocked(w http.ResponseWriter, r *http.Request,
+// runOnUser chạy một thao tác không có body trên tài khoản {userID}; thành công → 204.
+func (h *userHandler) runOnUser(w http.ResponseWriter, r *http.Request,
 	op func(context.Context, authz.Principal, uuid.UUID) error) {
 	actor, _ := principalFrom(r.Context())
 	id, err := uuid.Parse(chi.URLParam(r, "userID"))

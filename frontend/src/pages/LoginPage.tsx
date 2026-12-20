@@ -15,6 +15,7 @@ export function LoginPage() {
       subtitle={messages.auth.loginSubtitle}
     >
       <LoginForm />
+      <p className="text-center text-sm text-ink-faint">{messages.auth.forgotPassword}</p>
       <p className="text-center text-sm text-ink-faint">{messages.auth.noAccount}</p>
     </AuthCard>
   )

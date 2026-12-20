@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM golang:1.27-alpine AS build
+FROM golang:1.27.5-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -8,7 +8,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/api ./cmd/api
 
 # Ảnh chạy migration cho môi trường triển khai (deploy/docker-compose.prod.yml, dịch vụ "migrate").
 # Build riêng bằng --target migrate; build mặc định (CI, ảnh api) không đi qua hai stage này.
-FROM golang:1.27-alpine AS goose
+FROM golang:1.27.5-alpine AS goose
 RUN go install github.com/pressly/goose/v3/cmd/goose@latest
 
 FROM alpine:3.22 AS migrate

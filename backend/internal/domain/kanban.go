@@ -38,7 +38,8 @@ func BoardRole(actorID uuid.UUID, role Role, managerID uuid.UUID, assigneeID *uu
 	if role != RoleManager && role != RoleMember {
 		return "", ErrForbidden
 	}
-	if actorID == managerID {
+	// Xét cả vai trò: người đã bị hạ xuống Member vẫn có thể còn đứng tên phụ trách (khớp authz.RequireProjectManager).
+	if role == RoleManager && actorID == managerID {
 		return TransitionManager, nil
 	}
 	if assigneeID == nil || *assigneeID != actorID {

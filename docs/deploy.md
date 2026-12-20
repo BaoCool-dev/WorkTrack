@@ -13,7 +13,7 @@ GitHub: push main → CI (build, lint, test, gitleaks, docker) xanh → Deploy (
 1. **VPS**: Ubuntu 24.04, tối thiểu 2 GB RAM (build Go + Node cần bộ nhớ). DigitalOcean qua GitHub Student Pack ($200 tín dụng) hoặc VPS trong nước.
 2. **Tên miền**: chưa có thì dùng miễn phí `<IP-dùng-dấu-gạch>.sslip.io` (vd. IP `203.0.113.9` → `203-0-113-9.sslip.io`), không cần cấu hình DNS.
 3. **Gmail App Password**: Google Account → Bảo mật → bật Xác minh 2 bước → `myaccount.google.com/apppasswords` → tạo mật khẩu ứng dụng (16 ký tự).
-4. **Gemini API key** (nếu đo KPI 4): Google AI Studio → Get API key.
+4. **Gemini API key** (bắt buộc): Google AI Studio → Get API key. `GEMINI_MODEL` để trống (dùng `gemini-3.8-flash`) hoặc chọn `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`.
 
 ## Bước 1 — Cài VPS (15 phút)
 
@@ -81,6 +81,8 @@ Từ giờ mỗi lần `main` đổi (gộp PR bằng `./scripts/fix.sh len-main
 | Triệu chứng | Nguyên nhân / cách xử lý |
 |---|---|
 | Caddy báo lỗi chứng chỉ | Tên miền chưa trỏ đúng IP, hoặc cổng 80/443 bị chặn ở tường lửa nhà cung cấp |
+| `deploy.sh up` báo thiếu `GEMINI_API_KEY` hoặc `GEMINI_MODEL` không hợp lệ | Sửa `deploy/.env` theo thông báo rồi chạy lại `up`. Script dừng trước khi build nên bản đang chạy không bị ảnh hưởng |
+| Workflow Deploy dừng ở bước sao lưu (`✗ Sao lưu thất bại`) | Chưa build, chưa migrate. Kiểm `df -h` (đầy đĩa) và `logs postgres`, chạy lại `./deploy/deploy.sh backup` tới khi thấy `✓` rồi chạy lại workflow |
 | Build bị "killed" | VPS < 2 GB RAM → thêm swap: `fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile` |
 | Không gửi được thư (`EMAIL_DELIVERY_FAILED`) | Sai App Password, hoặc `SMTP_FROM` khác địa chỉ Gmail; một số VPS chặn cổng 587 → hỏi nhà cung cấp |
 | Bảng Kanban không cập nhật tức thời | Xem `logs caddy`; WebSocket đi qua `/api/v1/projects/{id}/ws` |

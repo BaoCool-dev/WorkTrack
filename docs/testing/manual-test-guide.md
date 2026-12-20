@@ -285,6 +285,11 @@ Quy tắc: sai **5 lần liên tiếp** → khóa 15 phút. Ngay lần sai thứ
    - Admin không chọn được vai trò CEO (chỉ CEO tạo được CEO).
 7. Gửi lại email kích hoạt: trong danh sách tài khoản, chọn tài khoản đang chờ → **Gửi lại email kích hoạt**.
    Làm vậy với tài khoản đã kích hoạt → "Tài khoản đã được kích hoạt".
+8. Đặt lại mật khẩu: đăng nhập một Member ở trình duyệt khác, rồi Admin vào Danh sách nhân sự → menu **⋯** của
+   Member đó → **Gửi link đặt lại mật khẩu** → **Gửi link**. Mở email **"Đặt lại mật khẩu WorkTrack"** trong
+   Mailpit, mở link ở cửa sổ ẩn danh, đặt mật khẩu mới.
+   Mong đợi: mật khẩu cũ bị từ chối, mật khẩu mới vào được, mở lại link báo không dùng được, trình duyệt của
+   Member bị đăng xuất sau tối đa 15 phút. Admin không thấy mục này ở tài khoản Admin, CEO.
 
 ### 3.2. Bằng curl (cần biến và token ở §2.2)
 1. Admin tạo tài khoản. Email có hậu tố thời gian để chạy lại không bị trùng:
@@ -1525,6 +1530,7 @@ Không dùng `DROP DATABASE`, không xóa thư mục dữ liệu của PostgreSQ
 - [ ] Admin tạo tài khoản → email trong Mailpit (§3)
 - [ ] Kích hoạt: mật khẩu yếu bị chặn, kích hoạt thành công, link dùng lại bị chặn (§3.2)
 - [ ] Tài khoản chờ kích hoạt không đăng nhập được (§3.1 bước 6)
+- [ ] Admin gửi link đặt lại mật khẩu, link dùng một lần, phiên cũ hết hiệu lực (§3.1 bước 8)
 
 ### CF-02 — Cơ cấu tổ chức và tài khoản
 - [ ] Manager/Member bị 403 ở phòng ban, tài khoản (§4.1)

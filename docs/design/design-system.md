@@ -24,7 +24,7 @@
   --color-accent-hover: #1e40af; /* cũng là màu chữ của mục đang chọn */
   --color-accent-subtle: #eff6ff; /* nền mục đang chọn, vùng thả hợp lệ */
   --color-accent-border: #bfdbfe;
-  --color-accent-soft: #5b82e8; /* chỉ dùng cho chuỗi "Dự kiến" trong biểu đồ */
+  --color-accent-soft: #b9cbf5; /* chỉ dùng cho chuỗi "Dự kiến" trong biểu đồ; nhạt hẳn so với accent (19/12/2026) */
 
   /* Trung tính */
   --color-page: #f8fafc; /* nền trang */
@@ -56,12 +56,14 @@
   --color-active-border: #a7e0d7;
 
   /* Nhãn (label) — bảng riêng, KHÔNG mượn màu trạng thái */
-  --color-label-a-bg: #f1f5f9;
-  --color-label-a-fg: #334155;
-  --color-label-b-bg: #fce7f3;
-  --color-label-b-fg: #9d174d;
-  --color-label-c-bg: #f4f1ea;
-  --color-label-c-fg: #57534e;
+  /* 7 màu, gán theo thứ tự nhãn (19/12/2026); xám và be để cuối */
+  --color-label-1-bg: #e0f2fe; --color-label-1-fg: #075985; /* xanh trời */
+  --color-label-2-bg: #fce7f3; --color-label-2-fg: #9d174d; /* hồng */
+  --color-label-3-bg: #ecfccb; --color-label-3-fg: #3f6212; /* xanh rêu */
+  --color-label-4-bg: #ffedd5; --color-label-4-fg: #9a3412; /* cam đất */
+  --color-label-5-bg: #fef9c3; --color-label-5-fg: #854d0e; /* vàng mù tạt */
+  --color-label-6-bg: #f1f5f9; --color-label-6-fg: #334155; /* xám xanh */
+  --color-label-7-bg: #f4f1ea; --color-label-7-fg: #57534e; /* be */
 
   /* Thương hiệu — lấy từ bộ logo do người dùng thiết kế (07/12/2026).
      CHỈ dùng cho khối nhận diện ở màn Đăng nhập/Kích hoạt và dải chào ở Trang của tôi. Màu phẳng. */
@@ -108,10 +110,10 @@ Một họ font duy nhất: **Be Vietnam Pro** (quyết định 2026-12-15). Tha
 ## 3. Màu — luật dùng
 
 - **Màu nhấn** cho: nút chính, liên kết, mục đang chọn, viền focus, tab đang chọn (gạch chân 2px), vùng thả hợp lệ.
-  Ngoại lệ đã có trong thiết kế: **thanh dữ liệu trung tính** (thanh tiến độ SP, "Giờ của tôi tuần này", biểu đồ cột một chuỗi) dùng `accent`; biểu đồ hai chuỗi: Dự kiến `accent-soft`, Thực tế `accent`.
+  Ngoại lệ đã có trong thiết kế: **thanh dữ liệu trung tính** (thanh tiến độ SP, "Giờ của tôi tuần này", biểu đồ cột một chuỗi) dùng `accent`; biểu đồ hai chuỗi: Dự kiến `accent-soft`, Thực tế `accent`; biểu đồ nhiều nhóm dùng **thanh ngang** (tên đầy đủ bên trái, số "thực tế/dự kiến h" cuối hàng, sắp giảm dần, 10 hàng đầu + "Xem tất cả") từ 19/12/2026.
 - **Màu trạng thái chỉ để biểu thị trạng thái**, luôn đi kèm chữ. "Đang tiến hành" là xanh ngọc `active`, không bao giờ xanh dương.
-- **Nhãn** dùng bảng label A/B/C, gán theo thứ tự hoặc hash tên nhãn. "Bug" là nhãn phân loại → màu nhãn; mức nghiêm trọng mới dùng màu trạng thái.
-- **Avatar chữ cái** (2 ký tự) dùng bảng màu nhãn.
+- **Nhãn** dùng bảng label 1–7, **gán theo thứ tự** (19/12/2026): nhãn chung trước, nhãn riêng dự án sau, mỗi nhóm theo tên; nhãn thứ i lấy màu thứ i nên 7 nhãn đầu không trùng màu. Chỉ khi không biết thứ tự mới rơi về hash tên. Chip không xuống dòng, tên dài cắt "…"; trên thẻ Kanban tối đa 2 chip + "+N". "Bug" là nhãn phân loại → màu nhãn; mức nghiêm trọng mới dùng màu trạng thái.
+- **Avatar chữ cái** (2 ký tự) dùng bảng màu nhãn theo hash tên người, có viền mảnh `ring-1 ring-line` để không nhìn nhầm thành chip nhãn.
 - CẤM: gradient, glassmorphism, tím, màu Tailwind mặc định (`blue-500`…), hex viết thẳng trong component.
 
 ## 4. Bố cục ứng dụng (app shell)

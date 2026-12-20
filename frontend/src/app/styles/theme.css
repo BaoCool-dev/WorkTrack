@@ -16,7 +16,7 @@
   --color-accent-hover: #1e40af; /* cũng là màu chữ của mục đang chọn */
   --color-accent-subtle: #eff6ff; /* nền mục đang chọn, vùng thả hợp lệ */
   --color-accent-border: #bfdbfe;
-  --color-accent-soft: #5b82e8; /* chỉ dùng cho chuỗi "Dự kiến" trong biểu đồ */
+  --color-accent-soft: #b9cbf5; /* chỉ dùng cho chuỗi "Dự kiến" trong biểu đồ; nhạt hẳn so với accent để không lẫn với "Thực tế" (19/12) */
 
   /* Thương hiệu — lấy từ bộ logo, CHỈ dùng cho khối nhận diện (đăng nhập/kích hoạt, dải chào trang chủ). Màu phẳng, không gradient (design-system §3). */
   --color-brand-navy: #1b2440; /* nền khối thương hiệu, màu chữ WORKTRACK của logo */
@@ -54,12 +54,21 @@
   --color-active-border: #a7e0d7;
 
   /* Nhãn (label) — bảng riêng, KHÔNG mượn màu trạng thái */
-  --color-label-a-bg: #f1f5f9;
-  --color-label-a-fg: #334155;
-  --color-label-b-bg: #fce7f3;
-  --color-label-b-fg: #9d174d;
-  --color-label-c-bg: #f4f1ea;
-  --color-label-c-fg: #57534e;
+  /* 7 màu, gán theo thứ tự nhãn (quyết định 19/12/2026): xám và be để cuối vì dễ lẫn với nền */
+  --color-label-1-bg: #e0f2fe; /* xanh trời */
+  --color-label-1-fg: #075985;
+  --color-label-2-bg: #fce7f3; /* hồng */
+  --color-label-2-fg: #9d174d;
+  --color-label-3-bg: #ecfccb; /* xanh rêu */
+  --color-label-3-fg: #3f6212;
+  --color-label-4-bg: #ffedd5; /* cam đất */
+  --color-label-4-fg: #9a3412;
+  --color-label-5-bg: #fef9c3; /* vàng mù tạt */
+  --color-label-5-fg: #854d0e;
+  --color-label-6-bg: #f1f5f9; /* xám xanh */
+  --color-label-6-fg: #334155;
+  --color-label-7-bg: #f4f1ea; /* be */
+  --color-label-7-fg: #57534e;
 
   /* Khối AI "Gợi ý" */
   --color-ai-bg: #fbf8f2;
