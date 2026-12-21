@@ -145,6 +145,7 @@ var domainErrors = []struct {
 	// CF-04, CF-05 — kéo thả Kanban và giới hạn WIP.
 	{domain.ErrTransitionNotAllowed, httpError{http.StatusUnprocessableEntity, "TRANSITION_NOT_ALLOWED", "Luật của bảng không cho phép chuyển công việc giữa hai cột này. Xem luật chuyển cột ở Cấu hình dự án."}},
 	{domain.ErrReopenReasonRequired, httpError{http.StatusUnprocessableEntity, "TASK_REOPEN_REASON_REQUIRED", "Cần nhập lý do (tối đa 500 ký tự) khi đưa công việc đã hoàn thành về cột đang làm"}},
+	{domain.ErrTaskStoryPointRequired, httpError{http.StatusUnprocessableEntity, "TASK_STORY_POINT_REQUIRED", "Cần nhập Story Point trước khi bắt đầu"}},
 	{domain.ErrTaskNotAssignee, httpError{http.StatusForbidden, "TASK_NOT_ASSIGNEE", "Bạn chỉ được kéo công việc đang giao cho chính mình." + forbiddenHint}},
 	{domain.ErrTaskVersionConflict, httpError{http.StatusConflict, "TASK_VERSION_CONFLICT", "Công việc vừa được người khác thay đổi, bảng đã tải lại bản mới nhất"}},
 	{domain.ErrWIPLimitReached, httpError{http.StatusConflict, "TASK_WIP_LIMIT", "Người nhận việc đã đủ số việc đang làm theo giới hạn WIP của dự án. Hoàn thành hoặc chuyển bớt việc đang làm trước."}},

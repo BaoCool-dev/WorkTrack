@@ -109,12 +109,13 @@ var (
 	ErrSettingProjectsRunning = errors.New("setting is locked while projects are running")
 
 	// CF-04, CF-05 — kéo thả Kanban, giới hạn WIP.
-	ErrTransitionNotAllowed = errors.New("transition not allowed for this role")
-	ErrReopenReasonRequired = errors.New("reopen reason required")
-	ErrTaskNotAssignee      = errors.New("only the assignee or project manager can move this task")
-	ErrTaskVersionConflict  = errors.New("task was changed by someone else")
-	ErrWIPLimitReached      = errors.New("assignee reached the project WIP limit")
-	ErrInvalidWIPLimit      = errors.New("WIP limit must be between 1 and 20")
+	ErrTransitionNotAllowed   = errors.New("transition not allowed for this role")
+	ErrReopenReasonRequired   = errors.New("reopen reason required")
+	ErrTaskStoryPointRequired = errors.New("parent task needs a story point before it can start") // R02
+	ErrTaskNotAssignee        = errors.New("only the assignee or project manager can move this task")
+	ErrTaskVersionConflict    = errors.New("task was changed by someone else")
+	ErrWIPLimitReached        = errors.New("assignee reached the project WIP limit")
+	ErrInvalidWIPLimit        = errors.New("WIP limit must be between 1 and 20")
 
 	// CF-07 — công việc con, bình luận, thông báo.
 	ErrSubtaskNotAllowed    = errors.New("only the project manager or the assignee can change subtasks")

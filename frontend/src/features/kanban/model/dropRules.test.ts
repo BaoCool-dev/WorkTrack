@@ -103,6 +103,45 @@ describe('checkDrop', () => {
       ),
     ).toEqual({ ok: true })
   })
+  it('R02: việc cha thiếu Story Point → chặn khi đi từ nhóm todo vào nhóm đang làm', () => {
+    const noSP = makeTask({ storyPoint: null, assignee: { id: 'u-2', name: 'Đỗ Thu Hà' } })
+    const r = checkDrop(input({ task: noSP }))
+    expect(r).toEqual({
+      ok: false,
+      code: 'story_point',
+      reason: 'Cần nhập Story Point trước khi bắt đầu',
+    })
+    // Manager cũng bị chặn: server chặn mọi vai trò.
+    expect(
+      checkDrop(input({ task: noSP, boardRole: 'manager', viewerId: manager.id })),
+    ).toMatchObject({ ok: false, code: 'story_point' })
+  })
+  it('R02: không chặn khi có SP, đổi thứ tự trong cột, mở lại Done, việc con', () => {
+    const noSP = makeTask({ storyPoint: null, assignee: { id: 'u-2', name: 'Đỗ Thu Hà' } })
+    expect(checkDrop(input())).toEqual({ ok: true })
+    expect(checkDrop(input({ task: noSP, to: backlog }))).toEqual({ ok: true })
+    const mgr = { boardRole: 'manager' as const, viewerId: manager.id }
+    const reopen = [
+      ...board.transitions,
+      { fromColumnId: done.id, toColumnId: doing.id, role: 'manager' as const },
+    ]
+    expect(
+      checkDrop(input({ ...mgr, task: noSP, from: done, to: doing, transitions: reopen })),
+    ).toEqual({ ok: true })
+    const child = makeTask({
+      parentId: 't-1',
+      storyPoint: null,
+      assignee: { id: 'u-2', name: 'Đỗ Thu Hà' },
+    })
+    expect(checkDrop(input({ task: child }))).toEqual({ ok: true })
+  })
+  it('R02: lỗi luật chuyển cột báo trước lỗi thiếu SP, thiếu SP báo trước WIP', () => {
+    const noSP = makeTask({ storyPoint: null, assignee: { id: 'u-2', name: 'Đỗ Thu Hà' } })
+    expect(checkDrop(input({ task: noSP, from: doing, to: done }))).toMatchObject({
+      code: 'done_group',
+    })
+    expect(checkDrop(input({ task: noSP, wipCount: 5 }))).toMatchObject({ code: 'story_point' })
+  })
   it('Member kéo thẻ người khác → chặn', () => {
     const r = checkDrop(input({ task: makeTask({ assignee: { id: 'u-9', name: 'Khác' } }) }))
     expect(r).toMatchObject({ ok: false, code: 'not_assignee' })

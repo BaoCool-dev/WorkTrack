@@ -72,10 +72,14 @@ export function useBoardDrag(o: Options) {
     })
   }
 
-  /** Lỗi server: WIP → hộp thoại; lỗi nghiệp vụ → câu của server; còn lại (mạng/5xx) → câu chuẩn. */
+  /** Lỗi server: WIP → hộp thoại; thiếu Story Point (R02) → câu riêng; lỗi nghiệp vụ → câu của server; còn lại (mạng/5xx) → câu chuẩn. */
   const handleError = (task: Task, err: unknown) => {
     if (err instanceof ApiError && err.code === 'TASK_WIP_LIMIT' && task.assignee) {
       o.onWipFull(task.assignee)
+      return
+    }
+    if (err instanceof ApiError && err.code === 'TASK_STORY_POINT_REQUIRED') {
+      setSaveError(t.reverted(t.storyPointRequired)) // R02: câu cố định, không phụ thuộc câu của server
       return
     }
     const known = err instanceof ApiError && err.status > 0 && err.status < 500
@@ -160,9 +164,9 @@ export function useBoardDrag(o: Options) {
 
     const verdict = check(task, to.id)
     if (!verdict.ok) {
-      // Không bao giờ chặn im lặng: WIP có hộp thoại riêng, các lý do khác báo bằng toast.
+      // Không bao giờ chặn im lặng: WIP có hộp thoại riêng, các lý do khác báo bằng toast lỗi (không dùng ✓).
       if (verdict.code === 'wip' && task.assignee) o.onWipFull(task.assignee)
-      else toast.show(verdict.reason)
+      else toast.error(verdict.reason)
       return
     }
 

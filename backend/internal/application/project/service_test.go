@@ -670,6 +670,25 @@ func TestUpdateColumn_GroupLockedWhileHasTasks_17(t *testing.T) {
 	}
 }
 
+// R02: đổi nhóm cột todo → in_progress không đưa được việc thiếu Story Point vào nhóm đang làm, vì #17
+// chặn mọi cột còn việc (TaskCount đếm cả việc cha lẫn con — câu SQL kiểm ở test tích hợp
+// TestColumnGroupChange_R02_BlockedWhileColumnHasTasks_17).
+func TestUpdateColumn_R02_TodoColumnWithTasksCannotEnterInProgress_17(t *testing.T) {
+	svc, st, p := setup(t)
+	ctx := context.Background()
+	todo := colID(t, st, p.ID, "Cần làm")
+	st.col(p.ID, todo).TaskCount = 1
+	_, err := svc.UpdateColumn(ctx, mgrA, p.ID, todo, "Cần làm", "in_progress")
+	expectErr(t, err, domain.ErrColumnGroupHasTasks)
+	if got := st.col(p.ID, todo).StatusGroup; got != domain.GroupTodo {
+		t.Fatalf("nhóm không được đổi, got %q", got)
+	}
+	st.col(p.ID, todo).TaskCount = 0
+	if _, err := svc.UpdateColumn(ctx, mgrA, p.ID, todo, "Cần làm", "in_progress"); err != nil {
+		t.Fatalf("cột rỗng phải đổi được nhóm: %v", err)
+	}
+}
+
 func TestDeleteColumn_CF03(t *testing.T) {
 	svc, st, p := setup(t)
 	ctx := context.Background()
