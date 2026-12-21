@@ -83,8 +83,8 @@ export function ProjectReportView() {
             />
           </div>
           {projectId !== '' && sprintList.length > 0 && (
-            // Rộng đủ cho "tên · ngày · trạng thái" (CF-13), không bị cắt chữ ở 1366px.
-            <div className="w-96">
+            // 26rem (364px với cỡ chữ gốc 14px): đủ cho "tên · ngày · trạng thái" (CF-13) ở 1366px.
+            <div className="w-104">
               <SprintSelect
                 sprints={sprintList}
                 value={sprintId}
