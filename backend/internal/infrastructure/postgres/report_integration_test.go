@@ -10,6 +10,7 @@ import (
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/authz"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/kanban"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/report"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/sprint"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/subtask"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/timelog"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -106,7 +107,7 @@ func TestReport_RepoAndService_CF10_CF11(t *testing.T) {
 	}
 
 	// Service: Manager phụ trách xem được; Member trong dự án bị 403; Admin không xem được dự án → 404.
-	svc := report.NewService(repo, e.projects, time.Now)
+	svc := report.NewService(repo, e.projects, sprint.NewService(NewSprintRepo(e.db), NewSprintTx(e.db), e.projects, time.Now), time.Now)
 	rp, err := svc.ProjectReport(ctx, e.mgr, e.p.ID, report.Period{})
 	if err != nil {
 		t.Fatal(err)

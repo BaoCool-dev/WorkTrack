@@ -15,12 +15,13 @@ import (
 type Service struct {
 	store    Store
 	projects Projects
+	sprints  Sprints
 	now      func() time.Time
 }
 
 // NewService tạo Service. now cho phép test cố định đồng hồ (quá hạn, tuần hiện tại).
-func NewService(store Store, projects Projects, now func() time.Time) *Service {
-	return &Service{store: store, projects: projects, now: now}
+func NewService(store Store, projects Projects, sprints Sprints, now func() time.Time) *Service {
+	return &Service{store: store, projects: projects, sprints: sprints, now: now}
 }
 
 // ProjectReport trả báo cáo một dự án (CF-10) cho Dashboard dự án (CF-11).
@@ -30,6 +31,8 @@ func NewService(store Store, projects Projects, now func() time.Time) *Service {
 //     báo cáo theo từng người là thông tin đánh giá, Member không xem hiệu suất đồng nghiệp.
 //
 // period (GV5): lọc theo ngày Done; để trống cả hai đầu thì giữ hành vi cũ (mọi công việc gốc).
+// period.SprintID (CF-13): lọc theo khoảng ngày của chu kỳ (Sprint.ReportPeriod) — cùng FilterDoneBetween,
+// công thức không đổi. Kiểm quyền xem báo cáo TRƯỚC khi đọc chu kỳ để không lộ chu kỳ tồn tại.
 // SP được ghi nhận (GV7) chia theo toàn bộ phút đã ghi trên việc gốc và việc con của nó.
 func (s *Service) ProjectReport(ctx context.Context, actor authz.Principal, projectID uuid.UUID, period Period) (domain.ProjectReport, error) {
 	p, err := s.projects.Get(ctx, actor, projectID)
@@ -40,6 +43,14 @@ func (s *Service) ProjectReport(ctx context.Context, actor authz.Principal, proj
 		if err := authz.RequireProjectManager(actor, p.ManagerID); err != nil {
 			return domain.ProjectReport{}, err
 		}
+	}
+	if period.SprintID != nil {
+		sp, err := s.sprints.Get(ctx, projectID, *period.SprintID)
+		if err != nil {
+			return domain.ProjectReport{}, err
+		}
+		from, to := sp.ReportPeriod(s.now())
+		period.From, period.To = &from, &to
 	}
 	tasks, err := s.store.ProjectTasks(ctx, projectID)
 	if err != nil {

@@ -129,6 +129,13 @@ var domainErrors = []struct {
 	{domain.ErrLabelNameTaken, httpError{http.StatusConflict, "LABEL_NAME_TAKEN", "Nhãn này đã có trong danh mục (không phân biệt hoa thường). Hãy dùng tên khác."}},
 	{domain.ErrLabelInUse, httpError{http.StatusConflict, "LABEL_IN_USE", "Nhãn đang được gắn vào công việc. Hãy gỡ nhãn khỏi các công việc đó trước rồi xóa."}},
 	{domain.ErrLabelOtherProject, httpError{http.StatusUnprocessableEntity, "LABEL_OTHER_PROJECT", "Nhãn thuộc dự án khác, không gắn được vào công việc này"}},
+	// CF-13, UC13, R07 — chu kỳ làm việc.
+	{domain.ErrSprintNotFound, httpError{http.StatusNotFound, "SPRINT_NOT_FOUND", "Không tìm thấy chu kỳ trong dự án này"}},
+	{domain.ErrSprintAlreadyActive, httpError{http.StatusConflict, "SPRINT_ALREADY_ACTIVE", "Dự án đang có một chu kỳ đang chạy. Hãy kết thúc chu kỳ đó trước rồi kích hoạt chu kỳ mới."}},
+	{domain.ErrSprintInvalidTransition, httpError{http.StatusConflict, "SPRINT_INVALID_TRANSITION", "Chu kỳ chỉ đi theo thứ tự Kế hoạch → Đang chạy → Đã kết thúc. Tải lại trang để xem trạng thái mới nhất."}},
+	{domain.ErrSprintNameInvalid, httpError{http.StatusUnprocessableEntity, "SPRINT_NAME_INVALID", "Tên chu kỳ không được để trống và tối đa 100 ký tự"}},
+	{domain.ErrSprintGoalTooLong, httpError{http.StatusUnprocessableEntity, "SPRINT_GOAL_TOO_LONG", "Mục tiêu chu kỳ tối đa 500 ký tự"}},
+	{domain.ErrSprintDatesInvalid, httpError{http.StatusUnprocessableEntity, "SPRINT_DATES_INVALID", "Ngày kết thúc chu kỳ không được trước ngày bắt đầu"}},
 	{domain.ErrInvalidAssignee, httpError{http.StatusUnprocessableEntity, "TASK_ASSIGNEE_INVALID", "Người nhận việc phải là thành viên đang hoạt động của dự án. Thêm người đó vào dự án trước rồi giao việc."}},
 	{domain.ErrTaskAlreadyAssigned, httpError{http.StatusConflict, "TASK_ALREADY_ASSIGNED", "Công việc vừa có người khác nhận trước. Tải lại để xem việc khác."}},
 	{domain.ErrTaskNotClaimable, httpError{http.StatusConflict, "TASK_NOT_CLAIMABLE", "Việc này không còn ở nhóm Cần làm (có thể vừa được chuyển cột) nên không nhận được. Tải lại danh sách để xem việc còn nhận được."}},

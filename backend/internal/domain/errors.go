@@ -148,4 +148,12 @@ var (
 	ErrAIDisabled           = errors.New("ai assistant is disabled")
 	ErrInvalidAIModel       = errors.New("ai model is not in the allowed list")
 	ErrInvalidAITimeout     = errors.New("ai timeout must be between 5 and 29 seconds")
+
+	// CF-13, UC13, R07 — chu kỳ làm việc.
+	ErrSprintNotFound          = errors.New("sprint not found")
+	ErrSprintAlreadyActive     = errors.New("project already has an active sprint")
+	ErrSprintInvalidTransition = errors.New("sprint status can only go planned -> active -> closed")
+	ErrSprintNameInvalid       = errors.New("sprint name must have 1..100 characters")
+	ErrSprintGoalTooLong       = errors.New("sprint goal is too long")
+	ErrSprintDatesInvalid      = errors.New("sprint end date must not be before start date")
 )

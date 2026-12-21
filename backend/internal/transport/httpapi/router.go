@@ -22,6 +22,8 @@ type Deps struct {
 	Projects ProjectService
 	Tasks    TaskService
 	Labels   LabelService
+	// CF-13: chu kỳ làm việc của dự án
+	Sprints  SprintService
 	Settings SettingService
 	Kanban   KanbanService
 	// CF-07
@@ -104,6 +106,7 @@ func mountHTTP(r chi.Router, d Deps) {
 	uh := &userHandler{svc: d.Accounts, validate: v}
 	oh := &orgHandler{svc: d.Org, validate: v}
 	ph := &projectHandler{svc: d.Projects, validate: v}
+	sph := &sprintHandler{svc: d.Sprints, validate: v}
 	th := &taskHandler{svc: d.Tasks, labels: d.Labels, settings: d.Settings, validate: v}
 	kh := &kanbanHandler{svc: d.Kanban, projects: d.Projects, validate: v}
 	ch := &collabHandler{subtasks: d.Subtasks, comments: d.Comments, notifications: d.Notifications, validate: v}
@@ -193,6 +196,11 @@ func mountHTTP(r chi.Router, d Deps) {
 					r.Post("/labels", th.createProjectLabel)
 					r.Patch("/labels/{labelID}", th.updateProjectLabel)
 					r.Delete("/labels/{labelID}", th.deleteProjectLabel)
+					// CF-13, UC13: chu kỳ. Đọc: ai xem được dự án; tạo/kích hoạt/kết thúc: Manager phụ trách.
+					r.Get("/sprints", sph.list)
+					r.Post("/sprints", sph.create)
+					r.Post("/sprints/{sprintID}/activate", sph.activate)
+					r.Post("/sprints/{sprintID}/close", sph.close)
 					// CF-10: Dashboard dự án (Manager phụ trách, CEO) — chỉ GET.
 					r.Get("/reports", rph.project)
 					r.Get("/activity", ach.listProject) // YCPCN-15, chỉ đọc

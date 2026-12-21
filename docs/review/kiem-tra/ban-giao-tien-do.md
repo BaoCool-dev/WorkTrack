@@ -23,12 +23,13 @@ Kế hoạch gốc 6 buổi: Claude Doc "Kế hoạch kiểm tra WorkTrack theo 
 - [x] Sidebar nổi bật hơn (16/12) trên nhánh fix/sidebar-noi-bat: một danh sách phẳng, bỏ tiêu đề nhóm "Làm việc / Quản trị" cho mọi vai trò, phương án A (mục 40px, icon trong ô nền 28px), nguyên tắc N17. Anh đã xem bằng Admin; Manager, Member, CEO kiểm khi làm tới vai trò đó. Nhật ký: docs/ai-log/entries/2026-12-16-02-sidebar-noi-bat.md.
 - [ ] Admin C (gộp với rà validation CRUD, nhánh fix/validation-admin): test 1.5–1.11 (phòng ban cha con & xóa bị chặn bởi FK RESTRICT, trùng tên hoa thường, tạo nhân viên + Mailpit, kích hoạt mật khẩu yếu/link dùng lại, Admin không gán CEO, khóa người đang online bị đẩy ra ngay nhờ refreshPrincipal đọc CSDL mỗi request).
 - [ ] Admin D: chốt release/v1, push.
-- [ ] Manager (lưu ý: chu kỳ/sprint CF-13 là Lõi nhưng chưa có — cần anh chốt), Member, CEO.
+- [ ] Manager (CF-13 chu kỳ: đã chốt Làm 21/12, xem dòng CF-13 bên dưới), Member, CEO.
 - [ ] Validation CRUD các role khác — nhánh fix/validation-role-khac, chờ anh kiểm tay và chốt.
 - [ ] Đợt 2 validation (quyết định 23:30 16/12: S1, S2, H1–H7, K1, GV5, GV7, GV8, GV10) — commit d0c5cc1, 502d830, e3f12eb, e0b2752; test UI 24 ĐẠT / 2 LỖI (LỖI 4, 5). Chờ anh `make migrate-up` + kiểm tay theo `bao-cao-tu-chay-2026-12-16.md` mục "Đợt 2".
 - [ ] Vòng D4 (17/12/2026, nhánh fix/validation-role-khac): Báo cáo dự án bỏ bảng từng việc; Báo cáo dự án và Dashboard công ty đổi sang biểu đồ tròn + cột (`shared/ui/charts`, tự dựng SVG); bỏ dòng chú thích cạnh tiêu đề ở Dự án, Công việc của tôi, Báo cáo, Dashboard công ty. Giữ các nút cùng chức năng. Chờ anh xem giao diện và chốt.
 - [ ] A1 chuyển người phụ trách dự án (19/12/2026, nhánh fix/chuyen-phu-trach): API + hộp thoại "Chuyển dự án" trong menu ⋯ hàng Quản lý ở trang Nhân sự (Admin, CEO). Không migration. Chưa báo cho người nhận (bảng notification bắt buộc task_id). Chờ anh kiểm tay và chốt.
 - [ ] Dữ liệu demo 150 nhân sự (19/12/2026, nhánh fix/seed-150-nhan-su, nhận xét GV số 10): `make seed-demo` tạo 150 người, dự án lớn 61 thành viên, tên dự án kiểu công ty phần mềm. Chờ anh kiểm Gợi ý nhân sự theo `ra-soat-gv/kich-ban-kiem-tay-gv.md` mục 10 và chốt.
+- [~] CF-13 chu kỳ làm việc (21/12/2026, Lõi, UC13, YCCN-21, R07; thay quyết định GV5 a). Nhánh 1 `fix/cf13-chu-ky` (backend): migration `20261221085602_add_sprint` (đã `make migrate-up` trên DB dev), gói `application/sprint`, API `GET/POST /projects/{id}/sprints`, `POST .../sprints/{sid}/activate|close`, báo cáo dự án nhận `sprint_id`. Chờ anh commit + `fix.sh chot`. Nhánh 2 `fix/cf13-giao-dien` (tab "Chu kỳ", ô chọn chu kỳ ở Báo cáo) làm sau khi chốt nhánh 1. Nhật ký: docs/ai-log/entries/2026-12-21-01-cf13-chu-ky.md.
 - [ ] Sửa quyển một lần ở cuối theo cột "Ghi vào quyển" của bảng chốt.
 
 ## 3. Tóm tắt kế hoạch 6 buổi (mỗi buổi: tình huống thực tế → lần theo code trang→API→service→domain→SQL → câu giảng viên hỏi)

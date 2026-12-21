@@ -81,7 +81,7 @@ func (f *fakeStore) UserMinutes(_ context.Context, userID uuid.UUID, from, to ti
 func pr(id uuid.UUID, r domain.Role) authz.Principal { return authz.Principal{UserID: id, Role: r} }
 
 func newSvc(st *fakeStore) *report.Service {
-	return report.NewService(st, fakeProjects{}, func() time.Time { return now })
+	return report.NewService(st, fakeProjects{}, fakeSprints{}, func() time.Time { return now })
 }
 
 func TestProjectReportAuthz(t *testing.T) {
@@ -183,3 +183,81 @@ func TestMyWeek(t *testing.T) {
 		t.Fatalf("week = %+v", w)
 	}
 }
+
+// ---- CF-13: lọc báo cáo theo chu kỳ ----
+
+var (
+	sprintClosedID = uuid.New()
+	sprintActiveID = uuid.New()
+)
+
+// fakeSprints: chu kỳ đã đóng 01/11–15/11, chu kỳ đang chạy 16/11–30/11 (now = 26/11).
+type fakeSprints struct{}
+
+func (fakeSprints) Get(_ context.Context, projectID, id uuid.UUID) (domain.Sprint, error) {
+	d := func(day int) time.Time { return time.Date(2026, 11, day, 0, 0, 0, 0, time.UTC) }
+	if projectID != pid {
+		return domain.Sprint{}, domain.ErrSprintNotFound
+	}
+	switch id {
+	case sprintClosedID:
+		return domain.Sprint{ID: id, ProjectID: pid, StartDate: d(1), EndDate: d(15), Status: domain.SprintClosed}, nil
+	case sprintActiveID:
+		return domain.Sprint{ID: id, ProjectID: pid, StartDate: d(16), EndDate: d(30), Status: domain.SprintActive}, nil
+	}
+	return domain.Sprint{}, domain.ErrSprintNotFound
+}
+
+func TestProjectReport_SprintPeriod_CF13(t *testing.T) {
+	sp := func(n int) *int { return &n }
+	at := func(day, hourVN int) *time.Time {
+		x := time.Date(2026, 11, day, hourVN-7, 0, 0, 0, time.UTC)
+		return &x
+	}
+	// Bộ dữ liệu tính tay: 4 việc gốc Done + 1 việc đang làm.
+	//   A 5 SP Done 10/11 · B 3 SP Done 15/11 23:00 VN (biên cuối chu kỳ đóng)
+	//   C 8 SP Done 16/11 08:00 VN (biên đầu chu kỳ chạy) · D 2 SP Done 27/11 (sau "hôm nay" 26/11)
+	//   E 1 SP in_progress.
+	tasks := []domain.ReportTask{
+		{ID: uuid.New(), ProjectID: pid, StatusGroup: domain.GroupDone, StoryPoint: sp(5), DoneAt: at(10, 9)},
+		{ID: uuid.New(), ProjectID: pid, StatusGroup: domain.GroupDone, StoryPoint: sp(3), DoneAt: at(15, 23)},
+		{ID: uuid.New(), ProjectID: pid, StatusGroup: domain.GroupDone, StoryPoint: sp(8), DoneAt: at(16, 8)},
+		{ID: uuid.New(), ProjectID: pid, StatusGroup: domain.GroupDone, StoryPoint: sp(2), DoneAt: at(27, 9)},
+		{ID: uuid.New(), ProjectID: pid, StatusGroup: domain.GroupInProgress, StoryPoint: sp(1)},
+	}
+	mgr := pr(managerID, domain.RoleManager)
+	cases := []struct {
+		name     string
+		period   report.Period
+		done, sp int
+		err      error
+	}{
+		{"không sprint_id: hành vi cũ, mọi việc gốc", report.Period{}, 4, 18, nil},
+		{"chu kỳ đã đóng: A + B (biên 15/11 giờ VN)", report.Period{SprintID: &sprintClosedID}, 2, 8, nil},
+		{"chu kỳ đang chạy: chỉ đến hôm nay → C", report.Period{SprintID: &sprintActiveID}, 1, 8, nil},
+		{"chu kỳ không thuộc dự án → 404", report.Period{SprintID: ptrUUID(uuid.New())}, 0, 0, domain.ErrSprintNotFound},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rp, err := newSvc(&fakeStore{tasks: tasks}).ProjectReport(context.Background(), mgr, pid, c.period)
+			if !errors.Is(err, c.err) {
+				t.Fatalf("err = %v, want %v", err, c.err)
+			}
+			if err != nil {
+				return
+			}
+			if rp.Summary.Counts.Done != c.done || rp.Summary.StoryPoints.Done != c.sp {
+				t.Fatalf("done=%d sp=%d, want done=%d sp=%d", rp.Summary.Counts.Done, rp.Summary.StoryPoints.Done, c.done, c.sp)
+			}
+		})
+	}
+	t.Run("Member hỏi theo chu kỳ vẫn 403, không đọc chu kỳ", func(t *testing.T) {
+		_, err := newSvc(&fakeStore{tasks: tasks}).ProjectReport(context.Background(),
+			pr(memberID, domain.RoleMember), pid, report.Period{SprintID: &sprintClosedID})
+		if !errors.Is(err, domain.ErrForbidden) {
+			t.Fatalf("err = %v", err)
+		}
+	})
+}
+
+func ptrUUID(id uuid.UUID) *uuid.UUID { return &id }

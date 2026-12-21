@@ -331,6 +331,32 @@ Trạng thái "pass" = ngày 2026-11-29: `make test` (Go + Vitest 35 file / 381 
 
 **Khoảng trống đã biết:** (1) Chưa có AC chính thức. Xem ghi chú đầu mục. (2) Chưa có E2E Playwright tự động. (3) Chưa có ca tự động khẳng định `ai_usage_log` không có cột prompt/kết quả (mục C) — mới kiểm thủ công (manual-test-guide §4.9 SQL). (4) `ait` chưa có việc con trong dữ liệu nên chưa chứng minh "việc con không tính vào số việc đang làm". (5) Ca CEO 403 ở tầng API dùng service giả; bảng quyết định vai trò chỉ có ở tầng service. (6) FE đếm độ dài yêu cầu bằng `String.length` (UTF-16), backend đếm theo ký tự: với emoji, FE có thể chặn yêu cầu mà backend chấp nhận (FE chặt hơn, không lọt dữ liệu sai) — chưa có ca. (7) KPI 4 (≥ 95% lần phân rã < 10 giây) chỉ đo được với key thật, chưa có số liệu.
 
+## CF-13 — Chu kỳ làm việc Scrumban, bản tối thiểu (UC13, YCCN-21, R07) — nhánh `fix/cf13-chu-ky` (backend)
+
+> Tiêu chí lấy từ yêu cầu 21/12/2026 và dòng CF-13 mục A, các dòng `fix/cf13-chu-ky` mục C của `docs/decisions.md`. Không đặt mã AC mới.
+> Giao diện (tab "Chu kỳ", ô chọn chu kỳ ở Báo cáo) và Vitest thuộc nhánh `fix/cf13-giao-dien`, chưa làm.
+
+Viết tắt: **sdom** = `backend/internal/domain/sprint_test.go` · **ssvc** = `backend/internal/application/sprint/service_test.go` ·
+**rsvc** = `backend/internal/application/report/service_test.go` · **sapi** = `backend/internal/transport/httpapi/sprint_api_test.go` ·
+**sit** = `backend/internal/infrastructure/postgres/sprint_integration_test.go` (tag `integration`)
+
+Trạng thái "pass" = ngày 2026-12-21: `go test ./...` và `go test -tags=integration ./...` trên PostgreSQL cục bộ (`TEST_DATABASE_URL`).
+
+| # | Tiêu chí | Loại ca | Test | Trạng thái |
+|---|---|---|---|---|
+| 1 | Chỉ chuyển planned → active → closed; mọi chuyển khác → 409 `SPRINT_INVALID_TRANSITION` | chuyển trạng thái | sdom `TestSprint_Transitions_CF13`; ssvc `TestSprintService_Lifecycle_CF13`; sapi `TestSprintAPI_Errors_CF13` ("chuyển sai") | pass |
+| 2 | Tên 1–100 ký tự (rỗng/khoảng trắng bị từ chối), mục tiêu ≤ 500 ký tự, ngày kết thúc không trước ngày bắt đầu (bằng nhau được) → 422 | EP/BVA | sdom `TestNewSprint_Validation_CF13`; ssvc `TestSprintService_CreateValidation_CF13`; sapi "tên rỗng", "ngày sai", "thiếu ngày"; sit CHECK `ck_sprint_dates`, `ck_sprint_status` | pass |
+| 3 | R07: mỗi dự án tối đa một chu kỳ active → 409 `SPRINT_ALREADY_ACTIVE`, kiểm ở service và chặn bằng chỉ mục `ux_sprint_one_active` khi hai lần bấm cùng lúc; dự án khác không ảnh hưởng; kết thúc chu kỳ cũ thì kích hoạt được chu kỳ mới | đoán lỗi/đồng thời | ssvc `TestSprintService_ActivateAlreadyActive_CF13`; sit `TestSprint_OneActivePerProject_Integration_CF13` (service, repo bỏ qua service, SQL thô) | pass |
+| 4 | Quyền: Manager phụ trách tạo/kích hoạt/kết thúc; Member thuộc dự án, CEO xem được, ghi → 403; Admin, Manager khác, người ngoài → 404 | bảng quyết định | ssvc `TestSprintService_Permissions_CF13`; sapi `TestSprintAPI_Errors_CF13`; sit (Member tạo → 403) | pass |
+| 5 | Dự án đã hoàn thành/hủy: tạo, kích hoạt → 409 `PROJECT_CLOSED`; kết thúc vẫn được | âm | ssvc `TestSprintService_ProjectClosed_CF13`; sapi "dự án đã đóng" | pass |
+| 6 | Chu kỳ của dự án khác coi như không có → 404 `SPRINT_NOT_FOUND`; xóa dự án xóa chu kỳ | âm | ssvc (dự án khác), sit (Close chéo dự án, ON DELETE CASCADE); sapi "chu kỳ không có" | pass |
+| 7 | Mỗi lần tạo/kích hoạt/kết thúc ghi `activity_log` (entity `sprint`) trong cùng transaction; bị chặn thì không ghi | dương/âm | ssvc `TestSprintService_Lifecycle_CF13`, `TestSprintService_ActivateAlreadyActive_CF13`; sit (5 dòng) | pass |
+| 8 | Báo cáo CF-10 `sprint_id`: chỉ việc gốc có mốc Done (task_move_history, giờ VN) trong [start, end]; chu kỳ đang chạy tới hôm nay; chu kỳ đã đóng sớm tới ngày đóng thật (việc Done sau đó chỉ thuộc chu kỳ sau); không `sprint_id` giữ hành vi cũ; công thức không đổi | EP/BVA (biên 00:30/23:30 giờ VN) | sdom `TestSprint_ReportPeriod_CF13`; rsvc `TestProjectReport_SprintPeriod_CF13`; sit `TestProjectReport_SprintFilter_Integration_CF13` (tính tay: Done 2, SP 11; toàn dự án Done 4, SP 18), `TestProjectReport_SprintClosedEarly_Integration_CF13` (S1 đóng sớm 05/12, S2 chạy từ 06/12: việc Done 08/12 chỉ ở S2) | pass |
+| 9 | `sprint_id` sai định dạng → 400 `SPRINT_ID_INVALID`; kèm `from`/`to` → 400 `SPRINT_PERIOD_CONFLICT`; Member vẫn 403; CEO xem được; báo cáo công ty bỏ qua `sprint_id` | âm | sapi `TestReportAPI_SprintID_CF13`; rsvc, sit (Member 403, CEO xem) | pass |
+| 10 | Đoán lỗi HTTP: không token → 401; projectID/sprintID sai → 400; hình dạng JSON | âm | sapi `TestSprintAPI_Errors_CF13`, `TestSprintAPI_HappyPaths_CF13`, `TestSprintAPI_ResponseShape_CF13` | pass |
+
+**Khoảng trống đã biết:** (1) Chưa có giao diện và Vitest (nhánh 2). (2) Phần Down của migration chưa chạy thử (lệnh `make migrate-down` bị chặn trong cấu hình). (3) Ca đồng thời ở sit mô phỏng bằng ghi thẳng qua repo, chưa chạy hai goroutine thật. (4) Chưa có E2E.
+
 ## Nhánh `feature/csdl-chuan-hoa` — nhãn theo dự án (CF-06), nhật ký thao tác (YCPCN-15), khóa/mở tài khoản (CF-01), ràng buộc CSDL (CF-03, CF-05, CF-08)
 
 > Chưa có AC chính thức trong `docs/requirements/` → tiêu chí lấy từ quyết định ngày 2026-12-12 ở `docs/decisions.md`
