@@ -7,9 +7,17 @@ export {
   useProjectMembers,
   useProjects,
   useSetWipLimit,
+  useSprints,
 } from './api/queries'
+export { SprintSelect } from './components/SprintSelect'
 export type { ProjectListParams } from './api/projectsApi'
-export { isProjectClosed, projectStatusTone, statusGroupTone } from './model/status'
+export {
+  activeSprintOf,
+  isProjectClosed,
+  projectStatusTone,
+  sprintStatusTone,
+  statusGroupTone,
+} from './model/status'
 export {
   PROJECT_STATUSES,
   STATUS_GROUPS,
@@ -24,6 +32,8 @@ export type {
   Project,
   ProjectMember,
   ProjectStatus,
+  Sprint,
+  SprintStatus,
   StatusGroup,
   Transition,
   TransitionRole,

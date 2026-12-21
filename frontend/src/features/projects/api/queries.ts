@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { Board, ProjectInput, Transition } from '../model/types'
+import type { Board, ProjectInput, SprintInput, Transition } from '../model/types'
 import { projectsApi, type ColumnInput, type ProjectListParams } from './projectsApi'
 
 export const projectKeys = {
@@ -11,6 +11,7 @@ export const projectKeys = {
   candidates: (id: string, search: string) =>
     [...projectKeys.detail(id), 'candidates', search] as const,
   board: (id: string) => [...projectKeys.detail(id), 'board'] as const,
+  sprints: (id: string) => [...projectKeys.detail(id), 'sprints'] as const,
 }
 
 export function useProjects(params: ProjectListParams) {
@@ -127,4 +128,36 @@ export function useReorderColumns(id: string) {
 
 export function useReplaceTransitions(id: string) {
   return useBoardMutation(id, (ts: Transition[]) => projectsApi.replaceTransitions(id, ts))
+}
+
+// ---- CF-13: chu kỳ ----
+
+/** `enabled=false` khi chưa chọn dự án (ô chọn chu kỳ ở trang báo cáo). */
+export function useSprints(id: string, enabled = true) {
+  return useQuery({
+    queryKey: projectKeys.sprints(id),
+    queryFn: async () => (await projectsApi.sprints(id)).items,
+    enabled: enabled && id !== '',
+  })
+}
+
+/** Tạo/kích hoạt/kết thúc đổi danh sách (và chu kỳ mặc định ở báo cáo) → làm mới danh sách. */
+function useSprintMutation<V>(id: string, fn: (v: V) => Promise<unknown>) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => qc.invalidateQueries({ queryKey: projectKeys.sprints(id) }),
+  })
+}
+
+export function useCreateSprint(id: string) {
+  return useSprintMutation(id, (body: SprintInput) => projectsApi.createSprint(id, body))
+}
+
+export function useActivateSprint(id: string) {
+  return useSprintMutation(id, (sprintId: string) => projectsApi.activateSprint(id, sprintId))
+}
+
+export function useCloseSprint(id: string) {
+  return useSprintMutation(id, (sprintId: string) => projectsApi.closeSprint(id, sprintId))
 }

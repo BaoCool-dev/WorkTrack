@@ -28,4 +28,6 @@ export const server = setupServer(
   mock.get(`${API}/api/v1/departments`, () => HttpResponse.json({ items: [] })),
   // Chip nhãn trên thẻ/bảng việc đọc danh sách nhãn dự án để gán màu theo thứ tự (19/12).
   mock.get(`${API}/api/v1/projects/:projectId/labels`, () => HttpResponse.json({ items: [] })),
+  // CF-13: trang báo cáo đọc danh sách chu kỳ để chọn mặc định; mặc định dự án chưa có chu kỳ.
+  mock.get(`${API}/api/v1/projects/:projectId/sprints`, () => HttpResponse.json({ items: [] })),
 )

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http as mock, HttpResponse } from 'msw'
 import type { Session } from '@/features/auth'
-import { makeProject } from '@/features/projects/test-data'
+import { makeProject, makeSprint } from '@/features/projects/test-data'
 import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
@@ -172,5 +172,96 @@ describe('Báo cáo dự án — lọc theo khoảng ngày (GV5)', () => {
     expect(screen.queryByRole('button', { name: t.period.clear })).not.toBeInTheDocument()
     expect(urls.some((u) => u.searchParams.get('from') === '2026-12-01')).toBe(true)
     expect(urls[0]?.searchParams.has('from')).toBe(false)
+  })
+})
+
+describe('Báo cáo theo chu kỳ (CF13)', () => {
+  const ACTIVE = makeSprint({ id: 's-1', name: 'Chu kỳ 1', status: 'active' })
+  const CLOSED = makeSprint({
+    id: 's-0',
+    name: 'Chu kỳ 0',
+    status: 'closed',
+    startDate: '2026-11-17',
+    endDate: '2026-11-30',
+  })
+
+  // MSW dùng chung cả file: request còn treo của test trước có thể rơi vào handler của test này.
+  // Vì vậy chỉ ghi các request báo cáo đến SAU khi test này đã đọc danh sách chu kỳ.
+  let sprintsRequested = false
+  beforeEach(() => {
+    sprintsRequested = false
+  })
+
+  function mockSprints(items = [ACTIVE, CLOSED]) {
+    server.use(
+      mock.get(`${API}/api/v1/projects/p-1/sprints`, () => {
+        sprintsRequested = true
+        return HttpResponse.json({ items })
+      }),
+    )
+  }
+
+  function trackReports() {
+    const urls: URL[] = []
+    mockReport(({ request }) => {
+      if (sprintsRequested) urls.push(new URL(request.url))
+      return HttpResponse.json(makeProjectReport())
+    })
+    return urls
+  }
+
+  it('CF13 mặc định chọn chu kỳ đang chạy: gửi sprint_id, không gửi from/to, ẩn bộ lọc ngày', async () => {
+    mockProjects()
+    mockSprints()
+    const urls = trackReports()
+    open()
+    await screen.findByRole('table', { name: t.assigneesTable })
+    const select = screen.getByLabelText(t.sprint.label)
+    expect(select).toHaveValue('s-1')
+    expect(screen.getByText(t.sprint.hint('01/12 – 14/12/2026'))).toBeInTheDocument()
+    expect(screen.queryByLabelText(t.period.from)).not.toBeInTheDocument()
+    // Không gọi bản "Toàn dự án" trước rồi mới đổi sang chu kỳ.
+    expect(urls).toHaveLength(1)
+    expect(urls[0]?.searchParams.get('sprint_id')).toBe('s-1')
+    expect(urls[0]?.searchParams.has('from')).toBe(false)
+    expect(urls[0]?.searchParams.has('to')).toBe(false)
+  })
+
+  it('CF13 chọn "Toàn dự án" thì bỏ sprint_id và hiện lại bộ lọc ngày; chọn chu kỳ đã kết thúc gửi đúng id', async () => {
+    mockProjects()
+    mockSprints()
+    const urls = trackReports()
+    open()
+    await screen.findByRole('table', { name: t.assigneesTable })
+    fireEvent.change(screen.getByLabelText(t.sprint.label), { target: { value: '' } })
+    await waitFor(() => {
+      expect(urls.at(-1)?.searchParams.has('sprint_id')).toBe(false)
+    })
+    expect(screen.getByLabelText(t.period.from)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(t.sprint.label), { target: { value: 's-0' } })
+    await waitFor(() => {
+      expect(urls.at(-1)?.searchParams.get('sprint_id')).toBe('s-0')
+    })
+  })
+
+  it('CF13 không có chu kỳ đang chạy thì mặc định "Toàn dự án"', async () => {
+    mockProjects()
+    mockSprints([CLOSED])
+    const urls = trackReports()
+    open()
+    await screen.findByRole('table', { name: t.assigneesTable })
+    expect(screen.getByLabelText(t.sprint.label)).toHaveValue('')
+    expect(urls[0]?.searchParams.has('sprint_id')).toBe(false)
+  })
+
+  it('CF13 dự án chưa có chu kỳ thì không hiện ô chọn chu kỳ', async () => {
+    mockProjects()
+    mockSprints([])
+    trackReports()
+    open()
+    await screen.findByRole('table', { name: t.assigneesTable })
+    expect(screen.queryByLabelText(t.sprint.label)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(t.period.from)).toBeInTheDocument()
   })
 })

@@ -334,7 +334,7 @@ Trạng thái "pass" = ngày 2026-11-29: `make test` (Go + Vitest 35 file / 381 
 ## CF-13 — Chu kỳ làm việc Scrumban, bản tối thiểu (UC13, YCCN-21, R07) — nhánh `fix/cf13-chu-ky` (backend)
 
 > Tiêu chí lấy từ yêu cầu 21/12/2026 và dòng CF-13 mục A, các dòng `fix/cf13-chu-ky` mục C của `docs/decisions.md`. Không đặt mã AC mới.
-> Giao diện (tab "Chu kỳ", ô chọn chu kỳ ở Báo cáo) và Vitest thuộc nhánh `fix/cf13-giao-dien`, chưa làm.
+> Giao diện (tab "Chu kỳ", ô chọn chu kỳ ở Báo cáo) và Vitest thuộc nhánh `fix/cf13-giao-dien` — bảng thứ hai bên dưới.
 
 Viết tắt: **sdom** = `backend/internal/domain/sprint_test.go` · **ssvc** = `backend/internal/application/sprint/service_test.go` ·
 **rsvc** = `backend/internal/application/report/service_test.go` · **sapi** = `backend/internal/transport/httpapi/sprint_api_test.go` ·
@@ -354,6 +354,23 @@ Trạng thái "pass" = ngày 2026-12-21: `go test ./...` và `go test -tags=inte
 | 8 | Báo cáo CF-10 `sprint_id`: chỉ việc gốc có mốc Done (task_move_history, giờ VN) trong [start, end]; chu kỳ đang chạy tới hôm nay; chu kỳ đã đóng sớm tới ngày đóng thật (việc Done sau đó chỉ thuộc chu kỳ sau); không `sprint_id` giữ hành vi cũ; công thức không đổi | EP/BVA (biên 00:30/23:30 giờ VN) | sdom `TestSprint_ReportPeriod_CF13`; rsvc `TestProjectReport_SprintPeriod_CF13`; sit `TestProjectReport_SprintFilter_Integration_CF13` (tính tay: Done 2, SP 11; toàn dự án Done 4, SP 18), `TestProjectReport_SprintClosedEarly_Integration_CF13` (S1 đóng sớm 05/12, S2 chạy từ 06/12: việc Done 08/12 chỉ ở S2) | pass |
 | 9 | `sprint_id` sai định dạng → 400 `SPRINT_ID_INVALID`; kèm `from`/`to` → 400 `SPRINT_PERIOD_CONFLICT`; Member vẫn 403; CEO xem được; báo cáo công ty bỏ qua `sprint_id` | âm | sapi `TestReportAPI_SprintID_CF13`; rsvc, sit (Member 403, CEO xem) | pass |
 | 10 | Đoán lỗi HTTP: không token → 401; projectID/sprintID sai → 400; hình dạng JSON | âm | sapi `TestSprintAPI_Errors_CF13`, `TestSprintAPI_HappyPaths_CF13`, `TestSprintAPI_ResponseShape_CF13` | pass |
+
+### CF-13 giao diện — nhánh `fix/cf13-giao-dien`
+
+Viết tắt: **spanel** = `frontend/src/features/projects/components/SprintsPanel.test.tsx` ·
+**prep** = `frontend/src/features/reports/components/ProjectReport.test.tsx` (khối "Báo cáo theo chu kỳ (CF13)") ·
+**fmt** = `frontend/src/shared/lib/format.test.ts`
+
+Trạng thái "pass" = ngày 2026-12-21: `npx vitest run` (49 file, 614 ca) cùng `npm run lint`, `npm run typecheck`, `npm run format:check`.
+
+| # | Tiêu chí | Loại ca | Test | Trạng thái |
+|---|---|---|---|---|
+| 11 | Tab "Chu kỳ" ai xem được dự án đều thấy: tên, mục tiêu (trống → "Chưa ghi mục tiêu"), khoảng ngày, badge Kế hoạch/Đang chạy/Đã kết thúc; rỗng và lỗi tải có trạng thái riêng | dương/trạng thái màn hình | spanel "Manager phụ trách thấy bảng…", "chưa có chu kỳ", "lỗi tải danh sách"; fmt `formatDateRange` | pass |
+| 12 | Chỉ Manager phụ trách thấy Tạo/Kích hoạt/Kết thúc; Member và CEO không thấy nút, không có cột Thao tác (server vẫn chặn 403, tiêu chí 4) | bảng quyết định | spanel "member/ceo chỉ xem" | pass |
+| 13 | Form tạo kiểm ở giao diện như domain (tên chuẩn hóa khoảng trắng, ngày kết thúc không trước ngày bắt đầu) và gửi đúng body; thành công có toast | EP/BVA | spanel "tạo chu kỳ: kiểm ngày ở form rồi gửi đúng body" | pass |
+| 14 | Đã có chu kỳ chạy thì khóa Kích hoạt kèm lý do; server trả 409 `SPRINT_ALREADY_ACTIVE` thì hiện câu tiếng Việt của server; kích hoạt xong làm mới danh sách | âm/chuyển trạng thái | spanel "Manager phụ trách…", "kích hoạt: 409…", "kích hoạt thành công…" | pass |
+| 15 | Kết thúc phải xác nhận trước rồi mới gọi API; dự án đã đóng: ẩn Tạo, khóa Kích hoạt kèm lý do, vẫn cho Kết thúc | dương/âm | spanel "kết thúc phải xác nhận…", "dự án đã hoàn thành…" | pass |
+| 16 | Báo cáo: ô "Chu kỳ" mặc định chu kỳ đang chạy (gửi `sprint_id`, không gửi from/to, ẩn bộ lọc ngày, không gọi bản toàn dự án trước); "Toàn dự án" bỏ `sprint_id`, hiện lại bộ lọc ngày; không có chu kỳ chạy → mặc định "Toàn dự án"; dự án chưa có chu kỳ → không hiện ô chọn | EP/chuyển trạng thái | prep 4 ca CF13 | pass |
 
 **Khoảng trống đã biết:** (1) Chưa có giao diện và Vitest (nhánh 2). (2) Phần Down của migration chưa chạy thử (lệnh `make migrate-down` bị chặn trong cấu hình). (3) Ca đồng thời ở sit mô phỏng bằng ghi thẳng qua repo, chưa chạy hai goroutine thật. (4) Chưa có E2E.
 

@@ -1,5 +1,6 @@
 import {
   formatDate,
+  formatDateRange,
   formatHours,
   formatMinutesAsHours,
   formatNumber,
@@ -78,5 +79,17 @@ describe('shortName', () => {
   })
   it('gộp khoảng trắng thừa', () => {
     expect(shortName('  Nguyễn   Thị  Hạnh ')).toBe('Thị Hạnh')
+  })
+})
+
+describe('formatDateRange', () => {
+  it('cùng năm thì chỉ ghi năm ở đầu cuối, khác năm ghi đủ hai đầu', () => {
+    expect(formatDateRange('2026-11-03', '2026-11-16')).toBe('03/11 – 16/11/2026')
+    expect(formatDateRange('2026-12-28', '2027-01-10')).toBe('28/12/2026 – 10/01/2027')
+    expect(formatDateRange('2026-12-01', '2026-12-01')).toBe('01/12 – 01/12/2026')
+  })
+  it('một đầu sai định dạng → null', () => {
+    expect(formatDateRange('', '2026-11-16')).toBeNull()
+    expect(formatDateRange('2026-11-03', 'x')).toBeNull()
   })
 })
