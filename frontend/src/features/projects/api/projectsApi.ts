@@ -6,6 +6,8 @@ import type {
   ProjectFilters,
   ProjectInput,
   ProjectMember,
+  Sprint,
+  SprintInput,
   StatusGroup,
   Transition,
 } from '../model/types'
@@ -69,6 +71,14 @@ export const projectsApi = {
       method: 'PUT',
       json: { columnIds },
     }),
+  // CF-13: chu kỳ. Đọc: ai xem được dự án; ghi: Manager phụ trách (server kiểm).
+  sprints: (projectId: string) => http<{ items: Sprint[] }>(`${BASE}/${id(projectId)}/sprints`),
+  createSprint: (projectId: string, body: SprintInput) =>
+    http<Sprint>(`${BASE}/${id(projectId)}/sprints`, { method: 'POST', json: body }),
+  activateSprint: (projectId: string, sprintId: string) =>
+    http<Sprint>(`${BASE}/${id(projectId)}/sprints/${id(sprintId)}/activate`, { method: 'POST' }),
+  closeSprint: (projectId: string, sprintId: string) =>
+    http<Sprint>(`${BASE}/${id(projectId)}/sprints/${id(sprintId)}/close`, { method: 'POST' }),
   replaceTransitions: (projectId: string, transitions: Transition[]) =>
     http<Board>(`${BASE}/${id(projectId)}/transitions`, {
       method: 'PUT',

@@ -48,6 +48,8 @@ export interface AssigneeReport {
 export interface ReportPeriod {
   from: string
   to: string
+  /** CF-13: chỉ báo cáo dự án. Có giá trị thì không gửi from/to (server trả 400 nếu gửi cả hai). */
+  sprintId?: string
 }
 
 export interface TaskReportRow {

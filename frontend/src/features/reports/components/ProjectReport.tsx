@@ -1,6 +1,6 @@
 import { BarChart3, FolderOpen, Lock } from 'lucide-react'
 import { useState } from 'react'
-import { useProjects } from '@/features/projects'
+import { activeSprintOf, SprintSelect, useProjects, useSprints } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
 import { EmptyState, ErrorState, Select, TableSkeleton } from '@/shared/ui'
@@ -27,9 +27,20 @@ export function ProjectReportView() {
   // Chỉ có một dự án thì chọn sẵn, đỡ một thao tác.
   const projectId = picked !== '' ? picked : items.length === 1 ? (items[0]?.id ?? '') : ''
   const { period, setPeriod, valid } = usePeriod()
-  const report = useProjectReport(projectId, period, valid)
+  // CF-13: chưa chọn tay (hoặc vừa đổi dự án) thì mặc định chu kỳ đang chạy, không có thì "Toàn dự án".
+  const sprints = useSprints(projectId)
+  const [pickedSprint, setPickedSprint] = useState<{ projectId: string; sprintId: string }>()
+  const sprintList = sprints.data ?? []
+  const sprintId =
+    pickedSprint?.projectId === projectId
+      ? pickedSprint.sprintId
+      : (activeSprintOf(sprintList)?.id ?? '')
+  // Chờ danh sách chu kỳ để khỏi gọi báo cáo toàn dự án rồi đổi ngay sang chu kỳ; lỗi thì coi như không có chu kỳ.
+  const sprintsSettled = projectId === '' || sprints.data !== undefined || sprints.isError
+  const query = sprintId === '' ? period : { from: '', to: '', sprintId }
+  const report = useProjectReport(projectId, query, sprintsSettled && (sprintId !== '' || valid))
   // Server trả PERIOD_INVALID cũng hiện dưới ô, cùng câu với lỗi phía giao diện.
-  const periodInvalid = !valid || isPeriodInvalid(report.error)
+  const periodInvalid = sprintId === '' && (!valid || isPeriodInvalid(report.error))
 
   let content
   if (projects.isError && !projects.data)
@@ -71,7 +82,22 @@ export function ProjectReportView() {
               }}
             />
           </div>
-          <PeriodFilter period={period} onChange={setPeriod} invalid={periodInvalid} />
+          {projectId !== '' && sprintList.length > 0 && (
+            // 26rem (364px với cỡ chữ gốc 14px): đủ cho "tên · ngày · trạng thái" (CF-13) ở 1366px.
+            <div className="w-104">
+              <SprintSelect
+                sprints={sprintList}
+                value={sprintId}
+                onChange={(id) => {
+                  setPickedSprint({ projectId, sprintId: id })
+                }}
+              />
+            </div>
+          )}
+          {/* Báo cáo theo chu kỳ đã có khoảng ngày riêng → ẩn bộ lọc ngày (server không nhận cả hai). */}
+          {sprintId === '' && (
+            <PeriodFilter period={period} onChange={setPeriod} invalid={periodInvalid} />
+          )}
         </div>
       )}
       {content}

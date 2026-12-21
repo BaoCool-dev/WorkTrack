@@ -535,6 +535,7 @@ export const messages = {
         columns: 'Cột Kanban',
         transitions: 'Luật chuyển',
         tasks: 'Công việc',
+        sprints: 'Chu kỳ',
         labels: 'Nhãn',
       },
       edit: 'Sửa thông tin',
@@ -613,6 +614,51 @@ export const messages = {
         `Cột đang có ${n} công việc. Hãy chuyển hết công việc sang cột khác trước khi xóa.`,
       loadError: 'Không tải được cấu hình cột',
       emptyTitle: 'Dự án chưa có cột Kanban nào',
+    },
+    // CF-13, UC13: chu kỳ làm việc (Scrumban).
+    sprints: {
+      intro:
+        'Mỗi dự án chạy tối đa một chu kỳ cùng lúc. Báo cáo theo chu kỳ tính việc hoàn thành trong khoảng ngày của chu kỳ.',
+      add: 'Tạo chu kỳ',
+      tableLabel: 'Chu kỳ của dự án',
+      colName: 'Tên chu kỳ',
+      colGoal: 'Mục tiêu',
+      colDates: 'Thời gian',
+      colStatus: 'Trạng thái',
+      colActions: 'Thao tác',
+      status: { planned: 'Kế hoạch', active: 'Đang chạy', closed: 'Đã kết thúc' },
+      noGoal: 'Chưa ghi mục tiêu',
+      emptyTitle: 'Dự án chưa có chu kỳ nào',
+      emptyManager:
+        'Tạo chu kỳ đầu tiên để chia công việc theo từng đợt, rồi xem báo cáo theo đợt.',
+      emptyViewer: 'Quản lý dự án phụ trách sẽ tạo chu kỳ khi lập kế hoạch.',
+      loadError: 'Không tải được danh sách chu kỳ',
+      closedLocked:
+        'Dự án đã hoàn thành hoặc đã hủy nên không tạo hay kích hoạt chu kỳ mới được. Chu kỳ đang chạy vẫn kết thúc được.',
+      activate: 'Kích hoạt',
+      activateLabel: (name: string) => `Kích hoạt chu kỳ ${name}`,
+      activateBlocked: (name: string) =>
+        `Đang có chu kỳ "${name}" chạy. Kết thúc chu kỳ đó trước rồi mới kích hoạt chu kỳ khác.`,
+      activated: 'Đã kích hoạt chu kỳ',
+      close: 'Kết thúc',
+      closeLabel: (name: string) => `Kết thúc chu kỳ ${name}`,
+      closeTitle: (name: string) => `Kết thúc chu kỳ ${name}?`,
+      closeHint:
+        'Chu kỳ đã kết thúc không chạy lại được. Báo cáo của chu kỳ chỉ tính việc hoàn thành tới hôm nay.',
+      closed: 'Đã kết thúc chu kỳ',
+      createTitle: 'Tạo chu kỳ',
+      name: 'Tên chu kỳ',
+      goal: 'Mục tiêu (không bắt buộc)',
+      startDate: 'Ngày bắt đầu',
+      endDate: 'Ngày kết thúc',
+      save: 'Tạo chu kỳ',
+      created: 'Đã tạo chu kỳ',
+      nameRequired: 'Vui lòng nhập tên chu kỳ.',
+      nameTooLong: 'Tên chu kỳ tối đa 100 ký tự.',
+      goalTooLong: 'Mục tiêu tối đa 500 ký tự.',
+      startRequired: 'Chọn ngày bắt đầu.',
+      endRequired: 'Chọn ngày kết thúc.',
+      datesInvalid: 'Ngày kết thúc không được trước ngày bắt đầu. Chọn lại một trong hai ngày.',
     },
     transitions: {
       intro:
@@ -1119,6 +1165,13 @@ export const messages = {
       to: 'Đến ngày',
       clear: 'Xóa bộ lọc ngày',
       invalid: 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Chọn lại một trong hai ngày.',
+    },
+    // CF-13: báo cáo theo chu kỳ. Chọn một chu kỳ thì ẩn bộ lọc ngày (server không nhận cả hai).
+    sprint: {
+      label: 'Chu kỳ',
+      all: 'Toàn dự án',
+      option: (name: string, dates: string, status: string) => `${name} · ${dates} · ${status}`,
+      hint: (dates: string) => `Tính việc hoàn thành trong ${dates}.`,
     },
     deadline: {
       on_time: 'Đúng hạn',
