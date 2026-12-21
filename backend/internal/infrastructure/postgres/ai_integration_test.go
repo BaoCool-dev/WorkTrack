@@ -65,9 +65,13 @@ func TestAIRepo_LogUsageAndCandidates_CF12(t *testing.T) {
 	if _, err := e.move(t, e.mem, parent.ID, "Đang làm", 0); err != nil {
 		t.Fatal(err)
 	}
-	e.newTask(t, "Việc chưa làm")
-	// GV10: việc chưa bắt đầu có SP để kiểm tra open_story_points (5) và todo_tasks (2).
+	// R02: newTask gán SP = 3 nên "Việc đang làm" góp 3 vào open_story_points. "Việc chưa làm" tạo
+	// không SP (vẫn hợp lệ ở todo) để chỉ kiểm todo_tasks.
 	sp, uid := 5, e.mem.UserID
+	if _, err := e.tasks.Create(ctx, e.mgr, e.p.ID, task.Input{Title: "Việc chưa làm", AssigneeID: &uid}); err != nil {
+		t.Fatal(err)
+	}
+	// GV10: việc chưa bắt đầu có SP để kiểm tra open_story_points (3 + 5 = 8) và todo_tasks (2).
 	if _, err := e.tasks.Create(ctx, e.mgr, e.p.ID, task.Input{Title: "Việc có SP", AssigneeID: &uid, StoryPoint: &sp}); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +94,7 @@ func TestAIRepo_LogUsageAndCandidates_CF12(t *testing.T) {
 	if mem == nil {
 		t.Fatalf("thiếu Member trong ứng viên: %+v", got)
 	}
-	if mem.ActiveTasks != 1 || mem.TodoTasks != 2 || mem.OpenStoryPoints != 5 || mem.WeekMinutes != 45 || mem.FullName == "" {
+	if mem.ActiveTasks != 1 || mem.TodoTasks != 2 || mem.OpenStoryPoints != 8 || mem.WeekMinutes != 45 || mem.FullName == "" {
 		t.Fatalf("ứng viên Member: %+v", mem)
 	}
 	if len(mem.Skills) != 1 || mem.Skills[0].Name != "Go" || mem.Skills[0].Level != domain.SkillSenior {
