@@ -23,6 +23,13 @@ export function SprintSelect({
 }) {
   const picked = sprints.find((s) => s.id === value)
   const range = picked ? formatDateRange(picked.startDate, picked.endDate) : null
+  const options = [
+    { value: '', label: t.all },
+    ...sprints.map((s) => ({
+      value: s.id,
+      label: t.option(s.name, formatDateRange(s.startDate, s.endDate) ?? '', status[s.status]),
+    })),
+  ]
   return (
     <Select
       label={t.label}
@@ -30,13 +37,9 @@ export function SprintSelect({
       active={value !== ''}
       disabled={disabled}
       hint={range ? t.hint(range) : undefined}
-      options={[
-        { value: '', label: t.all },
-        ...sprints.map((s) => ({
-          value: s.id,
-          label: t.option(s.name, formatDateRange(s.startDate, s.endDate) ?? '', status[s.status]),
-        })),
-      ]}
+      // Tên chu kỳ dài vẫn có thể bị cắt trong ô: tooltip hiện đủ nhãn đang chọn.
+      title={options.find((o) => o.value === value)?.label}
+      options={options}
       onChange={(e) => {
         onChange(e.target.value)
       }}

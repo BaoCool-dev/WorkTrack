@@ -218,6 +218,11 @@ describe('Báo cáo theo chu kỳ (CF13)', () => {
     await screen.findByRole('table', { name: t.assigneesTable })
     const select = screen.getByLabelText(t.sprint.label)
     expect(select).toHaveValue('s-1')
+    // Nhãn dài có thể bị cắt trong ô: tooltip giữ đủ "tên · ngày · trạng thái".
+    expect(select).toHaveAttribute(
+      'title',
+      t.sprint.option('Chu kỳ 1', '01/12 – 14/12/2026', messages.projects.sprints.status.active),
+    )
     expect(screen.getByText(t.sprint.hint('01/12 – 14/12/2026'))).toBeInTheDocument()
     expect(screen.queryByLabelText(t.period.from)).not.toBeInTheDocument()
     // Không gọi bản "Toàn dự án" trước rồi mới đổi sang chu kỳ.
