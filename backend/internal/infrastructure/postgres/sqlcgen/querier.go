@@ -46,6 +46,8 @@ type Querier interface {
 	CreateProject(ctx context.Context, arg CreateProjectParams) (uuid.UUID, error)
 	CreateProjectLabel(ctx context.Context, arg CreateProjectLabelParams) (uuid.UUID, error)
 	CreateSkill(ctx context.Context, name string) (uuid.UUID, error)
+	// CF-13, UC13: chu kỳ làm việc của dự án.
+	CreateSprint(ctx context.Context, arg CreateSprintParams) (Sprint, error)
 	// Con kế thừa dự án và người nhận của cha; story_point luôn NULL (ck_task_story_point_parent_only).
 	CreateSubtask(ctx context.Context, arg CreateSubtaskParams) (uuid.UUID, error)
 	// GV8: hạn đặt lúc tạo cũng là hạn gốc (original_due_date).
@@ -89,6 +91,10 @@ type Querier interface {
 	GetSeedProjectIDByName(ctx context.Context, name string) (uuid.UUID, error)
 	// Chỉ dùng cho make seed (idempotent theo tên trong dự án).
 	GetSeedTaskIDByTitle(ctx context.Context, arg GetSeedTaskIDByTitleParams) (uuid.UUID, error)
+	// Lọc theo cả project_id: sprint_id của dự án khác coi như không tồn tại (404).
+	GetSprint(ctx context.Context, arg GetSprintParams) (Sprint, error)
+	// Khóa dòng chu kỳ trong transaction kích hoạt/kết thúc: hai lần bấm cùng lúc chạy tuần tự.
+	GetSprintForUpdate(ctx context.Context, arg GetSprintForUpdateParams) (Sprint, error)
 	GetTask(ctx context.Context, id uuid.UUID) (TaskView, error)
 	GetTaskComment(ctx context.Context, id uuid.UUID) (GetTaskCommentRow, error)
 	GetTimeLog(ctx context.Context, id uuid.UUID) (GetTimeLogRow, error)
@@ -106,6 +112,7 @@ type Querier interface {
 	// CF-02: khối lượng trong các dự án còn hoạt động. Không có dòng nào = không có tài khoản.
 	// open_task_count đếm cả công việc cha lẫn con vì con cũng có người nhận riêng.
 	GetUserWorkload(ctx context.Context, userID uuid.UUID) (GetUserWorkloadRow, error)
+	HasActiveSprint(ctx context.Context, projectID uuid.UUID) (bool, error)
 	// CF-12: mỗi lần gọi Trợ lý AI ghi một dòng, kể cả khi lỗi/timeout (CLAUDE.md §5.9).
 	InsertAIUsageLog(ctx context.Context, arg InsertAIUsageLogParams) error
 	// Nhật ký thao tác (YCPCN-15): chỉ INSERT và đọc; trigger ở CSDL chặn UPDATE/DELETE.
@@ -189,6 +196,7 @@ type Querier interface {
 	// Danh sách dự án cho Dashboard CEO, kèm tên Manager phụ trách.
 	ListReportProjects(ctx context.Context) ([]ListReportProjectsRow, error)
 	ListSkills(ctx context.Context) ([]ListSkillsRow, error)
+	ListSprintsByProject(ctx context.Context, projectID uuid.UUID) ([]Sprint, error)
 	// CF-07 — công việc con 1 cấp (không Story Point, không qua workflow_transition).
 	// Con của một công việc cha, theo thứ tự tạo. Mỗi cha có ít việc con nên không phân trang.
 	ListSubtasks(ctx context.Context, parentTaskID uuid.NullUUID) ([]TaskView, error)
@@ -252,6 +260,8 @@ type Querier interface {
 	SetPasswordResetToken(ctx context.Context, arg SetPasswordResetTokenParams) (int64, error)
 	// Chỉ dùng cho make seed.
 	SetSeedUserOrg(ctx context.Context, arg SetSeedUserOrgParams) error
+	// Ghi trạng thái do domain.Sprint đã kiểm (planned → active → closed).
+	SetSprintStatus(ctx context.Context, arg SetSprintStatusParams) (Sprint, error)
 	SetTaskAssignee(ctx context.Context, arg SetTaskAssigneeParams) (int64, error)
 	// Đánh lại vị trí 0..n-1 theo thứ tự mảng @ids (một câu lệnh, không vòng lặp).
 	// Điều kiện project_id: id lạ của dự án khác lọt vào mảng thì bị bỏ qua, không ghi chéo dự án.

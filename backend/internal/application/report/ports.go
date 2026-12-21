@@ -29,8 +29,15 @@ type Store interface {
 
 // Period là khoảng lọc theo ngày Done (GV5). Đầu nào nil thì không giới hạn đầu đó;
 // cả hai nil là không lọc (hành vi cũ).
+// SprintID (CF-13): có giá trị thì From/To lấy từ khoảng ngày của chu kỳ (handler không cho dùng cùng from/to).
 type Period struct {
 	From, To *time.Time
+	SprintID *uuid.UUID
+}
+
+// Sprints đọc chu kỳ của dự án (sprint.Service cài đặt). Khác dự án → ErrSprintNotFound.
+type Sprints interface {
+	Get(ctx context.Context, projectID, id uuid.UUID) (domain.Sprint, error)
 }
 
 // Projects kiểm quyền xem dự án (ErrProjectNotFound nếu không xem được).
