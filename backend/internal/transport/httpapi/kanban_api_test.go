@@ -115,6 +115,7 @@ func TestKanbanAPI_Move_ErrorMapping_CF04_CF05(t *testing.T) {
 		{domain.ErrWIPLimitReached, http.StatusConflict, "TASK_WIP_LIMIT"},
 		{domain.ErrTransitionNotAllowed, http.StatusUnprocessableEntity, "TRANSITION_NOT_ALLOWED"},
 		{domain.ErrMemberTransitionToDone, http.StatusUnprocessableEntity, "TRANSITION_MEMBER_TO_DONE"},
+		{domain.ErrTaskStoryPointRequired, http.StatusUnprocessableEntity, "TASK_STORY_POINT_REQUIRED"}, // R02
 		{domain.ErrTaskNotAssignee, http.StatusForbidden, "TASK_NOT_ASSIGNEE"},
 		{domain.ErrForbidden, http.StatusForbidden, "FORBIDDEN"},
 	}

@@ -101,6 +101,20 @@ func EntersWIP(from, to StatusGroup) bool {
 	return to == GroupInProgress && from != GroupInProgress
 }
 
+// CheckStoryPointToStart (R02, D18): công việc cha phải có Story Point trước khi đi từ nhóm todo
+// sang nhóm in_progress. Thiếu SP thì giờ dự kiến bằng 0 và báo cáo luôn hiện "vượt giờ".
+// Công việc con không có SP (CLAUDE.md §5.4) nên không áp dụng. Mở lại việc Done không bị chặn:
+// việc Done không đổi được SP, chặn ở đây sẽ làm việc thiếu SP cũ kẹt vĩnh viễn ở nhóm done.
+func CheckStoryPointToStart(from, to StatusGroup, isParent bool, storyPoint *int) error {
+	if !isParent || from != GroupTodo || to != GroupInProgress {
+		return nil
+	}
+	if storyPoint == nil {
+		return ErrTaskStoryPointRequired
+	}
+	return nil
+}
+
 // CheckWIP chặn khi người nhận đã có đủ (hoặc vượt, nếu Manager vừa giảm giới hạn) số việc đang làm.
 func CheckWIP(current, limit int) error {
 	if current >= limit {

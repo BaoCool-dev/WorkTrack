@@ -183,7 +183,7 @@ func lockTask(ctx context.Context, st Store, projectID, id uuid.UUID) (domain.Ta
 	return task, lp, err
 }
 
-// checkRules: quyền kéo → luật chuyển cột → WIP, trên dữ liệu đã khóa (lp, task).
+// checkRules: quyền kéo → luật chuyển cột → Story Point (R02) → WIP, trên dữ liệu đã khóa (lp, task).
 func (s *Service) checkRules(ctx context.Context, st Store, actor authz.Principal, projectID uuid.UUID,
 	lp domain.LockedProject, task domain.Task, in MoveInput) error {
 	to := in.ColumnID
@@ -205,6 +205,10 @@ func (s *Service) checkRules(ctx context.Context, st Store, actor authz.Principa
 	}
 	err = domain.CheckMove(domain.Move{Role: role, From: task.StatusGroup, To: toGroup, SameColumn: same, Allowed: allowed, Reason: in.Reason})
 	if err != nil {
+		return err
+	}
+	// R02: kiểm sau luật chuyển cột để lỗi quyền/luật báo trước; view() đã loại việc con nên task luôn là việc cha.
+	if err := domain.CheckStoryPointToStart(task.StatusGroup, toGroup, task.ParentID == nil, task.StoryPoint); err != nil {
 		return err
 	}
 	return checkWIP(ctx, st, projectID, lp.WIPLimit, task, toGroup)

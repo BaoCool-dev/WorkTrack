@@ -118,6 +118,12 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-20 | GIO-4, **hạn chế**: người đã bị gỡ khỏi dự án không xóa được dòng giờ mình ghi nhầm ở dự án đó, và người khác cũng không xóa thay được (`timelog/service.go` kiểm tư cách thành viên). Giữ nguyên tới sau 31/12. Cách gỡ: Manager thêm người đó lại vào dự án để họ tự xóa, rồi gỡ ra |
 | 2026-12-20 | DUAN-6, **hạn chế**: đổi phòng ban, chức danh, kỹ năng (cả kỹ năng gán cho nhân sự) và cài đặt số giờ/Story Point chưa ghi `activity_log`, khác với dòng activity_log ở trên ("ghi mọi thao tác chính"). Giữ nguyên tới sau 31/12, bổ sung nhật ký cho các danh mục này vào Hướng phát triển |
 
+### R02: Story Point trước khi bắt đầu (người dùng chốt 2026-12-21)
+
+| Ngày       | Quyết định |
+| ---------- | ---------- |
+| 2026-12-21 | R02, D18 (sửa lệch L3 ở `docs/review/13-bang-lech-thiet-ke.md`): công việc cha chưa có Story Point không được đi từ nhóm `todo` sang nhóm `in_progress`; backend trả 422 `TASK_STORY_POINT_REQUIRED` ("Cần nhập Story Point trước khi bắt đầu"), giao diện báo "Cần nhập Story Point trước khi bắt đầu. Thẻ đã trở về cột cũ." Chỉ kéo thả Kanban (`POST /tasks/{id}/move`) đưa việc cha vào nhóm đang làm; tự nhận việc giữ việc ở `todo` nên không kiểm. Không áp cho công việc con. Không chặn: đi tiếp trong nhóm `in_progress`, mở lại việc Done (việc Done không đổi được SP, chặn sẽ làm việc cũ kẹt ở Done). Đổi nhóm cột ở Cấu hình dự án không phải đường vòng: #17 (`CheckColumnGroupChange`) đã chặn mọi cột còn việc (cha hoặc con) bằng 409 `COLUMN_HAS_TASKS`, nên không thêm kiểm R02 ở đó (người dùng chốt 2026-12-21, không sửa thêm backend). Giao diện chặn sớm khi kéo (`dropRules.ts`, mã `story_point`), cùng thứ tự kiểm với backend: luật chuyển cột → SP → WIP. Không đổi CSDL |
+
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 
 | #   | Chủ đề                    | Mặc định                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Ảnh hưởng nhánh |
