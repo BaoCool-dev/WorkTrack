@@ -9,6 +9,8 @@ export interface ToastAction {
 export interface ToastApi {
   /** Thông báo thành công một dòng, tự ẩn sau 3 giây. Không dùng cho lỗi cần đọc kỹ. */
   show: (message: string, action?: ToastAction) => void
+  /** Thông báo bị chặn/thất bại một dòng (nền `bad`, icon cảnh báo), tự ẩn sau 3 giây. */
+  error: (message: string) => void
 }
 
 export const ToastContext = createContext<ToastApi | null>(null)

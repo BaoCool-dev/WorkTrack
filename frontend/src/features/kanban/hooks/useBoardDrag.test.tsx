@@ -182,6 +182,27 @@ describe('useBoardDrag — kéo thả có luật, lạc quan, hoàn tác (CF-04,
     expect(columnOf(result.current.tasks, 't-1')).toBe('c-1')
   })
 
+  it('R02 bị chặn ở client: toast kiểu lỗi (role alert), không gọi API, thẻ đứng yên', async () => {
+    let called = false
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-2/move`, () => {
+        called = true
+        return HttpResponse.json({})
+      }),
+    )
+    const tasks = boardTasks().map((x) => (x.id === 't-2' ? { ...x, storyPoint: null } : x))
+    const { result } = setup({ tasks })
+    await waitFor(() => {
+      expect(result.current.tasks).toHaveLength(3)
+    })
+    dragTo(result, 't-2', 'c-2')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Cần nhập Story Point trước khi bắt đầu')
+    expect(alert).toHaveClass('bg-bad')
+    expect(called).toBe(false)
+    expect(columnOf(result.current.tasks, 't-2')).toBe('c-1')
+  })
+
   it('WIP đã đủ ở client: mở hộp thoại cho người nhận, không gọi API', async () => {
     const { result, onWipFull } = setup({ wipLimit: 1 })
     await waitFor(() => {

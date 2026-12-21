@@ -164,9 +164,9 @@ export function useBoardDrag(o: Options) {
 
     const verdict = check(task, to.id)
     if (!verdict.ok) {
-      // Không bao giờ chặn im lặng: WIP có hộp thoại riêng, các lý do khác báo bằng toast.
+      // Không bao giờ chặn im lặng: WIP có hộp thoại riêng, các lý do khác báo bằng toast lỗi (không dùng ✓).
       if (verdict.code === 'wip' && task.assignee) o.onWipFull(task.assignee)
-      else toast.show(verdict.reason)
+      else toast.error(verdict.reason)
       return
     }
 
