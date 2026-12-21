@@ -6,6 +6,8 @@ import {
   PROJECT_DESCRIPTION_MAX,
   PROJECT_NAME_MAX,
   PROJECT_STATUSES,
+  SPRINT_GOAL_MAX,
+  SPRINT_NAME_MAX,
   STATUS_GROUPS,
   type ProjectStatus,
   type StatusGroup,
@@ -62,3 +64,33 @@ export const columnFormSchema = z.object({
 })
 export type ColumnFormInput = z.input<typeof columnFormSchema>
 export type ColumnFormValues = z.output<typeof columnFormSchema>
+
+const requiredDate = (message: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, message)
+
+// CF-13, khớp domain.NewSprint: tên 1–100 ký tự sau chuẩn hóa, mục tiêu ≤ 500 (rỗng = không có),
+// ngày kết thúc không trước ngày bắt đầu (bằng nhau được).
+export const sprintFormSchema = z
+  .object({
+    name: z
+      .string()
+      .transform(normalizeName)
+      .pipe(
+        z
+          .string()
+          .min(1, t.sprints.nameRequired)
+          .refine((v) => runeLen(v) <= SPRINT_NAME_MAX, t.sprints.nameTooLong),
+      ),
+    goal: z
+      .string()
+      .trim()
+      .refine((v) => runeLen(v) <= SPRINT_GOAL_MAX, t.sprints.goalTooLong)
+      .transform((v) => (v === '' ? null : v)),
+    startDate: requiredDate(t.sprints.startRequired),
+    endDate: requiredDate(t.sprints.endRequired),
+  })
+  .refine((v) => v.endDate >= v.startDate, {
+    message: t.sprints.datesInvalid,
+    path: ['endDate'],
+  })
+export type SprintFormInput = z.input<typeof sprintFormSchema>
+export type SprintFormValues = z.output<typeof sprintFormSchema>

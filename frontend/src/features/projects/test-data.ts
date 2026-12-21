@@ -1,4 +1,4 @@
-import type { Board, Project, ProjectMember } from './model/types'
+import type { Board, Project, ProjectMember, Sprint } from './model/types'
 
 export function makeProject(over: Partial<Project> = {}): Project {
   return {
@@ -53,5 +53,23 @@ export function makeBoard(): Board {
       { fromColumnId: 'c-2', toColumnId: 'c-3', role: 'manager' },
       { fromColumnId: 'c-1', toColumnId: 'c-2', role: 'member' },
     ],
+  }
+}
+
+/** CF-13: chu kỳ mẫu 01/12 – 14/12/2026 của dự án p-1. */
+export function makeSprint(over: Partial<Sprint> = {}): Sprint {
+  return {
+    id: 's-1',
+    projectId: 'p-1',
+    name: 'Chu kỳ 1',
+    goal: 'Hoàn thiện đăng nhập và hồ sơ khách hàng',
+    startDate: '2026-12-01',
+    endDate: '2026-12-14',
+    status: 'planned',
+    createdAt: '2026-11-28T02:00:00Z',
+    updatedAt: '2026-11-28T02:00:00Z',
+    activatedAt: null,
+    closedAt: null,
+    ...over,
   }
 }
