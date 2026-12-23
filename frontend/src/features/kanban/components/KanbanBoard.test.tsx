@@ -138,6 +138,19 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('Member: chữ trên bảng không bị bôi chọn; con trỏ thẻ kéo được khác thẻ không kéo được', async () => {
+    setup('member')
+    await column('Backlog')
+    expect(screen.getByRole('region', { name: t.boardLabel })).toHaveClass('select-none')
+    // Thẻ của mình kéo được, thẻ của người khác chỉ bấm mở chi tiết.
+    expect(
+      screen.getByRole('button', { name: t.dragHandle('Thiết kế API đăng nhập') }),
+    ).toHaveClass('cursor-grab')
+    const other = screen.getByRole('button', { name: 'Viết trang hồ sơ' })
+    expect(other).toHaveClass('cursor-pointer')
+    expect(other).not.toHaveClass('cursor-grab')
+  })
+
   it('cột nhiều thẻ: hiện 20 thẻ đầu, "Xem thêm" hiện tiếp, "Thu gọn" về lại 20', async () => {
     setup('manager', manyBacklogTasks(25))
     const backlog = await column('Backlog')

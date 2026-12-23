@@ -271,7 +271,8 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
             <div
               role="region"
               aria-label={t.boardLabel}
-              className="flex min-h-[calc(100vh-16rem)] items-stretch gap-3 overflow-x-auto pb-3"
+              // select-none: kéo trên thẻ không được phép kéo thì trình duyệt không bôi chọn chữ cả bảng.
+              className="flex min-h-[calc(100vh-16rem)] items-stretch select-none gap-3 overflow-x-auto pb-3"
             >
               {columns.map((col, i) => {
                 const cards = columnTasks(visible, col.id)

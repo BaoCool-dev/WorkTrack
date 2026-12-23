@@ -67,7 +67,8 @@ export function DraggableTaskCard({ task, draggable, onOpen, tones, tour }: Card
       }}
       className={cn(
         'rounded-md focus-visible:outline-2 focus-visible:outline-accent',
-        draggable ? 'cursor-grab' : 'cursor-pointer',
+        // Bàn tay nắm = kéo được; ngón trỏ = chỉ bấm mở chi tiết.
+        draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
       )}
     >
       <TaskCardView task={task} tones={tones} />
