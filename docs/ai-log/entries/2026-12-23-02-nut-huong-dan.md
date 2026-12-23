@@ -35,7 +35,14 @@ Theo góp ý khảo sát SUS vòng 1 (người mới cần hướng dẫn): thê
 - Đối chiếu chữ với code, đã sửa so với prompt: WIP không nằm "trên cột" mà là ô "Giới hạn WIP" trên thanh công cụ, tính theo từng người → bước Manager trỏ vào ô đó. Bước "kéo sang cột bên cạnh" của Member trỏ vào cột thứ hai.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Vấn đề tôi tự nêu:
+- Người mới vào hệ thống cần xem được thao tác của từng chức năng. Tôi đề nghị video hướng dẫn hoặc nút "?" nhỏ, có thể dùng thư viện có sẵn.
+
+Tôi đã chọn:
+- Làm nút "?" và phần chỉ từng bước trên màn hình trước SUS vòng 2, dùng driver.js.
+
+Tôi không chọn:
+- Quay video trong đợt này, để sau khi nộp quyển.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

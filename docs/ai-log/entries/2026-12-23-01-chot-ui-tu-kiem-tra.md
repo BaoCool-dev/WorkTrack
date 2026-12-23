@@ -59,7 +59,20 @@ Chốt giao diện đợt SUS vòng 1 trên nhánh `fix/chot-ui` (chỉ frontend
 - Mục 6 (khóa nút "Phân rã bằng AI" khi AI tắt): **không làm** — `GET /settings/ai` cần quyền `ManageSettings` (`backend/internal/application/setting/ai.go:89`), Manager không đọc được; nút vẫn báo lỗi `AI_DISABLED` sau khi bấm như cũ.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Vấn đề tôi tự nêu:
+- Hộp chi tiết công việc hẹp, kéo dài xuống, bỏ trống hai bên màn hình. Tôi yêu cầu dùng hết bề ngang.
+- Nghi ngờ chuông thông báo chưa thật sự hoạt động. Khi kiểm tra thì lộ ra lỗi bấm thông báo không mở công việc.
+
+Tôi đã chọn:
+- Sửa giao diện theo góp ý SUS vòng 1: hướng dẫn Kanban và AI, xếp lại Dashboard và báo cáo, đổi nhãn "Tỷ lệ đúng hạn", thêm chữ cho cột Mức giờ.
+- Mở màn Báo cáo hiệu suất cho Giám đốc, chỉ xem.
+- Kiểm thử bằng trình duyệt thật với dữ liệu demo và 4 vai trò, không chỉ dựa vào test tự động.
+- Dời SUS vòng 2 từ 24/12 sang 25/12.
+
+Tôi không chọn:
+- Đổi nhiệm vụ SUS của Giám đốc để khỏi sửa giao diện.
+- Sửa backend trong đợt này, nên việc duyệt và chờ nghiệm thu vẫn chưa có thông báo.
+- Làm lại ô nhập ngày dd/mm/yyyy, vì sửa lớn và không phải góp ý của người dùng.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
