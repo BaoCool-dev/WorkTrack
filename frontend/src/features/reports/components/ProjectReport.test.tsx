@@ -9,7 +9,7 @@ import { makeProjectReport } from '../test-data'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
-// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+// "Xem từng bước": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
 const driverMock = vi.hoisted(() =>
   vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
 )
@@ -305,7 +305,7 @@ describe('CEO xem Báo cáo hiệu suất (chỉ xem)', () => {
 
 describe('Hướng dẫn Báo cáo hiệu suất (SUS vòng 1)', () => {
   it.each(['manager', 'ceo'] as const)(
-    '%s: không tự hiện; "?" mở panel; "Chỉ trên màn hình" tô bộ lọc, thẻ đúng hạn, bảng và cột Mức giờ',
+    '%s: không tự hiện; "?" mở panel; "Xem từng bước" tô bộ lọc, thẻ đúng hạn, bảng và cột Mức giờ',
     async (role) => {
       driverMock.mockClear()
       mockProjects()

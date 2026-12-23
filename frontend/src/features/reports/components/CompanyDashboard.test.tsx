@@ -8,7 +8,7 @@ import { makeCompanyReport, makeSummary } from '../test-data'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
-// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+// "Xem từng bước": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
 const driverMock = vi.hoisted(() =>
   vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
 )
@@ -215,7 +215,7 @@ describe('Hướng dẫn Dashboard công ty (SUS vòng 1)', () => {
     expect(screen.queryByRole('region', { name: g.title })).not.toBeInTheDocument()
   })
 
-  it('"Chỉ trên màn hình" tô biểu đồ dự án, hệ số Story Point và mục Báo cáo hiệu suất', async () => {
+  it('"Xem từng bước" tô biểu đồ dự án, hệ số Story Point và mục Báo cáo hiệu suất', async () => {
     driverMock.mockClear()
     mockCompany(() => HttpResponse.json(makeCompanyReport()))
     const r = open()

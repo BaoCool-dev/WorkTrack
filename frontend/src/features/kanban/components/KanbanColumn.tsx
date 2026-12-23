@@ -16,7 +16,7 @@ interface Props {
   dropState: DropState
   /** Chỉ truyền khi người xem là Manager phụ trách — Member không thấy nút "+". */
   onAdd?: () => void
-  /** Giá trị data-tour cho "Chỉ trên màn hình" (vd. 'review-column'). */
+  /** Giá trị data-tour cho "Xem từng bước" (vd. 'review-column'). */
   tour?: string
   children: ReactNode
 }

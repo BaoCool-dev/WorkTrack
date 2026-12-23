@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import { vi } from 'vitest'
@@ -8,13 +8,15 @@ import type { Project } from '@/features/projects'
 import type { Task } from '@/features/tasks'
 import { makeBoard, makeProject, MEMBERS } from '@/features/projects/test-data'
 import { messages } from '@/shared/lib/messages'
+import * as startTourModule from '@/shared/lib/startTour'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
+import { guideStorageKey } from '@/shared/ui'
 
 import { CARDS_PER_PAGE } from '../model/boardState'
 import { boardTasks, FakeSocket, manyBacklogTasks } from '../test-data'
 
-// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+// "Xem từng bước": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
 const driverMock = vi.hoisted(() =>
   vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
 )
@@ -30,7 +32,12 @@ const P = `${API}/api/v1/projects/p-1`
 const PATH = '/projects/p-1?tab=board'
 
 let current: Session | undefined
-function setup(role: Role, tasks: Task[] = boardTasks(), project: Partial<Project> = {}) {
+function setup(
+  role: Role,
+  tasks: Task[] = boardTasks(),
+  project: Partial<Project> = {},
+  opts: { strict?: boolean } = {},
+) {
   vi.stubGlobal('WebSocket', FakeSocket)
   FakeSocket.reset()
   server.use(
@@ -39,12 +46,19 @@ function setup(role: Role, tasks: Task[] = boardTasks(), project: Partial<Projec
     mock.get(`${P}/board`, () => HttpResponse.json(makeBoard())),
     mock.get(`${P}/board/tasks`, () => HttpResponse.json({ items: tasks })),
   )
-  const r = renderApp(PATH, role)
+  const r = renderApp(PATH, role, undefined, opts)
   current = r.session
   return r
 }
+const seenKey = (role: Role) => guideStorageKey('kanban', `u-${role}`)
+/** Đã xem hướng dẫn rồi → vào bảng không tự chạy tour. */
+const markSeen = (role: Role) => {
+  window.localStorage.setItem(seenKey(role), '1')
+}
 beforeEach(() => {
   window.localStorage.clear()
+  driverMock.mockReset()
+  driverMock.mockImplementation(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true }))
 })
 afterEach(() => {
   current?.dispose()
@@ -101,10 +115,6 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
   it('Member: có gợi ý quyền, chip WIP của mình, lọc "Việc của tôi"; không có "+" và ô WIP', async () => {
     setup('member')
     await column('Backlog')
-    // Lần đầu: panel hướng dẫn thay cho câu gợi ý quyền; đóng panel thì câu gợi ý hiện lại.
-    expect(screen.getByText(t.guide.member.steps[1])).toBeInTheDocument()
-    expect(screen.queryByText(t.memberHint)).not.toBeInTheDocument()
-    await userEvent.setup().click(screen.getByRole('button', { name: messages.guide.dismiss }))
     expect(screen.getByText(t.memberHint)).toBeInTheDocument()
     expect(screen.getByText(t.wip.chip(1, 5))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.addTask('Backlog') })).not.toBeInTheDocument()
@@ -119,8 +129,6 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
   it('CEO chỉ xem: có câu chỉ xem, không thẻ nào kéo được', async () => {
     setup('ceo')
     await column('Backlog')
-    expect(screen.getByText(t.guide.viewer.steps[0])).toBeInTheDocument()
-    await userEvent.setup().click(screen.getByRole('button', { name: messages.guide.dismiss }))
     expect(screen.getByText(t.readOnly)).toBeInTheDocument()
     // Thẻ không kéo được: nhãn chỉ là tên việc (không có "Kéo thẻ…") và dnd-kit đánh dấu aria-disabled.
     const card = screen.getByRole('button', { name: 'Thiết kế API đăng nhập' })
@@ -285,33 +293,87 @@ describe('Bộ lọc người nhận dạng danh sách (19/12)', () => {
     expect(screen.queryByRole('dialog', { name: t.filters.assignees })).not.toBeInTheDocument()
   })
 
-  describe('Hướng dẫn trên bảng (SUS vòng 1)', () => {
-    it('tự hiện lần đầu; Đã hiểu thì đóng và không tự hiện lại; nút Hướng dẫn mở lại', async () => {
-      const user = userEvent.setup()
-      const first = setup('manager')
+  describe('Hướng dẫn trên bảng', () => {
+    const toggle = () => screen.getByRole('button', { name: messages.guide.open })
+    /** Chờ qua nhịp hẹn giờ của lần tự chạy, để khẳng định "không chạy" có nghĩa. */
+    const settle = () => act(() => new Promise((r) => setTimeout(r, 30)))
+
+    // Bảng mẫu không có cột Chờ nghiệm thu (chỉ 1 cột in_progress)
+    // → bước review-column của Manager và Member phải bị lọc bỏ thay vì chỉ vào chỗ trống.
+    const CASES = [
+      ['manager', t.guide.manager, ['add-task', 'wip-limit']],
+      ['member', t.guide.member, ['my-card', 'column-next']],
+      ['ceo', t.guide.viewer, ['role-note', 'card', 'overdue']],
+    ] as const
+
+    it.each(CASES)(
+      '%s lần đầu vào bảng: tự chạy từng bước theo vai trò, không hiện panel chữ; lần hai không chạy',
+      async (role, guide, targets) => {
+        const first = setup(role)
+        await column('Backlog')
+        await waitFor(() => {
+          expect(driverMock).toHaveBeenCalledOnce()
+        })
+        expect(tourTargets()).toEqual(targets.map((x) => `[data-tour="${x}"]`))
+        expect(screen.queryByRole('region', { name: guide.title })).not.toBeInTheDocument()
+        await waitFor(() => {
+          expect(window.localStorage.getItem(seenKey(role))).toBe('1')
+        })
+
+        first.unmount()
+        current?.dispose()
+        setup(role)
+        await column('Backlog')
+        await settle()
+        expect(driverMock).toHaveBeenCalledOnce()
+        expect(screen.queryByRole('region', { name: guide.title })).not.toBeInTheDocument()
+      },
+    )
+
+    it('StrictMode: lần đầu chỉ chạy một lần', async () => {
+      setup('member', boardTasks(), {}, { strict: true })
       await column('Backlog')
-      const toggle = screen.getByRole('button', { name: messages.guide.open })
-      expect(toggle).toHaveAttribute('aria-expanded', 'true')
-      expect(screen.getByRole('region', { name: t.guide.manager.title })).toBeInTheDocument()
-
-      await user.click(screen.getByRole('button', { name: messages.guide.dismiss }))
-      expect(screen.queryByRole('region', { name: t.guide.manager.title })).not.toBeInTheDocument()
-      expect(toggle).toHaveAttribute('aria-expanded', 'false')
-
-      // Tải lại trang (cùng người) → không tự hiện.
-      first.unmount()
-      current?.dispose()
-      setup('manager')
-      await column('Backlog')
-      expect(screen.queryByRole('region', { name: t.guide.manager.title })).not.toBeInTheDocument()
-
-      // Mở lại bằng bàn phím.
-      screen.getByRole('button', { name: messages.guide.open }).focus()
-      await user.keyboard('{Enter}')
-      expect(screen.getByRole('region', { name: t.guide.manager.title })).toBeInTheDocument()
+      await waitFor(() => {
+        expect(driverMock).toHaveBeenCalled()
+      })
+      await settle()
+      expect(driverMock).toHaveBeenCalledOnce()
     })
 
-    it('localStorage lỗi: bảng vẫn chạy, panel vẫn hiện và đóng được', async () => {
+    it('tour không chạy được: mở panel chữ, chưa ghi khóa; Đã hiểu mới ghi', async () => {
+      // Bảng trống của Member: không có thẻ, cột nào để tô.
+      setup('member', [])
+      const panel = await screen.findByRole('region', { name: t.guide.member.title })
+      expect(driverMock).not.toHaveBeenCalled()
+      expect(window.localStorage.getItem(seenKey('member'))).toBeNull()
+      await userEvent
+        .setup()
+        .click(within(panel).getByRole('button', { name: messages.guide.dismiss }))
+      expect(window.localStorage.getItem(seenKey('member'))).toBe('1')
+    })
+
+    it('tải driver.js lỗi: mở panel chữ, chưa ghi khóa', async () => {
+      const spy = vi.spyOn(startTourModule, 'startTour').mockResolvedValue({ status: 'failed' })
+      setup('manager')
+      expect(await screen.findByRole('region', { name: t.guide.manager.title })).toBeInTheDocument()
+      expect(window.localStorage.getItem(seenKey('manager'))).toBeNull()
+      spy.mockRestore()
+    })
+
+    it('đang mở hộp thoại: không tự chạy, chưa ghi khóa', async () => {
+      const dialog = document.createElement('div')
+      dialog.setAttribute('role', 'dialog')
+      document.body.append(dialog)
+      setup('member')
+      await column('Backlog')
+      await settle()
+      expect(driverMock).not.toHaveBeenCalled()
+      expect(screen.queryByRole('region', { name: t.guide.member.title })).not.toBeInTheDocument()
+      expect(window.localStorage.getItem(seenKey('member'))).toBeNull()
+      dialog.remove()
+    })
+
+    it('localStorage lỗi: bảng vẫn chạy, nút "?" vẫn mở và đóng được panel', async () => {
       const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
         throw new Error('blocked')
       })
@@ -320,64 +382,56 @@ describe('Bộ lọc người nhận dạng danh sách (19/12)', () => {
       })
       setup('member')
       await column('Backlog')
+      const user = userEvent.setup()
+      await user.click(toggle())
       expect(screen.getByRole('region', { name: t.guide.member.title })).toBeInTheDocument()
-      await userEvent.setup().click(screen.getByRole('button', { name: messages.guide.dismiss }))
+      await user.click(screen.getByRole('button', { name: messages.guide.dismiss }))
       expect(screen.queryByRole('region', { name: t.guide.member.title })).not.toBeInTheDocument()
       get.mockRestore()
       set.mockRestore()
     })
 
-    it.each([
-      ['manager', t.guide.manager],
-      ['member', t.guide.member],
-      ['ceo', t.guide.viewer],
-    ] as const)('%s: nội dung hướng dẫn đúng vai trò', async (role, guide) => {
+    it.each(CASES)('%s: "?" mở panel đúng nội dung vai trò', async (role, guide) => {
+      markSeen(role)
       setup(role)
       await column('Backlog')
+      await userEvent.setup().click(toggle())
       const panel = screen.getByRole('region', { name: guide.title })
       for (const step of guide.steps) expect(within(panel).getByText(step)).toBeInTheDocument()
     })
 
-    it('nút "?" có aria-expanded, bấm thì đóng/mở panel', async () => {
+    it('nút "?" có aria-expanded, mở bằng bàn phím và đóng được', async () => {
+      markSeen('manager')
       const user = userEvent.setup()
       setup('manager')
       await column('Backlog')
-      const toggle = screen.getByRole('button', { name: messages.guide.open })
-      expect(toggle).toHaveAttribute('aria-expanded', 'true')
-      await user.click(toggle)
-      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
+      toggle().focus()
+      await user.keyboard('{Enter}')
+      expect(toggle()).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('region', { name: t.guide.manager.title })).toBeInTheDocument()
+      await user.click(toggle())
+      expect(toggle()).toHaveAttribute('aria-expanded', 'false')
       expect(screen.queryByRole('region', { name: t.guide.manager.title })).not.toBeInTheDocument()
       // Chỉ còn một nút hướng dẫn trên bảng (không để hai nút cùng việc).
       expect(screen.getAllByRole('button', { name: messages.guide.open })).toHaveLength(1)
     })
 
-    // Bảng mẫu không có cột Chờ nghiệm thu (chỉ 1 cột in_progress)
-    // → bước review-column của Manager và Member phải bị lọc bỏ thay vì chỉ vào chỗ trống.
-    it.each([
-      ['manager', t.guide.manager.title, ['add-task', 'wip-limit']],
-      ['member', t.guide.member.title, ['my-card', 'column-next']],
-      ['ceo', t.guide.viewer.title, ['role-note', 'card', 'overdue']],
-    ] as const)(
-      '%s: "Chỉ trên màn hình" đóng panel, chạy đúng bước theo vai trò, bỏ bước thiếu phần tử',
-      async (role, title, targets) => {
-        driverMock.mockClear()
+    it.each(CASES)(
+      '%s: "Xem từng bước" trong panel đóng panel rồi chạy đúng bước theo vai trò',
+      async (role, guide, targets) => {
+        markSeen(role)
         const user = userEvent.setup()
         setup(role)
         await column('Backlog')
+        await user.click(toggle())
         await user.click(screen.getByRole('button', { name: messages.guide.showOnScreen }))
         await waitFor(() => {
           expect(driverMock).toHaveBeenCalledOnce()
         })
         expect(tourTargets()).toEqual(targets.map((x) => `[data-tour="${x}"]`))
-        expect(screen.queryByRole('region', { name: title })).not.toBeInTheDocument()
+        expect(screen.queryByRole('region', { name: guide.title })).not.toBeInTheDocument()
       },
     )
-
-    it('không bao giờ tự chạy tour khi vào bảng', async () => {
-      driverMock.mockClear()
-      setup('member')
-      await column('Backlog')
-      expect(driverMock).not.toHaveBeenCalled()
-    })
   })
 })

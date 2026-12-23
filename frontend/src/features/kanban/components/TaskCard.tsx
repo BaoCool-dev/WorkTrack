@@ -17,7 +17,7 @@ export interface CardDnd {
   onOpen: (task: Task) => void
   /** Màu nhãn theo thứ tự nhãn của dự án (bảng tính một lần ở KanbanBoard). */
   tones?: ReadonlyMap<string, number>
-  /** Giá trị data-tour cho "Chỉ trên màn hình" ('my-card' hoặc 'card'). */
+  /** Giá trị data-tour cho "Xem từng bước" ('my-card' hoặc 'card'). */
   tour?: string
 }
 

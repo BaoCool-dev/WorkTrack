@@ -7,8 +7,8 @@ export const messages = {
   guide: {
     open: 'Hướng dẫn',
     dismiss: 'Đã hiểu',
-    showOnScreen: 'Chỉ trên màn hình',
-    // Nút trong khung "Chỉ trên màn hình" (driver.js).
+    showOnScreen: 'Xem từng bước',
+    // Nút trong khung "Xem từng bước" (driver.js).
     tour: {
       next: 'Tiếp',
       prev: 'Quay lại',
@@ -1065,7 +1065,7 @@ export const messages = {
         ],
       },
     },
-    // "Chỉ trên màn hình": target = giá trị data-tour trên trang. Chữ cố định (driver.js dùng innerHTML).
+    // "Xem từng bước": target = giá trị data-tour trên trang. Chữ cố định (driver.js dùng innerHTML).
     tour: {
       member: [
         {

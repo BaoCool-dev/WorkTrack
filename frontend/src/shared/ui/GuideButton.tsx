@@ -12,7 +12,7 @@ export interface GuideButtonProps {
   open: boolean
   panelId: string
   onToggle: () => void
-  /** Để màn trả focus về nút này sau khi tour "Chỉ trên màn hình" đóng. */
+  /** Để màn trả focus về nút này sau khi tour "Xem từng bước" đóng. */
   ref?: RefObject<HTMLButtonElement | null>
   className?: string
 }

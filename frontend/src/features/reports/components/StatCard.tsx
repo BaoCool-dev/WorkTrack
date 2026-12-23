@@ -12,7 +12,7 @@ export function StatCard({
   value: ReactNode
   note?: ReactNode
   children?: ReactNode
-  /** Giá trị data-tour cho "Chỉ trên màn hình". */
+  /** Giá trị data-tour cho "Xem từng bước". */
   tour?: string
 }) {
   return (

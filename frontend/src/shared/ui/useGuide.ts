@@ -26,6 +26,12 @@ export interface UseGuideOptions {
    * false: chỉ mở khi bấm "?" (Dashboard công ty, Báo cáo hiệu suất), không đọc/ghi localStorage.
    */
   autoOpen?: boolean
+  /**
+   * 'panel' (mặc định): lần đầu tự mở panel chữ.
+   * 'tour': lần đầu KHÔNG mở panel; màn tự hỏi isFirstVisit() để chạy "Xem từng bước", chạy được
+   * rồi mới gọi markSeen(). Bảng Kanban dùng cách này.
+   */
+  firstRun?: 'panel' | 'tour'
 }
 
 /**
@@ -35,10 +41,13 @@ export interface UseGuideOptions {
 export function useGuide(
   screen: string,
   userId: string,
-  { autoOpen = true }: UseGuideOptions = {},
+  { autoOpen = true, firstRun = 'panel' }: UseGuideOptions = {},
 ) {
   const key = guideStorageKey(screen, userId)
-  const initialOpen = useCallback(() => autoOpen && !readDismissed(key), [autoOpen, key])
+  const initialOpen = useCallback(
+    () => autoOpen && firstRun === 'panel' && !readDismissed(key),
+    [autoOpen, firstRun, key],
+  )
   const [state, setState] = useState(() => ({ key, open: initialOpen() }))
   // Đổi người/màn → đọc lại trạng thái theo khóa mới.
   const open = state.key === key ? state.open : initialOpen()
@@ -48,6 +57,15 @@ export function useGuide(
     if (autoOpen) writeDismissed(key)
     setState({ key, open: false })
   }, [autoOpen, key])
+  const markSeen = useCallback(() => {
+    writeDismissed(key)
+  }, [key])
+  /** Lần đầu vào màn (chưa có khóa). Hàm, không phải giá trị: đọc lại localStorage lúc cần. */
+  const isFirstVisit = useCallback(() => !readDismissed(key), [key])
+  /** Đóng panel mà không ghi nhớ (vd. đóng để chạy "Xem từng bước"). */
+  const hide = useCallback(() => {
+    setState({ key, open: false })
+  }, [key])
   const show = useCallback(() => {
     setState({ key, open: true })
   }, [key])
@@ -59,5 +77,5 @@ export function useGuide(
     })
   }, [autoOpen, initialOpen, key])
 
-  return { open, dismiss, show, toggle, panelId: `guide-${screen}` }
+  return { open, dismiss, hide, show, toggle, isFirstVisit, markSeen, panelId: `guide-${screen}` }
 }
