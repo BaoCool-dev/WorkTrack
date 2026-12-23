@@ -116,7 +116,7 @@ func TestReport_RepoAndService_CF10_CF11(t *testing.T) {
 		t.Fatalf("tổng dự án: %+v", rp.Summary)
 	}
 	// GV5: kỳ lọc theo ngày Done (giờ VN) — hôm nay giữ việc cha, hôm qua loại hết.
-	today := time.Now()
+	today := time.Now().In(time.FixedZone("ICT", 7*3600))
 	inToday, err := svc.ProjectReport(ctx, e.mgr, e.p.ID, report.Period{From: &today, To: &today})
 	if err != nil || inToday.Summary.Counts.Total != 1 || inToday.Summary.Counts.Done != 1 {
 		t.Fatalf("kỳ hôm nay = %+v %v, want 1 việc Done", inToday.Summary.Counts, err)

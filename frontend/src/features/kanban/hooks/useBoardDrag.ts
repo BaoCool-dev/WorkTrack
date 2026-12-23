@@ -187,6 +187,13 @@ export function useBoardDrag(o: Options) {
     dismissError: () => {
       setSaveError(null)
     },
+    /** Lý do không thả được thẻ vào cột (null = được thả) — cho câu đọc của trình đọc màn hình. */
+    blockedReason: (taskId: string, columnId: string): string | null => {
+      const task = o.tasks.find((x) => x.id === taskId)
+      if (!task) return null
+      const v = check(task, columnId)
+      return v.ok ? null : v.reason
+    },
     /** Trạng thái vùng thả của từng cột khi đang kéo — dùng để tô màu và ghi lý do bị chặn. */
     dropStateFor: (columnId: string) => {
       if (!active) return null

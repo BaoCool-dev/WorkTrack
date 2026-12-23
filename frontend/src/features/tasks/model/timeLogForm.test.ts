@@ -14,8 +14,8 @@ describe('parseHours (CF-08)', () => {
     expect(parseHours(raw)).toEqual({ minutes })
   })
 
-  it.each(['0', '-2', '0,001'])('%s → lỗi số giờ âm', (raw) => {
-    expect(parseHours(raw)).toEqual({ error: t.negative })
+  it.each(['0', '-2', '0,001'])('%s → "Số giờ phải lớn hơn 0."', (raw) => {
+    expect(parseHours(raw)).toEqual({ error: 'Số giờ phải lớn hơn 0.' })
   })
 
   it('vượt 24 giờ một lần log', () => {

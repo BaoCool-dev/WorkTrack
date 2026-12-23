@@ -4,7 +4,20 @@ import type { Session } from '@/features/auth'
 import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
-import { makeCompanyReport } from '../test-data'
+import { makeCompanyReport, makeSummary } from '../test-data'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+
+// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+const driverMock = vi.hoisted(() =>
+  vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
+)
+vi.mock('driver.js', () => ({ driver: driverMock }))
+vi.mock('driver.js/dist/driver.css', () => ({}))
+const tourTargets = () =>
+  (
+    driverMock.mock.calls.at(-1) as unknown as [{ steps: { element: string }[] }] | undefined
+  )?.[0].steps.map((s) => s.element) ?? []
 
 const t = messages.reports
 const hoursChartName = new RegExp(`^${t.company.hoursChart}`)
@@ -20,7 +33,20 @@ function mockCompany(resp: (info: { request: Request }) => Response) {
 }
 
 function open() {
-  current = renderApp('/company', 'ceo').session
+  const r = renderApp('/company', 'ceo')
+  current = r.session
+  return r
+}
+
+function project(id: string, name: string, percent: number | null) {
+  return {
+    id,
+    name,
+    status: 'in_progress' as const,
+    managerName: 'Trần Bình',
+    endDate: null,
+    summary: makeSummary({ compliance: { onTime: 1, late: 1, noDue: 0, percent } }),
+  }
 }
 
 describe('Dashboard công ty — CEO chỉ xem (CF-11)', () => {
@@ -37,7 +63,7 @@ describe('Dashboard công ty — CEO chỉ xem (CF-11)', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.getByText(t.company.readOnly)).toBeInTheDocument()
-    expect(screen.getByText(t.cards.compliance)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: t.cards.compliance })).toBeInTheDocument()
   })
 
   it('không có nút thao tác ghi nào trong vùng nội dung', async () => {
@@ -45,7 +71,9 @@ describe('Dashboard công ty — CEO chỉ xem (CF-11)', () => {
     open()
     await screen.findByRole('img', { name: hoursChartName })
     const main = screen.getByRole('main')
-    expect(within(main).queryAllByRole('button')).toHaveLength(0)
+    // Nút duy nhất được phép là "?" (mở hướng dẫn, không ghi gì).
+    const buttons = within(main).queryAllByRole('button')
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([messages.guide.open])
   })
 
   it('chưa có dự án → trạng thái rỗng', async () => {
@@ -118,5 +146,95 @@ describe('Dashboard công ty — lọc theo khoảng ngày (GV5)', () => {
     open()
     expect(await screen.findByText(t.period.invalid)).toBeInTheDocument()
     expect(screen.queryByText(t.loadError)).not.toBeInTheDocument()
+  })
+})
+
+describe('Dashboard công ty — biểu đồ dự án xếp theo tỷ lệ đúng hạn (SUS vòng 1)', () => {
+  const projects = [
+    project('p-a', 'Dự án A', 90),
+    project('p-b', 'Dự án B', null),
+    project('p-c', 'Dự án C', 40),
+    project('p-d', 'Dự án D', 70),
+  ]
+
+  it('xếp tăng dần, chưa có số liệu ở cuối; mỗi hàng ghi tỷ lệ đúng hạn', async () => {
+    mockCompany(() => HttpResponse.json(makeCompanyReport({ projects })))
+    open()
+    const chart = await screen.findByRole('img', { name: hoursChartName })
+    const label = chart.getAttribute('aria-label') ?? ''
+    const order = ['Dự án C', 'Dự án D', 'Dự án A', 'Dự án B'].map((n) => label.indexOf(n))
+    expect(order.every((i) => i >= 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(screen.getByText(t.company.sortByOnTime)).toBeInTheDocument()
+    expect(within(chart).getByText(t.company.onTimeRate('40%'))).toBeInTheDocument()
+    expect(within(chart).getByText(t.company.noOnTimeData)).toBeInTheDocument()
+  })
+
+  it('bấm hàng mở đúng dự án; Enter trên hàng đang sáng cũng mở', async () => {
+    mockCompany(() => HttpResponse.json(makeCompanyReport({ projects })))
+    const { router } = open()
+    const chart = await screen.findByRole('img', { name: hoursChartName })
+    fireEvent.click(within(chart).getByText('Dự án D'))
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/projects/p-d')
+    })
+
+    await router.navigate('/company')
+    const again = await screen.findByRole('img', { name: hoursChartName })
+    fireEvent.focus(again) // hàng đầu tiên (Dự án C) sáng lên
+    fireEvent.keyDown(again, { key: 'Enter' })
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/projects/p-c')
+    })
+  })
+
+  it('thẻ Giờ ghi hệ số 1 Story Point = X giờ kèm dòng giải thích thấy ngay', async () => {
+    mockCompany(() => HttpResponse.json(makeCompanyReport()))
+    open()
+    const rate = await screen.findByText(t.cards.spRate('4'))
+    expect(rate).not.toHaveAttribute('title')
+    expect(screen.getByText(t.cards.spRateHint)).toBeVisible()
+  })
+})
+
+describe('Hướng dẫn Dashboard công ty (SUS vòng 1)', () => {
+  const g = t.company.guide
+
+  it('không tự hiện; bấm "?" thì mở, bấm lại thì đóng', async () => {
+    mockCompany(() => HttpResponse.json(makeCompanyReport()))
+    open()
+    await screen.findByRole('img', { name: hoursChartName })
+    expect(screen.queryByRole('region', { name: g.title })).not.toBeInTheDocument()
+    const user = userEvent.setup()
+    const toggle = screen.getByRole('button', { name: messages.guide.open })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    const panel = screen.getByRole('region', { name: g.title })
+    for (const step of g.steps) expect(within(panel).getByText(step)).toBeInTheDocument()
+    await user.click(toggle)
+    expect(screen.queryByRole('region', { name: g.title })).not.toBeInTheDocument()
+  })
+
+  it('"Chỉ trên màn hình" tô biểu đồ dự án, hệ số Story Point và mục Báo cáo hiệu suất', async () => {
+    driverMock.mockClear()
+    mockCompany(() => HttpResponse.json(makeCompanyReport()))
+    const r = open()
+    await screen.findByText(t.cards.spRate('4'))
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: messages.guide.open }))
+    await user.click(screen.getByRole('button', { name: messages.guide.showOnScreen }))
+    await waitFor(() => {
+      expect(driverMock).toHaveBeenCalledOnce()
+    })
+    expect(tourTargets()).toEqual([
+      '[data-tour="project-chart"]',
+      '[data-tour="sp-rate"]',
+      '[data-tour="nav:/reports"]',
+    ])
+    expect(screen.queryByRole('region', { name: g.title })).not.toBeInTheDocument()
+    // Rời trang → tour bị destroy.
+    const tour = driverMock.mock.results.at(-1)?.value as { destroy: () => void }
+    r.unmount()
+    expect(tour.destroy).toHaveBeenCalled()
   })
 })

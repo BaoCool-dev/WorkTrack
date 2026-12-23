@@ -9,7 +9,14 @@ export function DataTable({
   children,
 }: {
   label: string
-  head: { label: string; numeric?: boolean; align?: 'right'; className?: string }[]
+  /** tour: giá trị data-tour cho "Chỉ trên màn hình" (vd. tô sáng một cột). */
+  head: {
+    label: string
+    numeric?: boolean
+    align?: 'right'
+    className?: string
+    tour?: string
+  }[]
   children: ReactNode
 }) {
   return (
@@ -22,6 +29,7 @@ export function DataTable({
                 // Kèm vị trí cột: nhãn có thể rỗng hoặc trùng nhau nên không đủ làm key.
                 key={`${String(i)}-${h.label}`}
                 scope="col"
+                data-tour={h.tour}
                 className={cn(
                   'px-3 py-2 text-sm font-semibold text-ink-faint',
                   h.numeric || h.align === 'right' ? 'text-right' : 'text-left',

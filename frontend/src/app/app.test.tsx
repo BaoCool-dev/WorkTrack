@@ -40,16 +40,37 @@ describe('Route guard [CF-01]', () => {
     ).toBeInTheDocument()
   })
 
-  it('Manager gõ thẳng /admin/users → trạng thái không có quyền nêu vai trò', async () => {
+  it('Manager gõ thẳng /admin/users → trạng thái không có quyền, câu chung', async () => {
     const user = userEvent.setup()
     const { router } = setup('/admin/users', 'manager')
     expect(
       await screen.findByRole('heading', { name: 'Bạn không có quyền xem trang này' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Vai trò Quản lý dự án/)).toBeInTheDocument()
+    expect(screen.getByText('Trang này không dành cho vai trò của bạn.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Về trang của tôi' }))
     expect(router.state.location.pathname).toBe('/')
   })
+
+  it.each(['admin', 'member'] as const)(
+    '%s gõ thẳng /reports → trạng thái không có quyền',
+    async (role) => {
+      setup('/reports', role)
+      expect(
+        await screen.findByRole('heading', { name: messages.access.forbiddenTitle }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it.each(['ceo', 'manager'] as const)(
+    '%s vào /reports → thấy màn Báo cáo hiệu suất',
+    async (role) => {
+      setup('/reports', role)
+      expect(
+        await screen.findByRole('heading', { level: 1, name: messages.reports.title }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: messages.access.forbiddenTitle })).toBeNull()
+    },
+  )
 
   it('Admin vào /admin/users → được vào', async () => {
     setup('/admin/users', 'admin')
@@ -74,7 +95,7 @@ describe('Sidebar theo vai trò [CF-01]', () => {
 
   it.each([
     ['admin', ['Trang của tôi', ...ADMIN_ITEMS]],
-    ['ceo', ['Trang của tôi', 'Dự án', 'Dashboard', ...ADMIN_ITEMS]],
+    ['ceo', ['Trang của tôi', 'Dự án', 'Báo cáo hiệu suất', 'Dashboard', ...ADMIN_ITEMS]],
     ['manager', ['Trang của tôi', 'Dự án', 'Công việc của tôi', 'Báo cáo hiệu suất']],
     ['member', ['Trang của tôi', 'Dự án', 'Công việc của tôi']],
   ] as const)('%s thấy đúng các mục', async (role, expected) => {

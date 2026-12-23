@@ -6,6 +6,19 @@ import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 import { makeProjectReport } from '../test-data'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+
+// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+const driverMock = vi.hoisted(() =>
+  vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
+)
+vi.mock('driver.js', () => ({ driver: driverMock }))
+vi.mock('driver.js/dist/driver.css', () => ({}))
+const tourTargets = () =>
+  (
+    driverMock.mock.calls.at(-1) as unknown as [{ steps: { element: string }[] }] | undefined
+  )?.[0].steps.map((s) => s.element) ?? []
 
 const t = messages.reports
 
@@ -44,7 +57,7 @@ describe('Báo cáo dự án (CF-10)', () => {
     expect(within(people).getByText(t.unassigned)).toBeInTheDocument()
     expect(screen.getAllByRole('table')).toHaveLength(1)
     expect(screen.queryByText('Trang đăng nhập')).not.toBeInTheDocument()
-    expect(screen.getByText(t.cards.compliance)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: t.cards.compliance })).toBeInTheDocument()
     const hours = screen.getByRole('img', { name: new RegExp(`^${t.hoursChart}`) })
     expect(hours.getAttribute('aria-label')).toContain('Đỗ Thu Hà')
     const donut = screen.getByRole('img', { name: new RegExp(`^${t.complianceChart}`) })
@@ -269,4 +282,51 @@ describe('Báo cáo theo chu kỳ (CF13)', () => {
     expect(screen.queryByLabelText(t.sprint.label)).not.toBeInTheDocument()
     expect(screen.getByLabelText(t.period.from)).toBeInTheDocument()
   })
+})
+
+describe('CEO xem Báo cáo hiệu suất (chỉ xem)', () => {
+  it('CEO chọn được mọi dự án, thấy bảng theo người và không có nút ghi', async () => {
+    mockProjects(2)
+    server.use(
+      mock.get(`${API}/api/v1/projects/p-2/reports`, () => HttpResponse.json(makeProjectReport())),
+    )
+    current = renderApp('/reports', 'ceo').session
+    const select = await screen.findByLabelText(t.projectSelect)
+    expect(within(select).getByRole('option', { name: 'Dự án 1' })).toBeInTheDocument()
+    fireEvent.change(select, { target: { value: 'p-2' } })
+    const people = await screen.findByRole('table', { name: t.assigneesTable })
+    expect(within(people).getByText('Đỗ Thu Hà')).toBeInTheDocument()
+    const main = screen.getByRole('main')
+    expect(
+      within(main).queryByRole('button', { name: /Tạo|Sửa|Xóa|Lưu|Nghiệm thu|Log/ }),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe('Hướng dẫn Báo cáo hiệu suất (SUS vòng 1)', () => {
+  it.each(['manager', 'ceo'] as const)(
+    '%s: không tự hiện; "?" mở panel; "Chỉ trên màn hình" tô bộ lọc, thẻ đúng hạn, bảng và cột Mức giờ',
+    async (role) => {
+      driverMock.mockClear()
+      mockProjects()
+      mockReport(() => HttpResponse.json(makeProjectReport()))
+      current = renderApp('/reports', role).session
+      await screen.findByRole('table', { name: t.assigneesTable })
+      expect(screen.queryByRole('region', { name: t.guide.title })).not.toBeInTheDocument()
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: messages.guide.open }))
+      const panel = screen.getByRole('region', { name: t.guide.title })
+      for (const step of t.guide.steps) expect(within(panel).getByText(step)).toBeInTheDocument()
+      await user.click(within(panel).getByRole('button', { name: messages.guide.showOnScreen }))
+      await waitFor(() => {
+        expect(driverMock).toHaveBeenCalledOnce()
+      })
+      expect(tourTargets()).toEqual([
+        '[data-tour="report-filters"]',
+        '[data-tour="compliance-card"]',
+        '[data-tour="assignee-table"]',
+        '[data-tour="hours-level-col"]',
+      ])
+    },
+  )
 })

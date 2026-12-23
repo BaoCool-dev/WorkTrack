@@ -76,7 +76,11 @@ describe('Thẻ Kanban — quá hạn (CF-06)', () => {
 
   it('hạn 10/12, hôm nay 13/12 → "Quá hạn 3 ngày" màu bad', () => {
     render(<TaskCardView task={makeTask({ dueDate: '2026-12-10' })} />)
-    expect(screen.getByText('Quá hạn 3 ngày').parentElement).toHaveClass('text-bad')
+    const overdue = screen.getByText('Quá hạn 3 ngày')
+    expect(overdue).toHaveClass('text-bad')
+    // Cột hẹp ở 1366px: chữ phải xuống dòng, không được cắt thành "Quá h…".
+    expect(overdue).not.toHaveClass('truncate')
+    expect(overdue.parentElement).toHaveClass('flex-wrap')
   })
 
   it.each([

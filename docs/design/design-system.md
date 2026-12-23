@@ -205,7 +205,7 @@ Chú giải ba mức đặt trên thanh công cụ Kanban. Ngưỡng tính trong
 | Không có quyền     | Icon khóa, nêu lý do theo vai trò, nút về trang của tôi                                                                                                                                                                                                                        |
 | Thành công         | Toast (§5)                                                                                                                                                                                                                                                                     |
 | Cảnh báo nghiệp vụ | Hộp thoại: còn việc con chưa xong ("Để sau" / "Vẫn chuyển" màu `warn`); từ chối nghiệm thu (textarea lý do **bắt buộc** + checkbox "Trả thẻ về cột Đang làm và thông báo cho người nhận", nút "Từ chối" màu `bad`)                                                             |
-| Log time sai       | Giờ âm/0 → lỗi dưới ô "Không được log số giờ âm."; Done quá 24h → khối thông tin có icon khóa thay cho form                                                                                                                                                                    |
+| Log time sai       | Giờ âm/0 → lỗi dưới ô "Số giờ phải lớn hơn 0."; Done quá 24h → khối thông tin có icon khóa thay cho form                                                                                                                                                                    |
 
 ## 8. Câu chữ, chuyển động, phím tắt, truy cập
 
@@ -252,3 +252,4 @@ Artboard dùng inline style và dữ liệu cứng: **chép bố cục, khoảng
 | Hộp thoại Từ chối nghiệm thu (artboard 13) có checkbox "Trả thẻ về cột Đang làm…"      | Bỏ checkbox: server luôn trả về cột đầu `in_progress` và báo người nhận (`docs/decisions.md` mục C)                                         |
 | Toast chỉ có kiểu thành công (icon ✓), nhưng kéo thả bị chặn cũng báo bằng toast       | Thêm toast lỗi: nền `bad`, chữ trắng, icon tam giác cảnh báo, `role="alert"`, cùng vị trí/3 giây/một dòng (21/12/2026, R02) |
 | Còn việc con chưa xong: artboard 13 dùng hộp thoại "Để sau / Vẫn chuyển"               | Toast cảnh báo khi kéo + dòng nhắc `warn` ở khối Nghiệm thu, không chặn (`docs/decisions.md` mục C)                                         |
+| §3 ghi biểu đồ nhiều nhóm sắp giảm dần                                                   | Ngoại lệ: biểu đồ dự án trên Dashboard công ty xếp **tăng dần theo tỷ lệ đúng hạn** (chưa có số liệu ở cuối), thanh vẫn là giờ, mỗi hàng ghi "Đúng hạn X%" (22/12/2026, SUS vòng 1) |

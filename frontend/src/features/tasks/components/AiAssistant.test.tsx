@@ -93,6 +93,48 @@ async function runDecompose() {
 }
 
 describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it('hướng dẫn tự hiện lần đầu, Đã hiểu thì đóng, nút Hướng dẫn mở lại', async () => {
+    mockProject()
+    const { user, dialog } = await openDecompose()
+    const panel = within(dialog).getByRole('region', { name: td.guide.title })
+    for (const step of td.guide.steps) expect(within(panel).getByText(step)).toBeInTheDocument()
+    expect(within(panel).getByText(td.guide.note)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: messages.guide.dismiss }))
+    expect(within(dialog).queryByRole('region', { name: td.guide.title })).not.toBeInTheDocument()
+    const toggle = within(dialog).getByRole('button', { name: messages.guide.open })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await user.click(toggle)
+    expect(within(dialog).getByRole('region', { name: td.guide.title })).toBeInTheDocument()
+  })
+
+  it('Dùng ví dụ mẫu: ô trống thì điền luôn; ô có chữ thì hỏi, Giữ không ghi đè, Thay mới ghi', async () => {
+    mockProject()
+    const { user, dialog } = await openDecompose()
+    const input = within(dialog).getByLabelText(td.requirement)
+    await user.click(within(dialog).getByRole('button', { name: td.useSample }))
+    expect(input).toHaveValue(td.sample)
+
+    await user.clear(input)
+    await user.type(input, 'Chữ của tôi')
+    await user.click(within(dialog).getByRole('button', { name: td.useSample }))
+    const ask = within(dialog).getByRole('group', { name: td.replaceAsk })
+    await user.click(within(ask).getByRole('button', { name: td.keep }))
+    expect(input).toHaveValue('Chữ của tôi')
+    expect(within(dialog).queryByRole('group', { name: td.replaceAsk })).not.toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: td.useSample }))
+    await user.click(
+      within(within(dialog).getByRole('group', { name: td.replaceAsk })).getByRole('button', {
+        name: td.replace,
+      }),
+    )
+    expect(input).toHaveValue(td.sample)
+  })
+
   it.each<Role>(['member', 'ceo'])('%s không thấy nút Phân rã bằng AI', async (role) => {
     mockProject()
     current = renderApp(PATH, role).session
@@ -364,6 +406,7 @@ describe('Gợi ý người nhận bằng AI (CF-12)', () => {
     const list = await within(dialog).findByRole('list', { name: ts.listLabel })
     expect(within(list).getAllByRole('listitem')).toHaveLength(3)
     expect(within(list).getByText('Đang ít việc')).toBeInTheDocument()
+    expect(within(dialog).getByText(ts.basis)).toBeInTheDocument()
     expect(puts).toHaveLength(0)
 
     await user.click(within(list).getByRole('button', { name: ts.acceptFor('Phạm Minh Khoa') }))

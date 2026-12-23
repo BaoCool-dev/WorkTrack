@@ -14,6 +14,17 @@ import { API, server } from '@/test/server'
 import { CARDS_PER_PAGE } from '../model/boardState'
 import { boardTasks, FakeSocket, manyBacklogTasks } from '../test-data'
 
+// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+const driverMock = vi.hoisted(() =>
+  vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
+)
+vi.mock('driver.js', () => ({ driver: driverMock }))
+vi.mock('driver.js/dist/driver.css', () => ({}))
+const tourTargets = () =>
+  (
+    driverMock.mock.calls.at(-1) as unknown as [{ steps: { element: string }[] }] | undefined
+  )?.[0].steps.map((s) => s.element) ?? []
+
 const t = messages.kanban
 const P = `${API}/api/v1/projects/p-1`
 const PATH = '/projects/p-1?tab=board'
@@ -32,6 +43,9 @@ function setup(role: Role, tasks: Task[] = boardTasks(), project: Partial<Projec
   current = r.session
   return r
 }
+beforeEach(() => {
+  window.localStorage.clear()
+})
 afterEach(() => {
   current?.dispose()
   current = undefined
@@ -87,6 +101,10 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
   it('Member: có gợi ý quyền, chip WIP của mình, lọc "Việc của tôi"; không có "+" và ô WIP', async () => {
     setup('member')
     await column('Backlog')
+    // Lần đầu: panel hướng dẫn thay cho câu gợi ý quyền; đóng panel thì câu gợi ý hiện lại.
+    expect(screen.getByText(t.guide.member.steps[1])).toBeInTheDocument()
+    expect(screen.queryByText(t.memberHint)).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: messages.guide.dismiss }))
     expect(screen.getByText(t.memberHint)).toBeInTheDocument()
     expect(screen.getByText(t.wip.chip(1, 5))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t.addTask('Backlog') })).not.toBeInTheDocument()
@@ -101,6 +119,8 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
   it('CEO chỉ xem: có câu chỉ xem, không thẻ nào kéo được', async () => {
     setup('ceo')
     await column('Backlog')
+    expect(screen.getByText(t.guide.viewer.steps[0])).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: messages.guide.dismiss }))
     expect(screen.getByText(t.readOnly)).toBeInTheDocument()
     // Thẻ không kéo được: nhãn chỉ là tên việc (không có "Kéo thẻ…") và dnd-kit đánh dấu aria-disabled.
     const card = screen.getByRole('button', { name: 'Thiết kế API đăng nhập' })
@@ -237,5 +257,101 @@ describe('Bộ lọc người nhận dạng danh sách (19/12)', () => {
     expect(screen.getByRole('button', { name: t.filters.assigneesCount(1) })).toBeInTheDocument()
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: t.filters.assignees })).not.toBeInTheDocument()
+  })
+
+  describe('Hướng dẫn trên bảng (SUS vòng 1)', () => {
+    it('tự hiện lần đầu; Đã hiểu thì đóng và không tự hiện lại; nút Hướng dẫn mở lại', async () => {
+      const user = userEvent.setup()
+      const first = setup('manager')
+      await column('Backlog')
+      const toggle = screen.getByRole('button', { name: messages.guide.open })
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('region', { name: t.guide.manager.title })).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: messages.guide.dismiss }))
+      expect(screen.queryByRole('region', { name: t.guide.manager.title })).not.toBeInTheDocument()
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+      // Tải lại trang (cùng người) → không tự hiện.
+      first.unmount()
+      current?.dispose()
+      setup('manager')
+      await column('Backlog')
+      expect(screen.queryByRole('region', { name: t.guide.manager.title })).not.toBeInTheDocument()
+
+      // Mở lại bằng bàn phím.
+      screen.getByRole('button', { name: messages.guide.open }).focus()
+      await user.keyboard('{Enter}')
+      expect(screen.getByRole('region', { name: t.guide.manager.title })).toBeInTheDocument()
+    })
+
+    it('localStorage lỗi: bảng vẫn chạy, panel vẫn hiện và đóng được', async () => {
+      const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked')
+      })
+      const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked')
+      })
+      setup('member')
+      await column('Backlog')
+      expect(screen.getByRole('region', { name: t.guide.member.title })).toBeInTheDocument()
+      await userEvent.setup().click(screen.getByRole('button', { name: messages.guide.dismiss }))
+      expect(screen.queryByRole('region', { name: t.guide.member.title })).not.toBeInTheDocument()
+      get.mockRestore()
+      set.mockRestore()
+    })
+
+    it.each([
+      ['manager', t.guide.manager],
+      ['member', t.guide.member],
+      ['ceo', t.guide.viewer],
+    ] as const)('%s: nội dung hướng dẫn đúng vai trò', async (role, guide) => {
+      setup(role)
+      await column('Backlog')
+      const panel = screen.getByRole('region', { name: guide.title })
+      for (const step of guide.steps) expect(within(panel).getByText(step)).toBeInTheDocument()
+    })
+
+    it('nút "?" có aria-expanded, bấm thì đóng/mở panel', async () => {
+      const user = userEvent.setup()
+      setup('manager')
+      await column('Backlog')
+      const toggle = screen.getByRole('button', { name: messages.guide.open })
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await user.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('region', { name: t.guide.manager.title })).not.toBeInTheDocument()
+      // Chỉ còn một nút hướng dẫn trên bảng (không để hai nút cùng việc).
+      expect(screen.getAllByRole('button', { name: messages.guide.open })).toHaveLength(1)
+    })
+
+    // Bảng mẫu không có cột Chờ nghiệm thu (chỉ 1 cột in_progress)
+    // → bước review-column của Manager và Member phải bị lọc bỏ thay vì chỉ vào chỗ trống.
+    it.each([
+      ['manager', t.guide.manager.title, ['add-task', 'wip-limit']],
+      ['member', t.guide.member.title, ['my-card', 'column-next']],
+      ['ceo', t.guide.viewer.title, ['role-note', 'card', 'overdue']],
+    ] as const)(
+      '%s: "Chỉ trên màn hình" đóng panel, chạy đúng bước theo vai trò, bỏ bước thiếu phần tử',
+      async (role, title, targets) => {
+        driverMock.mockClear()
+        const user = userEvent.setup()
+        setup(role)
+        await column('Backlog')
+        await user.click(screen.getByRole('button', { name: messages.guide.showOnScreen }))
+        await waitFor(() => {
+          expect(driverMock).toHaveBeenCalledOnce()
+        })
+        expect(tourTargets()).toEqual(targets.map((x) => `[data-tour="${x}"]`))
+        expect(screen.queryByRole('region', { name: title })).not.toBeInTheDocument()
+      },
+    )
+
+    it('không bao giờ tự chạy tour khi vào bảng', async () => {
+      driverMock.mockClear()
+      setup('member')
+      await column('Backlog')
+      expect(driverMock).not.toHaveBeenCalled()
+    })
   })
 })

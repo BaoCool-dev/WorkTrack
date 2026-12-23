@@ -26,6 +26,14 @@ export const server = setupServer(
   mock.get(`${API}/api/v1/projects`, () => HttpResponse.json(EMPTY_PAGE)),
   mock.get(`${API}/api/v1/users`, () => HttpResponse.json(EMPTY_PAGE)),
   mock.get(`${API}/api/v1/departments`, () => HttpResponse.json({ items: [] })),
+  // Thẻ Giờ ở báo cáo/Dashboard công ty đọc hệ số "1 Story Point = X giờ".
+  mock.get(`${API}/api/v1/settings`, () =>
+    HttpResponse.json({
+      storyPointHours: 4,
+      updatedAt: '2026-11-01T00:00:00Z',
+      runningProjectCount: 0,
+    }),
+  ),
   // Chip nhãn trên thẻ/bảng việc đọc danh sách nhãn dự án để gán màu theo thứ tự (19/12).
   mock.get(`${API}/api/v1/projects/:projectId/labels`, () => HttpResponse.json({ items: [] })),
   // CF-13: trang báo cáo đọc danh sách chu kỳ để chọn mặc định; mặc định dự án chưa có chu kỳ.

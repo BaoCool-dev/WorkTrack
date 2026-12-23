@@ -1,5 +1,5 @@
 import { SearchX } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { AiSuggestAssignees } from '@/features/ai'
 import { useAuth, useCan } from '@/features/auth'
 import { isProjectClosed, statusGroupTone, useBoard, type ProjectStatus } from '@/features/projects'
@@ -83,6 +83,9 @@ export function TaskDetailDialog({
   const { user } = useAuth()
   const [editing, setEditing] = useState(false)
   const [logging, setLogging] = useState(false)
+  // Đóng hộp Log giờ (Hủy hoặc lưu xong) → quay lại chi tiết này, focus về nút "Log giờ".
+  const [backFromLog, setBackFromLog] = useState(false)
+  const logButtonRef = useRef<HTMLButtonElement>(null)
   const [claimError, setClaimError] = useState<string | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
@@ -110,6 +113,7 @@ export function TaskDetailDialog({
         task={task}
         onClose={() => {
           setLogging(false)
+          setBackFromLog(true)
         }}
       />
     )
@@ -182,7 +186,9 @@ export function TaskDetailDialog({
     )
   else
     body = (
-      <div className="flex flex-col gap-3">
+      // Từ 1024px: hai cột tự cuộn riêng (trái: nội dung; phải: thuộc tính, AI, nghiệm thu, giờ).
+      // Dưới 1024px: một cột, cả hộp cuộn chung. Thứ tự DOM = thứ tự Tab: cột trái rồi cột phải.
+      <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
         {closed && <ProjectClosedNote status={projectStatus} />}
         <FormAlert message={claimError} />
         <FormAlert message={reviewError} />
@@ -211,89 +217,103 @@ export function TaskDetailDialog({
             )}
           </p>
         )}
-        <dl className="grid grid-cols-3 gap-3 rounded-md border border-line bg-surface p-3">
-          <Field label={t.project}>{task.projectName}</Field>
-          <Field label={t.column}>
-            <Badge tone={statusGroupTone[task.column.statusGroup]}>{task.column.name}</Badge>
-          </Field>
-          <Field label={t.assignee}>
-            {task.assignee ? (
-              task.assignee.name
-            ) : (
-              <span className="text-ink-faint">{t.unassigned}</span>
+        <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:flex-row lg:gap-4">
+          <div className="flex min-w-0 flex-col gap-3 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+            <section className="flex flex-col gap-1">
+              <h3 className="text-sm font-semibold text-ink-faint">{t.description}</h3>
+              {task.description ? (
+                <p className="text-base whitespace-pre-wrap text-ink">{task.description}</p>
+              ) : (
+                <p className="text-base text-ink-faint">{t.noDescription}</p>
+              )}
+            </section>
+            {/* Con chỉ 1 cấp: chi tiết của một việc con không có khối việc con. */}
+            {task.parentId === null && (
+              <SubtasksSection task={task} canEdit={canEdit} projectClosed={closed} />
             )}
-          </Field>
-          <Field label={t.storyPoint}>
-            <span className="num">
-              {task.storyPoint === null ? tl.list.none : tl.sp(formatNumber(task.storyPoint))}
-            </span>
-          </Field>
-          <Field label={t.estimate}>
-            <span className="num">
-              {task.estimatedMinutes === null
-                ? tl.list.none
-                : formatMinutesAsHours(task.estimatedMinutes)}
-            </span>
-          </Field>
-          <Field label={t.dueDate}>
-            <span className="num">{formatDate(task.dueDate) ?? tl.list.none}</span>
-          </Field>
-          <Field label={t.createdBy}>{task.createdBy.name}</Field>
-          <Field label={t.createdAt}>
-            <span className="num">{formatTimestampDate(task.createdAt)}</span>
-          </Field>
-          <Field label={t.labels}>
-            {task.labels.length === 0 ? (
-              <span className="text-ink-faint">{tl.list.none}</span>
-            ) : (
-              <ProjectTaskLabels projectId={task.projectId} labels={task.labels} />
+            <CommentsSection taskId={task.id} />
+          </div>
+          <div className="flex flex-col gap-3 lg:w-[360px] lg:shrink-0 lg:overflow-y-auto lg:pr-1">
+            <dl className="grid grid-cols-3 gap-3 lg:grid-cols-2 rounded-md border border-line bg-surface p-3">
+              <Field label={t.project}>{task.projectName}</Field>
+              <Field label={t.column}>
+                <Badge tone={statusGroupTone[task.column.statusGroup]}>{task.column.name}</Badge>
+              </Field>
+              <Field label={t.assignee}>
+                {task.assignee ? (
+                  task.assignee.name
+                ) : (
+                  <span className="text-ink-faint">{t.unassigned}</span>
+                )}
+              </Field>
+              <Field label={t.storyPoint}>
+                <span className="num">
+                  {task.storyPoint === null ? tl.list.none : tl.sp(formatNumber(task.storyPoint))}
+                </span>
+              </Field>
+              <Field label={t.estimate}>
+                <span className="num">
+                  {task.estimatedMinutes === null
+                    ? tl.list.none
+                    : formatMinutesAsHours(task.estimatedMinutes)}
+                </span>
+              </Field>
+              <Field label={t.dueDate}>
+                <span className="num">{formatDate(task.dueDate) ?? tl.list.none}</span>
+              </Field>
+              <Field label={t.createdBy}>{task.createdBy.name}</Field>
+              <Field label={t.createdAt}>
+                <span className="num">{formatTimestampDate(task.createdAt)}</span>
+              </Field>
+              <Field label={t.labels}>
+                {task.labels.length === 0 ? (
+                  <span className="text-ink-faint">{tl.list.none}</span>
+                ) : (
+                  <ProjectTaskLabels projectId={task.projectId} labels={task.labels} />
+                )}
+              </Field>
+            </dl>
+            {/* CF-12: gợi ý người nhận chỉ cho việc cha chưa xong; giao thật chỉ khi Manager bấm Chấp nhận. */}
+            {canEdit && task.parentId === null && task.column.statusGroup !== 'done' && (
+              <AiSuggestAssignees
+                taskId={task.id}
+                onAccept={async (s) => {
+                  await update.mutateAsync({
+                    title: task.title,
+                    description: task.description,
+                    storyPoint: task.storyPoint,
+                    assigneeId: s.userId,
+                    dueDate: task.dueDate,
+                    labelIds: task.labels.map((l) => l.id),
+                  })
+                  toast.show(messages.ai.suggest.assigned(s.fullName))
+                }}
+              />
             )}
-          </Field>
-        </dl>
-        {/* CF-12: gợi ý người nhận chỉ cho việc cha chưa xong; giao thật chỉ khi Manager bấm Chấp nhận. */}
-        {canEdit && task.parentId === null && task.column.statusGroup !== 'done' && (
-          <AiSuggestAssignees
-            taskId={task.id}
-            onAccept={async (s) => {
-              await update.mutateAsync({
-                title: task.title,
-                description: task.description,
-                storyPoint: task.storyPoint,
-                assigneeId: s.userId,
-                dueDate: task.dueDate,
-                labelIds: task.labels.map((l) => l.id),
-              })
-              toast.show(messages.ai.suggest.assigned(s.fullName))
-            }}
-          />
-        )}
-        <section className="flex flex-col gap-1">
-          <h3 className="text-sm font-semibold text-ink-faint">{t.description}</h3>
-          {task.description ? (
-            <p className="text-base whitespace-pre-wrap text-ink">{task.description}</p>
-          ) : (
-            <p className="text-base text-ink-faint">{t.noDescription}</p>
-          )}
-        </section>
-        {/* Con chỉ 1 cấp: chi tiết của một việc con không có khối việc con. */}
-        {task.parentId === null && (
-          <SubtasksSection task={task} canEdit={canEdit} projectClosed={closed} />
-        )}
-        <TimeLogSection
-          task={task}
-          canLog={canLog}
-          projectStatus={projectStatus}
-          onLog={() => {
-            setLogging(true)
-          }}
-        />
-        {task.parentId === null && <ReviewSection taskId={task.id} />}
-        <CommentsSection taskId={task.id} />
+            {task.parentId === null && <ReviewSection taskId={task.id} />}
+            <TimeLogSection
+              task={task}
+              canLog={canLog}
+              projectStatus={projectStatus}
+              logButtonRef={logButtonRef}
+              onLog={() => {
+                setLogging(true)
+              }}
+            />
+          </div>
+        </div>
       </div>
     )
 
   return (
-    <Dialog open onClose={onClose} size="lg" title={task?.title ?? initial.title} body={body}>
+    <Dialog
+      open
+      onClose={onClose}
+      size="xl"
+      title={task?.title ?? initial.title}
+      body={body}
+      initialFocus={backFromLog ? logButtonRef : undefined}
+    >
       <Button variant="secondary" onClick={onClose}>
         {t.close}
       </Button>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import { PROJECT_STATUSES, projectStatusTone } from '@/features/projects'
 import { cn } from '@/shared/lib/cn'
 import {
@@ -16,6 +17,7 @@ import {
   type ChartTone,
 } from '@/shared/ui'
 import { formatPercent, personName } from '../model/format'
+import { compareOnTime } from '../model/sort'
 import type { AssigneeReport, CompanyProjectRow, CompanyReport, Compliance } from '../model/types'
 
 const t = messages.reports
@@ -129,6 +131,8 @@ export function AssigneeHoursChart({ assignees }: { assignees: AssigneeReport[] 
  */
 export function ProjectHoursChart({ projects }: { projects: CompanyProjectRow[] }) {
   const c = t.col
+  const navigate = useNavigate()
+  const percentOf = new Map(projects.map((p) => [p.id, p.summary.compliance.percent]))
   return (
     <ChartPanel title={tc.hoursChart}>
       <GroupedBarChart
@@ -136,6 +140,13 @@ export function ProjectHoursChart({ projects }: { projects: CompanyProjectRow[] 
         series={HOURS_SERIES}
         format={formatMinutesAsHours}
         valueText={hoursText}
+        sort={(a, b) => compareOnTime(percentOf.get(a.key) ?? null, percentOf.get(b.key) ?? null)}
+        sortNote={tc.sortByOnTime}
+        subLabel={(g) => onTimeText(percentOf.get(g.key) ?? null)}
+        onSelect={(g) => {
+          void navigate(`/projects/${g.key}`)
+        }}
+        selectHint={tc.openProjectHint}
         groups={projects.map((p) => {
           const s = p.summary
           return {
@@ -157,4 +168,8 @@ export function ProjectHoursChart({ projects }: { projects: CompanyProjectRow[] 
       />
     </ChartPanel>
   )
+}
+
+function onTimeText(percent: number | null): string {
+  return percent === null ? tc.noOnTimeData : tc.onTimeRate(formatPercent(percent))
 }

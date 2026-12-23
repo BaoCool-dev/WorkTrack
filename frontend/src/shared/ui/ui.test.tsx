@@ -161,4 +161,31 @@ describe('Toast', () => {
     })
     expect(screen.queryByText('Đã lưu')).not.toBeInTheDocument()
   })
+
+  it('câu dài vẫn đọc được: rộng tối đa 480px và có title chứa đủ câu', () => {
+    const reason = 'Chỉ Quản lý dự án chuyển việc sang nhóm hoàn thành'
+    function Long() {
+      const toast = useToast()
+      return (
+        <Button
+          onClick={() => {
+            toast.error(reason)
+          }}
+        >
+          Kéo
+        </Button>
+      )
+    }
+    render(
+      <ToastProvider>
+        <Long />
+      </ToastProvider>,
+    )
+    act(() => {
+      screen.getByRole('button', { name: 'Kéo' }).click()
+    })
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveClass('max-w-120')
+    expect(screen.getByTitle(reason)).toHaveTextContent(reason)
+  })
 })

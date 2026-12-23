@@ -95,3 +95,76 @@
     background-color: var(--color-page);
   }
 }
+
+/*
+ * Khung "Chỉ trên màn hình" (driver.js, popoverClass "wt-tour"). driver.css tải động SAU file này,
+ * nên mọi bộ chọn ở đây cần độ ưu tiên cao hơn (.driver-popover.wt-tour, .wt-tour .x) để thắng.
+ */
+.driver-popover.wt-tour {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-overlay);
+  padding: 16px;
+  max-width: 320px;
+}
+.wt-tour .driver-popover-title {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.4;
+  padding-right: 24px;
+}
+.wt-tour .driver-popover-description {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--color-ink-muted);
+}
+.wt-tour .driver-popover-progress-text {
+  font-size: var(--text-sm);
+  color: var(--color-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.wt-tour .driver-popover-footer-btn {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line-strong);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  text-shadow: none;
+}
+.wt-tour .driver-popover-footer-btn:hover {
+  background-color: var(--color-subtle);
+}
+/* driver.js tự focus nút "Tiếp" và driver.css đổi nền khi :focus-visible → phải giữ nền accent cả lúc focus. */
+.wt-tour .driver-popover-next-btn,
+.wt-tour .driver-popover-next-btn:focus-visible {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-surface);
+}
+.wt-tour .driver-popover-prev-btn:focus-visible {
+  background-color: var(--color-surface);
+}
+.wt-tour .driver-popover-next-btn:hover {
+  border-color: var(--color-accent-hover);
+  background-color: var(--color-accent-hover);
+}
+.wt-tour .driver-popover-footer-btn:focus-visible,
+.wt-tour .driver-popover-close-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.wt-tour .driver-popover-close-btn {
+  color: var(--color-ink-faint);
+}
+.wt-tour .driver-popover-close-btn:hover {
+  color: var(--color-ink);
+}

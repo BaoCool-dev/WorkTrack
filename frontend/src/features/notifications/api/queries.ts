@@ -14,15 +14,21 @@ export function useUnreadCount() {
     queryFn: notificationsApi.unreadCount,
     select: (d) => d.count,
     refetchInterval: UNREAD_POLL_MS,
+    // Quay lại tab thì hỏi ngay, không chờ hết chu kỳ (mặc định app tắt refetch khi focus).
+    refetchOnWindowFocus: true,
   })
 }
 
-/** Danh sách chỉ tải khi mở chuông. */
+/**
+ * Danh sách chỉ tải khi mở chuông, và tải lại mỗi lần mở: staleTime mặc định 30 giây của app làm
+ * danh sách cũ hơn số chưa đọc (chuông báo 2 mà danh sách chỉ có 1).
+ */
 export function useNotifications(enabled: boolean) {
   return useQuery({
     queryKey: notificationKeys.list(),
     queryFn: notificationsApi.list,
     enabled,
+    staleTime: 0,
   })
 }
 
