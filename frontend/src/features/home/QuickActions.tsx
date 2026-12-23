@@ -1,6 +1,7 @@
 import { FolderPlus, UserRoundPlus, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { canAccess, type AccessRule, type CurrentUser } from '@/features/auth'
+import { cn } from '@/shared/lib/cn'
 import { messages } from '@/shared/lib/messages'
 
 const q = messages.home.quick
@@ -42,6 +43,13 @@ function copyFor(page: ShortcutPage, user: CurrentUser): Copy {
   return COPY[page.path] ?? { title: page.label, text: '' }
 }
 
+/** 2–3 thẻ thì chia đều hết bề ngang, không để trống nửa hàng; từ 4 thẻ trở lên lưới 4 cột. */
+function gridCols(count: number): string {
+  if (count === 2) return 'sm:grid-cols-2'
+  if (count === 3) return 'sm:grid-cols-3'
+  return 'sm:grid-cols-2 lg:grid-cols-4'
+}
+
 /**
  * Lối tắt (19/12): đúng các màn trong menu mà người dùng được vào, theo thứ tự sidebar, bỏ Trang của tôi.
  * Trước đây danh sách viết tay riêng từng vai nên lệch menu (CEO thiếu Cấu hình).
@@ -63,7 +71,7 @@ export function QuickActions({
   return (
     <section aria-label={messages.home.quickTitle} className="flex flex-col gap-2">
       <h2 className="text-base font-semibold text-ink">{messages.home.quickTitle}</h2>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className={cn('grid grid-cols-1 gap-3', gridCols(items.length))}>
         {items.map(({ to, Icon, title, text }) => (
           <li key={to}>
             <Link
