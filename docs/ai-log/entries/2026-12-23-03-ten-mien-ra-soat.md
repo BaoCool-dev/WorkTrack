@@ -5,7 +5,7 @@ tool: Claude Code
 model: claude-opus-5-6
 surface: terminal
 type: code
-scope: CF-01, UC01
+scope: CF-01, CF-05, CF-09, UC01, UC05
 ---
 <!-- type: code | test | docs | design | review | debug | research
      surface: terminal | vscode | claude.ai | claude-design | khác
@@ -28,6 +28,10 @@ Rà soát toàn bộ nhánh `fix/chot-ui` trước lần deploy cuối (chế đ
 - `deploy/env.production.example`, `docs/deploy.md` (mục "Đổi tên miền", gồm lưu ý khi rollback).
 - `scripts/audit-night.sh`, `docs/review/14-kiem-tra-bao-mat.md`: địa chỉ web thật đổi sang `https://worktrackvn.com`.
 
+**Commit 2 — chi tiết công việc bị cũ khi người khác chuyển thẻ:**
+- `frontend/src/features/kanban/hooks/useProjectSocket.ts`: sự kiện realtime của người khác giờ đánh dấu cũ cả cache chi tiết công việc, không chỉ bảng.
+- `frontend/src/features/kanban/hooks/useProjectSocket.test.ts`: 3 test (người khác chuyển thẻ, người khác sửa việc, sự kiện của chính mình không tải lại).
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -36,7 +40,12 @@ Rà soát toàn bộ nhánh `fix/chot-ui` trước lần deploy cuối (chế đ
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
 |---|---|---|---|
+| Hộp chi tiết của Manager vẫn ghi cột cũ, thiếu nút Nghiệm thu/Từ chối trong tối đa 30 giây sau khi Member kéo thẻ sang Chờ nghiệm thu (lỗi có từ trước nhánh này) | `applyBoardEvent` chỉ cập nhật cache của bảng, cache chi tiết giữ 30 giây | Chạy hai cửa sổ Chrome Manager và Member trên bản production dựng tại máy | Đánh dấu cũ `taskKeys.detail(taskId)` khi sự kiện mới hơn bản đang có; viết test đỏ trước |
+| Lượt thử đầu của script báo không bấm được thẻ, suýt ghi nhầm là lỗi giao diện | Playwright không bấm phần tử có `aria-disabled`, còn chuột thật vẫn mở được | Bấm bằng tọa độ chuột thì hộp chi tiết mở bình thường | Sửa script, không sửa code |
 
 ## Kiểm chứng
 <!-- Lệnh đã chạy và kết quả thật: make lint, make test, test nào, kiểm thử tay luồng nào. -->
 - `caddy adapt` với `OLD_DOMAIN=172-197-178-142.sslip.io` và `OLD_DOMAIN=http://old.invalid`: cả hai hợp lệ; trường hợp hai chỉ nghe HTTP cho tên giả.
+- Test mới: 2/3 đỏ trước khi sửa, 3/3 xanh sau khi sửa. `npm test`: 55 file, 671/671 đạt. `lint`, `typecheck`, `format:check`, `build` đều đạt.
+- Backend (không sửa): `go build`, `golangci-lint`, `go test -race`, `go test -race -tags=integration` đều đạt.
+- Dựng lại web ở stack riêng `worktrack-e2e` rồi thử lại luồng nhận việc → Chờ nghiệm thu → từ chối → làm lại → nghiệm thu với hai cửa sổ Chrome: đạt.

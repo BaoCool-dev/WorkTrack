@@ -22,6 +22,7 @@ export function backoffDelay(attempt: number): number {
  */
 export function applyBoardEvent(qc: QueryClient, projectId: string, e: BoardEvent): void {
   const key = taskKeys.board(projectId)
+  invalidateStaleDetail(qc, e)
   if (
     e.type === 'task.moved' &&
     e.taskId &&
@@ -46,6 +47,18 @@ export function applyBoardEvent(qc: QueryClient, projectId: string, e: BoardEven
   }
   void qc.invalidateQueries({ queryKey: key })
   void qc.invalidateQueries({ queryKey: projectKeys.board(projectId) })
+}
+
+/**
+ * Chi tiết công việc có cache riêng (30 giây), không theo cache của bảng: không đánh dấu cũ thì hộp
+ * chi tiết vẫn hiện cột trước đó và thiếu nút Nghiệm thu/Từ chối dù thẻ trên bảng đã dời.
+ */
+function invalidateStaleDetail(qc: QueryClient, e: BoardEvent): void {
+  if (!e.taskId) return
+  const key = taskKeys.detail(e.taskId)
+  const cached = qc.getQueryData<Task>(key)
+  if (cached && e.version && cached.version >= e.version) return
+  void qc.invalidateQueries({ queryKey: key })
 }
 
 interface SocketState {
