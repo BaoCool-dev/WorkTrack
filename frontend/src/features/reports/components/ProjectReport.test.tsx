@@ -245,6 +245,21 @@ describe('Báo cáo theo chu kỳ (CF13)', () => {
     expect(urls[0]?.searchParams.has('to')).toBe(false)
   })
 
+  it('CF13 ô chu kỳ: tên dài chỉ cắt phần tên, ngày và trạng thái không bị cắt', async () => {
+    mockProjects()
+    const long = 'Chu kỳ hoàn thiện thanh toán trả góp cho khách hàng doanh nghiệp'
+    mockSprints([{ ...ACTIVE, name: long }])
+    trackReports()
+    open()
+    await screen.findByRole('table', { name: t.assigneesTable })
+    const field = screen.getByLabelText(t.sprint.label).parentElement
+    if (!field) throw new Error('không thấy khung ô chọn')
+    // option cũng chứa tên → chỉ tìm trong lớp hiển thị (span).
+    expect(within(field).getByText(long, { selector: 'span' })).toHaveClass('truncate')
+    const tail = `· 01/12 – 14/12/2026 · ${messages.projects.sprints.status.active}`
+    expect(within(field).getByText(tail, { selector: 'span' })).toHaveClass('shrink-0')
+  })
+
   it('CF13 chọn "Toàn dự án" thì bỏ sprint_id và hiện lại bộ lọc ngày; chọn chu kỳ đã kết thúc gửi đúng id', async () => {
     mockProjects()
     mockSprints()
