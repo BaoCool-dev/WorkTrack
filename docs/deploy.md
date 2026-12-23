@@ -63,6 +63,14 @@ Từ giờ mỗi lần `main` đổi (gộp PR bằng `./scripts/fix.sh len-main
 
 **Deploy chỉ chạy từ main:** job Deploy bỏ qua mọi lần chạy tay từ nhánh khác và mọi lần CI không phải `push` lên `main` (điều kiện `if:` trong `.github/workflows/deploy.yml`); lệnh SSH của workflow cũng luôn `checkout origin/main` trước khi `deploy.sh up`. Riêng `deploy.sh up` chạy tay trên VPS thì deploy đúng commit đang checkout — chỉ chạy khi đang ở `main`.
 
+## Đổi tên miền
+
+1. Trỏ DNS trước: bản ghi A của tên miền mới về IP của VPS, chờ `dig +short <tên miền mới>` trả đúng IP (Caddy cần vậy mới xin được chứng chỉ).
+2. Sửa `deploy/.env` trên VPS: `DOMAIN=<tên miền mới>`, `OLD_DOMAIN=<địa chỉ cũ>`. Địa chỉ cũ được chuyển (302) sang tên miền mới, giữ nguyên đường dẫn và `?token=` nên link kích hoạt đã gửi vẫn dùng được.
+3. Deploy (`./deploy/deploy.sh up` hoặc workflow Deploy).
+
+**Rollback về ảnh build trước khi đổi tên:** đổi `deploy/.env` về địa chỉ cũ (`DOMAIN=<địa chỉ cũ>`, `OLD_DOMAIN=` để trống) **trước**, rồi mới chạy `rollback <tag>`, vì địa chỉ API nằm sẵn trong bản build frontend.
+
 ## Vận hành
 
 | Việc | Lệnh (trên VPS, trong `/opt/worktrack`) |

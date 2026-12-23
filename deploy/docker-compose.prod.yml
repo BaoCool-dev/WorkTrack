@@ -74,6 +74,8 @@ services:
       - '443:443'
     environment:
       DOMAIN: ${DOMAIN}
+      # Không đặt OLD_DOMAIN thì dùng tên giả chỉ chạy HTTP, để Caddy không xin chứng chỉ.
+      OLD_DOMAIN: ${OLD_DOMAIN:-http://old.invalid}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
