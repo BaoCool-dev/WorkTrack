@@ -1172,6 +1172,8 @@ export const messages = {
       connecting: 'Đang kết nối cập nhật tức thời…',
       lost: 'Mất kết nối cập nhật tức thời. Thay đổi của người khác sẽ không hiện ngay — đang kết nối lại…',
       presence: (n: number) => `${String(n)} người đang xem bảng`,
+      /** Người đang xem nhưng không tra được tên (vd. CEO/Admin khác không thuộc dự án). */
+      outsider: 'Người ngoài dự án',
       more: (n: number) => `+${String(n)}`,
     },
     move: {

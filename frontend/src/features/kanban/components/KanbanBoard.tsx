@@ -164,8 +164,14 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
 
   const announcements = boardAnnouncements(tasks, columns, drag.blockedReason)
   const visible = filterTasks(tasks, filters)
-  const nameOf = new Map((members.data ?? []).map((m) => [m.userId, m.fullName]))
-  const viewers = socket.presence.map((id) => nameOf.get(id) ?? t.unassigned)
+  // Ưu tiên tên trong danh sách thành viên, rồi quản lý dự án, rồi người đăng nhập (CEO/Admin không
+  // là thành viên). Mục sau trong Map đè mục trước nên xếp ngược thứ tự ưu tiên.
+  const nameOf = new Map([
+    ...(user ? [[user.id, user.fullName] as const] : []),
+    [project.manager.id, project.manager.name] as const,
+    ...(members.data ?? []).map((m) => [m.userId, m.fullName] as const),
+  ])
+  const viewers = socket.presence.map((id) => nameOf.get(id) ?? null)
 
   return (
     <div className="flex flex-col gap-2">

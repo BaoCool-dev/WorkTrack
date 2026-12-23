@@ -236,6 +236,32 @@ describe('Bảng Kanban (CF-04, CF-05, UC05)', () => {
     })
     expect(await screen.findByLabelText(t.realtime.presence(2))).toBeInTheDocument()
   })
+
+  it('người xem không phải thành viên: hiện tên của chính họ, không hiện "Chưa giao"', async () => {
+    setup('ceo')
+    await column('Backlog')
+    await waitFor(() => {
+      expect(FakeSocket.instances.length).toBe(1)
+    })
+    FakeSocket.last().open()
+    FakeSocket.last().emit({
+      type: 'presence',
+      projectId: 'p-1',
+      userIds: ['u-ceo', 'u-manager', 'u-2', 'u-la'],
+      sentAt: '',
+    })
+    const faces = await screen.findByRole('group', { name: t.realtime.presence(4) })
+    // CEO lấy tên từ người đăng nhập; Manager và thành viên lấy từ dự án.
+    for (const name of ['Phạm Quốc Hùng', 'Trần Bình', 'Đỗ Thu Hà']) {
+      expect(within(faces).getByRole('img', { name })).toBeInTheDocument()
+      expect(within(faces).getByTitle(name)).toBeInTheDocument()
+    }
+    expect(within(faces).queryByRole('img', { name: t.unassigned })).not.toBeInTheDocument()
+    // Không tra được tên: hình trung tính, không có chữ cái viết tắt gây hiểu nhầm.
+    const outsider = within(faces).getByRole('img', { name: t.realtime.outsider })
+    expect(outsider).toHaveTextContent('')
+    expect(within(faces).getByTitle(t.realtime.outsider)).toBeInTheDocument()
+  })
 })
 
 // 19/12: người nhận gom vào một nút mở danh sách tích chọn thay cho hàng chip tên.
