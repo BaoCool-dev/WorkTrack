@@ -1,9 +1,13 @@
-import { screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { AppProviders } from '@/app/providers'
+import { routes } from '@/app/routes'
 import type { Session } from '@/features/auth'
-import { makeTask, page } from '@/features/tasks/test-data'
+import { makeReview, makeTask, page } from '@/features/tasks/test-data'
 import { messages } from '@/shared/lib/messages'
+import { makeSession } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 import type { AppNotification } from '../model/types'
@@ -145,6 +149,61 @@ describe('Chuông thông báo (CF-07)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: n.bell })).toHaveFocus()
     expect(called).toBe(false)
+  })
+
+  it('vừa xem việc rồi bấm thông báo bị trả lại: chi tiết hiện cột mới và lý do từ chối (CF-09)', async () => {
+    const before = makeTask({
+      id: 't-1',
+      column: { id: 'c-3', name: 'Chờ nghiệm thu', statusGroup: 'in_progress' },
+      version: 2,
+    })
+    const after = makeTask({
+      id: 't-1',
+      column: { id: 'c-2', name: 'Đang làm', statusGroup: 'in_progress' },
+      version: 3,
+    })
+    let rejected = false
+    mockBell(1, [makeNotification({ type: 'review_rejected', message: 'Thiếu test.' })])
+    mockTask()
+    server.use(
+      mock.post(`${API}/api/v1/auth/refresh`, () => HttpResponse.json(makeSession('member'))),
+      mock.get(`${API}/api/v1/me/tasks`, () => HttpResponse.json(page([before]))),
+      mock.get(`${API}/api/v1/tasks/t-1`, () => HttpResponse.json(rejected ? after : before)),
+      mock.get(`${API}/api/v1/tasks/t-1/reviews`, () =>
+        HttpResponse.json({ items: rejected ? [makeReview({ reason: 'Thiếu test.' })] : [] }),
+      ),
+      mock.post(`${BASE}/:id/read`, () => new HttpResponse(null, { status: 204 })),
+    )
+    // Dùng AppProviders thật: renderApp có staleTime 0 nên luôn tải lại, không thấy được lỗi cache 30 giây.
+    const router = createMemoryRouter(routes, { initialEntries: ['/my-tasks'] })
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
+    const user = userEvent.setup()
+    const openDialog = () => screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: messages.tasks.list.open('Thiết kế API đăng nhập'),
+      }),
+    )
+    const first = await openDialog()
+    expect(await within(first).findByText('Chờ nghiệm thu')).toBeInTheDocument()
+    expect(await within(first).findByText(messages.tasks.review.historyEmpty)).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    rejected = true
+    await user.click(screen.getByRole('button', { name: n.bellUnread('1') }))
+    await user.click(await screen.findByRole('button', { name: /đã từ chối nghiệm thu/ }))
+    const second = await openDialog()
+    expect(await within(second).findByText('Đang làm')).toBeInTheDocument()
+    expect(within(second).queryByText('Chờ nghiệm thu')).not.toBeInTheDocument()
+    expect(await within(second).findByText('Thiếu test.')).toBeInTheDocument()
   })
 
   it('công việc không còn xem được (bị gỡ khỏi dự án) thì báo không tìm thấy', async () => {

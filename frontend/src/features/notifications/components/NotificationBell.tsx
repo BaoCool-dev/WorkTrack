@@ -1,10 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Bell, BellOff } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
 import { formatNumber, formatTimestampDate } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { TaskDetailById } from '@/features/tasks'
+import { TaskDetailById, taskKeys } from '@/features/tasks'
 import { Button, EmptyState, ErrorState, Skeleton, useToast } from '@/shared/ui'
 import { useMarkAllRead, useMarkRead, useNotifications, useUnreadCount } from '../api/queries'
 import type { AppNotification } from '../model/types'
@@ -25,6 +26,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false)
   const [target, setTarget] = useState<AppNotification['task'] | null>(null)
   const bellRef = useRef<HTMLButtonElement>(null)
+  const qc = useQueryClient()
   const unread = useUnreadCount()
   const count = unread.data ?? 0
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -75,6 +77,8 @@ export function NotificationBell() {
             // Focus về chuông trước khi bảng đóng: hộp chi tiết trả focus về đúng chỗ này.
             bellRef.current?.focus()
             setOpen(false)
+            // Thông báo nghĩa là việc vừa đổi: không dùng lại chi tiết và lịch sử nghiệm thu còn trong cache 30 giây.
+            void qc.invalidateQueries({ queryKey: taskKeys.detail(task.id) })
             setTarget(task)
           }}
         />
