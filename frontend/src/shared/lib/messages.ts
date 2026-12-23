@@ -49,6 +49,12 @@ export const messages = {
     showAll: (n: number) => `Xem tất cả (${String(n)})`,
     showLess: 'Thu gọn',
   },
+  relativeTime: {
+    now: 'vừa xong',
+    minutes: (n: string) => `${n} phút trước`,
+    hours: (n: string) => `${n} giờ trước`,
+    days: (n: string) => `${n} ngày trước`,
+  },
   roles: {
     admin: 'Quản trị viên',
     manager: 'Quản lý dự án',
@@ -989,8 +995,8 @@ export const messages = {
     title: 'Thông báo',
     markAll: 'Đánh dấu đã đọc hết',
     markedAll: 'Đã đánh dấu đọc tất cả thông báo',
-    unread: 'Chưa đọc',
-    openTask: (text: string) => `Mở công việc: ${text}`,
+    // Nhãn cho trình đọc màn hình: câu đầy đủ, vì phần nhìn thấy chỉ là tên việc và câu ngắn.
+    openTask: (text: string) => `Đã đọc, mở công việc: ${text}`,
     openUnread: (text: string) => `Chưa đọc, mở công việc: ${text}`,
     loadError: 'Không tải được thông báo',
     retry: 'Thử lại',
@@ -1003,6 +1009,12 @@ export const messages = {
       task_commented: (actor: string, task: string) => `${actor} đã bình luận trong ${task}`,
       review_rejected: (actor: string, task: string) =>
         `${actor} đã từ chối nghiệm thu công việc ${task}`,
+    },
+    /** Dòng thứ hai của thông báo. Bình luận ghép sau tên người nên tách riêng để cắt được tên dài. */
+    short: {
+      task_assigned: 'Được giao cho bạn',
+      review_rejected: 'Bị từ chối nghiệm thu',
+      task_commented: 'đã bình luận',
     },
   },
   kanban: {

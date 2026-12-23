@@ -4,7 +4,9 @@ import {
   formatHours,
   formatMinutesAsHours,
   formatNumber,
+  formatRelativeTime,
   formatTimestampDate,
+  formatTimestampFull,
   overdueDays,
   shortName,
 } from './format'
@@ -91,5 +93,27 @@ describe('formatDateRange', () => {
   it('một đầu sai định dạng → null', () => {
     expect(formatDateRange('', '2026-11-16')).toBeNull()
     expect(formatDateRange('2026-11-03', 'x')).toBeNull()
+  })
+})
+
+describe('formatRelativeTime — mốc giờ cố định', () => {
+  const now = new Date('2026-12-24T05:00:00Z')
+  it.each([
+    ['2026-12-24T05:00:30Z', 'vừa xong'], // đồng hồ máy chậm hơn server
+    ['2026-12-24T04:59:01Z', 'vừa xong'],
+    ['2026-12-24T04:59:00Z', '1 phút trước'],
+    ['2026-12-24T04:00:01Z', '59 phút trước'],
+    ['2026-12-24T04:00:00Z', '1 giờ trước'],
+    ['2026-12-23T05:00:01Z', '23 giờ trước'],
+    ['2026-12-23T05:00:00Z', '1 ngày trước'],
+    ['2026-12-17T05:00:01Z', '6 ngày trước'],
+    ['2026-12-17T05:00:00Z', '17/12/2026'],
+    ['2026-12-01T17:00:00Z', '02/12/2026'], // 00:00 ngày 02/12 giờ Việt Nam
+  ])('%s → %s', (iso, text) => {
+    expect(formatRelativeTime(iso, now)).toBe(text)
+  })
+
+  it('formatTimestampFull: ngày giờ đầy đủ theo giờ Việt Nam', () => {
+    expect(formatTimestampFull('2026-12-01T17:05:00Z')).toBe('02/12/2026 00:05')
   })
 })

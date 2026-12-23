@@ -5,7 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { AppProviders } from '@/app/providers'
 import { routes } from '@/app/routes'
 import type { Session } from '@/features/auth'
-import { makeReview, makeTask, page } from '@/features/tasks/test-data'
+import { makeComment, makeReview, makeTask, page } from '@/features/tasks/test-data'
 import { messages } from '@/shared/lib/messages'
 import { makeSession } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
@@ -82,23 +82,62 @@ describe('Chuông thông báo (CF-07)', () => {
     expect(await screen.findByRole('button', { name: n.bell })).toBeInTheDocument()
   })
 
-  it('mở chuông hiện câu thông báo theo loại, kèm trích đoạn', async () => {
+  it('mỗi loại đúng 2 dòng: tên việc, rồi nội dung ngắn · thời gian; không lộ dự án, lý do, trích đoạn', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-24T05:00:00Z') })
+    const long = 'Tích hợp cổng thanh toán VNPay cho đơn hàng trả góp của khách doanh nghiệp'
     mockBell(2, [
-      makeNotification(),
+      makeNotification({ createdAt: '2026-12-24T04:55:00Z' }),
       makeNotification({
         id: 'n-2',
         type: 'review_rejected',
         message: 'Thiếu test refresh token',
+        task: { id: 't-2', name: long },
+        createdAt: '2026-12-22T04:00:00Z',
+      }),
+      makeNotification({
+        id: 'n-3',
+        type: 'task_commented',
+        message: 'Nhớ thêm rate limit',
         read: true,
+        createdAt: '2026-12-01T18:30:00Z',
       }),
     ])
     const { panel } = await openBell(n.bellUnread('2'))
     const items = await within(panel).findAllByRole('listitem')
-    expect(items).toHaveLength(2)
-    expect(items[0]).toHaveTextContent(n.text.task_assigned('Trần Bình', 'Thiết kế API đăng nhập'))
-    expect(items[0]).toHaveTextContent(n.unread)
-    expect(items[1]).toHaveTextContent('Thiếu test refresh token')
-    expect(items[1]).not.toHaveTextContent(n.unread)
+    expect(items.map((x) => x.textContent)).toEqual([
+      'Thiết kế API đăng nhậpĐược giao cho bạn · 5 phút trước',
+      `${long}Bị từ chối nghiệm thu · 2 ngày trước`,
+      // 18:30 UTC ngày 01/12 là 01:30 ngày 02/12 ở Việt Nam.
+      'Thiết kế API đăng nhậpTrần Bình đã bình luận · 02/12/2026',
+    ])
+    expect(within(panel).getByTitle(long)).toHaveClass('truncate')
+    expect(within(panel).getByText('02/12/2026')).toHaveAttribute('title', '02/12/2026 01:30')
+    // Chưa đọc: nền nhạt và chấm; nhãn đọc màn hình vẫn nói đủ ai, làm gì, việc nào, đã đọc chưa.
+    expect(within(panel).getAllByTestId('unread-dot')).toHaveLength(2)
+    expect(
+      within(panel).getByRole('button', {
+        name: n.openUnread(n.text.review_rejected('Trần Bình', long)),
+      }),
+    ).toHaveClass('bg-accent-subtle')
+    expect(
+      within(panel).getByRole('button', {
+        name: n.openTask(n.text.task_commented('Trần Bình', 'Thiết kế API đăng nhập')),
+      }),
+    ).not.toHaveClass('bg-accent-subtle')
+  })
+
+  it('bấm thông báo bình luận: chi tiết công việc hiện bình luận đó', async () => {
+    mockBell(0, [makeNotification({ type: 'task_commented', message: 'Nhớ thêm…', read: true })])
+    mockTask()
+    server.use(
+      mock.get(`${API}/api/v1/tasks/t-1/comments`, () =>
+        HttpResponse.json(page([makeComment({ body: 'Nhớ thêm rate limit cho đăng nhập.' })])),
+      ),
+    )
+    const { user, panel } = await openBell(n.bell)
+    await user.click(await within(panel).findByRole('button', { name: /đã bình luận trong/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(await within(dialog).findByText('Nhớ thêm rate limit cho đăng nhập.')).toBeVisible()
   })
 
   it('bấm thông báo chưa đọc: đánh dấu đã đọc, mở đúng công việc, số chưa đọc giảm', async () => {
@@ -269,7 +308,7 @@ describe('Chuông thông báo (CF-07)', () => {
     expect(called).toBe(true)
   })
 
-  it('trích đoạn và tên chứa HTML hiển thị nguyên văn, không thành thẻ (đoán lỗi XSS)', async () => {
+  it('tên việc và tên người chứa HTML hiển thị nguyên văn, không thành thẻ (đoán lỗi XSS)', async () => {
     const xss = '<img src=x onerror="alert(1)">'
     mockBell(1, [
       makeNotification({
@@ -281,10 +320,9 @@ describe('Chuông thông báo (CF-07)', () => {
     ])
     const { panel } = await openBell(n.bellUnread('1'))
     const [item] = await within(panel).findAllByRole('listitem')
-    expect(item).toHaveTextContent(
-      n.text.task_commented('<b>Bình</b>', '<script>alert(1)</script>'),
-    )
-    expect(item).toHaveTextContent(xss)
+    expect(item).toHaveTextContent('<script>alert(1)</script>')
+    expect(item).toHaveTextContent('<b>Bình</b> đã bình luận')
+    expect(item).not.toHaveTextContent(xss)
     expect(panel.querySelector('img, script, b')).toBeNull()
   })
 
