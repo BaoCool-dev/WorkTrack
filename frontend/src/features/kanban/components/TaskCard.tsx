@@ -122,35 +122,33 @@ export function TaskCardView({
         />
       </div>
       {/* Hàng meta: giờ · việc con · quá hạn bên trái, người nhận căn phải. Nhãn tách hàng riêng (19/12)
-          để không tranh chỗ với avatar: trước đây chip bị bóp thành "Mo", "K t". */}
+          để không tranh chỗ với avatar: trước đây chip bị bóp thành "Mo", "K t".
+          Cột hẹp (1366px) thì "Quá hạn N ngày" xuống dòng trong nhóm bên trái thay vì bị cắt. */}
       <div className="flex min-w-0 items-center gap-1.5 text-sm text-ink-muted">
-        {hasEstimate ? (
-          <span className="num inline-flex shrink-0 items-center gap-1">
-            <HoursLevelMark level={level} labelled />
-            {t.hours(formatHoursValue(actualHours), formatHoursValue(estHours))}
-          </span>
-        ) : (
-          // Việc con (và việc cha chưa ước lượng) không có định mức → chỉ hiện giờ đã log, không xếp mức.
-          actualHours > 0 && <span className="num shrink-0">{formatHours(actualHours)}</span>
-        )}
-        {task.subtaskCount > 0 && (
-          <span className="num inline-flex shrink-0 gap-1.5">
-            <span aria-hidden>·</span>
-            <span>{t.subtasks(task.subtaskDoneCount, task.subtaskCount)}</span>
-          </span>
-        )}
-        {overdue > 0 && (
-          // Chỉ việc chưa hoàn thành mới "quá hạn": việc đã Done trễ hạn được tính ở báo cáo tuân thủ, không nhắc trên thẻ.
-          <span
-            data-tour="overdue"
-            className="num inline-flex min-w-0 gap-1.5 font-semibold text-bad"
-          >
-            <span aria-hidden className="font-normal text-ink-muted">
-              ·
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+          {hasEstimate ? (
+            <span className="num inline-flex shrink-0 items-center gap-1">
+              <HoursLevelMark level={level} labelled />
+              {t.hours(formatHoursValue(actualHours), formatHoursValue(estHours))}
             </span>
-            <span className="truncate">{t.overdue(formatNumber(overdue))}</span>
-          </span>
-        )}
+          ) : (
+            // Việc con (và việc cha chưa ước lượng) không có định mức → chỉ hiện giờ đã log, không xếp mức.
+            actualHours > 0 && <span className="num shrink-0">{formatHours(actualHours)}</span>
+          )}
+          {task.subtaskCount > 0 && (
+            <span className="num inline-flex shrink-0 gap-1.5">
+              <span aria-hidden>·</span>
+              <span>{t.subtasks(task.subtaskDoneCount, task.subtaskCount)}</span>
+            </span>
+          )}
+          {overdue > 0 && (
+            // Chỉ việc chưa hoàn thành mới "quá hạn": việc đã Done trễ hạn được tính ở báo cáo tuân thủ, không nhắc trên thẻ.
+            // Không có dấu "·" phía trước: khi xuống dòng, dấu sẽ đứng một mình ở đầu dòng.
+            <span data-tour="overdue" className="num shrink-0 font-semibold text-bad">
+              {t.overdue(formatNumber(overdue))}
+            </span>
+          )}
+        </div>
         <span className="ml-auto shrink-0">
           {task.assignee ? (
             <Avatar name={task.assignee.name} size={24} />

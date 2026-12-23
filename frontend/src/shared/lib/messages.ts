@@ -1257,7 +1257,7 @@ export const messages = {
         `${String(spDone)}/${String(spTotal)} Story Point`,
       rework: 'Tỷ lệ bị trả lại',
       reworkNote: (rejected: number, reviewed: number) =>
-        `${String(rejected)}/${String(reviewed)} lần nghiệm thu`,
+        `${String(rejected)}/${String(reviewed)} công việc đã qua nghiệm thu`,
       overdue: 'Quá hạn',
       overdueNote: 'Việc chưa xong đã quá hạn',
     },

@@ -24,3 +24,14 @@ describe('SummaryCards — tỷ lệ tuân thủ', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   })
 })
+
+describe('SummaryCards — tỷ lệ bị trả lại', () => {
+  it('ghi đơn vị là công việc vì server đếm công việc, không đếm lần nghiệm thu', () => {
+    render(
+      <SummaryCards
+        summary={makeSummary({ rework: { rejected: 56, reviewed: 199, percent: 28.1 } })}
+      />,
+    )
+    expect(screen.getByText('56/199 công việc đã qua nghiệm thu')).toBeInTheDocument()
+  })
+})
