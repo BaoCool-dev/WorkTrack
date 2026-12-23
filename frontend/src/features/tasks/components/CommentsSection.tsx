@@ -24,10 +24,22 @@ const t = messages.tasks.comments
  * Bình luận gắn công việc (CF-07), cũ nhất trước. Manager và Member viết được;
  * CEO/Admin chỉ xem. Server kiểm lại quyền theo dự án và gửi thông báo task_commented.
  */
-export function CommentsSection({ taskId }: { taskId: string }) {
+export function CommentsSection({
+  taskId,
+  startAtLatest = false,
+}: {
+  taskId: string
+  /** Mở ở trang cuối (bình luận mới nhất) — dùng khi đến từ thông báo bình luận. */
+  startAtLatest?: boolean
+}) {
   const { user } = useAuth()
-  const [page, setPage] = useState(1)
+  // null = còn chờ biết có bao nhiêu trang để nhảy tới trang cuối.
+  const [picked, setPage] = useState<number | null>(startAtLatest ? null : 1)
+  const page = picked ?? 1
   const query = useComments(taskId, page)
+  // Chờ tải xong hẳn: tổng số trong cache cũ có thể chưa tính bình luận vừa được báo.
+  if (picked === null && query.data && !query.isFetching)
+    setPage(Math.max(1, Math.ceil(query.data.total / COMMENT_PAGE_SIZE)))
   const canWrite = user?.role === 'manager' || user?.role === 'member'
 
   let content
@@ -39,7 +51,8 @@ export function CommentsSection({ taskId }: { taskId: string }) {
         onRetry={() => void query.refetch()}
       />
     )
-  else if (!query.data) content = <Skeleton className="h-16 w-full" />
+  else if (!query.data || picked === null || (startAtLatest && query.isPlaceholderData))
+    content = <Skeleton className="h-16 w-full" />
   else if (query.data.items.length === 0)
     content = <EmptyState icon={MessageSquare} title={t.emptyTitle} description={t.emptyHint} />
   else

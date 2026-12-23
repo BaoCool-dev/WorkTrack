@@ -137,7 +137,7 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
     guide.hide()
     void runTour(tourSteps, guide.show, { onStarted: guide.markSeen })
   }
-  useFirstVisitTour({ guide, steps: tourSteps, runTour })
+  useFirstVisitTour({ guide, steps: tourSteps, runTour, boardEmpty: tasks.length === 0 })
 
   const [filters, setFilters] = useState<BoardFilters>(NO_FILTERS)
   const [wipPerson, setWipPerson] = useState<{ id: string; name: string } | null>(null)
@@ -394,21 +394,25 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
 }
 
 /** Đang mở hộp thoại hoặc bảng nổi (chi tiết việc, chuông thông báo…) thì không tô sáng đè lên. */
-const hasOpenDialog = () => document.querySelector('[role="dialog"]') !== null
+const hasOpenDialog = () =>
+  document.querySelector('[role="dialog"], [data-floating-panel]') !== null
 
 /**
  * Lần đầu vào bảng Kanban: tự chạy "Xem từng bước" thay cho panel chữ. Bảng đã vẽ xong (BoardCanvas
  * chỉ gắn khi có dữ liệu) nên các phần tử cần tô đã có mặt. Đang mở hộp thoại thì bỏ qua, lần vào
- * sau mới chạy. Chỉ ghi khóa "đã xem" khi tour hiện được; lỗi thì mở panel chữ.
+ * sau mới chạy. Chỉ ghi khóa "đã xem" khi tour hiện được; lỗi thì mở panel chữ. Bảng chưa có việc
+ * thì chưa vẽ cột và thẻ, tour sẽ cụt gần hết bước → cũng mở panel chữ, để dành tour cho lần sau.
  */
 function useFirstVisitTour({
   guide,
   steps,
   runTour,
+  boardEmpty,
 }: {
   guide: ReturnType<typeof useGuide>
   steps: readonly TourStep[]
   runTour: ReturnType<typeof useGuideTour>
+  boardEmpty: boolean
 }) {
   const { isFirstVisit, markSeen, panelId, show } = guide
   const attempted = useRef(false)
@@ -418,6 +422,10 @@ function useFirstVisitTour({
     const timer = window.setTimeout(() => {
       attempted.current = true
       if (!isFirstVisit() || hasOpenDialog()) return
+      if (boardEmpty) {
+        show()
+        return
+      }
       void runTour(steps, show, {
         onStarted: markSeen,
         // Trong lúc tải driver.js người dùng có thể đã mở hộp thoại hoặc tự bấm "?".
@@ -427,7 +435,7 @@ function useFirstVisitTour({
     return () => {
       window.clearTimeout(timer)
     }
-  }, [isFirstVisit, markSeen, panelId, runTour, show, steps])
+  }, [boardEmpty, isFirstVisit, markSeen, panelId, runTour, show, steps])
 }
 
 /** Câu giải thích quyền ngay trên bảng: Member biết mình kéo được gì, CEO/Admin biết mình chỉ xem. */

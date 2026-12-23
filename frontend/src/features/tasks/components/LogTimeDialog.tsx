@@ -57,6 +57,10 @@ export function LogTimeDialog({ task, initialTargetId = task.id, onClose }: LogT
   // Dùng chung cache với mục Giờ làm thực tế: biết trước việc đã khóa thì hiện khối khóa ngay.
   const logWindow = useTimeLogWindow(task.id)
   const closed = closedByServer || logWindow.data?.closed === true
+  // Việc con đã xong quá 24 giờ khóa riêng dù việc cha còn mở → báo ngay ở ô Công việc để chọn việc khác.
+  const isSubTarget = targetId !== task.id
+  const targetWindow = useTimeLogWindow(targetId, isSubTarget && !closed)
+  const targetClosed = isSubTarget && targetWindow.data?.closed === true
 
   const targets = [
     { value: task.id, label: task.title },
@@ -77,6 +81,7 @@ export function LogTimeDialog({ task, initialTargetId = task.id, onClose }: LogT
   const guard = useDiscardGuard(isDirty, onClose)
 
   const submit = async () => {
+    if (targetClosed) return
     const result = validateTimeLog(hours, note, workDate, today, minDate)
     setErrors(result.errors)
     if (result.minutes === undefined || Object.keys(result.errors).length > 0) return
@@ -124,6 +129,7 @@ export function LogTimeDialog({ task, initialTargetId = task.id, onClose }: LogT
           label={t.target}
           options={targets}
           value={targetId}
+          error={targetClosed ? t.targetClosed : undefined}
           onChange={(e) => {
             setTargetId(e.target.value)
           }}
@@ -207,7 +213,7 @@ export function LogTimeDialog({ task, initialTargetId = task.id, onClose }: LogT
             {closed ? messages.common.close : t.cancelDialog}
           </Button>
           {!closed && (
-            <Button type="submit" form={formId} loading={create.isPending}>
+            <Button type="submit" form={formId} loading={create.isPending} disabled={targetClosed}>
               {t.submit}
             </Button>
           )}

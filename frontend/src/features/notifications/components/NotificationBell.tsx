@@ -30,7 +30,7 @@ function describe(item: AppNotification): string {
  */
 export function NotificationBell() {
   const [open, setOpen] = useState(false)
-  const [target, setTarget] = useState<AppNotification['task'] | null>(null)
+  const [target, setTarget] = useState<AppNotification | null>(null)
   const bellRef = useRef<HTMLButtonElement>(null)
   const qc = useQueryClient()
   const unread = useUnreadCount()
@@ -79,20 +79,21 @@ export function NotificationBell() {
         <NotificationPanel
           id={panelId}
           hasUnread={count > 0}
-          onOpenTask={(task) => {
+          onOpen={(item) => {
             // Focus về chuông trước khi bảng đóng: hộp chi tiết trả focus về đúng chỗ này.
             bellRef.current?.focus()
             setOpen(false)
             // Thông báo nghĩa là việc vừa đổi: không dùng lại chi tiết và lịch sử nghiệm thu còn trong cache 30 giây.
-            void qc.invalidateQueries({ queryKey: taskKeys.detail(task.id) })
-            setTarget(task)
+            void qc.invalidateQueries({ queryKey: taskKeys.detail(item.task.id) })
+            setTarget(item)
           }}
         />
       )}
       {target && (
         <TaskDetailById
-          taskId={target.id}
-          title={target.name}
+          taskId={target.task.id}
+          title={target.task.name}
+          latestComments={target.type === 'task_commented'}
           onClose={() => {
             setTarget(null)
           }}
@@ -105,10 +106,10 @@ export function NotificationBell() {
 interface PanelProps {
   id: string
   hasUnread: boolean
-  onOpenTask: (task: AppNotification['task']) => void
+  onOpen: (item: AppNotification) => void
 }
 
-function NotificationPanel({ id, hasUnread, onOpenTask }: PanelProps) {
+function NotificationPanel({ id, hasUnread, onOpen }: PanelProps) {
   const query = useNotifications(true)
   const markAll = useMarkAllRead()
   const toast = useToast()
@@ -142,7 +143,7 @@ function NotificationPanel({ id, hasUnread, onOpenTask }: PanelProps) {
     content = (
       <ul className="max-h-105 overflow-y-auto">
         {query.data.items.map((item) => (
-          <NotificationRow key={item.id} item={item} now={now} onOpen={onOpenTask} />
+          <NotificationRow key={item.id} item={item} now={now} onOpen={onOpen} />
         ))}
       </ul>
     )
@@ -151,6 +152,8 @@ function NotificationPanel({ id, hasUnread, onOpenTask }: PanelProps) {
     <section
       id={id}
       aria-labelledby={titleId}
+      // Để hướng dẫn tự chạy ở Kanban biết đang mở bảng nổi mà không tô sáng đè lên.
+      data-floating-panel
       className="absolute top-full right-0 z-30 mt-2 w-[380px] rounded-md border border-line bg-surface shadow-overlay"
     >
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
@@ -190,7 +193,7 @@ function NotificationRow({
 }: {
   item: AppNotification
   now: Date
-  onOpen: (task: AppNotification['task']) => void
+  onOpen: (item: AppNotification) => void
 }) {
   const markRead = useMarkRead()
   const text = describe(item)
@@ -202,7 +205,7 @@ function NotificationRow({
         aria-label={item.read ? n.openTask(text) : n.openUnread(text)}
         onClick={() => {
           if (!item.read) markRead.mutate(item.id)
-          onOpen(item.task)
+          onOpen(item)
         }}
         className={cn(
           'flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-subtle',

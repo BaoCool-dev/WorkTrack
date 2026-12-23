@@ -66,8 +66,8 @@ export function SubtasksSection({
   const board = useBoard(task.projectId)
   const canAdd = !projectClosed && (canEdit || (user !== null && task.assignee?.id === user.id))
   const [adding, setAdding] = useState(false)
-  // Khóa Log time tính theo việc gốc (R09) nên hỏi theo việc cha, chung cache với mục Giờ làm thực tế.
-  // Đang hỏi hoặc đã khóa thì ẩn nút; lý do khóa đã nêu ở mục Giờ làm thực tế.
+  // Việc cha khóa thì mọi việc con đều khóa: hỏi một lần, chung cache với mục Giờ làm thực tế (nơi nêu lý do).
+  // Việc con đã xong còn có thể khóa riêng (server checkWindows) → SubtaskRow hỏi thêm cho dòng đó.
   const askWindow = canLog && !projectClosed
   const logWindow = useTimeLogWindow(task.id, askWindow)
   const showLog = askWindow && !logWindow.isPending && logWindow.data?.closed !== true
@@ -220,7 +220,7 @@ interface RowProps {
   sub: Task
   columns: { value: string; label: string; statusGroup: StatusGroup }[]
   canChange: boolean
-  /** Không truyền = không được log giờ hoặc việc đã khóa → không hiện nút. */
+  /** Không truyền = không được log giờ hoặc việc cha đã khóa → không hiện nút. */
   onLog?: () => void
   logButtonRef?: RefObject<HTMLButtonElement | null>
 }
@@ -247,6 +247,10 @@ function SubtaskRow({ parentId, sub, columns, canChange, onLog, logButtonRef }: 
   // Checklist: tick = sang cột done đầu tiên, bỏ tick = về cột in_progress đầu tiên.
   // Chỉ đổi cột qua API move sẵn có nên người nhận và Log time của việc con giữ nguyên, không đổi CSDL.
   const isDone = sub.column.statusGroup === 'done'
+  // Chỉ việc con đã xong mới có thể khóa riêng (Done quá 24 giờ) → các dòng khác không gọi thêm API.
+  const askOwnWindow = onLog !== undefined && isDone
+  const ownWindow = useTimeLogWindow(sub.id, askOwnWindow)
+  const canLogHere = !askOwnWindow || (!ownWindow.isPending && ownWindow.data?.closed !== true)
   const target = columns.find((c) => c.statusGroup === (isDone ? 'in_progress' : 'done'))
 
   const onRemove = async () => {
@@ -309,7 +313,7 @@ function SubtaskRow({ parentId, sub, columns, canChange, onLog, logButtonRef }: 
         ) : (
           <Badge tone={statusGroupTone[sub.column.statusGroup]}>{sub.column.name}</Badge>
         )}
-        {onLog && (
+        {onLog && canLogHere && (
           <IconButton
             ref={logButtonRef}
             icon={Clock}

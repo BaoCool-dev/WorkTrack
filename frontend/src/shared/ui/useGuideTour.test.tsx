@@ -52,6 +52,24 @@ describe('useGuideTour', () => {
     expect(onStarted).toHaveBeenCalledOnce()
   })
 
+  it('bấm chạy lại khi lượt trước còn đang tải: lượt trước không được mở, không gọi onUnavailable', async () => {
+    const opts: StartTourOptions[] = []
+    const resolvers: ((r: TourResult) => void)[] = []
+    startTourMock.mockImplementation((_s: unknown, o: StartTourOptions) => {
+      opts.push(o)
+      return new Promise<TourResult>((r) => resolvers.push(r))
+    })
+    const { view } = setup()
+    const oldUnavailable = vi.fn()
+    const first = view.result.current(STEPS, oldUnavailable)
+    const second = view.result.current(STEPS, vi.fn())
+    expect(opts.map((o) => o.canStart?.())).toEqual([false, true])
+    resolvers[0]?.({ status: 'failed' })
+    resolvers[1]?.({ status: 'started', handle: { destroy: vi.fn() } })
+    await Promise.all([first, second])
+    expect(oldUnavailable).not.toHaveBeenCalled()
+  })
+
   it('gỡ component (rời trang) → destroy tour đang chạy', async () => {
     const destroy = vi.fn()
     startTourMock.mockResolvedValue({ status: 'started', handle: { destroy } })

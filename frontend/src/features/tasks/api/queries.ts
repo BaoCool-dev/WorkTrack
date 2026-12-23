@@ -214,7 +214,11 @@ export function useMoveSubtask(parentId: string) {
   return useMutation({
     mutationFn: ({ id, columnId }: { id: string; columnId: string }) =>
       tasksApi.moveSubtask(id, columnId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.subtasks(parentId) }),
+    onSuccess: (_data, { id }) => {
+      // Mốc hoàn thành đổi thì khóa Log giờ 24 giờ của việc con cũng đổi.
+      void qc.invalidateQueries({ queryKey: taskKeys.timeLogWindow(id) })
+      return qc.invalidateQueries({ queryKey: taskKeys.subtasks(parentId) })
+    },
   })
 }
 

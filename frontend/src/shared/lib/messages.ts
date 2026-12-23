@@ -878,6 +878,7 @@ export const messages = {
       dateRangeHint: (date: string) => `Chọn ngày từ ${date} (ngày tạo công việc) tới hôm nay.`,
       noteRequired: 'Vui lòng nhập ghi chú.',
       noteTooLong: (max: string) => `Ghi chú tối đa ${max} ký tự.`,
+      targetClosed: 'Việc con này đã hoàn thành quá 24 giờ. Hãy chọn việc khác.',
       closedTitle: 'Không thể log giờ',
       closedHint:
         'Công việc đã hoàn thành quá 24 giờ nên không nhận thêm giờ. Liên hệ Quản lý dự án nếu cần điều chỉnh.',

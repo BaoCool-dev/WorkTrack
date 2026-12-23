@@ -140,6 +140,28 @@ describe('Chuông thông báo (CF-07)', () => {
     expect(await within(dialog).findByText('Nhớ thêm rate limit cho đăng nhập.')).toBeVisible()
   })
 
+  it('việc có nhiều trang bình luận: bấm thông báo bình luận thì mở trang cuối, nơi có bình luận mới', async () => {
+    mockBell(0, [makeNotification({ type: 'task_commented', read: true })])
+    mockTask()
+    server.use(
+      mock.get(`${API}/api/v1/tasks/t-1/comments`, ({ request }) => {
+        const p = Number(new URL(request.url).searchParams.get('page') ?? '1')
+        const body = p === 2 ? 'Bình luận thứ 26' : 'Bình luận đầu tiên'
+        return HttpResponse.json({
+          items: [makeComment({ id: `cm-${String(p)}`, body })],
+          page: p,
+          pageSize: 20,
+          total: 26,
+        })
+      }),
+    )
+    const { user, panel } = await openBell(n.bell)
+    await user.click(await within(panel).findByRole('button', { name: /đã bình luận trong/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(await within(dialog).findByText('Bình luận thứ 26')).toBeInTheDocument()
+    expect(within(dialog).queryByText('Bình luận đầu tiên')).not.toBeInTheDocument()
+  })
+
   it('bấm thông báo chưa đọc: đánh dấu đã đọc, mở đúng công việc, số chưa đọc giảm', async () => {
     let unread = 1
     mockBell(1, [makeNotification()])

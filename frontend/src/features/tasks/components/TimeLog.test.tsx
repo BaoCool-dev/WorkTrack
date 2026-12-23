@@ -526,6 +526,50 @@ describe('Log giờ ngay trên dòng việc con (CF-07, CF-08)', () => {
     expect(await screen.findByRole('button', { name })).toHaveFocus()
   })
 
+  const DONE = { id: 'c-3', name: 'Hoàn thành', statusGroup: 'done' as const }
+
+  it('việc con đã xong quá 24 giờ khóa riêng: ẩn nút ở đúng dòng đó, dòng khác vẫn có', async () => {
+    const subs = SUBS.map((s) => (s.id === 's-2' ? { ...s, column: DONE } : s))
+    mockAll({ task, subtasks: subs })
+    let asked = false
+    server.use(
+      mock.get(`${API}/api/v1/tasks/s-2/time-log-window`, () => {
+        asked = true
+        return HttpResponse.json({ closed: true })
+      }),
+    )
+    const { dialog } = await openDetail()
+    expect(
+      await within(dialog).findByRole('button', { name: ts.logTime(SUBS[0]?.title ?? '') }),
+    ).toBeInTheDocument()
+    await waitFor(() => {
+      expect(asked).toBe(true)
+    })
+    expect(
+      within(dialog).queryByRole('button', { name: ts.logTime('Viết test đăng nhập') }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('hộp Log giờ: chọn việc con đã khóa thì báo ngay và khóa nút gửi; chọn lại việc cha thì gửi được', async () => {
+    const subs = SUBS.map((s) => (s.id === 's-2' ? { ...s, column: DONE } : s))
+    mockAll({ task, subtasks: subs })
+    server.use(
+      mock.get(`${API}/api/v1/tasks/s-2/time-log-window`, () =>
+        HttpResponse.json({ closed: true }),
+      ),
+    )
+    const { user, form } = await openLogDialog()
+    await within(form).findByRole('option', { name: tl.targetSubtask('Viết test đăng nhập') })
+    await user.type(within(form).getByLabelText(tl.hours), '1')
+    await user.selectOptions(within(form).getByLabelText(tl.target), 's-2')
+    expect(await within(form).findByText(tl.targetClosed)).toBeInTheDocument()
+    expect(within(form).getByRole('button', { name: tl.submit })).toBeDisabled()
+    // Dữ liệu đã nhập không mất.
+    expect(within(form).getByLabelText(tl.hours)).toHaveValue('1')
+    await user.selectOptions(within(form).getByLabelText(tl.target), task.id)
+    expect(within(form).getByRole('button', { name: tl.submit })).toBeEnabled()
+  })
+
   it('không được log giờ, hoặc việc đã khóa: không thấy nút đồng hồ', async () => {
     const logButtons = (el: HTMLElement) =>
       within(el).queryAllByRole('button', { name: /^Log giờ cho / })

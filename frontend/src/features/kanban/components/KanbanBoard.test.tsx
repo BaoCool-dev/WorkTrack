@@ -373,6 +373,38 @@ describe('Bộ lọc người nhận dạng danh sách (19/12)', () => {
       spy.mockRestore()
     })
 
+    it('bảng chưa có việc: Manager thấy panel chữ, không chạy tour cụt một bước, chưa ghi khóa', async () => {
+      setup('manager', [])
+      expect(await screen.findByRole('region', { name: t.guide.manager.title })).toBeInTheDocument()
+      await settle()
+      expect(driverMock).not.toHaveBeenCalled()
+      expect(window.localStorage.getItem(seenKey('manager'))).toBeNull()
+    })
+
+    it('đang mở bảng thông báo thật: không tự chạy đè lên, chưa ghi khóa', async () => {
+      let release: () => void = () => {}
+      const gate = new Promise<void>((r) => {
+        release = r
+      })
+      setup('member')
+      server.use(
+        mock.get(`${API}/api/v1/me/notifications`, () =>
+          HttpResponse.json({ items: [], page: 1, pageSize: 10, total: 0 }),
+        ),
+        mock.get(`${API}/api/v1/projects/p-1/board`, async () => {
+          await gate
+          return HttpResponse.json(makeBoard())
+        }),
+      )
+      await userEvent.setup().click(await screen.findByRole('button', { name: /^Thông báo/ }))
+      expect(await screen.findByRole('region', { name: 'Thông báo' })).toBeInTheDocument()
+      release()
+      await column('Backlog')
+      await settle()
+      expect(driverMock).not.toHaveBeenCalled()
+      expect(window.localStorage.getItem(seenKey('member'))).toBeNull()
+    })
+
     it('đang mở hộp thoại: không tự chạy, chưa ghi khóa', async () => {
       const dialog = document.createElement('div')
       dialog.setAttribute('role', 'dialog')

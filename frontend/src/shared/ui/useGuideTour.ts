@@ -14,6 +14,8 @@ export interface RunTourOptions {
 export function useGuideTour(returnFocus: RefObject<HTMLElement | null>) {
   const handle = useRef<TourHandle | null>(null)
   const mounted = useRef(true)
+  // Lượt chạy mới nhất: đang tải driver.js mà người dùng bấm chạy lại thì lượt cũ phải bỏ.
+  const latestRun = useRef(0)
 
   useEffect(() => {
     mounted.current = true
@@ -31,9 +33,10 @@ export function useGuideTour(returnFocus: RefObject<HTMLElement | null>) {
       { onStarted, canStart }: RunTourOptions = {},
     ) => {
       handle.current?.destroy()
+      const run = ++latestRun.current
       const result = await startTour(steps, {
         // Rời trang trong lúc đang tải driver.js → không mở tour nữa.
-        canStart: () => mounted.current && (canStart?.() ?? true),
+        canStart: () => mounted.current && run === latestRun.current && (canStart?.() ?? true),
         onClosed: () => {
           handle.current = null
           if (mounted.current) returnFocus.current?.focus()
@@ -41,7 +44,7 @@ export function useGuideTour(returnFocus: RefObject<HTMLElement | null>) {
       })
       if (result.status === 'skipped') return
       if (result.status !== 'started') {
-        if (mounted.current) onUnavailable()
+        if (mounted.current && run === latestRun.current) onUnavailable()
         return
       }
       if (!mounted.current) {

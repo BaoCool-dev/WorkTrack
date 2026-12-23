@@ -48,6 +48,8 @@ export interface TaskDetailDialogProps {
    * thì khóa sửa, nhận việc, nghiệm thu, gợi ý AI và việc con — backend chặn các thao tác đó.
    */
   projectStatus?: ProjectStatus
+  /** Mở phần Bình luận ở trang mới nhất (đến từ thông báo bình luận). */
+  latestComments?: boolean
   onClose: () => void
 }
 
@@ -68,6 +70,7 @@ export function TaskDetailDialog({
   initial,
   canEdit: canEditPerm,
   projectStatus: projectStatusProp,
+  latestComments = false,
   onClose,
 }: TaskDetailDialogProps) {
   // K1: mở từ "Công việc của tôi" không có dự án trong tay → dùng projectStatus trong DTO công việc.
@@ -242,7 +245,7 @@ export function TaskDetailDialog({
                 }
               />
             )}
-            <CommentsSection taskId={task.id} />
+            <CommentsSection taskId={task.id} startAtLatest={latestComments} />
           </div>
           <div className="flex flex-col gap-3 lg:w-[360px] lg:shrink-0 lg:overflow-y-auto lg:pr-1">
             <dl className="grid grid-cols-3 gap-3 lg:grid-cols-2 rounded-md border border-line bg-surface p-3">
