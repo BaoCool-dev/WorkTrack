@@ -554,7 +554,7 @@ export const messages = {
       readOnly: 'Chỉ Quản lý dự án phụ trách được thay đổi cấu hình này.',
       // H5: dự án đóng thì khóa cấu hình; chỉ còn đổi trạng thái để mở lại.
       configLocked: (status: string) =>
-        `Dự án đang ở trạng thái "${status}" nên thông tin, cột, thành viên, WIP, luật chuyển cột và nhãn đã khóa. Bấm "Sửa thông tin" và đổi trạng thái về "Đang tiến hành" để mở lại rồi sửa tiếp.`,
+        `Dự án đang ở trạng thái "${status}" nên thông tin, cột, thành viên, WIP, luật chuyển cột và nhãn đã khóa. Vào tab Thông tin, bấm "Sửa thông tin" và đổi trạng thái về "Đang tiến hành" để mở lại rồi sửa tiếp.`,
       notFoundTitle: 'Không tìm thấy dự án',
       notFoundHint: 'Dự án không tồn tại hoặc bạn không phải thành viên của dự án.',
       loadError: 'Không tải được dự án',

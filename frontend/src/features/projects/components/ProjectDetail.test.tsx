@@ -50,6 +50,24 @@ describe('Chi tiết dự án (CF-03)', () => {
     expect(screen.getByText(t.detail.readOnly)).toBeInTheDocument()
   })
 
+  it('nút Sửa thông tin nằm trong khung thông tin, không có ở tab Kanban', async () => {
+    mockDetail()
+    server.use(mock.get(`${P}/board/tasks`, () => HttpResponse.json({ items: [] })))
+    setup('/projects/p-1', 'manager')
+    const info = await screen.findByRole('region', { name: t.detail.tabs.info })
+    expect(within(info).getByRole('button', { name: t.detail.edit })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: messages.kanban.tab }))
+    expect(await screen.findByText(messages.kanban.emptyManager)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t.detail.edit })).not.toBeInTheDocument()
+  })
+
+  it('dự án chưa có mô tả: khung Mô tả ghi rõ chưa có', async () => {
+    mockDetail(makeBoard(), makeProject({ description: '' }))
+    setup('/projects/p-1', 'member')
+    expect(await screen.findByText(t.detail.noDescription)).toBeInTheDocument()
+  })
+
   it('404 hiện trạng thái không tìm thấy', async () => {
     server.use(
       mock.get(P, () =>
@@ -164,15 +182,15 @@ describe('Chi tiết dự án (CF-03)', () => {
     })
   })
 
-  // H5 (chốt 16/12): dự án đã đóng → cấu hình khóa kèm lý do, nút "Sửa thông tin" vẫn còn
-  // để Manager đổi trạng thái mở lại.
+  // H5 (chốt 16/12): dự án đã đóng → cấu hình khóa kèm lý do. Nút "Sửa thông tin" để mở lại dự án
+  // nằm ở tab Thông tin (24/12), xem ca "dự án đã hoàn thành: ô chỉ đọc" ở trên.
   it.each(['members', 'columns', 'transitions'] as const)(
     'dự án đã hoàn thành: tab %s khóa cấu hình kèm lý do',
     async (tab) => {
       mockDetail(makeBoard(), makeProject({ status: 'completed' }))
       setup(`/projects/p-1?tab=${tab}`, 'manager')
       expect(await screen.findByText(t.detail.configLocked(t.status.completed))).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: t.detail.edit })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t.detail.edit })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: t.members.add })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: t.columns.add })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: t.transitions.save })).not.toBeInTheDocument()
