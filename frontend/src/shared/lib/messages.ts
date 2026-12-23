@@ -4,6 +4,18 @@ const withDepartmentPrefix = (name: string) => (/^phòng\s/i.test(name) ? name :
 // Mọi chữ hiển thị cho người dùng đặt ở đây (tiếng Việt).
 export const messages = {
   appName: 'WorkTrack',
+  guide: {
+    open: 'Hướng dẫn',
+    dismiss: 'Đã hiểu',
+    showOnScreen: 'Chỉ trên màn hình',
+    // Nút trong khung "Chỉ trên màn hình" (driver.js).
+    tour: {
+      next: 'Tiếp',
+      prev: 'Quay lại',
+      done: 'Xong',
+      close: 'Đóng',
+    },
+  },
   health: {
     title: 'Trạng thái hệ thống',
     checking: 'Đang kiểm tra kết nối máy chủ…',
@@ -47,7 +59,7 @@ export const messages = {
     brandTagline: 'Quản trị công việc và cộng tác nội bộ',
     brandHighlights: [
       { title: 'Kanban có luật chuyển', text: 'Giới hạn WIP, cập nhật tức thì cho cả nhóm' },
-      { title: 'Ghi giờ theo đầu việc', text: 'Báo cáo lệch giờ và tuân thủ thời hạn' },
+      { title: 'Ghi giờ theo đầu việc', text: 'Báo cáo lệch giờ và tỷ lệ đúng hạn' },
       { title: 'Trợ lý AI', text: 'Phân rã yêu cầu, gợi ý người nhận phù hợp' },
     ],
     brandHeadline: 'Làm việc gọn gàng,',
@@ -107,8 +119,8 @@ export const messages = {
   },
   access: {
     forbiddenTitle: 'Bạn không có quyền xem trang này',
-    forbiddenReason: (role: string) =>
-      `Vai trò ${role} không được truy cập mục này. Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin.`,
+    // SUS vòng 1: một câu chung cho mọi vai trò, không liệt kê ai được vào.
+    forbiddenReason: 'Trang này không dành cho vai trò của bạn.',
     backToMine: 'Về trang của tôi',
   },
   shell: {
@@ -178,7 +190,7 @@ export const messages = {
       myTasks: { title: 'Công việc của tôi', text: 'Xem và cập nhật việc được giao' },
       projects: { title: 'Dự án', text: 'Mở bảng Kanban của dự án' },
       newProject: { title: 'Tạo dự án', text: 'Dự án mới có sẵn 5 cột Kanban' },
-      reports: { title: 'Báo cáo hiệu suất', text: 'Tuân thủ hạn và lệch giờ của nhóm' },
+      reports: { title: 'Báo cáo hiệu suất', text: 'Tỷ lệ đúng hạn và lệch giờ của nhóm' },
       dashboard: { title: 'Dashboard', text: 'Bức tranh toàn công ty' },
       addUser: { title: 'Thêm nhân sự', text: 'Tạo tài khoản, gửi email kích hoạt' },
       departments: { title: 'Phòng ban', text: 'Sắp xếp cơ cấu tổ chức' },
@@ -535,6 +547,7 @@ export const messages = {
         columns: 'Cột Kanban',
         transitions: 'Luật chuyển',
         tasks: 'Công việc',
+        sprints: 'Chu kỳ',
         labels: 'Nhãn',
       },
       edit: 'Sửa thông tin',
@@ -613,6 +626,51 @@ export const messages = {
         `Cột đang có ${n} công việc. Hãy chuyển hết công việc sang cột khác trước khi xóa.`,
       loadError: 'Không tải được cấu hình cột',
       emptyTitle: 'Dự án chưa có cột Kanban nào',
+    },
+    // CF-13, UC13: chu kỳ làm việc (Scrumban).
+    sprints: {
+      intro:
+        'Mỗi dự án chạy tối đa một chu kỳ cùng lúc. Báo cáo theo chu kỳ tính việc hoàn thành trong khoảng ngày của chu kỳ.',
+      add: 'Tạo chu kỳ',
+      tableLabel: 'Chu kỳ của dự án',
+      colName: 'Tên chu kỳ',
+      colGoal: 'Mục tiêu',
+      colDates: 'Thời gian',
+      colStatus: 'Trạng thái',
+      colActions: 'Thao tác',
+      status: { planned: 'Kế hoạch', active: 'Đang chạy', closed: 'Đã kết thúc' },
+      noGoal: 'Chưa ghi mục tiêu',
+      emptyTitle: 'Dự án chưa có chu kỳ nào',
+      emptyManager:
+        'Tạo chu kỳ đầu tiên để chia công việc theo từng đợt, rồi xem báo cáo theo đợt.',
+      emptyViewer: 'Quản lý dự án phụ trách sẽ tạo chu kỳ khi lập kế hoạch.',
+      loadError: 'Không tải được danh sách chu kỳ',
+      closedLocked:
+        'Dự án đã hoàn thành hoặc đã hủy nên không tạo hay kích hoạt chu kỳ mới được. Chu kỳ đang chạy vẫn kết thúc được.',
+      activate: 'Kích hoạt',
+      activateLabel: (name: string) => `Kích hoạt chu kỳ ${name}`,
+      activateBlocked: (name: string) =>
+        `Đang có chu kỳ "${name}" chạy. Kết thúc chu kỳ đó trước rồi mới kích hoạt chu kỳ khác.`,
+      activated: 'Đã kích hoạt chu kỳ',
+      close: 'Kết thúc',
+      closeLabel: (name: string) => `Kết thúc chu kỳ ${name}`,
+      closeTitle: (name: string) => `Kết thúc chu kỳ ${name}?`,
+      closeHint:
+        'Chu kỳ đã kết thúc không chạy lại được. Báo cáo của chu kỳ chỉ tính việc hoàn thành tới hôm nay.',
+      closed: 'Đã kết thúc chu kỳ',
+      createTitle: 'Tạo chu kỳ',
+      name: 'Tên chu kỳ',
+      goal: 'Mục tiêu (không bắt buộc)',
+      startDate: 'Ngày bắt đầu',
+      endDate: 'Ngày kết thúc',
+      save: 'Tạo chu kỳ',
+      created: 'Đã tạo chu kỳ',
+      nameRequired: 'Vui lòng nhập tên chu kỳ.',
+      nameTooLong: 'Tên chu kỳ tối đa 100 ký tự.',
+      goalTooLong: 'Mục tiêu tối đa 500 ký tự.',
+      startRequired: 'Chọn ngày bắt đầu.',
+      endRequired: 'Chọn ngày kết thúc.',
+      datesInvalid: 'Ngày kết thúc không được trước ngày bắt đầu. Chọn lại một trong hai ngày.',
     },
     transitions: {
       intro:
@@ -797,7 +855,7 @@ export const messages = {
       submit: 'Log giờ',
       cancelDialog: 'Hủy',
       saved: 'Đã log giờ',
-      negative: 'Không được log số giờ âm.',
+      negative: 'Số giờ phải lớn hơn 0.',
       hoursInvalid: 'Số giờ không hợp lệ.',
       tooMany: 'Tối đa 24 giờ cho một lần log.',
       // H1: server trả TIME_LOG_DAILY_LIMIT khi tổng giờ của bạn trong ngày đó vượt 24 giờ.
@@ -931,7 +989,8 @@ export const messages = {
     markAll: 'Đánh dấu đã đọc hết',
     markedAll: 'Đã đánh dấu đọc tất cả thông báo',
     unread: 'Chưa đọc',
-    markRead: (text: string) => `Đánh dấu đã đọc: ${text}`,
+    openTask: (text: string) => `Mở công việc: ${text}`,
+    openUnread: (text: string) => `Chưa đọc, mở công việc: ${text}`,
     loadError: 'Không tải được thông báo',
     retry: 'Thử lại',
     emptyTitle: 'Chưa có thông báo',
@@ -965,6 +1024,10 @@ export const messages = {
       outside: (card: string) => `Thẻ ${card} không ở trên cột nào.`,
       dropped: (card: string, col: string) => `Đã thả thẻ ${card} vào cột ${col}.`,
       droppedOutside: (card: string) => `Đã thả thẻ ${card} ngoài bảng, thẻ giữ nguyên chỗ cũ.`,
+      overBlocked: (card: string, col: string, reason: string) =>
+        `Thẻ ${card} đang ở trên cột ${col}, không thả được: ${reason}.`,
+      droppedBlocked: (card: string, col: string, reason: string) =>
+        `Không chuyển được thẻ ${card} sang cột ${col}: ${reason}. Thẻ giữ nguyên chỗ cũ.`,
       cancelled: (card: string) => `Đã hủy kéo thẻ ${card}, thẻ về chỗ cũ.`,
     },
     columnCount: (n: number) => `${String(n)} việc`,
@@ -976,6 +1039,89 @@ export const messages = {
       `Bảng chỉ tải ${String(max)} công việc đầu tiên. Xem đầy đủ và tìm kiếm ở tab Công việc.`,
     readOnly: 'Bạn chỉ xem bảng này. Chỉ Quản lý dự án và người nhận việc được kéo thẻ.',
     memberHint: 'Bạn kéo được thẻ đang giao cho mình.',
+    guide: {
+      member: {
+        title: 'Cách làm việc trên bảng',
+        steps: [
+          'Mở một thẻ "Chưa giao", bấm Nhận việc trong chi tiết việc.',
+          'Kéo thẻ đang giao cho bạn sang cột khác để chuyển trạng thái.',
+          'Làm xong thì kéo sang Chờ nghiệm thu. Quản lý dự án duyệt thì việc mới Hoàn thành.',
+        ],
+      },
+      manager: {
+        title: 'Cách quản lý bảng',
+        steps: [
+          'Bấm + ở đầu cột để tạo việc, chọn người nhận ngay trong form.',
+          'Giới hạn WIP chặn nhận thêm việc cha đang làm. Việc con không tính vào WIP.',
+          'Mở thẻ ở cột Chờ nghiệm thu, bấm Nghiệm thu hoặc Từ chối (kèm lý do).',
+        ],
+      },
+      viewer: {
+        title: 'Bạn đang xem bảng ở chế độ chỉ xem',
+        steps: [
+          'Bạn chỉ xem bảng này, không kéo thẻ được.',
+          'Bấm vào thẻ để mở chi tiết việc.',
+          'Thẻ trễ hạn có chữ "Quá hạn N ngày" màu đỏ.',
+        ],
+      },
+    },
+    // "Chỉ trên màn hình": target = giá trị data-tour trên trang. Chữ cố định (driver.js dùng innerHTML).
+    tour: {
+      member: [
+        {
+          target: 'my-card',
+          title: 'Thẻ việc của bạn',
+          description: 'Thẻ có ảnh đại diện của bạn là việc bạn đang nhận. Bấm thẻ để mở chi tiết.',
+        },
+        {
+          target: 'column-next',
+          title: 'Kéo để đổi trạng thái',
+          description:
+            'Kéo thẻ của bạn sang cột bên cạnh để đổi trạng thái. Cột không nhận thẻ sẽ ghi lý do.',
+        },
+        {
+          target: 'review-column',
+          title: 'Cột Chờ nghiệm thu',
+          description:
+            'Làm xong thì kéo thẻ vào đây, đây là cột cuối của bạn. Quản lý dự án duyệt thì việc mới Hoàn thành.',
+        },
+      ],
+      manager: [
+        {
+          target: 'add-task',
+          title: 'Tạo việc',
+          description: 'Bấm + ở cột đầu tiên để tạo việc và chọn người nhận ngay trong form.',
+        },
+        {
+          target: 'wip-limit',
+          title: 'Giới hạn WIP',
+          description:
+            'Số việc cha đang làm tối đa của mỗi người trong dự án. Việc con không tính vào WIP.',
+        },
+        {
+          target: 'review-column',
+          title: 'Cột Chờ nghiệm thu',
+          description: 'Mở thẻ ở cột này để Nghiệm thu hoặc Từ chối (kèm lý do).',
+        },
+      ],
+      viewer: [
+        {
+          target: 'role-note',
+          title: 'Chế độ chỉ xem',
+          description: 'Bạn chỉ xem bảng này, không kéo thẻ được.',
+        },
+        {
+          target: 'card',
+          title: 'Mở chi tiết',
+          description: 'Bấm vào thẻ để mở chi tiết việc.',
+        },
+        {
+          target: 'overdue',
+          title: 'Việc quá hạn',
+          description: 'Thẻ trễ hạn có chữ "Quá hạn N ngày" màu đỏ.',
+        },
+      ],
+    },
     dropHere: 'Thả vào đây',
     dragHandle: (title: string) => `Kéo thẻ ${title}`,
     sp: (n: number) => `${String(n)} SP`,
@@ -1035,6 +1181,8 @@ export const messages = {
       saveFailed: 'Không lưu được thay đổi vị trí thẻ. Thẻ đã trở về cột cũ, vui lòng kéo lại.',
       /** Lỗi nghiệp vụ từ server (xung đột version, luật chuyển…): giữ câu của server, nói rõ thẻ đã về chỗ cũ. */
       reverted: (serverMessage: string) => `${serverMessage} Thẻ đã trở về cột cũ.`,
+      /** R02: việc cha chưa có Story Point bị server chặn khi vào nhóm đang làm (422 TASK_STORY_POINT_REQUIRED). */
+      storyPointRequired: 'Cần nhập Story Point trước khi bắt đầu.',
       dismiss: 'Đóng thông báo',
       /** CF-09: chỉ cảnh báo, không chặn — Manager quyết định khi nghiệm thu. */
       reviewSubtasksWarning: (done: string, total: string) =>
@@ -1052,12 +1200,42 @@ export const messages = {
     },
   },
   reports: {
+    guide: {
+      title: 'Cách đọc Báo cáo hiệu suất',
+      steps: [
+        'Chọn dự án và chu kỳ cần xem.',
+        'Thẻ Tỷ lệ đúng hạn cho biết bao nhiêu việc đã xong đúng hạn.',
+        'Bảng theo người xếp người lệch giờ nhiều nhất lên đầu. Cột Mức giờ cho biết có vượt định mức không.',
+      ],
+    },
+    tour: [
+      {
+        target: 'report-filters',
+        title: 'Chọn dự án và chu kỳ',
+        description: 'Chọn dự án và chu kỳ cần xem. Số liệu bên dưới đổi theo lựa chọn.',
+      },
+      {
+        target: 'compliance-card',
+        title: 'Tỷ lệ đúng hạn',
+        description: 'Tỷ lệ việc xong đúng hạn, tính trên mọi việc đã hoàn thành.',
+      },
+      {
+        target: 'assignee-table',
+        title: 'Bảng theo người',
+        description: 'Người lệch giờ nhiều nhất (vượt hoặc thiếu) xếp trên cùng.',
+      },
+      {
+        target: 'hours-level-col',
+        title: 'Cột Mức giờ',
+        description: 'Ký hiệu kèm chữ: Trong định mức, Vượt nhẹ hoặc Vượt nặng.',
+      },
+    ],
     // Cùng chữ với mục menu và breadcrumb (#21) để người dùng thấy một tên cho một màn.
     title: 'Báo cáo hiệu suất',
     projectSelect: 'Dự án',
     projectPlaceholder: 'Chọn dự án',
     noProjectsTitle: 'Chưa có dự án để báo cáo',
-    noProjectsDescription: 'Báo cáo xuất hiện khi bạn quản lý ít nhất một dự án.',
+    noProjectsDescription: 'Báo cáo xuất hiện khi có ít nhất một dự án bạn được xem.',
     pickProject: 'Chọn một dự án để xem báo cáo.',
     loadError: 'Không tải được báo cáo',
     forbiddenTitle: 'Bạn không có quyền xem báo cáo này',
@@ -1066,18 +1244,20 @@ export const messages = {
     emptyDescription: 'Báo cáo được tính khi dự án có công việc cha.',
     noValue: '—',
     cards: {
-      compliance: 'Tuân thủ thời hạn',
+      compliance: 'Tỷ lệ đúng hạn',
       // Mẫu số = tổng việc Done (gồm cả việc không đặt hạn) — công thức worktrack-domain.
       complianceNote: (onTime: string, late: string, noDue: string) =>
         `${onTime} đúng hạn · ${late} trễ · ${noDue} không hạn`,
       hours: 'Giờ thực tế / dự kiến',
       hoursNote: (dev: string) => `Lệch ${dev}`,
+      spRate: (hours: string) => `1 Story Point = ${hours} giờ`,
+      spRateHint: 'Giờ dự kiến tính theo hệ số lúc đặt Story Point',
       progress: 'Tiến độ',
       progressNote: (spDone: number, spTotal: number) =>
         `${String(spDone)}/${String(spTotal)} Story Point`,
       rework: 'Tỷ lệ bị trả lại',
       reworkNote: (rejected: number, reviewed: number) =>
-        `${String(rejected)}/${String(reviewed)} lần nghiệm thu`,
+        `${String(rejected)}/${String(reviewed)} công việc đã qua nghiệm thu`,
       overdue: 'Quá hạn',
       overdueNote: 'Việc chưa xong đã quá hạn',
     },
@@ -1086,7 +1266,7 @@ export const messages = {
     seriesActual: 'Thực tế',
     overrun: 'vượt',
     // D4: biểu đồ vòng tuân thủ thời hạn, từ summary.compliance.
-    complianceChart: 'Tuân thủ thời hạn công việc gốc',
+    complianceChart: 'Tỷ lệ đúng hạn công việc gốc',
     chartTotal: 'Tổng',
     chartDetail: (label: string, value: string) => `${label}: ${value}`,
     assigneesTitle: 'Theo người thực hiện',
@@ -1097,7 +1277,7 @@ export const messages = {
       status: 'Trạng thái',
       tasks: 'Việc',
       done: 'Xong',
-      compliance: 'Tuân thủ',
+      compliance: 'Tỷ lệ đúng hạn',
       estimated: 'Dự kiến',
       actual: 'Thực tế',
       deviation: 'Lệch',
@@ -1118,6 +1298,13 @@ export const messages = {
       clear: 'Xóa bộ lọc ngày',
       invalid: 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc. Chọn lại một trong hai ngày.',
     },
+    // CF-13: báo cáo theo chu kỳ. Chọn một chu kỳ thì ẩn bộ lọc ngày (server không nhận cả hai).
+    sprint: {
+      label: 'Chu kỳ',
+      all: 'Toàn dự án',
+      option: (name: string, dates: string, status: string) => `${name} · ${dates} · ${status}`,
+      hint: (dates: string) => `Tính việc hoàn thành trong ${dates}.`,
+    },
     deadline: {
       on_time: 'Đúng hạn',
       late: 'Trễ hạn',
@@ -1125,12 +1312,43 @@ export const messages = {
       open: 'Chưa xong',
     },
     company: {
+      guide: {
+        title: 'Cách đọc Dashboard công ty',
+        steps: [
+          'Biểu đồ dự án xếp tỷ lệ đúng hạn thấp nhất lên đầu. Bấm một hàng để mở dự án.',
+          'Thẻ Giờ ghi "1 Story Point = X giờ": giờ dự kiến tính theo hệ số này.',
+          'Muốn xem giờ của từng người, mở Báo cáo hiệu suất trên menu.',
+        ],
+      },
+      tour: [
+        {
+          target: 'project-chart',
+          title: 'Dự án cần chú ý',
+          description: 'Dự án có tỷ lệ đúng hạn thấp nhất xếp trên cùng. Bấm một hàng để mở dự án.',
+        },
+        {
+          target: 'sp-rate',
+          title: 'Hệ số Story Point',
+          description:
+            'Cho biết 1 Story Point bằng bao nhiêu giờ dự kiến. Giờ dự kiến tính theo hệ số lúc đặt Story Point.',
+        },
+        {
+          target: 'nav:/reports',
+          title: 'Giờ của từng người',
+          description:
+            'Dashboard này không có số liệu từng người. Mở Báo cáo hiệu suất để xem giờ của từng người.',
+        },
+      ],
       title: 'Dashboard công ty',
       readOnly: 'Màn hình này chỉ để theo dõi',
       readOnlyDetail:
         'Số liệu tính trên công việc gốc của mọi dự án. Mọi thay đổi do Manager thực hiện trong dự án.',
       statusTitle: 'Dự án theo trạng thái',
       hoursChart: 'Giờ dự kiến và thực tế theo dự án',
+      onTimeRate: (percent: string) => `Đúng hạn ${percent}`,
+      noOnTimeData: 'Chưa có số liệu',
+      sortByOnTime: 'Đúng hạn thấp nhất trước',
+      openProjectHint: 'Bấm vào hàng hoặc nhấn Enter để mở dự án',
       emptyTitle: 'Công ty chưa có dự án',
       emptyDescription: 'Dashboard hiển thị khi Manager tạo dự án đầu tiên.',
       forbiddenDescription: 'Dashboard toàn công ty chỉ dành cho CEO.',
@@ -1202,6 +1420,21 @@ export const messages = {
       created: (n: string) => `Đã tạo ${n} công việc từ gợi ý AI`,
       partial: (done: string, total: string) =>
         `Đã tạo ${done}/${total} công việc. Các công việc còn lại vẫn ở bản xem trước.`,
+      guide: {
+        title: 'Cách phân rã bằng AI',
+        steps: [
+          'Mô tả yêu cầu cần làm.',
+          'Xem đề xuất. Bấm Sửa để đổi hoặc xóa việc không cần.',
+          'Bấm Chấp nhận để tạo các công việc.',
+        ],
+        note: 'AI chỉ đề xuất, chưa tạo việc nào cho tới khi bấm Chấp nhận.',
+      },
+      useSample: 'Dùng ví dụ mẫu',
+      replaceAsk: 'Thay chữ đang có?',
+      replace: 'Thay',
+      keep: 'Giữ',
+      sample:
+        'Khách hàng đăng nhập cổng thông tin bằng email và mật khẩu, quên mật khẩu thì nhận liên kết đặt lại qua email. Sau khi đăng nhập, khách hàng xem danh sách đơn hàng, lọc theo trạng thái và tải hóa đơn PDF.',
     },
     suggest: {
       open: 'Gợi ý người nhận',
@@ -1214,6 +1447,8 @@ export const messages = {
       // GV10: server gửi đúng câu này làm `reason` khi Gemini lỗi/hết giờ và Top 3 lấy từ
       // bảng xếp hạng theo luật (domain.AIFallbackReason). Giữ hai bên trùng chữ.
       fallbackReason: 'Xếp hạng tự động do Trợ lý AI không phản hồi',
+      basis:
+        'Gợi ý dựa trên nội dung, nhãn, Story Point của việc và kỹ năng, khối lượng việc, giờ đã log tuần này của từng thành viên.',
     },
   },
   placeholder: {

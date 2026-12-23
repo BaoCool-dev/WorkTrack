@@ -65,11 +65,11 @@ func newKanbanEnv(t *testing.T) *kanbanEnv {
 	return e
 }
 
-// newTask tạo công việc cha (rơi vào cột todo đầu tiên) giao cho Member.
+// newTask tạo công việc cha (rơi vào cột todo đầu tiên) giao cho Member, có sẵn Story Point (R02).
 func (e *kanbanEnv) newTask(t *testing.T, title string) domain.Task {
 	t.Helper()
-	uid := e.mem.UserID
-	tk, err := e.tasks.Create(t.Context(), e.mgr, e.p.ID, task.Input{Title: title, AssigneeID: &uid})
+	uid, sp := e.mem.UserID, 3
+	tk, err := e.tasks.Create(t.Context(), e.mgr, e.p.ID, task.Input{Title: title, AssigneeID: &uid, StoryPoint: &sp})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,4 +308,59 @@ func TestKanban_DemotedManagerCannotMoveToDone_CF04(t *testing.T) {
 	if after.ColumnID != before.ColumnID {
 		t.Fatalf("thẻ vẫn bị chuyển sang nhóm %s", after.StatusGroup)
 	}
+}
+
+// R02 + #17: đổi nhóm cột sang in_progress không là đường vòng để đưa việc thiếu Story Point vào nhóm
+// đang làm, vì task_count (ListBoardColumns) đếm cả việc cha lẫn việc con nên cột còn việc nào cũng bị chặn.
+func TestColumnGroupChange_R02_BlockedWhileColumnHasTasks_17(t *testing.T) {
+	insert := func(t *testing.T, e *kanbanEnv, col string, parent *uuid.UUID, sp *int) {
+		t.Helper()
+		if _, err := e.db.Exec(t.Context(), `INSERT INTO task (project_id, column_id, parent_task_id, title, story_point, created_by)
+			VALUES ($1, $2, $3, 'Việc', $4, $5)`, e.p.ID, e.cols[col], parent, sp, e.mgr.UserID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	toInProgress := func(t *testing.T, e *kanbanEnv) error {
+		t.Helper()
+		_, err := e.projects.UpdateColumn(t.Context(), e.mgr, e.p.ID, e.cols["Cần làm"], "Cần làm", "in_progress")
+		return err
+	}
+	t.Run("cột có việc cha thiếu SP", func(t *testing.T) {
+		e := newKanbanEnv(t)
+		insert(t, e, "Cần làm", nil, nil)
+		if err := toInProgress(t, e); !errors.Is(err, domain.ErrColumnGroupHasTasks) {
+			t.Fatalf("err = %v, want ErrColumnGroupHasTasks", err)
+		}
+		board, err := e.projects.GetBoard(t.Context(), e.mgr, e.p.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range board.Columns {
+			if c.ID == e.cols["Cần làm"] && c.StatusGroup != domain.GroupTodo {
+				t.Fatalf("nhóm cột bị đổi: %q", c.StatusGroup)
+			}
+		}
+	})
+	t.Run("cột chỉ có việc cha đủ SP vẫn bị chặn", func(t *testing.T) {
+		e := newKanbanEnv(t)
+		sp := 3
+		insert(t, e, "Cần làm", nil, &sp)
+		if err := toInProgress(t, e); !errors.Is(err, domain.ErrColumnGroupHasTasks) {
+			t.Fatalf("err = %v, want ErrColumnGroupHasTasks", err)
+		}
+	})
+	t.Run("cột chỉ có việc con (không SP)", func(t *testing.T) {
+		e := newKanbanEnv(t)
+		parent := e.newTask(t, "Việc cha ở Tồn đọng")
+		insert(t, e, "Cần làm", &parent.ID, nil)
+		if err := toInProgress(t, e); !errors.Is(err, domain.ErrColumnGroupHasTasks) {
+			t.Fatalf("err = %v, want ErrColumnGroupHasTasks", err)
+		}
+	})
+	t.Run("cột rỗng đổi nhóm được", func(t *testing.T) {
+		e := newKanbanEnv(t)
+		if err := toInProgress(t, e); err != nil {
+			t.Fatalf("cột rỗng phải đổi được nhóm: %v", err)
+		}
+	})
 }

@@ -12,6 +12,12 @@
 	}
 }
 
+# Địa chỉ cũ chuyển sang tên miền mới, giữ nguyên đường dẫn và ?token= để link kích hoạt cũ còn dùng được.
+# 302 (tạm thời) để trình duyệt không nhớ, quay lại địa chỉ cũ được khi cần.
+{$OLD_DOMAIN} {
+	redir https://{$DOMAIN}{uri} 302
+}
+
 # Caddy tự xin và gia hạn chứng chỉ HTTPS (Let's Encrypt) cho {$DOMAIN}.
 # Cùng một tên miền: /api/* và /healthz đi vào api, còn lại là frontend → không cần CORS, cookie refresh dùng được.
 {$DOMAIN} {

@@ -1,9 +1,13 @@
-import { screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { AppProviders } from '@/app/providers'
+import { routes } from '@/app/routes'
 import type { Session } from '@/features/auth'
-import { page } from '@/features/tasks/test-data'
+import { makeReview, makeTask, page } from '@/features/tasks/test-data'
 import { messages } from '@/shared/lib/messages'
+import { makeSession } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 import type { AppNotification } from '../model/types'
@@ -41,8 +45,21 @@ function mockBell(count: number, items: AppNotification[]) {
   )
 }
 
-async function openBell(label: string) {
-  const r = renderApp('/my-tasks', 'member')
+function mockTask() {
+  const task = makeTask({
+    id: 't-1',
+    title: 'Thiết kế API đăng nhập',
+    description: 'Mô tả của việc t-1',
+  })
+  server.use(
+    mock.get(`${API}/api/v1/tasks/t-1`, () => HttpResponse.json(task)),
+    mock.get(`${API}/api/v1/tasks/t-1/subtasks`, () => HttpResponse.json({ items: [] })),
+    mock.get(`${API}/api/v1/tasks/t-1/comments`, () => HttpResponse.json(page([]))),
+  )
+}
+
+async function openBell(label: string, role: 'member' | 'manager' = 'member') {
+  const r = renderApp('/my-tasks', role)
   current = r.session
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: label }))
@@ -84,25 +101,158 @@ describe('Chuông thông báo (CF-07)', () => {
     expect(items[1]).not.toHaveTextContent(n.unread)
   })
 
-  it('bấm một thông báo chưa đọc thì đánh dấu đã đọc', async () => {
+  it('bấm thông báo chưa đọc: đánh dấu đã đọc, mở đúng công việc, số chưa đọc giảm', async () => {
+    let unread = 1
     mockBell(1, [makeNotification()])
+    mockTask()
     let marked = ''
     server.use(
+      mock.get(`${BASE}/unread-count`, () => HttpResponse.json({ count: unread })),
       mock.post(`${BASE}/:id/read`, ({ params }) => {
         marked = String(params.id)
+        unread = 0
         return new HttpResponse(null, { status: 204 })
       }),
     )
     const { user, panel } = await openBell(n.bellUnread('1'))
     await user.click(
       await within(panel).findByRole('button', {
-        name: n.markRead(n.text.task_assigned('Trần Bình', 'Thiết kế API đăng nhập')),
+        name: n.openUnread(n.text.task_assigned('Trần Bình', 'Thiết kế API đăng nhập')),
       }),
     )
-    await vi.waitFor(() => {
-      expect(marked).toBe('n-1')
-    })
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(await within(dialog).findByText('Mô tả của việc t-1')).toBeInTheDocument()
+    expect(marked).toBe('n-1')
+    // Sau khi đánh dấu, chuông hỏi lại số chưa đọc ngay, không chờ chu kỳ 30 giây.
+    expect(await screen.findByRole('button', { name: n.bell })).toBeInTheDocument()
   })
+
+  it('bấm thông báo đã đọc vẫn mở công việc, không gọi đánh dấu; Esc đóng và focus về chuông', async () => {
+    mockBell(0, [makeNotification({ read: true })])
+    mockTask()
+    let called = false
+    server.use(
+      mock.post(`${BASE}/:id/read`, () => {
+        called = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { user, panel } = await openBell(n.bell)
+    await user.click(
+      await within(panel).findByRole('button', {
+        name: n.openTask(n.text.task_assigned('Trần Bình', 'Thiết kế API đăng nhập')),
+      }),
+    )
+    await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(screen.queryByRole('region', { name: n.title })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: n.bell })).toHaveFocus()
+    expect(called).toBe(false)
+  })
+
+  it('vừa xem việc rồi bấm thông báo bị trả lại: chi tiết hiện cột mới và lý do từ chối (CF-09)', async () => {
+    const before = makeTask({
+      id: 't-1',
+      column: { id: 'c-3', name: 'Chờ nghiệm thu', statusGroup: 'in_progress' },
+      version: 2,
+    })
+    const after = makeTask({
+      id: 't-1',
+      column: { id: 'c-2', name: 'Đang làm', statusGroup: 'in_progress' },
+      version: 3,
+    })
+    let rejected = false
+    mockBell(1, [makeNotification({ type: 'review_rejected', message: 'Thiếu test.' })])
+    mockTask()
+    server.use(
+      mock.post(`${API}/api/v1/auth/refresh`, () => HttpResponse.json(makeSession('member'))),
+      mock.get(`${API}/api/v1/me/tasks`, () => HttpResponse.json(page([before]))),
+      mock.get(`${API}/api/v1/tasks/t-1`, () => HttpResponse.json(rejected ? after : before)),
+      mock.get(`${API}/api/v1/tasks/t-1/reviews`, () =>
+        HttpResponse.json({ items: rejected ? [makeReview({ reason: 'Thiếu test.' })] : [] }),
+      ),
+      mock.post(`${BASE}/:id/read`, () => new HttpResponse(null, { status: 204 })),
+    )
+    // Dùng AppProviders thật: renderApp có staleTime 0 nên luôn tải lại, không thấy được lỗi cache 30 giây.
+    const router = createMemoryRouter(routes, { initialEntries: ['/my-tasks'] })
+    render(
+      <AppProviders>
+        <RouterProvider router={router} />
+      </AppProviders>,
+    )
+    const user = userEvent.setup()
+    const openDialog = () => screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: messages.tasks.list.open('Thiết kế API đăng nhập'),
+      }),
+    )
+    const first = await openDialog()
+    expect(await within(first).findByText('Chờ nghiệm thu')).toBeInTheDocument()
+    expect(await within(first).findByText(messages.tasks.review.historyEmpty)).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    rejected = true
+    await user.click(screen.getByRole('button', { name: n.bellUnread('1') }))
+    await user.click(await screen.findByRole('button', { name: /đã từ chối nghiệm thu/ }))
+    const second = await openDialog()
+    expect(await within(second).findByText('Đang làm')).toBeInTheDocument()
+    expect(within(second).queryByText('Chờ nghiệm thu')).not.toBeInTheDocument()
+    expect(await within(second).findByText('Thiếu test.')).toBeInTheDocument()
+  })
+
+  it('công việc không còn xem được (bị gỡ khỏi dự án) thì báo không tìm thấy', async () => {
+    mockBell(0, [makeNotification({ read: true })])
+    server.use(
+      mock.get(`${API}/api/v1/tasks/t-1`, () =>
+        HttpResponse.json({ error: { code: 'TASK_NOT_FOUND', message: 'x' } }, { status: 404 }),
+      ),
+    )
+    const { user, panel } = await openBell(n.bell)
+    await user.click(await within(panel).findByRole('button', { name: /Thiết kế API đăng nhập/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(await within(dialog).findByText(messages.tasks.detail.notFoundTitle)).toBeInTheDocument()
+  })
+
+  it('403 (không còn là thành viên dự án) cũng báo không tìm thấy, không có nút Thử lại vô ích', async () => {
+    mockBell(0, [makeNotification({ read: true })])
+    server.use(
+      mock.get(`${API}/api/v1/tasks/t-1`, () =>
+        HttpResponse.json({ error: { code: 'FORBIDDEN', message: 'x' } }, { status: 403 }),
+      ),
+    )
+    const { user, panel } = await openBell(n.bell)
+    await user.click(await within(panel).findByRole('button', { name: /Thiết kế API đăng nhập/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(await within(dialog).findByText(messages.tasks.detail.notFoundTitle)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: messages.common.retry })).toBeNull()
+  })
+
+  it('Manager: tải dự án lỗi thì báo lỗi có Thử lại, không mở chi tiết ở chế độ chỉ xem', async () => {
+    mockBell(0, [makeNotification({ read: true })])
+    mockTask()
+    server.use(
+      mock.get(`${API}/api/v1/projects/:id`, () =>
+        HttpResponse.json({ error: { code: 'INTERNAL', message: 'x' } }, { status: 500 }),
+      ),
+    )
+    const { user, panel } = await openBell(n.bell, 'manager')
+    await user.click(await within(panel).findByRole('button', { name: /Thiết kế API đăng nhập/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(
+      await within(dialog).findByRole(
+        'button',
+        { name: messages.common.retry },
+        { timeout: 15000 },
+      ),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByText('Mô tả của việc t-1')).toBeNull()
+  }, 20000)
 
   it('đánh dấu đọc hết báo toast', async () => {
     mockBell(1, [makeNotification()])

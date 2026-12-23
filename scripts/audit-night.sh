@@ -13,7 +13,7 @@
 # vì chạy -p không có người bấm cho phép).
 set -uo pipefail
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"; cd "$REPO"
-SITE="${SITE:-https://172-197-178-142.sslip.io}"
+SITE="${SITE:-https://worktrackvn.com}"
 LIVE=1; AGENT=1
 for a in "$@"; do case "$a" in --no-live) LIVE=0;; --no-agent) AGENT=0;; -h|--help) sed -n 2,11p "$0"; exit 0;; esac; done
 

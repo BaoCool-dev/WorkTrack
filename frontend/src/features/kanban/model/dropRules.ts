@@ -33,7 +33,7 @@ export function canDragTask(role: BoardRole, viewerId: string, task: Task): bool
   return false
 }
 
-export type DropBlockCode = 'not_assignee' | 'done_group' | 'no_rule' | 'wip'
+export type DropBlockCode = 'not_assignee' | 'done_group' | 'no_rule' | 'story_point' | 'wip'
 
 export type DropCheck = { ok: true } | { ok: false; code: DropBlockCode; reason: string }
 
@@ -74,6 +74,13 @@ export function checkDrop(i: DropInput): DropCheck {
   )
   if (!allowed) {
     return block('no_rule', `Quy trình không cho chuyển từ “${i.from.name}” sang “${i.to.name}”`)
+  }
+
+  // R02, D18: việc cha chưa có Story Point không đi từ nhóm todo sang nhóm đang làm
+  // (khớp domain.CheckStoryPointToStart; kiểm sau luật chuyển cột, trước WIP như backend).
+  const starts = i.from.statusGroup === 'todo' && i.to.statusGroup === 'in_progress'
+  if (starts && i.task.parentId === null && i.task.storyPoint === null) {
+    return block('story_point', 'Cần nhập Story Point trước khi bắt đầu')
   }
 
   if (i.task.assignee && entersWip(i.from, i.to) && i.wipCount >= i.wipLimit) {

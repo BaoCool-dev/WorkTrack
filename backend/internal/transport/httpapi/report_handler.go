@@ -21,7 +21,10 @@ type ReportService interface {
 
 type reportHandler struct{ svc ReportService }
 
-var errPeriodInvalid = errBadRequest("PERIOD_INVALID", "Ngày bắt đầu (from) phải trước hoặc bằng ngày kết thúc (to)")
+var (
+	errPeriodInvalid     = errBadRequest("PERIOD_INVALID", "Ngày bắt đầu (from) phải trước hoặc bằng ngày kết thúc (to)")
+	errSprintPeriodClash = errBadRequest("SPRINT_PERIOD_CONFLICT", "Chỉ chọn một cách lọc: theo chu kỳ hoặc theo khoảng ngày, không dùng cả hai")
+)
 
 // parsePeriod đọc ?from=YYYY-MM-DD&to=YYYY-MM-DD (GV5). Thiếu cả hai → không lọc (hành vi cũ);
 // được phép chỉ gửi một đầu.
@@ -40,6 +43,28 @@ func parsePeriod(r *http.Request) (report.Period, error) {
 		return report.Period{}, errPeriodInvalid
 	}
 	return report.Period{From: from, To: to}, nil
+}
+
+// parseProjectPeriod: như parsePeriod, thêm ?sprint_id= (CF-13) chỉ cho báo cáo dự án.
+// sprint_id cùng from/to → 400: hai cách lọc chồng nhau dễ làm người xem hiểu sai con số.
+func parseProjectPeriod(r *http.Request) (report.Period, error) {
+	p, err := parsePeriod(r)
+	if err != nil {
+		return report.Period{}, err
+	}
+	raw := r.URL.Query().Get("sprint_id")
+	if raw == "" {
+		return p, nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return report.Period{}, errSprintIDInvalid
+	}
+	if p.From != nil || p.To != nil {
+		return report.Period{}, errSprintPeriodClash
+	}
+	p.SprintID = &id
+	return p, nil
 }
 
 // ---- DTO ----
@@ -212,7 +237,7 @@ func (h *reportHandler) project(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
-	period, err := parsePeriod(r)
+	period, err := parseProjectPeriod(r)
 	if err != nil {
 		writeError(w, r, err)
 		return

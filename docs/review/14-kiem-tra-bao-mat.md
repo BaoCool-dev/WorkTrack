@@ -41,7 +41,7 @@ Ngày rà: 07/12/2026. Cách rà: đọc code backend/frontend và cấu hình t
 ## Lệnh kiểm chứng trên bản deploy (chạy trên Mac)
 
 ```bash
-W=https://172-197-178-142.sslip.io
+W=https://worktrackvn.com
 
 # 1. Header bảo mật (sau khi deploy bản có CSP)
 curl -sI $W/login | grep -i -E "content-security|x-frame|strict-transport|x-content-type"

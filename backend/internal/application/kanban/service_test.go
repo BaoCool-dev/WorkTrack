@@ -231,10 +231,11 @@ func setup(t *testing.T) *env {
 	return e
 }
 
-// add thêm công việc cha vào cuối cột.
+// add thêm công việc cha (đã có Story Point, đủ điều kiện R02) vào cuối cột.
 func (e *env) add(col uuid.UUID, assignee *authz.Principal) domain.Task {
+	sp := 3
 	t := domain.Task{ID: uuid.New(), ProjectID: e.project.ID, ColumnID: col,
-		StatusGroup: e.st.groups[e.project.ID][col], Version: 1, Title: "Việc"}
+		StatusGroup: e.st.groups[e.project.ID][col], Version: 1, Title: "Việc", StoryPoint: &sp}
 	for _, x := range e.st.tasks {
 		if x.ColumnID == col {
 			t.Position++
@@ -600,4 +601,65 @@ func TestMove_ReopenStillFollowsRules_CF04(t *testing.T) {
 	if got := e.st.logs[len(e.st.logs)-1].Detail; got != "cột Tồn đọng -> Đang làm" {
 		t.Fatalf("detail = %q", got)
 	}
+}
+
+// ---- R02: việc cha phải có Story Point trước khi vào nhóm đang làm ----
+
+// addNoSP thêm việc cha chưa ước lượng Story Point.
+func (e *env) addNoSP(col uuid.UUID, assignee *authz.Principal) domain.Task {
+	t := e.add(col, assignee)
+	t.StoryPoint = nil
+	e.st.tasks[t.ID] = t
+	return t
+}
+
+func TestMove_R02_ParentWithoutStoryPointCannotStart(t *testing.T) {
+	e := setup(t)
+	for _, actor := range []authz.Principal{e.mgr, e.member} {
+		task := e.addNoSP(e.backlog, &e.member)
+		_, err := e.move(actor, task, e.doing, 0)
+		expectErr(t, err, domain.ErrTaskStoryPointRequired)
+		if got := e.st.tasks[task.ID]; got.ColumnID != e.backlog || got.Version != task.Version {
+			t.Fatalf("thẻ phải ở nguyên cột cũ, không tăng version: %+v", got)
+		}
+	}
+	if len(e.st.history) != 0 || len(e.pub.events) != 0 {
+		t.Fatalf("bị chặn thì không ghi lịch sử, không phát sự kiện")
+	}
+}
+
+func TestMove_R02_ParentWithStoryPointStarts(t *testing.T) {
+	e := setup(t)
+	task := e.add(e.backlog, &e.member)
+	if _, err := e.move(e.member, task, e.doing, 0); err != nil {
+		t.Fatalf("có SP phải vào được nhóm đang làm: %v", err)
+	}
+}
+
+func TestMove_R02_OnlyTodoToInProgressIsChecked(t *testing.T) {
+	e := setup(t)
+	// Dữ liệu cũ: việc đang làm thiếu SP vẫn đi tiếp trong nhóm in_progress (Đang làm → Chờ nghiệm thu).
+	doing := e.addNoSP(e.doing, &e.member)
+	if _, err := e.move(e.member, doing, e.review, 0); err != nil {
+		t.Fatalf("trong cùng nhóm in_progress không kiểm SP: %v", err)
+	}
+	// Mở lại việc Done thiếu SP không bị chặn: việc Done không đổi được SP nên chặn sẽ làm nó kẹt.
+	done := e.addNoSP(e.done, &e.member)
+	in := kanban.MoveInput{ColumnID: e.doing, Version: done.Version, Reason: "Khách báo lỗi"}
+	if _, err := e.svc.Move(context.Background(), e.mgr, done.ID, in); err != nil {
+		t.Fatalf("mở lại việc Done không kiểm SP: %v", err)
+	}
+	// Đổi thứ tự trong cột todo không phải bắt đầu việc.
+	todo := e.addNoSP(e.backlog, nil)
+	if _, err := e.move(e.mgr, todo, e.backlog, 0); err != nil {
+		t.Fatalf("đổi thứ tự trong cột không kiểm SP: %v", err)
+	}
+}
+
+func TestMove_R02_RuleErrorsReportedFirst(t *testing.T) {
+	e := setup(t)
+	// Member kéo việc thiếu SP mà không có luật: báo lỗi luật trước, như thứ tự trong checkRules.
+	task := e.addNoSP(e.review, &e.member)
+	_, err := e.move(e.member, task, e.backlog, 0)
+	expectErr(t, err, domain.ErrTransitionNotAllowed)
 }

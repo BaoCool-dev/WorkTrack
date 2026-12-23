@@ -146,3 +146,33 @@ func TestInsertAt_CF04(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckStoryPointToStart_R02(t *testing.T) {
+	sp := 5
+	const (
+		todo = domain.GroupTodo
+		prog = domain.GroupInProgress
+		done = domain.GroupDone
+	)
+	tests := []struct {
+		name     string
+		from, to domain.StatusGroup
+		isParent bool
+		sp       *int
+		err      error
+	}{
+		{"việc cha có SP vào nhóm đang làm", todo, prog, true, &sp, nil},
+		{"việc cha thiếu SP vào nhóm đang làm", todo, prog, true, nil, domain.ErrTaskStoryPointRequired},
+		{"việc con không có SP vẫn bắt đầu được", todo, prog, false, nil, nil},
+		{"việc cha thiếu SP trong nhóm todo", todo, todo, true, nil, nil},
+		{"việc cha thiếu SP đi tiếp trong nhóm đang làm", prog, prog, true, nil, nil},
+		{"mở lại việc Done thiếu SP không chặn", done, prog, true, nil, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := domain.CheckStoryPointToStart(tt.from, tt.to, tt.isParent, tt.sp); !errors.Is(err, tt.err) {
+				t.Fatalf("CheckStoryPointToStart = %v; want %v", err, tt.err)
+			}
+		})
+	}
+}

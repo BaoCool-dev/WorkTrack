@@ -20,6 +20,17 @@ export function formatDate(day: string | null): string | null {
   return dateFormat.format(new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))))
 }
 
+/**
+ * Khoảng ngày lịch theo design-system §2: cùng năm → "03/11 – 16/11/2026", khác năm → "28/12/2026 – 10/01/2027".
+ * Một đầu sai định dạng → null.
+ */
+export function formatDateRange(from: string, to: string): string | null {
+  const a = formatDate(from)
+  const b = formatDate(to)
+  if (a === null || b === null) return null
+  return from.slice(0, 4) === to.slice(0, 4) ? `${a.slice(0, 5)} – ${b}` : `${a} – ${b}`
+}
+
 const localDateFormat = new Intl.DateTimeFormat('vi-VN', {
   day: '2-digit',
   month: '2-digit',

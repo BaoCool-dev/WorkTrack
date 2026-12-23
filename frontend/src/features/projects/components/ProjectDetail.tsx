@@ -13,6 +13,7 @@ import type { Project } from '../model/types'
 import { ColumnsPanel } from './ColumnsPanel'
 import { MembersPanel } from './MembersPanel'
 import { ProjectFormDialog } from './ProjectFormDialog'
+import { SprintsPanel } from './SprintsPanel'
 import { TransitionsPanel } from './TransitionsPanel'
 
 const t = messages.projects
@@ -21,6 +22,7 @@ const TABS = [
   { value: 'info', label: t.detail.tabs.info },
   { value: 'board', label: messages.kanban.tab },
   { value: 'tasks', label: t.detail.tabs.tasks },
+  { value: 'sprints', label: t.detail.tabs.sprints },
   { value: 'members', label: t.detail.tabs.members },
   { value: 'columns', label: t.detail.tabs.columns },
   { value: 'transitions', label: t.detail.tabs.transitions },
@@ -196,6 +198,10 @@ export function ProjectDetail({
         {tab === 'info' && <InfoPanel project={p} />}
         {tab === 'board' && renderBoard?.(p, canManage)}
         {tab === 'tasks' && renderTasks?.(p, canManage)}
+        {/* CF-13: ai xem được dự án đều thấy; panel tự nêu lý do khóa khi dự án đã đóng. */}
+        {tab === 'sprints' && (
+          <SprintsPanel projectId={p.id} canManage={canManage} projectClosed={closed} />
+        )}
         {configLockedNote}
         {tab === 'members' && <MembersPanel project={p} canManage={canConfigure} />}
         {tab === 'columns' && <ColumnsPanel projectId={p.id} canManage={canConfigure} />}

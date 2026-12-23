@@ -3,7 +3,17 @@ import { useId, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Button, Dialog, FormAlert, Select, useToast } from '@/shared/ui'
+import { useAuth } from '@/features/auth'
+import {
+  Button,
+  Dialog,
+  FormAlert,
+  GuideButton,
+  GuidePanel,
+  Select,
+  useGuide,
+  useToast,
+} from '@/shared/ui'
 import { useDecompose } from '../api/queries'
 import {
   AI_DESCRIPTION_MAX,
@@ -48,6 +58,20 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  // Ô đang có chữ mà bấm "Dùng ví dụ mẫu" → hỏi trước, không tự ghi đè.
+  const [askReplace, setAskReplace] = useState(false)
+  const { user } = useAuth()
+  const guide = useGuide('ai-decompose', user?.id ?? '')
+
+  const fillSample = () => {
+    setRequirement(td.sample)
+    setInputError(null)
+    setAskReplace(false)
+  }
+  const pickSample = () => {
+    if (requirement.trim() === '') fillSample()
+    else setAskReplace(true)
+  }
 
   const submit = () => {
     const err = validateRequirement(requirement)
@@ -176,9 +200,33 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
     body = (
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <label htmlFor={inputId} className="text-sm font-semibold text-ink-muted">
-            {td.requirement}
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor={inputId} className="text-sm font-semibold text-ink-muted">
+              {td.requirement}
+            </label>
+            <AiButton variant="ghost" onClick={pickSample}>
+              {td.useSample}
+            </AiButton>
+          </div>
+          {askReplace && (
+            <div
+              role="group"
+              aria-label={td.replaceAsk}
+              className="flex items-center gap-2 rounded-md border border-line bg-subtle px-3 py-2 text-sm text-ink"
+            >
+              <span className="flex-1">{td.replaceAsk}</span>
+              <AiButton variant="primary" onClick={fillSample}>
+                {td.replace}
+              </AiButton>
+              <AiButton
+                onClick={() => {
+                  setAskReplace(false)
+                }}
+              >
+                {td.keep}
+              </AiButton>
+            </div>
+          )}
           <textarea
             id={inputId}
             rows={6}
@@ -217,8 +265,27 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
       title={td.title}
       description={td.description}
       size="lg"
-      body={body}
+      body={
+        <div className="flex flex-col gap-3">
+          {guide.open && (
+            <GuidePanel
+              id={guide.panelId}
+              title={td.guide.title}
+              steps={td.guide.steps}
+              note={td.guide.note}
+              onDismiss={guide.dismiss}
+            />
+          )}
+          {body}
+        </div>
+      }
     >
+      <GuideButton
+        open={guide.open}
+        panelId={guide.panelId}
+        onToggle={guide.toggle}
+        className="mr-auto"
+      />
       <Button variant="secondary" onClick={onClose} disabled={saving}>
         {messages.common.close}
       </Button>

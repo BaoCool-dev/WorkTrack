@@ -47,7 +47,9 @@ export const MENU: readonly MenuItem[] = [
     path: '/reports',
     label: nav.teamReports,
     icon: ChartColumn,
-    access: { permission: 'dashboard.team.view' },
+    // CEO xem báo cáo mọi dự án ở chế độ chỉ xem (23/12/2026): server cho CEO gọi báo cáo dự án.
+    // Admin không có projects.view_all nên vẫn bị chặn.
+    access: { anyPermission: ['dashboard.team.view', 'projects.view_all'] },
   },
   {
     path: '/company',

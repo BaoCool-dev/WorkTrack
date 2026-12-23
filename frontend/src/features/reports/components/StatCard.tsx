@@ -6,14 +6,20 @@ export function StatCard({
   value,
   note,
   children,
+  tour,
 }: {
   title: string
   value: ReactNode
   note?: ReactNode
   children?: ReactNode
+  /** Giá trị data-tour cho "Chỉ trên màn hình". */
+  tour?: string
 }) {
   return (
-    <section className="flex flex-col gap-1 rounded-md border border-line bg-surface p-4">
+    <section
+      data-tour={tour}
+      className="flex flex-col gap-1 rounded-md border border-line bg-surface p-4"
+    >
       <h3 className="text-sm text-ink-faint">{title}</h3>
       <p className="num text-xl font-semibold text-ink">{value}</p>
       {note !== undefined && <p className="text-sm text-ink-muted">{note}</p>}

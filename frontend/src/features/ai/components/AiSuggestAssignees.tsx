@@ -56,6 +56,7 @@ export function AiSuggestAssignees({ taskId, onAccept }: AiSuggestAssigneesProps
           <AiChip />
           <h3 className="text-base font-semibold text-ink">{ts.title}</h3>
         </div>
+        <p className="text-sm text-ink-muted">{ts.basis}</p>
         <ul aria-label={ts.listLabel} className="flex flex-col gap-2">
           {items.map((s) => (
             <li

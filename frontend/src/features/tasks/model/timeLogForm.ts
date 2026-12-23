@@ -40,7 +40,7 @@ export function parseHours(raw: string): HoursResult {
   if (value === '') return { error: t.hoursInvalid }
   if (!/^-?\d+(\.\d+)?$/.test(value)) return { error: t.hoursInvalid }
   const minutes = Math.round(Number(value) * 60)
-  // design-system §7: 0 hoặc âm → "Không được log số giờ âm."
+  // design-system §7: 0 hoặc âm → "Số giờ phải lớn hơn 0."
   if (minutes <= 0) return { error: t.negative }
   if (minutes > TIME_LOG_MINUTES_MAX) return { error: t.tooMany }
   return { minutes }

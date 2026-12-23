@@ -44,4 +44,14 @@ describe('GroupedBarChart thanh ngang (19/12)', () => {
       /Dự án số 0.*Dự án số 2|Dự án số 2.*Dự án số 0/,
     )
   })
+
+  it('tên dài xuống tối đa 2 dòng, không cắt "…" trên một dòng (SUS: chữ không bị cắt)', () => {
+    render(
+      <GroupedBarChart label="Giờ" series={series} groups={groups.slice(0, 2)} format={String} />,
+    )
+    for (const el of screen.getAllByTitle(/^Dự án số/)) {
+      expect(el).toHaveClass('line-clamp-2', 'break-words')
+      expect(el).not.toHaveClass('truncate')
+    }
+  })
 })

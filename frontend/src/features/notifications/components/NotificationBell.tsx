@@ -1,9 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Bell, BellOff } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
 import { formatNumber, formatTimestampDate } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
+import { TaskDetailById, taskKeys } from '@/features/tasks'
 import { Button, EmptyState, ErrorState, Skeleton, useToast } from '@/shared/ui'
 import { useMarkAllRead, useMarkRead, useNotifications, useUnreadCount } from '../api/queries'
 import type { AppNotification } from '../model/types'
@@ -17,10 +19,14 @@ function describe(item: AppNotification): string {
 
 /**
  * §4: nút chuông 34px ở Topbar, chấm đỏ 6px khi có thông báo chưa đọc (CF-07).
- * Bấm mở bảng thông báo ngay dưới; Escape hoặc bấm ra ngoài để đóng.
+ * Bấm mở bảng thông báo ngay dưới; Escape hoặc bấm ra ngoài để đóng. Bấm một thông báo: đánh dấu
+ * đã đọc (nếu chưa) và mở chi tiết công việc; đóng chi tiết thì focus về chuông.
  */
 export function NotificationBell() {
   const [open, setOpen] = useState(false)
+  const [target, setTarget] = useState<AppNotification['task'] | null>(null)
+  const bellRef = useRef<HTMLButtonElement>(null)
+  const qc = useQueryClient()
   const unread = useUnreadCount()
   const count = unread.data ?? 0
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -45,6 +51,7 @@ export function NotificationBell() {
   return (
     <div ref={wrapRef} className="relative">
       <button
+        ref={bellRef}
         type="button"
         aria-label={count > 0 ? n.bellUnread(formatNumber(count)) : n.bell}
         aria-expanded={open}
@@ -62,12 +69,40 @@ export function NotificationBell() {
           <span aria-hidden className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-bad" />
         )}
       </button>
-      {open && <NotificationPanel id={panelId} hasUnread={count > 0} />}
+      {open && (
+        <NotificationPanel
+          id={panelId}
+          hasUnread={count > 0}
+          onOpenTask={(task) => {
+            // Focus về chuông trước khi bảng đóng: hộp chi tiết trả focus về đúng chỗ này.
+            bellRef.current?.focus()
+            setOpen(false)
+            // Thông báo nghĩa là việc vừa đổi: không dùng lại chi tiết và lịch sử nghiệm thu còn trong cache 30 giây.
+            void qc.invalidateQueries({ queryKey: taskKeys.detail(task.id) })
+            setTarget(task)
+          }}
+        />
+      )}
+      {target && (
+        <TaskDetailById
+          taskId={target.id}
+          title={target.name}
+          onClose={() => {
+            setTarget(null)
+          }}
+        />
+      )}
     </div>
   )
 }
 
-function NotificationPanel({ id, hasUnread }: { id: string; hasUnread: boolean }) {
+interface PanelProps {
+  id: string
+  hasUnread: boolean
+  onOpenTask: (task: AppNotification['task']) => void
+}
+
+function NotificationPanel({ id, hasUnread, onOpenTask }: PanelProps) {
   const query = useNotifications(true)
   const markAll = useMarkAllRead()
   const toast = useToast()
@@ -99,7 +134,7 @@ function NotificationPanel({ id, hasUnread }: { id: string; hasUnread: boolean }
     content = (
       <ul className="max-h-96 overflow-y-auto">
         {query.data.items.map((item) => (
-          <NotificationRow key={item.id} item={item} />
+          <NotificationRow key={item.id} item={item} onOpen={onOpenTask} />
         ))}
       </ul>
     )
@@ -136,7 +171,13 @@ function NotificationPanel({ id, hasUnread }: { id: string; hasUnread: boolean }
   )
 }
 
-function NotificationRow({ item }: { item: AppNotification }) {
+function NotificationRow({
+  item,
+  onOpen,
+}: {
+  item: AppNotification
+  onOpen: (task: AppNotification['task']) => void
+}) {
   const markRead = useMarkRead()
   const text = describe(item)
   const body = (
@@ -157,27 +198,23 @@ function NotificationRow({ item }: { item: AppNotification }) {
       </span>
     </>
   )
-  const cls = 'flex w-full flex-col gap-0.5 px-3 py-2 text-left'
   return (
     <li className="border-b border-line last:border-b-0">
-      {item.read ? (
-        <div className={cls}>{body}</div>
-      ) : (
-        <button
-          type="button"
-          aria-label={n.markRead(text)}
-          disabled={markRead.isPending}
-          onClick={() => {
-            markRead.mutate(item.id)
-          }}
-          className={cn(
-            cls,
-            'bg-accent-subtle hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent',
-          )}
-        >
-          {body}
-        </button>
-      )}
+      <button
+        type="button"
+        aria-label={item.read ? n.openTask(text) : n.openUnread(text)}
+        onClick={() => {
+          if (!item.read) markRead.mutate(item.id)
+          onOpen(item.task)
+        }}
+        className={cn(
+          'flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-subtle',
+          'focus-visible:outline-2 focus-visible:outline-accent',
+          !item.read && 'bg-accent-subtle',
+        )}
+      >
+        {body}
+      </button>
     </li>
   )
 }

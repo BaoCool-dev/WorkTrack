@@ -144,6 +144,20 @@ type Skill struct {
 	CreatedAt pgtype.Timestamptz `json:"createdAt"`
 }
 
+type Sprint struct {
+	ID          uuid.UUID          `json:"id"`
+	ProjectID   uuid.UUID          `json:"projectId"`
+	Name        string             `json:"name"`
+	Goal        pgtype.Text        `json:"goal"`
+	StartDate   pgtype.Date        `json:"startDate"`
+	EndDate     pgtype.Date        `json:"endDate"`
+	Status      string             `json:"status"`
+	CreatedAt   pgtype.Timestamptz `json:"createdAt"`
+	UpdatedAt   pgtype.Timestamptz `json:"updatedAt"`
+	ActivatedAt pgtype.Timestamptz `json:"activatedAt"`
+	ClosedAt    pgtype.Timestamptz `json:"closedAt"`
+}
+
 type SystemSetting struct {
 	Key       string             `json:"key"`
 	IntValue  int32              `json:"intValue"`

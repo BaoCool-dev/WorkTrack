@@ -167,6 +167,7 @@ Trạng thái "pass" = `make test` ngày 2026-11-21 (Go xanh; Vitest 21 file / 2
 | 15 | CF-05: WIP chỉ đếm công việc cha (CLAUDE.md §5.6) | dương/biên | ksvc `TestMove_WIPCountsOnlyParentTasks_CF05` (trên store giả); bst `wipByAssignee` | pass; kit `TestKanbanRepo_CountProjectWIP_ExcludesSubtasks_CF05` (việc con không tính, "Chờ nghiệm thu" vẫn tính) | TC_KANBAN_004 |
 | 16 | CF-05: WIP kiểm cả khi Member nhận việc và khi đổi người nhận của việc đang làm; giữ nguyên người nhận / việc ở `todo` không kiểm; khóa dự án trước khi đếm | dương/âm | tsvc `TestClaim_BlockedWhenWIPFull_CF05`, `TestUpdate_ReassignInProgressChecksNewAssigneeWIP_CF05`; ksvc `TestMove_ManagerMovesAndRecordsHistory_CF04` (khóa dự án) | pass; kit `TestKanbanRepo_ConcurrentMoves_WIPNotExceeded_CF05`, `TestKanbanRepo_LockProjectReturnsCurrentLimit_CF05`; ksvc `TestMove_UsesProjectStateReadUnderLock_CF04_CF05` | TC_KANBAN_004, TC_KANBAN_005 |
 | 17 | CF-05: chip WIP `n/giới hạn` của người xem trên bảng | dương | board "Member: có gợi ý quyền, chip WIP của mình…" | pass | TC_KANBAN_007 |
+| 18 | R02, D18: việc cha chưa có Story Point bị chặn khi đi từ nhóm `todo` vào nhóm `in_progress` → 422 `TASK_STORY_POINT_REQUIRED`, thẻ về cột cũ; việc con, đi tiếp trong `in_progress`, mở lại việc Done và đổi thứ tự không kiểm; lỗi luật/quyền báo trước lỗi SP | dương/âm | kdom `TestCheckStoryPointToStart_R02` (6 ca); ksvc `TestMove_R02_ParentWithoutStoryPointCannotStart` (Manager và Member, không ghi lịch sử, không phát sự kiện), `TestMove_R02_ParentWithStoryPointStarts`, `TestMove_R02_OnlyTodoToInProgressIsChecked`, `TestMove_R02_RuleErrorsReportedFirst`; kapi `TestKanbanAPI_Move_ErrorMapping_CF04_CF05/TASK_STORY_POINT_REQUIRED`; drag "R02: server trả 422 TASK_STORY_POINT_REQUIRED…"; drop `checkDrop` "R02: …" (3 ca: chặn mọi vai trò, không chặn khi có SP/đổi thứ tự/mở lại Done/việc con, thứ tự lỗi luật → SP → WIP); đổi nhóm cột: psvc `TestUpdateColumn_R02_TodoColumnWithTasksCannotEnterInProgress_17` | pass; kit `TestColumnGroupChange_R02_BlockedWhileColumnHasTasks_17` (cột có việc cha thiếu SP, cột chỉ có việc cha đủ SP, cột chỉ có việc con, cột rỗng) và fixture có SP chưa chạy cục bộ ⏳ CI | — |
 
 **Khoảng trống đã biết:** (1) Integration `kit` đã phủ `CountProjectWIP`, `MoveTaskColumn` theo version, `SetTaskPositions`, `task_move_history`, hai lần kéo song song; còn thiếu ca CSDL cho `ck_task_story_point_parent_only`. (2) Client realtime (`useProjectSocket`: backoff, tải lại khi nối lại, bỏ sự kiện cũ) chưa có test riêng; tên test board tiêu chí 11 hứa nhiều hơn nội dung kiểm. (3) `WipLimitControl` chưa có test tương tác. (4) Chưa có E2E Playwright cho hành trình Kanban (đã có checklist tay §4.4 `manual-test-guide.md`). (5) Chưa có AC chính thức UC05 — xem ghi chú đầu mục.
 
@@ -330,6 +331,49 @@ Trạng thái "pass" = ngày 2026-11-29: `make test` (Go + Vitest 35 file / 381 
 | 14 | Đoán lỗi HTTP: không token → 401; id sai, JSON hỏng → 400 | âm | aapi `TestAIAPI_Errors_CF12` ("chưa đăng nhập…", "JSON sai", "projectID sai", "taskID sai") | pass |
 
 **Khoảng trống đã biết:** (1) Chưa có AC chính thức. Xem ghi chú đầu mục. (2) Chưa có E2E Playwright tự động. (3) Chưa có ca tự động khẳng định `ai_usage_log` không có cột prompt/kết quả (mục C) — mới kiểm thủ công (manual-test-guide §4.9 SQL). (4) `ait` chưa có việc con trong dữ liệu nên chưa chứng minh "việc con không tính vào số việc đang làm". (5) Ca CEO 403 ở tầng API dùng service giả; bảng quyết định vai trò chỉ có ở tầng service. (6) FE đếm độ dài yêu cầu bằng `String.length` (UTF-16), backend đếm theo ký tự: với emoji, FE có thể chặn yêu cầu mà backend chấp nhận (FE chặt hơn, không lọt dữ liệu sai) — chưa có ca. (7) KPI 4 (≥ 95% lần phân rã < 10 giây) chỉ đo được với key thật, chưa có số liệu.
+
+## CF-13 — Chu kỳ làm việc Scrumban, bản tối thiểu (UC13, YCCN-21, R07) — nhánh `fix/cf13-chu-ky` (backend)
+
+> Tiêu chí lấy từ yêu cầu 21/12/2026 và dòng CF-13 mục A, các dòng `fix/cf13-chu-ky` mục C của `docs/decisions.md`. Không đặt mã AC mới.
+> Giao diện (tab "Chu kỳ", ô chọn chu kỳ ở Báo cáo) và Vitest thuộc nhánh `fix/cf13-giao-dien` — bảng thứ hai bên dưới.
+
+Viết tắt: **sdom** = `backend/internal/domain/sprint_test.go` · **ssvc** = `backend/internal/application/sprint/service_test.go` ·
+**rsvc** = `backend/internal/application/report/service_test.go` · **sapi** = `backend/internal/transport/httpapi/sprint_api_test.go` ·
+**sit** = `backend/internal/infrastructure/postgres/sprint_integration_test.go` (tag `integration`)
+
+Trạng thái "pass" = ngày 2026-12-21: `go test ./...` và `go test -tags=integration ./...` trên PostgreSQL cục bộ (`TEST_DATABASE_URL`).
+
+| # | Tiêu chí | Loại ca | Test | Trạng thái |
+|---|---|---|---|---|
+| 1 | Chỉ chuyển planned → active → closed; mọi chuyển khác → 409 `SPRINT_INVALID_TRANSITION` | chuyển trạng thái | sdom `TestSprint_Transitions_CF13`; ssvc `TestSprintService_Lifecycle_CF13`; sapi `TestSprintAPI_Errors_CF13` ("chuyển sai") | pass |
+| 2 | Tên 1–100 ký tự (rỗng/khoảng trắng bị từ chối), mục tiêu ≤ 500 ký tự, ngày kết thúc không trước ngày bắt đầu (bằng nhau được) → 422 | EP/BVA | sdom `TestNewSprint_Validation_CF13`; ssvc `TestSprintService_CreateValidation_CF13`; sapi "tên rỗng", "ngày sai", "thiếu ngày"; sit CHECK `ck_sprint_dates`, `ck_sprint_status` | pass |
+| 3 | R07: mỗi dự án tối đa một chu kỳ active → 409 `SPRINT_ALREADY_ACTIVE`, kiểm ở service và chặn bằng chỉ mục `ux_sprint_one_active` khi hai lần bấm cùng lúc; dự án khác không ảnh hưởng; kết thúc chu kỳ cũ thì kích hoạt được chu kỳ mới | đoán lỗi/đồng thời | ssvc `TestSprintService_ActivateAlreadyActive_CF13`; sit `TestSprint_OneActivePerProject_Integration_CF13` (service, repo bỏ qua service, SQL thô) | pass |
+| 4 | Quyền: Manager phụ trách tạo/kích hoạt/kết thúc; Member thuộc dự án, CEO xem được, ghi → 403; Admin, Manager khác, người ngoài → 404 | bảng quyết định | ssvc `TestSprintService_Permissions_CF13`; sapi `TestSprintAPI_Errors_CF13`; sit (Member tạo → 403) | pass |
+| 5 | Dự án đã hoàn thành/hủy: tạo, kích hoạt → 409 `PROJECT_CLOSED`; kết thúc vẫn được | âm | ssvc `TestSprintService_ProjectClosed_CF13`; sapi "dự án đã đóng" | pass |
+| 6 | Chu kỳ của dự án khác coi như không có → 404 `SPRINT_NOT_FOUND`; xóa dự án xóa chu kỳ | âm | ssvc (dự án khác), sit (Close chéo dự án, ON DELETE CASCADE); sapi "chu kỳ không có" | pass |
+| 7 | Mỗi lần tạo/kích hoạt/kết thúc ghi `activity_log` (entity `sprint`) trong cùng transaction; bị chặn thì không ghi | dương/âm | ssvc `TestSprintService_Lifecycle_CF13`, `TestSprintService_ActivateAlreadyActive_CF13`; sit (5 dòng) | pass |
+| 8 | Báo cáo CF-10 `sprint_id`: chỉ việc gốc có mốc Done (task_move_history, giờ VN) trong [start, end]; chu kỳ đang chạy tới hôm nay; chu kỳ đã đóng sớm tới ngày đóng thật (việc Done sau đó chỉ thuộc chu kỳ sau); không `sprint_id` giữ hành vi cũ; công thức không đổi | EP/BVA (biên 00:30/23:30 giờ VN) | sdom `TestSprint_ReportPeriod_CF13`; rsvc `TestProjectReport_SprintPeriod_CF13`; sit `TestProjectReport_SprintFilter_Integration_CF13` (tính tay: Done 2, SP 11; toàn dự án Done 4, SP 18), `TestProjectReport_SprintClosedEarly_Integration_CF13` (S1 đóng sớm 05/12, S2 chạy từ 06/12: việc Done 08/12 chỉ ở S2) | pass |
+| 9 | `sprint_id` sai định dạng → 400 `SPRINT_ID_INVALID`; kèm `from`/`to` → 400 `SPRINT_PERIOD_CONFLICT`; Member vẫn 403; CEO xem được; báo cáo công ty bỏ qua `sprint_id` | âm | sapi `TestReportAPI_SprintID_CF13`; rsvc, sit (Member 403, CEO xem) | pass |
+| 10 | Đoán lỗi HTTP: không token → 401; projectID/sprintID sai → 400; hình dạng JSON | âm | sapi `TestSprintAPI_Errors_CF13`, `TestSprintAPI_HappyPaths_CF13`, `TestSprintAPI_ResponseShape_CF13` | pass |
+
+### CF-13 giao diện — nhánh `fix/cf13-giao-dien`
+
+Viết tắt: **spanel** = `frontend/src/features/projects/components/SprintsPanel.test.tsx` ·
+**prep** = `frontend/src/features/reports/components/ProjectReport.test.tsx` (khối "Báo cáo theo chu kỳ (CF13)") ·
+**fmt** = `frontend/src/shared/lib/format.test.ts`
+
+Trạng thái "pass" = ngày 2026-12-21: `npx vitest run` (49 file, 614 ca) cùng `npm run lint`, `npm run typecheck`, `npm run format:check`.
+
+| # | Tiêu chí | Loại ca | Test | Trạng thái |
+|---|---|---|---|---|
+| 11 | Tab "Chu kỳ" ai xem được dự án đều thấy: tên, mục tiêu (trống → "Chưa ghi mục tiêu"), khoảng ngày, badge Kế hoạch/Đang chạy/Đã kết thúc; rỗng và lỗi tải có trạng thái riêng | dương/trạng thái màn hình | spanel "Manager phụ trách thấy bảng…", "chưa có chu kỳ", "lỗi tải danh sách"; fmt `formatDateRange` | pass |
+| 12 | Chỉ Manager phụ trách thấy Tạo/Kích hoạt/Kết thúc; Member và CEO không thấy nút, không có cột Thao tác (server vẫn chặn 403, tiêu chí 4) | bảng quyết định | spanel "member/ceo chỉ xem" | pass |
+| 13 | Form tạo kiểm ở giao diện như domain (tên chuẩn hóa khoảng trắng, ngày kết thúc không trước ngày bắt đầu) và gửi đúng body; thành công có toast | EP/BVA | spanel "tạo chu kỳ: kiểm ngày ở form rồi gửi đúng body" | pass |
+| 14 | Đã có chu kỳ chạy thì khóa Kích hoạt kèm lý do; server trả 409 `SPRINT_ALREADY_ACTIVE` thì hiện câu tiếng Việt của server; kích hoạt xong làm mới danh sách | âm/chuyển trạng thái | spanel "Manager phụ trách…", "kích hoạt: 409…", "kích hoạt thành công…" | pass |
+| 15 | Kết thúc phải xác nhận trước rồi mới gọi API; dự án đã đóng: ẩn Tạo, khóa Kích hoạt kèm lý do, vẫn cho Kết thúc | dương/âm | spanel "kết thúc phải xác nhận…", "dự án đã hoàn thành…" | pass |
+| 16 | Báo cáo: ô "Chu kỳ" mặc định chu kỳ đang chạy (gửi `sprint_id`, không gửi from/to, ẩn bộ lọc ngày, không gọi bản toàn dự án trước); "Toàn dự án" bỏ `sprint_id`, hiện lại bộ lọc ngày; không có chu kỳ chạy → mặc định "Toàn dự án"; dự án chưa có chu kỳ → không hiện ô chọn | EP/chuyển trạng thái | prep 4 ca CF13 | pass |
+
+**Khoảng trống đã biết:** (1) Chưa có giao diện và Vitest (nhánh 2). (2) Phần Down của migration chưa chạy thử (lệnh `make migrate-down` bị chặn trong cấu hình). (3) Ca đồng thời ở sit mô phỏng bằng ghi thẳng qua repo, chưa chạy hai goroutine thật. (4) Chưa có E2E.
 
 ## Nhánh `feature/csdl-chuan-hoa` — nhãn theo dự án (CF-06), nhật ký thao tác (YCPCN-15), khóa/mở tài khoản (CF-01), ràng buộc CSDL (CF-03, CF-05, CF-08)
 

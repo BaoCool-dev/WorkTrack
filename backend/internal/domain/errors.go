@@ -109,12 +109,13 @@ var (
 	ErrSettingProjectsRunning = errors.New("setting is locked while projects are running")
 
 	// CF-04, CF-05 — kéo thả Kanban, giới hạn WIP.
-	ErrTransitionNotAllowed = errors.New("transition not allowed for this role")
-	ErrReopenReasonRequired = errors.New("reopen reason required")
-	ErrTaskNotAssignee      = errors.New("only the assignee or project manager can move this task")
-	ErrTaskVersionConflict  = errors.New("task was changed by someone else")
-	ErrWIPLimitReached      = errors.New("assignee reached the project WIP limit")
-	ErrInvalidWIPLimit      = errors.New("WIP limit must be between 1 and 20")
+	ErrTransitionNotAllowed   = errors.New("transition not allowed for this role")
+	ErrReopenReasonRequired   = errors.New("reopen reason required")
+	ErrTaskStoryPointRequired = errors.New("parent task needs a story point before it can start") // R02
+	ErrTaskNotAssignee        = errors.New("only the assignee or project manager can move this task")
+	ErrTaskVersionConflict    = errors.New("task was changed by someone else")
+	ErrWIPLimitReached        = errors.New("assignee reached the project WIP limit")
+	ErrInvalidWIPLimit        = errors.New("WIP limit must be between 1 and 20")
 
 	// CF-07 — công việc con, bình luận, thông báo.
 	ErrSubtaskNotAllowed    = errors.New("only the project manager or the assignee can change subtasks")
@@ -148,4 +149,12 @@ var (
 	ErrAIDisabled           = errors.New("ai assistant is disabled")
 	ErrInvalidAIModel       = errors.New("ai model is not in the allowed list")
 	ErrInvalidAITimeout     = errors.New("ai timeout must be between 5 and 29 seconds")
+
+	// CF-13, UC13, R07 — chu kỳ làm việc.
+	ErrSprintNotFound          = errors.New("sprint not found")
+	ErrSprintAlreadyActive     = errors.New("project already has an active sprint")
+	ErrSprintInvalidTransition = errors.New("sprint status can only go planned -> active -> closed")
+	ErrSprintNameInvalid       = errors.New("sprint name must have 1..100 characters")
+	ErrSprintGoalTooLong       = errors.New("sprint goal is too long")
+	ErrSprintDatesInvalid      = errors.New("sprint end date must not be before start date")
 )

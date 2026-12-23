@@ -3,6 +3,7 @@ import { formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { DataTable, HoursLevelMark, cellClass } from '@/shared/ui'
 import { formatDeviation, formatPercent, personName } from '../model/format'
+import { byDeviation } from '../model/sort'
 import type { AssigneeReport } from '../model/types'
 
 const t = messages.reports
@@ -24,10 +25,10 @@ export function AssigneeTable({ assignees }: { assignees: AssigneeReport[] }) {
         { label: c.estimated, numeric: true },
         { label: c.actual, numeric: true },
         { label: c.deviation, numeric: true },
-        { label: c.level },
+        { label: c.level, tour: 'hours-level-col' },
       ]}
     >
-      {assignees.map((a) => {
+      {byDeviation(assignees).map((a) => {
         const s = a.summary
         return (
           <tr key={a.userId ?? 'unassigned'}>
@@ -44,7 +45,7 @@ export function AssigneeTable({ assignees }: { assignees: AssigneeReport[] }) {
             <td className={num}>{formatMinutesAsHours(s.hours.actualMinutes)}</td>
             <td className={num}>{formatDeviation(s.hours.deviationMinutes)}</td>
             <td className={cellClass}>
-              <HoursLevelMark level={s.hours.level} labelled />
+              <HoursLevelMark level={s.hours.level} labelled showText />
             </td>
           </tr>
         )

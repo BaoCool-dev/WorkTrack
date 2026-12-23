@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ToastContext, type ToastAction, type ToastApi } from './context'
 
@@ -8,9 +8,10 @@ interface ToastItem {
   id: number
   message: string
   action?: ToastAction
+  tone: 'success' | 'error'
 }
 
-/** §5: nền ink, chữ trắng 12px, icon ✓, góc dưới phải, 3 giây, một dòng. */
+/** §5: nền ink, chữ trắng 12px, icon ✓, góc dưới phải, 3 giây, một dòng. Toast lỗi: nền `bad`, icon cảnh báo. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
   const nextId = useRef(0)
@@ -20,10 +21,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((prev) => prev.filter((t) => t.id !== id))
   }, [])
 
-  const show = useCallback(
-    (message: string, action?: ToastAction) => {
+  const push = useCallback(
+    (message: string, tone: ToastItem['tone'], action?: ToastAction) => {
       const id = ++nextId.current
-      setItems((prev) => [...prev, { id, message, action }])
+      setItems((prev) => [...prev, { id, message, action, tone }])
       const timer = setTimeout(() => {
         timers.current.delete(timer)
         dismiss(id)
@@ -40,7 +41,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const api = useMemo<ToastApi>(() => ({ show }), [show])
+  const api = useMemo<ToastApi>(
+    () => ({
+      show: (message, action) => {
+        push(message, 'success', action)
+      },
+      error: (message) => {
+        push(message, 'error')
+      },
+    }),
+    [push],
+  )
 
   return (
     <ToastContext value={api}>
@@ -53,10 +64,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((t) => (
           <div
             key={t.id}
-            className="flex max-w-90 items-center gap-2 truncate rounded-md bg-ink px-3 py-2 text-sm text-white shadow-overlay"
+            role={t.tone === 'error' ? 'alert' : undefined}
+            className={`flex max-w-120 items-center gap-2 truncate rounded-md px-3 py-2 text-sm text-white shadow-overlay ${t.tone === 'error' ? 'bg-bad' : 'bg-ink'}`}
           >
-            <Check size={14} strokeWidth={2} aria-hidden className="shrink-0" />
-            <span className="truncate">{t.message}</span>
+            {t.tone === 'error' ? (
+              <TriangleAlert size={14} strokeWidth={2} aria-hidden className="shrink-0" />
+            ) : (
+              <Check size={14} strokeWidth={2} aria-hidden className="shrink-0" />
+            )}
+            {/* Rộng 480px để lý do chặn kéo thả đọc hết trong một dòng (§10); dài hơn nữa thì xem title. */}
+            <span className="truncate" title={t.message}>
+              {t.message}
+            </span>
             {t.action && (
               <button
                 type="button"

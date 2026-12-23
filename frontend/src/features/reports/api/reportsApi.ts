@@ -7,8 +7,10 @@ const id = encodeURIComponent
 function periodQuery(period: ReportPeriod | undefined): string {
   if (!period) return ''
   const q = new URLSearchParams()
-  if (period.from !== '') q.set('from', period.from)
-  if (period.to !== '') q.set('to', period.to)
+  // CF-13: lọc theo chu kỳ thay cho khoảng ngày — server không nhận cả hai cùng lúc.
+  if (period.sprintId) q.set('sprint_id', period.sprintId)
+  else if (period.from !== '') q.set('from', period.from)
+  if (!period.sprintId && period.to !== '') q.set('to', period.to)
   const s = q.toString()
   return s === '' ? '' : `?${s}`
 }

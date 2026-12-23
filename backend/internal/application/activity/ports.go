@@ -53,6 +53,7 @@ const (
 	EntityTimeLog            EntityType = "time_log"
 	EntityTaskReview         EntityType = "task_review"
 	EntitySystemSetting      EntityType = "system_setting"
+	EntitySprint             EntityType = "sprint" // CF-13
 )
 
 // Entry là một dòng nhật ký. ProjectID nil khi thao tác không thuộc dự án nào

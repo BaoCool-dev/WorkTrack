@@ -27,6 +27,7 @@ import (
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/project"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/report"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/setting"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/sprint"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/subtask"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/task"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/timelog"
@@ -145,6 +146,8 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		TimeoutSeconds:   int(cfg.AITimeout / time.Second),
 		APIKeyConfigured: cfg.GeminiAPIKey != "",
 	})
+	// CF-13: chu kỳ làm việc; báo cáo CF-10 đọc chu kỳ qua cùng service.
+	sprints := sprint.NewService(postgres.NewSprintRepo(pool), postgres.NewSprintTx(pool), projects, now)
 	tasks := task.NewService(postgres.NewTaskRepo(pool), postgres.NewTaskTx(pool), projects, settings, hub)
 	return httpapi.Deps{
 		DB:         pool,
@@ -165,10 +168,11 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		// CF-09: nghiệm thu dùng lại luật chuyển cột của kanban.Service.
 		Reviews: kanban.NewReviewService(postgres.NewReviewRepo(pool), postgres.NewReviewTx(pool), projects, hub),
 		// CF-10, CF-11: báo cáo chỉ đọc, không cần transaction.
-		Reports: report.NewService(postgres.NewReportRepo(pool), projects, now),
+		Reports: report.NewService(postgres.NewReportRepo(pool), projects, sprints, now),
 		// CF-12: kết quả AI chỉ là bản xem trước, use case không ghi task.
 		AI:         ai.NewService(assistant, postgres.NewAIRepo(pool), projects, tasks, aiSettings, now),
 		AISettings: aiSettings,
+		Sprints:    sprints,
 		Labels:     label.NewService(postgres.NewLabelRepo(pool), postgres.NewLabelTx(pool), projects),
 		Settings:   settings,
 		// YCPCN-15: xem nhật ký thao tác theo dự án, chỉ đọc.
