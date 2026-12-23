@@ -31,7 +31,7 @@ Sửa hai lỗi nhẹ (số 3 và 4) trong báo cáo rà soát trước deploy: 
 - Test: `TaskCard.test.tsx` thêm kiểm tra chữ quá hạn không bị cắt; `SummaryCards.test.tsx` thêm 1 test đơn vị của tỷ lệ bị trả lại.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Sau khi đọc báo cáo rà soát, tôi duyệt sửa lỗi 3 và lỗi 4, để lỗi 2 lại vì phải sửa backend. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

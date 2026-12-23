@@ -33,7 +33,7 @@ Rà soát toàn bộ nhánh `fix/chot-ui` trước lần deploy cuối (chế đ
 - `frontend/src/features/kanban/hooks/useProjectSocket.test.ts`: 3 test (người khác chuyển thẻ, người khác sửa việc, sự kiện của chính mình không tải lại).
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi chọn và mua tên miền worktrackvn.com, trỏ DNS về máy chủ. Tôi yêu cầu rà soát lại toàn bộ code trước lần deploy cuối và đọc kết quả rà soát. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

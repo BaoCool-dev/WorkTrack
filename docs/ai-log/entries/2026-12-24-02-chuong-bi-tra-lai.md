@@ -26,7 +26,7 @@ Bấm thông báo "bị trả lại" trong 30 giây sau khi vừa xem việc đ�
 - `frontend/src/features/notifications/components/NotificationBell.test.tsx`: 1 test tái hiện (xem việc, đóng, bị từ chối, bấm thông báo). Test dùng `AppProviders` thật vì `renderApp` có staleTime 0 nên không thấy được lỗi cache.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi duyệt sửa lỗi này trước khi chốt giao diện, với điều kiện phải có test tái hiện được lỗi rồi mới sửa. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
