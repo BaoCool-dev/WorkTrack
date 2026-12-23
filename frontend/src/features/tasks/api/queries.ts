@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { projectKeys } from '@/features/projects'
+import { REPORTS_QUERY_KEY } from '@/shared/api/queryKeys'
 import {
   COMMENT_PAGE_SIZE,
   TIME_LOG_PAGE_SIZE,
@@ -257,7 +258,8 @@ export function useCreateComment(taskId: string) {
 
 /**
  * Sau khi ghi/xóa log: giờ thực tế đổi ở chính việc, ở việc cha (giờ con cộng lên cha),
- * ở danh sách con, danh sách công việc và thẻ trên bảng Kanban.
+ * ở danh sách con, danh sách công việc và thẻ trên bảng Kanban, và ở mọi báo cáo
+ * (gồm "Giờ của tôi tuần này" ở sidebar).
  * detail(...) bao cả lịch sử log nên chỉ cần làm mới theo tiền tố.
  */
 function afterTimeLogWrite(qc: QueryClient, task: Task) {
@@ -268,6 +270,7 @@ function afterTimeLogWrite(qc: QueryClient, task: Task) {
   void qc.invalidateQueries({ queryKey: taskKeys.project(task.projectId) })
   void qc.invalidateQueries({ queryKey: taskKeys.mine() })
   void qc.invalidateQueries({ queryKey: projectKeys.board(task.projectId) })
+  void qc.invalidateQueries({ queryKey: REPORTS_QUERY_KEY })
 }
 
 export function useTimeLogs(taskId: string, page: number) {

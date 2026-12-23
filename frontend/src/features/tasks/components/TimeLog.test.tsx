@@ -413,3 +413,58 @@ describe('Log giờ — báo trước khi không ghi được (R3) [CF-08]', () 
     expect(screen.queryByRole('dialog', { name: tl.dialogTitle })).not.toBeInTheDocument()
   })
 })
+
+// Sidebar "Giờ của tôi tuần này" nằm ở features/reports: ghi/xóa log mà không làm mới thì số giờ
+// đứng yên cho tới khi tải lại trang.
+describe('Log giờ làm mới giờ tuần ở sidebar (CF-08, CF-10)', () => {
+  function mockWeek() {
+    const week = { minutes: 60 }
+    server.use(
+      mock.get(`${API}/api/v1/me/week-hours`, () =>
+        HttpResponse.json({
+          from: '2026-12-21',
+          to: '2026-12-27',
+          loggedMinutes: week.minutes,
+          targetMinutes: 2400,
+        }),
+      ),
+    )
+    return week
+  }
+  const tw = messages.reports.week
+
+  it('ghi giờ xong, số giờ tuần đổi mà không tải lại trang', async () => {
+    mockAll()
+    const week = mockWeek()
+    server.use(
+      mock.post(`${API}/api/v1/tasks/t-1/time-logs`, () => {
+        week.minutes = 150
+        return HttpResponse.json(makeTimeLog(), { status: 201 })
+      }),
+    )
+    const { user, form } = await openLogDialog()
+    expect(screen.getByText(tw.value('1h', '40h'))).toBeInTheDocument()
+    await user.type(within(form).getByLabelText(tl.hours), '1,5')
+    await user.type(within(form).getByLabelText(tl.note), 'Viết test')
+    await user.click(within(form).getByRole('button', { name: tl.submit }))
+    expect(await screen.findByText(tw.value('2,5h', '40h'))).toBeInTheDocument()
+  })
+
+  it('xóa log xong, số giờ tuần đổi mà không tải lại trang', async () => {
+    mockAll({ logs: [makeTimeLog()] })
+    const week = mockWeek()
+    server.use(
+      mock.delete(`${API}/api/v1/time-logs/tl-1`, () => {
+        week.minutes = 0
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { user, dialog } = await openDetail()
+    expect(await screen.findByText(tw.value('1h', '40h'))).toBeInTheDocument()
+    await user.click(
+      await within(dialog).findByRole('button', { name: tl.deleteLabel(ME.name, '26/11/2026') }),
+    )
+    await user.click(within(dialog).getByRole('button', { name: tl.confirm }))
+    expect(await screen.findByText(tw.value('0h', '40h'))).toBeInTheDocument()
+  })
+})
