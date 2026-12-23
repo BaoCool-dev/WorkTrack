@@ -16,6 +16,8 @@ interface Props {
   dropState: DropState
   /** Chỉ truyền khi người xem là Manager phụ trách — Member không thấy nút "+". */
   onAdd?: () => void
+  /** Giá trị data-tour cho "Chỉ trên màn hình" (vd. 'review-column'). */
+  tour?: string
   children: ReactNode
 }
 
@@ -23,7 +25,7 @@ interface Props {
  * Một cột Kanban. Khi đang kéo, cột tự nói rõ có nhận thẻ hay không và VÌ SAO không
  * (design-system §6: "không bao giờ chặn im lặng").
  */
-export function KanbanColumn({ column, count, dropState, onAdd, children }: Props) {
+export function KanbanColumn({ column, count, dropState, onAdd, tour, children }: Props) {
   const { setNodeRef } = useDroppable({ id: columnDndId(column.id), data: { columnId: column.id } })
   const blocked = dropState !== null && !dropState.ok
   const valid = dropState?.ok === true
@@ -32,6 +34,7 @@ export function KanbanColumn({ column, count, dropState, onAdd, children }: Prop
     <section
       ref={setNodeRef}
       aria-label={column.name}
+      data-tour={tour}
       data-drop={valid ? 'valid' : blocked ? 'blocked' : undefined}
       className={cn(
         'flex max-w-80 min-w-60 flex-1 basis-0 flex-col gap-2 rounded-md border bg-subtle p-2.5',
@@ -49,6 +52,7 @@ export function KanbanColumn({ column, count, dropState, onAdd, children }: Prop
           <button
             type="button"
             onClick={onAdd}
+            data-tour="add-task"
             aria-label={t.addTask(column.name)}
             title={t.addTask(column.name)}
             className="ml-auto inline-flex size-5 items-center justify-center rounded-sm text-ink-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"

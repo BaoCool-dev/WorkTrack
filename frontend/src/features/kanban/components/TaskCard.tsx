@@ -17,13 +17,15 @@ export interface CardDnd {
   onOpen: (task: Task) => void
   /** Màu nhãn theo thứ tự nhãn của dự án (bảng tính một lần ở KanbanBoard). */
   tones?: ReadonlyMap<string, number>
+  /** Giá trị data-tour cho "Chỉ trên màn hình" ('my-card' hoặc 'card'). */
+  tour?: string
 }
 
 /**
  * Thẻ trên bảng. Vừa kéo được (nếu có quyền) vừa là đích thả: thả lên thẻ khác = chèn vào trước thẻ đó.
  * Khi đang kéo, chỗ cũ hiện khung nét đứt cùng chiều cao để cột không bị nhảy.
  */
-export function DraggableTaskCard({ task, draggable, onOpen, tones }: CardDnd) {
+export function DraggableTaskCard({ task, draggable, onOpen, tones, tour }: CardDnd) {
   const id = taskDndId(task.id)
   const drag = useDraggable({ id, data: { taskId: task.id }, disabled: !draggable })
   const drop = useDroppable({ id, data: { columnId: task.column.id, taskId: task.id } })
@@ -50,6 +52,7 @@ export function DraggableTaskCard({ task, draggable, onOpen, tones }: CardDnd) {
   return (
     <div
       ref={setRef}
+      data-tour={tour}
       {...drag.listeners}
       {...drag.attributes}
       aria-roledescription={draggable ? t.cardRole : undefined}
@@ -138,7 +141,10 @@ export function TaskCardView({
         )}
         {overdue > 0 && (
           // Chỉ việc chưa hoàn thành mới "quá hạn": việc đã Done trễ hạn được tính ở báo cáo tuân thủ, không nhắc trên thẻ.
-          <span className="num inline-flex min-w-0 gap-1.5 font-semibold text-bad">
+          <span
+            data-tour="overdue"
+            className="num inline-flex min-w-0 gap-1.5 font-semibold text-bad"
+          >
             <span aria-hidden className="font-normal text-ink-muted">
               ·
             </span>

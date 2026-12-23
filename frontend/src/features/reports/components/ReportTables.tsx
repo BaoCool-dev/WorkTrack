@@ -25,7 +25,7 @@ export function AssigneeTable({ assignees }: { assignees: AssigneeReport[] }) {
         { label: c.estimated, numeric: true },
         { label: c.actual, numeric: true },
         { label: c.deviation, numeric: true },
-        { label: c.level },
+        { label: c.level, tour: 'hours-level-col' },
       ]}
     >
       {byDeviation(assignees).map((a) => {

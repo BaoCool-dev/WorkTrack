@@ -32,5 +32,7 @@ export {
   type ChartTone,
   type DonutSlice,
 } from './charts'
-export { GuideButton, GuidePanel, type GuideButtonProps, type GuidePanelProps } from './GuidePanel'
+export { GuideButton, type GuideButtonProps } from './GuideButton'
+export { GuidePanel, type GuidePanelProps } from './GuidePanel'
 export { guideStorageKey, useGuide } from './useGuide'
+export { useGuideTour } from './useGuideTour'

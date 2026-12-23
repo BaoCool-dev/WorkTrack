@@ -1,4 +1,4 @@
-import { CircleHelp, Info } from 'lucide-react'
+import { Info, MousePointerClick } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/shared/lib/cn'
@@ -8,29 +8,6 @@ import { Button } from './Button'
 
 const t = messages.guide
 
-export interface GuideButtonProps {
-  open: boolean
-  panelId: string
-  onToggle: () => void
-  className?: string
-}
-
-/** Nút "Hướng dẫn" trên thanh công cụ để mở lại panel. */
-export function GuideButton({ open, panelId, onToggle, className }: GuideButtonProps) {
-  return (
-    <Button
-      variant="ghost"
-      icon={<CircleHelp size={16} strokeWidth={2} aria-hidden />}
-      aria-expanded={open}
-      aria-controls={panelId}
-      onClick={onToggle}
-      className={className}
-    >
-      {t.open}
-    </Button>
-  )
-}
-
 export interface GuidePanelProps {
   id: string
   title: string
@@ -39,11 +16,21 @@ export interface GuidePanelProps {
   /** Câu chốt dưới các bước (tùy chọn). */
   note?: ReactNode
   onDismiss: () => void
+  /** Có thì hiện nút phụ "Chỉ trên màn hình" (chỉ màn nào truyền các bước tour). */
+  onShowOnScreen?: () => void
   className?: string
 }
 
 /** Khối hướng dẫn ngắn (§5 Khối thông tin): nằm trong luồng trang, đẩy nội dung xuống, không đè. */
-export function GuidePanel({ id, title, steps, note, onDismiss, className }: GuidePanelProps) {
+export function GuidePanel({
+  id,
+  title,
+  steps,
+  note,
+  onDismiss,
+  onShowOnScreen,
+  className,
+}: GuidePanelProps) {
   return (
     <section
       id={id}
@@ -63,9 +50,20 @@ export function GuidePanel({ id, title, steps, note, onDismiss, className }: Gui
         </ol>
         {note && <p className="text-sm text-ink-muted">{note}</p>}
       </div>
-      <Button variant="secondary" onClick={onDismiss} className="shrink-0">
-        {t.dismiss}
-      </Button>
+      <div className="flex shrink-0 items-center gap-2">
+        {onShowOnScreen && (
+          <Button
+            variant="ghost"
+            icon={<MousePointerClick size={16} strokeWidth={2} aria-hidden />}
+            onClick={onShowOnScreen}
+          >
+            {t.showOnScreen}
+          </Button>
+        )}
+        <Button variant="secondary" onClick={onDismiss}>
+          {t.dismiss}
+        </Button>
+      </div>
     </section>
   )
 }

@@ -1,8 +1,18 @@
 import { Building2, Info, Lock } from 'lucide-react'
+import { useRef } from 'react'
+import { useAuth } from '@/features/auth'
 import { useSettings } from '@/features/tasks'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
-import { EmptyState, ErrorState, TableSkeleton } from '@/shared/ui'
+import {
+  EmptyState,
+  ErrorState,
+  GuideButton,
+  GuidePanel,
+  TableSkeleton,
+  useGuide,
+  useGuideTour,
+} from '@/shared/ui'
 import { useCompanyReport } from '../api/queries'
 import type { CompanyReport } from '../model/types'
 import { isPeriodInvalid, usePeriod } from '../model/period'
@@ -22,6 +32,11 @@ export function CompanyDashboardView() {
   const q = useCompanyReport(period, valid)
   // Khoảng ngày sai (giao diện tự phát hiện hoặc server trả PERIOD_INVALID) chỉ báo dưới ô "Đến ngày".
   const periodInvalid = !valid || isPeriodInvalid(q.error)
+  const { user } = useAuth()
+  // Màn này KHÔNG tự hiện hướng dẫn: chỉ mở khi bấm "?".
+  const guide = useGuide('company', user?.id ?? '', { autoOpen: false })
+  const guideButtonRef = useRef<HTMLButtonElement>(null)
+  const runTour = useGuideTour(guideButtonRef)
 
   let content
   if (periodInvalid) content = null
@@ -45,9 +60,27 @@ export function CompanyDashboardView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-baseline gap-3">
+      <header className="flex items-center gap-2">
         <h1 className="text-lg font-bold text-ink">{tc.title}</h1>
+        <GuideButton
+          ref={guideButtonRef}
+          open={guide.open}
+          panelId={guide.panelId}
+          onToggle={guide.toggle}
+        />
       </header>
+      {guide.open && (
+        <GuidePanel
+          id={guide.panelId}
+          title={tc.guide.title}
+          steps={tc.guide.steps}
+          onDismiss={guide.dismiss}
+          onShowOnScreen={() => {
+            guide.dismiss()
+            void runTour(tc.tour, guide.show)
+          }}
+        />
+      )}
       <div className="flex items-start gap-2 rounded-md border border-line bg-subtle p-3">
         <Info size={16} strokeWidth={2} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden />
         <div>
@@ -70,7 +103,9 @@ function CompanyBody({ report }: { report: CompanyReport }) {
         <ComplianceDonut compliance={report.summary.compliance} />
         <StatusDonut counts={report.statusCounts} />
       </div>
-      <ProjectHoursChart projects={report.projects} />
+      <div data-tour="project-chart">
+        <ProjectHoursChart projects={report.projects} />
+      </div>
     </div>
   )
 }

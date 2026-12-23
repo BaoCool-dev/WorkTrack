@@ -20,28 +20,44 @@ function writeDismissed(key: string) {
   }
 }
 
+export interface UseGuideOptions {
+  /**
+   * true (mặc định): tự mở lần đầu, "Đã hiểu" thì nhớ vào localStorage.
+   * false: chỉ mở khi bấm "?" (Dashboard công ty, Báo cáo hiệu suất), không đọc/ghi localStorage.
+   */
+  autoOpen?: boolean
+}
+
 /**
- * Trạng thái mở/đóng hướng dẫn: tự mở lần đầu, "Đã hiểu" thì nhớ vào localStorage,
- * nút "Hướng dẫn" mở lại được bất cứ lúc nào.
+ * Trạng thái mở/đóng hướng dẫn: tự mở lần đầu (trừ khi autoOpen = false), "Đã hiểu" thì nhớ
+ * vào localStorage, nút "?" mở lại được bất cứ lúc nào.
  */
-export function useGuide(screen: string, userId: string) {
+export function useGuide(
+  screen: string,
+  userId: string,
+  { autoOpen = true }: UseGuideOptions = {},
+) {
   const key = guideStorageKey(screen, userId)
-  const [state, setState] = useState(() => ({ key, open: !readDismissed(key) }))
+  const initialOpen = useCallback(() => autoOpen && !readDismissed(key), [autoOpen, key])
+  const [state, setState] = useState(() => ({ key, open: initialOpen() }))
   // Đổi người/màn → đọc lại trạng thái theo khóa mới.
-  const open = state.key === key ? state.open : !readDismissed(key)
+  const open = state.key === key ? state.open : initialOpen()
   if (state.key !== key) setState({ key, open })
 
   const dismiss = useCallback(() => {
-    writeDismissed(key)
+    if (autoOpen) writeDismissed(key)
     setState({ key, open: false })
+  }, [autoOpen, key])
+  const show = useCallback(() => {
+    setState({ key, open: true })
   }, [key])
   const toggle = useCallback(() => {
     setState((s) => {
-      const wasOpen = s.key === key ? s.open : !readDismissed(key)
-      if (wasOpen) writeDismissed(key)
+      const wasOpen = s.key === key ? s.open : initialOpen()
+      if (wasOpen && autoOpen) writeDismissed(key)
       return { key, open: !wasOpen }
     })
-  }, [key])
+  }, [autoOpen, initialOpen, key])
 
-  return { open, dismiss, toggle, panelId: `guide-${screen}` }
+  return { open, dismiss, show, toggle, panelId: `guide-${screen}` }
 }

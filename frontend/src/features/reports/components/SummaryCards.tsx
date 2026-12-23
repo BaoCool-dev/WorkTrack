@@ -20,6 +20,7 @@ export function SummaryCards({ summary, storyPointHours }: SummaryCardsProps) {
   return (
     <div className="grid grid-cols-5 gap-3">
       <StatCard
+        tour="compliance-card"
         title={t.compliance}
         value={formatPercent(compliance.percent)}
         note={
@@ -43,7 +44,7 @@ export function SummaryCards({ summary, storyPointHours }: SummaryCardsProps) {
             </span>
             {storyPointHours !== undefined && (
               <>
-                <span className="num text-ink-faint">
+                <span data-tour="sp-rate" className="num text-ink-faint">
                   {t.spRate(formatNumber(storyPointHours))}
                 </span>
                 {/* SUS vòng 1: chữ thấy ngay thay cho tooltip title (bàn phím/cảm ứng không mở được title). */}

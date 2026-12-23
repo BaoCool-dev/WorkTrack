@@ -7,6 +7,14 @@ export const messages = {
   guide: {
     open: 'Hướng dẫn',
     dismiss: 'Đã hiểu',
+    showOnScreen: 'Chỉ trên màn hình',
+    // Nút trong khung "Chỉ trên màn hình" (driver.js).
+    tour: {
+      next: 'Tiếp',
+      prev: 'Quay lại',
+      done: 'Xong',
+      close: 'Đóng',
+    },
   },
   health: {
     title: 'Trạng thái hệ thống',
@@ -1057,6 +1065,63 @@ export const messages = {
         ],
       },
     },
+    // "Chỉ trên màn hình": target = giá trị data-tour trên trang. Chữ cố định (driver.js dùng innerHTML).
+    tour: {
+      member: [
+        {
+          target: 'my-card',
+          title: 'Thẻ việc của bạn',
+          description: 'Thẻ có ảnh đại diện của bạn là việc bạn đang nhận. Bấm thẻ để mở chi tiết.',
+        },
+        {
+          target: 'column-next',
+          title: 'Kéo để đổi trạng thái',
+          description:
+            'Kéo thẻ của bạn sang cột bên cạnh để đổi trạng thái. Cột không nhận thẻ sẽ ghi lý do.',
+        },
+        {
+          target: 'review-column',
+          title: 'Cột Chờ nghiệm thu',
+          description:
+            'Làm xong thì kéo thẻ vào đây, đây là cột cuối của bạn. Quản lý dự án duyệt thì việc mới Hoàn thành.',
+        },
+      ],
+      manager: [
+        {
+          target: 'add-task',
+          title: 'Tạo việc',
+          description: 'Bấm + ở cột đầu tiên để tạo việc và chọn người nhận ngay trong form.',
+        },
+        {
+          target: 'wip-limit',
+          title: 'Giới hạn WIP',
+          description:
+            'Số việc cha đang làm tối đa của mỗi người trong dự án. Việc con không tính vào WIP.',
+        },
+        {
+          target: 'review-column',
+          title: 'Cột Chờ nghiệm thu',
+          description: 'Mở thẻ ở cột này để Nghiệm thu hoặc Từ chối (kèm lý do).',
+        },
+      ],
+      viewer: [
+        {
+          target: 'role-note',
+          title: 'Chế độ chỉ xem',
+          description: 'Bạn chỉ xem bảng này, không kéo thẻ được.',
+        },
+        {
+          target: 'card',
+          title: 'Mở chi tiết',
+          description: 'Bấm vào thẻ để mở chi tiết việc.',
+        },
+        {
+          target: 'overdue',
+          title: 'Việc quá hạn',
+          description: 'Thẻ trễ hạn có chữ "Quá hạn N ngày" màu đỏ.',
+        },
+      ],
+    },
     dropHere: 'Thả vào đây',
     dragHandle: (title: string) => `Kéo thẻ ${title}`,
     sp: (n: number) => `${String(n)} SP`,
@@ -1135,6 +1200,36 @@ export const messages = {
     },
   },
   reports: {
+    guide: {
+      title: 'Cách đọc Báo cáo hiệu suất',
+      steps: [
+        'Chọn dự án và chu kỳ cần xem.',
+        'Thẻ Tỷ lệ đúng hạn cho biết bao nhiêu việc đã xong đúng hạn.',
+        'Bảng theo người xếp người lệch giờ nhiều nhất lên đầu. Cột Mức giờ cho biết có vượt định mức không.',
+      ],
+    },
+    tour: [
+      {
+        target: 'report-filters',
+        title: 'Chọn dự án và chu kỳ',
+        description: 'Chọn dự án và chu kỳ cần xem. Số liệu bên dưới đổi theo lựa chọn.',
+      },
+      {
+        target: 'compliance-card',
+        title: 'Tỷ lệ đúng hạn',
+        description: 'Tỷ lệ việc xong đúng hạn, tính trên mọi việc đã hoàn thành.',
+      },
+      {
+        target: 'assignee-table',
+        title: 'Bảng theo người',
+        description: 'Người lệch giờ nhiều nhất (vượt hoặc thiếu) xếp trên cùng.',
+      },
+      {
+        target: 'hours-level-col',
+        title: 'Cột Mức giờ',
+        description: 'Ký hiệu kèm chữ: Trong định mức, Vượt nhẹ hoặc Vượt nặng.',
+      },
+    ],
     // Cùng chữ với mục menu và breadcrumb (#21) để người dùng thấy một tên cho một màn.
     title: 'Báo cáo hiệu suất',
     projectSelect: 'Dự án',
@@ -1217,6 +1312,33 @@ export const messages = {
       open: 'Chưa xong',
     },
     company: {
+      guide: {
+        title: 'Cách đọc Dashboard công ty',
+        steps: [
+          'Biểu đồ dự án xếp tỷ lệ đúng hạn thấp nhất lên đầu. Bấm một hàng để mở dự án.',
+          'Thẻ Giờ ghi "1 Story Point = X giờ": giờ dự kiến tính theo hệ số này.',
+          'Muốn xem giờ của từng người, mở Báo cáo hiệu suất trên menu.',
+        ],
+      },
+      tour: [
+        {
+          target: 'project-chart',
+          title: 'Dự án cần chú ý',
+          description: 'Dự án có tỷ lệ đúng hạn thấp nhất xếp trên cùng. Bấm một hàng để mở dự án.',
+        },
+        {
+          target: 'sp-rate',
+          title: 'Hệ số Story Point',
+          description:
+            'Cho biết 1 Story Point bằng bao nhiêu giờ dự kiến. Giờ dự kiến tính theo hệ số lúc đặt Story Point.',
+        },
+        {
+          target: 'nav:/reports',
+          title: 'Giờ của từng người',
+          description:
+            'Dashboard này không có số liệu từng người. Mở Báo cáo hiệu suất để xem giờ của từng người.',
+        },
+      ],
       title: 'Dashboard công ty',
       readOnly: 'Màn hình này chỉ để theo dõi',
       readOnlyDetail:

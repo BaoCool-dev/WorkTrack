@@ -1,10 +1,20 @@
 import { BarChart3, FolderOpen, Lock } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { activeSprintOf, SprintSelect, useProjects, useSprints } from '@/features/projects'
 import { useSettings } from '@/features/tasks'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
-import { EmptyState, ErrorState, Select, TableSkeleton } from '@/shared/ui'
+import {
+  EmptyState,
+  ErrorState,
+  GuideButton,
+  GuidePanel,
+  Select,
+  TableSkeleton,
+  useGuide,
+  useGuideTour,
+} from '@/shared/ui'
+import { useAuth } from '@/features/auth'
 import { useProjectReport } from '../api/queries'
 import { AssigneeHoursChart, ComplianceDonut } from './ReportCharts'
 import { AssigneeTable } from './ReportTables'
@@ -42,6 +52,11 @@ export function ProjectReportView() {
   const report = useProjectReport(projectId, query, sprintsSettled && (sprintId !== '' || valid))
   // Server trả PERIOD_INVALID cũng hiện dưới ô, cùng câu với lỗi phía giao diện.
   const periodInvalid = sprintId === '' && (!valid || isPeriodInvalid(report.error))
+  const { user } = useAuth()
+  // Màn này KHÔNG tự hiện hướng dẫn: chỉ mở khi bấm "?".
+  const guide = useGuide('reports', user?.id ?? '', { autoOpen: false })
+  const guideButtonRef = useRef<HTMLButtonElement>(null)
+  const runTour = useGuideTour(guideButtonRef)
 
   let content
   if (projects.isError && !projects.data)
@@ -65,11 +80,29 @@ export function ProjectReportView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-baseline gap-3">
+      <header className="flex items-center gap-2">
         <h1 className="text-lg font-bold text-ink">{t.title}</h1>
+        <GuideButton
+          ref={guideButtonRef}
+          open={guide.open}
+          panelId={guide.panelId}
+          onToggle={guide.toggle}
+        />
       </header>
+      {guide.open && (
+        <GuidePanel
+          id={guide.panelId}
+          title={t.guide.title}
+          steps={t.guide.steps}
+          onDismiss={guide.dismiss}
+          onShowOnScreen={() => {
+            guide.dismiss()
+            void runTour(t.tour, guide.show)
+          }}
+        />
+      )}
       {items.length > 0 && (
-        <div className="flex items-start gap-3">
+        <div data-tour="report-filters" className="flex items-start gap-3">
           <div className="w-72">
             <Select
               label={t.projectSelect}
@@ -142,7 +175,9 @@ function ReportBody({
       </div>
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-semibold text-ink">{t.assigneesTitle}</h2>
-        <AssigneeTable assignees={assignees} />
+        <div data-tour="assignee-table">
+          <AssigneeTable assignees={assignees} />
+        </div>
       </section>
     </div>
   )

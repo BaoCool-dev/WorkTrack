@@ -6,6 +6,19 @@ import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 import { makeProjectReport } from '../test-data'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+
+// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+const driverMock = vi.hoisted(() =>
+  vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
+)
+vi.mock('driver.js', () => ({ driver: driverMock }))
+vi.mock('driver.js/dist/driver.css', () => ({}))
+const tourTargets = () =>
+  (
+    driverMock.mock.calls.at(-1) as unknown as [{ steps: { element: string }[] }] | undefined
+  )?.[0].steps.map((s) => s.element) ?? []
 
 const t = messages.reports
 
@@ -288,4 +301,32 @@ describe('CEO xem Báo cáo hiệu suất (chỉ xem)', () => {
       within(main).queryByRole('button', { name: /Tạo|Sửa|Xóa|Lưu|Nghiệm thu|Log/ }),
     ).not.toBeInTheDocument()
   })
+})
+
+describe('Hướng dẫn Báo cáo hiệu suất (SUS vòng 1)', () => {
+  it.each(['manager', 'ceo'] as const)(
+    '%s: không tự hiện; "?" mở panel; "Chỉ trên màn hình" tô bộ lọc, thẻ đúng hạn, bảng và cột Mức giờ',
+    async (role) => {
+      driverMock.mockClear()
+      mockProjects()
+      mockReport(() => HttpResponse.json(makeProjectReport()))
+      current = renderApp('/reports', role).session
+      await screen.findByRole('table', { name: t.assigneesTable })
+      expect(screen.queryByRole('region', { name: t.guide.title })).not.toBeInTheDocument()
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('button', { name: messages.guide.open }))
+      const panel = screen.getByRole('region', { name: t.guide.title })
+      for (const step of t.guide.steps) expect(within(panel).getByText(step)).toBeInTheDocument()
+      await user.click(within(panel).getByRole('button', { name: messages.guide.showOnScreen }))
+      await waitFor(() => {
+        expect(driverMock).toHaveBeenCalledOnce()
+      })
+      expect(tourTargets()).toEqual([
+        '[data-tour="report-filters"]',
+        '[data-tour="compliance-card"]',
+        '[data-tour="assignee-table"]',
+        '[data-tour="hours-level-col"]',
+      ])
+    },
+  )
 })

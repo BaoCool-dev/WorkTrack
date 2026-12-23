@@ -10,7 +10,7 @@ import {
   type CollisionDetection,
 } from '@dnd-kit/core'
 import { Eye } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useAuth } from '@/features/auth'
@@ -23,6 +23,7 @@ import {
 } from '@/features/projects'
 import {
   ProjectClosedNote,
+  reviewColumnId,
   TaskDetailDialog,
   TaskFormDialog,
   useCreateTask,
@@ -39,6 +40,7 @@ import {
   GuidePanel,
   Skeleton,
   useGuide,
+  useGuideTour,
 } from '@/shared/ui'
 
 import { useBoardTasks } from '../api/queries'
@@ -126,6 +128,13 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
   const navigate = useNavigate()
   const guide = useGuide('kanban', viewerId)
   const guideText = t.guide[boardRole ?? 'viewer']
+  const guideButtonRef = useRef<HTMLButtonElement>(null)
+  const runTour = useGuideTour(guideButtonRef)
+  const showOnScreen = () => {
+    // Đóng panel (coi như đã xem) rồi mới tô sáng; tải lỗi hoặc không còn bước nào → mở lại panel.
+    guide.dismiss()
+    void runTour(t.tour[boardRole ?? 'viewer'], guide.show)
+  }
 
   const [filters, setFilters] = useState<BoardFilters>(NO_FILTERS)
   const [wipPerson, setWipPerson] = useState<{ id: string; name: string } | null>(null)
@@ -136,6 +145,7 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
   const [shown, setShown] = useState<Record<string, number>>({})
 
   const columns = [...board.columns].sort((a, b) => a.position - b.position)
+  const reviewColumn = reviewColumnId(columns)
   const drag = useBoardDrag({
     projectId: project.id,
     tasks,
@@ -174,16 +184,23 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
           )}
           {/* H5: dự án đã đóng thì server khóa cả WIP (PROJECT_CLOSED) → khóa ô, nêu lý do cạnh ô. */}
           {canManagePerm && (
-            <WipLimitControl
-              key={project.wipLimit}
-              project={project}
-              lockedReason={
-                closed ? t.wip.lockedClosed(messages.projects.status[project.status]) : undefined
-              }
-            />
+            <div data-tour="wip-limit" className="flex">
+              <WipLimitControl
+                key={project.wipLimit}
+                project={project}
+                lockedReason={
+                  closed ? t.wip.lockedClosed(messages.projects.status[project.status]) : undefined
+                }
+              />
+            </div>
           )}
           <LiveIndicator status={socket.status} viewers={viewers} />
-          <GuideButton open={guide.open} panelId={guide.panelId} onToggle={guide.toggle} />
+          <GuideButton
+            ref={guideButtonRef}
+            open={guide.open}
+            panelId={guide.panelId}
+            onToggle={guide.toggle}
+          />
         </div>
       </div>
 
@@ -193,6 +210,7 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
           title={guideText.title}
           steps={guideText.steps}
           onDismiss={guide.dismiss}
+          onShowOnScreen={showOnScreen}
         />
       )}
 
@@ -256,6 +274,13 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
                     column={col}
                     count={cards.length}
                     dropState={drag.dropStateFor(col.id)}
+                    tour={
+                      col.id === reviewColumn
+                        ? 'review-column'
+                        : i === 1
+                          ? 'column-next'
+                          : undefined
+                    }
                     // Việc mới luôn vào cột đầu (Backlog) nên chỉ cột đầu có nút "+".
                     onAdd={
                       canManage && i === 0
@@ -272,6 +297,7 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
                         draggable={!closed && canDragTask(boardRole, viewerId, task)}
                         onOpen={setOpened}
                         tones={tones}
+                        tour={task.assignee?.id === viewerId ? 'my-card' : 'card'}
                       />
                     ))}
                     {cards.length === 0 && (
@@ -361,7 +387,7 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
 function RoleNote({ boardRole }: { boardRole: BoardRole }) {
   if (boardRole === 'manager') return null
   return (
-    <p className="flex items-center gap-1.5 text-sm text-ink-muted">
+    <p data-tour="role-note" className="flex items-center gap-1.5 text-sm text-ink-muted">
       <Eye size={14} strokeWidth={2} aria-hidden />
       {boardRole === 'member' ? t.memberHint : t.readOnly}
     </p>

@@ -14,6 +14,17 @@ import { API, server } from '@/test/server'
 import { CARDS_PER_PAGE } from '../model/boardState'
 import { boardTasks, FakeSocket, manyBacklogTasks } from '../test-data'
 
+// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+const driverMock = vi.hoisted(() =>
+  vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
+)
+vi.mock('driver.js', () => ({ driver: driverMock }))
+vi.mock('driver.js/dist/driver.css', () => ({}))
+const tourTargets = () =>
+  (
+    driverMock.mock.calls.at(-1) as unknown as [{ steps: { element: string }[] }] | undefined
+  )?.[0].steps.map((s) => s.element) ?? []
+
 const t = messages.kanban
 const P = `${API}/api/v1/projects/p-1`
 const PATH = '/projects/p-1?tab=board'
@@ -299,6 +310,48 @@ describe('Bộ lọc người nhận dạng danh sách (19/12)', () => {
       await column('Backlog')
       const panel = screen.getByRole('region', { name: guide.title })
       for (const step of guide.steps) expect(within(panel).getByText(step)).toBeInTheDocument()
+    })
+
+    it('nút "?" có aria-expanded, bấm thì đóng/mở panel', async () => {
+      const user = userEvent.setup()
+      setup('manager')
+      await column('Backlog')
+      const toggle = screen.getByRole('button', { name: messages.guide.open })
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await user.click(toggle)
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('region', { name: t.guide.manager.title })).not.toBeInTheDocument()
+      // Chỉ còn một nút hướng dẫn trên bảng (không để hai nút cùng việc).
+      expect(screen.getAllByRole('button', { name: messages.guide.open })).toHaveLength(1)
+    })
+
+    // Bảng mẫu không có cột Chờ nghiệm thu (chỉ 1 cột in_progress)
+    // → bước review-column của Manager và Member phải bị lọc bỏ thay vì chỉ vào chỗ trống.
+    it.each([
+      ['manager', t.guide.manager.title, ['add-task', 'wip-limit']],
+      ['member', t.guide.member.title, ['my-card', 'column-next']],
+      ['ceo', t.guide.viewer.title, ['role-note', 'card', 'overdue']],
+    ] as const)(
+      '%s: "Chỉ trên màn hình" đóng panel, chạy đúng bước theo vai trò, bỏ bước thiếu phần tử',
+      async (role, title, targets) => {
+        driverMock.mockClear()
+        const user = userEvent.setup()
+        setup(role)
+        await column('Backlog')
+        await user.click(screen.getByRole('button', { name: messages.guide.showOnScreen }))
+        await waitFor(() => {
+          expect(driverMock).toHaveBeenCalledOnce()
+        })
+        expect(tourTargets()).toEqual(targets.map((x) => `[data-tour="${x}"]`))
+        expect(screen.queryByRole('region', { name: title })).not.toBeInTheDocument()
+      },
+    )
+
+    it('không bao giờ tự chạy tour khi vào bảng', async () => {
+      driverMock.mockClear()
+      setup('member')
+      await column('Backlog')
+      expect(driverMock).not.toHaveBeenCalled()
     })
   })
 })
