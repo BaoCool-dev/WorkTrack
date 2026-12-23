@@ -162,7 +162,7 @@ describe('Công việc con trong chi tiết công việc (CF-07)', () => {
       mockAll({ subtasks: [makeSubtask({ assignee: ME, loggedMinutes: 90 })] })
       const { dialog } = await openDetail()
       const list = await within(dialog).findByRole('list', { name: ts.listLabel })
-      expect(within(list).getByText(ME.name)).toBeInTheDocument()
+      expect(within(list).getByRole('img', { name: ME.name })).toBeInTheDocument()
       expect(within(list).getByText(ts.logged('1,5h'))).toBeInTheDocument()
     })
 

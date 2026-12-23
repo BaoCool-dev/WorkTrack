@@ -28,6 +28,8 @@ const t = messages.tasks.timeLog
 export interface LogTimeDialogProps {
   /** Công việc đang mở; nếu là việc cha thì được chọn ghi vào một việc con. */
   task: Task
+  /** Việc được chọn sẵn trong ô Công việc (mở từ nút đồng hồ của một việc con); mặc định là `task`. */
+  initialTargetId?: string
   /** Đóng hộp Log giờ, trở về chi tiết công việc. */
   onClose: () => void
 }
@@ -36,7 +38,7 @@ export interface LogTimeDialogProps {
  * Hộp Log giờ (CF-08). Kiểm tra ở client chỉ để báo lỗi sớm — server kiểm lại toàn bộ
  * (phút 1..1440, ngày làm, quyền, việc đã hoàn thành quá 24 giờ).
  */
-export function LogTimeDialog({ task, onClose }: LogTimeDialogProps) {
+export function LogTimeDialog({ task, initialTargetId = task.id, onClose }: LogTimeDialogProps) {
   const isParent = task.parentId === null
   const subtasks = useSubtasks(task.id, isParent)
   const create = useCreateTimeLog(task)
@@ -44,7 +46,7 @@ export function LogTimeDialog({ task, onClose }: LogTimeDialogProps) {
   const noteId = useId()
   const today = todayValue()
 
-  const [targetId, setTargetId] = useState(task.id)
+  const [targetId, setTargetId] = useState(initialTargetId)
   const [workDate, setWorkDate] = useState(today)
   const [hours, setHours] = useState('')
   const [note, setNote] = useState('')
@@ -68,7 +70,10 @@ export function LogTimeDialog({ task, onClose }: LogTimeDialogProps) {
   // Nguyên tắc 5: đã nhập gì đó thì hỏi "Bỏ thay đổi chưa lưu?" trước khi đóng.
   const isDirty =
     !closed &&
-    (hours.trim() !== '' || note.trim() !== '' || workDate !== today || targetId !== task.id)
+    (hours.trim() !== '' ||
+      note.trim() !== '' ||
+      workDate !== today ||
+      targetId !== initialTargetId)
   const guard = useDiscardGuard(isDirty, onClose)
 
   const submit = async () => {

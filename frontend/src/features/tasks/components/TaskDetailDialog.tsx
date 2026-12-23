@@ -82,10 +82,11 @@ export function TaskDetailDialog({
   const toast = useToast()
   const { user } = useAuth()
   const [editing, setEditing] = useState(false)
-  const [logging, setLogging] = useState(false)
-  // Đóng hộp Log giờ (Hủy hoặc lưu xong) → quay lại chi tiết này, focus về nút "Log giờ".
-  const [backFromLog, setBackFromLog] = useState(false)
-  const logButtonRef = useRef<HTMLButtonElement>(null)
+  // Id việc đang ghi giờ: chính việc này (nút "Log giờ") hoặc một việc con (nút đồng hồ của dòng đó).
+  const [logTarget, setLogTarget] = useState<string | null>(null)
+  // Đóng hộp Log giờ (Hủy hoặc lưu xong) → quay lại chi tiết này, focus về đúng nút đã bấm.
+  const [backFromLog, setBackFromLog] = useState<string | null>(null)
+  const returnButtonRef = useRef<HTMLButtonElement>(null)
   const [claimError, setClaimError] = useState<string | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
@@ -107,13 +108,14 @@ export function TaskDetailDialog({
     // Log time không bị EnsureOpen chặn (LogTimeDialog tự báo khi việc đã khóa) → dùng quyền gốc.
     (canEditPerm || (owner !== undefined && owner !== null && owner.id === user.id))
 
-  if (logging && task)
+  if (logTarget !== null && task)
     return (
       <LogTimeDialog
         task={task}
+        initialTargetId={logTarget}
         onClose={() => {
-          setLogging(false)
-          setBackFromLog(true)
+          setLogTarget(null)
+          setBackFromLog(logTarget)
         }}
       />
     )
@@ -229,7 +231,16 @@ export function TaskDetailDialog({
             </section>
             {/* Con chỉ 1 cấp: chi tiết của một việc con không có khối việc con. */}
             {task.parentId === null && (
-              <SubtasksSection task={task} canEdit={canEdit} projectClosed={closed} />
+              <SubtasksSection
+                task={task}
+                canEdit={canEdit}
+                projectClosed={closed}
+                canLog={canLog}
+                onLog={setLogTarget}
+                returnFocus={
+                  backFromLog === null ? undefined : { id: backFromLog, ref: returnButtonRef }
+                }
+              />
             )}
             <CommentsSection taskId={task.id} />
           </div>
@@ -295,9 +306,9 @@ export function TaskDetailDialog({
               task={task}
               canLog={canLog}
               projectStatus={projectStatus}
-              logButtonRef={logButtonRef}
+              logButtonRef={backFromLog === task.id ? returnButtonRef : undefined}
               onLog={() => {
-                setLogging(true)
+                setLogTarget(task.id)
               }}
             />
           </div>
@@ -312,7 +323,7 @@ export function TaskDetailDialog({
       size="xl"
       title={task?.title ?? initial.title}
       body={body}
-      initialFocus={backFromLog ? logButtonRef : undefined}
+      initialFocus={backFromLog === null ? undefined : returnButtonRef}
     >
       <Button variant="secondary" onClick={onClose}>
         {t.close}

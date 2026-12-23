@@ -812,6 +812,7 @@ export const messages = {
       removed: 'Đã xóa việc con',
       column: (title: string) => `Cột của việc con ${title}`,
       remove: (title: string) => `Xóa việc con ${title}`,
+      logTime: (title: string) => `Log giờ cho ${title}`,
       removeTitle: (title: string) => `Xóa việc con ${title}?`,
       removeHint: 'Thao tác này không hoàn tác được.',
       removeConfirm: 'Xóa',

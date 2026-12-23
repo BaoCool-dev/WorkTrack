@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import type { Role, Session } from '@/features/auth'
@@ -466,5 +466,82 @@ describe('Log giờ làm mới giờ tuần ở sidebar (CF-08, CF-10)', () => {
     )
     await user.click(within(dialog).getByRole('button', { name: tl.confirm }))
     expect(await screen.findByText(tw.value('0h', '40h'))).toBeInTheDocument()
+  })
+})
+
+describe('Log giờ ngay trên dòng việc con (CF-07, CF-08)', () => {
+  const ts = t.subtasks
+  const SUBS = [
+    makeSubtask({ assignee: ME, loggedMinutes: 30 }),
+    makeSubtask({ id: 's-2', title: 'Viết test đăng nhập', assignee: ME, loggedMinutes: 0 }),
+  ]
+  const task = makeTask({ ...parent, subtaskCount: 2 })
+
+  it('mở hộp với việc con chọn sẵn, gửi đúng id; giờ việc con và tổng việc cha đều đổi, focus về nút', async () => {
+    mockAll({ task })
+    let logged = false
+    let body: unknown
+    server.use(
+      mock.get(`${API}/api/v1/tasks/t-1`, () =>
+        HttpResponse.json(logged ? { ...task, actualMinutes: 960 } : task),
+      ),
+      mock.get(`${API}/api/v1/tasks/t-1/subtasks`, () =>
+        HttpResponse.json({
+          items: SUBS.map((s) => (s.id === 's-2' && logged ? { ...s, loggedMinutes: 90 } : s)),
+        }),
+      ),
+      mock.post(`${API}/api/v1/tasks/:id/time-logs`, async ({ request, params }) => {
+        body = { id: params.id, ...((await request.json()) as object) }
+        logged = true
+        return HttpResponse.json(makeTimeLog({ taskId: 's-2' }), { status: 201 })
+      }),
+    )
+    const { user, dialog } = await openDetail()
+    await user.click(
+      await within(dialog).findByRole('button', { name: ts.logTime('Viết test đăng nhập') }),
+    )
+    const form = await screen.findByRole('dialog', { name: tl.dialogTitle })
+    expect(within(form).getByLabelText(tl.target)).toHaveValue('s-2')
+    await user.type(within(form).getByLabelText(tl.hours), '1,5')
+    await user.type(within(form).getByLabelText(tl.note), 'Viết test')
+    await user.click(within(form).getByRole('button', { name: tl.submit }))
+
+    const back = await screen.findByRole('dialog', { name: task.title })
+    expect(body).toMatchObject({ id: 's-2', minutes: 90 })
+    expect(await within(back).findByText(ts.logged('1,5h'))).toBeInTheDocument()
+    expect(within(back).getByText(ts.logged('0,5h'))).toBeInTheDocument()
+    expect(await within(back).findByText('16/16h')).toBeInTheDocument()
+    expect(
+      within(back).getByRole('button', { name: ts.logTime('Viết test đăng nhập') }),
+    ).toHaveFocus()
+  })
+
+  it('mở rồi Hủy: không hỏi bỏ thay đổi (việc chọn sẵn không tính là đã sửa), focus về đúng nút', async () => {
+    mockAll({ task, subtasks: SUBS })
+    const { user, dialog } = await openDetail()
+    const name = ts.logTime(SUBS[0]?.title ?? '')
+    await user.click(await within(dialog).findByRole('button', { name }))
+    const form = await screen.findByRole('dialog', { name: tl.dialogTitle })
+    await user.click(within(form).getByRole('button', { name: tl.cancelDialog }))
+    expect(await screen.findByRole('button', { name })).toHaveFocus()
+  })
+
+  it('không được log giờ, hoặc việc đã khóa: không thấy nút đồng hồ', async () => {
+    const logButtons = (el: HTMLElement) =>
+      within(el).queryAllByRole('button', { name: /^Log giờ cho / })
+    const other = { id: 'u-x', name: 'Lê Minh' }
+    mockAll({ task: { ...task, assignee: other }, subtasks: SUBS })
+    const first = await openDetail()
+    await within(first.dialog).findByText('Viết test đăng nhập')
+    await within(first.dialog).findByText(tl.emptyTitle)
+    expect(logButtons(first.dialog)).toHaveLength(0)
+    current?.dispose()
+    cleanup()
+
+    mockAll({ task, subtasks: SUBS, closed: true })
+    const second = await openDetail()
+    await within(second.dialog).findByText('Viết test đăng nhập')
+    await within(second.dialog).findByText(tl.closedReason)
+    expect(logButtons(second.dialog)).toHaveLength(0)
   })
 })
