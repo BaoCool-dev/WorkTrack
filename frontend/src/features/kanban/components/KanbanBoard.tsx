@@ -31,7 +31,15 @@ import {
 } from '@/features/tasks'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
-import { Button, EmptyState, ErrorState, Skeleton } from '@/shared/ui'
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  GuideButton,
+  GuidePanel,
+  Skeleton,
+  useGuide,
+} from '@/shared/ui'
 
 import { useBoardTasks } from '../api/queries'
 import { useBoardDrag } from '../hooks/useBoardDrag'
@@ -116,6 +124,8 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
   const tones = useLabelTones(project.id)
   const create = useCreateTask(project.id)
   const navigate = useNavigate()
+  const guide = useGuide('kanban', viewerId)
+  const guideText = t.guide[boardRole ?? 'viewer']
 
   const [filters, setFilters] = useState<BoardFilters>(NO_FILTERS)
   const [wipPerson, setWipPerson] = useState<{ id: string; name: string } | null>(null)
@@ -142,7 +152,7 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
     useSensor(KeyboardSensor),
   )
 
-  const announcements = boardAnnouncements(tasks, columns)
+  const announcements = boardAnnouncements(tasks, columns, drag.blockedReason)
   const visible = filterTasks(tasks, filters)
   const nameOf = new Map((members.data ?? []).map((m) => [m.userId, m.fullName]))
   const viewers = socket.presence.map((id) => nameOf.get(id) ?? t.unassigned)
@@ -173,12 +183,26 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
             />
           )}
           <LiveIndicator status={socket.status} viewers={viewers} />
+          <GuideButton open={guide.open} panelId={guide.panelId} onToggle={guide.toggle} />
         </div>
       </div>
 
+      {guide.open && (
+        <GuidePanel
+          id={guide.panelId}
+          title={guideText.title}
+          steps={guideText.steps}
+          onDismiss={guide.dismiss}
+        />
+      )}
+
       {socket.status === 'lost' && <DisconnectBanner />}
       {drag.saveError && <SaveErrorBanner message={drag.saveError} onDismiss={drag.dismissError} />}
-      {closed ? <ProjectClosedNote status={project.status} /> : <RoleNote boardRole={boardRole} />}
+      {closed ? (
+        <ProjectClosedNote status={project.status} />
+      ) : (
+        !guide.open && <RoleNote boardRole={boardRole} />
+      )}
       {tasks.length >= BOARD_MAX_TASKS && <BoardCappedBanner max={BOARD_MAX_TASKS} />}
 
       {tasks.length === 0 ? (

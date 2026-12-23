@@ -95,6 +95,7 @@ describe('Trang của tôi (S03)', () => {
       .map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual([
       '/projects',
+      '/reports',
       '/company',
       '/admin/users',
       '/admin/departments',

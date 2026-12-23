@@ -65,14 +65,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role={t.tone === 'error' ? 'alert' : undefined}
-            className={`flex max-w-90 items-center gap-2 truncate rounded-md px-3 py-2 text-sm text-white shadow-overlay ${t.tone === 'error' ? 'bg-bad' : 'bg-ink'}`}
+            className={`flex max-w-120 items-center gap-2 truncate rounded-md px-3 py-2 text-sm text-white shadow-overlay ${t.tone === 'error' ? 'bg-bad' : 'bg-ink'}`}
           >
             {t.tone === 'error' ? (
               <TriangleAlert size={14} strokeWidth={2} aria-hidden className="shrink-0" />
             ) : (
               <Check size={14} strokeWidth={2} aria-hidden className="shrink-0" />
             )}
-            <span className="truncate">{t.message}</span>
+            {/* Rộng 480px để lý do chặn kéo thả đọc hết trong một dòng (§10); dài hơn nữa thì xem title. */}
+            <span className="truncate" title={t.message}>
+              {t.message}
+            </span>
             {t.action && (
               <button
                 type="button"

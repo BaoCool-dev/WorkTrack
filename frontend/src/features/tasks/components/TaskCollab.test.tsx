@@ -327,3 +327,28 @@ describe('Bình luận trong chi tiết công việc (CF-07)', () => {
     expect(await within(dialog).findByText(tc.loadError)).toBeInTheDocument()
   })
 })
+
+// Đợt chốt UI: hộp chi tiết chia 2 cột từ 1024px — chỉ đổi cách xếp, không mất khối nào.
+describe('Bố cục hộp chi tiết công việc', () => {
+  it.each<Role>(['member', 'manager'])(
+    '%s: đủ khối nội dung và thuộc tính; Esc đóng, focus về nút mở',
+    async (role) => {
+      mockAll({ subtasks: [makeSubtask({ assignee: ME })], comments: [makeComment()] })
+      const { user, dialog } = await openDetail(role)
+      for (const heading of [t.detail.description, ts.title, tc.title, t.timeLog.title])
+        expect(await within(dialog).findByRole('heading', { name: heading })).toBeInTheDocument()
+      for (const label of [
+        t.detail.column,
+        t.detail.assignee,
+        t.detail.storyPoint,
+        t.detail.dueDate,
+      ])
+        expect(within(dialog).getByText(label)).toBeInTheDocument()
+      expect(await within(dialog).findByText('Viết handler đăng nhập')).toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: t.detail.close })).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: t.list.open(parent.title) })).toHaveFocus()
+    },
+  )
+})

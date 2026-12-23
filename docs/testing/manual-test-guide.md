@@ -1201,7 +1201,7 @@ Quyền: Manager phụ trách dự án và CEO xem báo cáo dự án; Member �
 5. Đăng nhập CEO, mở **Dashboard toàn công ty**.
    - Mong đợi: khối thông tin "Màn hình này chỉ để theo dõi"; thẻ tổng toàn công ty; "Dự án theo trạng thái"; bảng "Các dự án" (Manager, ngày kết thúc, tuân thủ, giờ).
    - Không có nút tạo / sửa / xóa nào.
-6. CEO mở **Báo cáo hiệu suất** của một dự án bất kỳ → xem được.
+6. CEO mở **Báo cáo hiệu suất** ở sidebar, chọn một dự án bất kỳ (kể cả dự án không tham gia) → xem được bảng giờ theo từng người, không có nút tạo / sửa / xóa (23/12/2026: trước đó menu chỉ mở cho `dashboard.team.view`, nay mở thêm cho `projects.view_all`).
 7. Member và Admin không thấy mục **Báo cáo hiệu suất** / **Dashboard toàn công ty**. Gõ thẳng `/reports` hoặc `/company` → màn hình không có quyền.
 
 **Bằng curl** (cần `H`, `$API` ở §2.2; `SEED_PID` ở §4.3 bước 1):

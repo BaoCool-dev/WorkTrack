@@ -44,7 +44,7 @@ describe('Báo cáo dự án (CF-10)', () => {
     expect(within(people).getByText(t.unassigned)).toBeInTheDocument()
     expect(screen.getAllByRole('table')).toHaveLength(1)
     expect(screen.queryByText('Trang đăng nhập')).not.toBeInTheDocument()
-    expect(screen.getByText(t.cards.compliance)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: t.cards.compliance })).toBeInTheDocument()
     const hours = screen.getByRole('img', { name: new RegExp(`^${t.hoursChart}`) })
     expect(hours.getAttribute('aria-label')).toContain('Đỗ Thu Hà')
     const donut = screen.getByRole('img', { name: new RegExp(`^${t.complianceChart}`) })
@@ -268,5 +268,24 @@ describe('Báo cáo theo chu kỳ (CF13)', () => {
     await screen.findByRole('table', { name: t.assigneesTable })
     expect(screen.queryByLabelText(t.sprint.label)).not.toBeInTheDocument()
     expect(screen.getByLabelText(t.period.from)).toBeInTheDocument()
+  })
+})
+
+describe('CEO xem Báo cáo hiệu suất (chỉ xem)', () => {
+  it('CEO chọn được mọi dự án, thấy bảng theo người và không có nút ghi', async () => {
+    mockProjects(2)
+    server.use(
+      mock.get(`${API}/api/v1/projects/p-2/reports`, () => HttpResponse.json(makeProjectReport())),
+    )
+    current = renderApp('/reports', 'ceo').session
+    const select = await screen.findByLabelText(t.projectSelect)
+    expect(within(select).getByRole('option', { name: 'Dự án 1' })).toBeInTheDocument()
+    fireEvent.change(select, { target: { value: 'p-2' } })
+    const people = await screen.findByRole('table', { name: t.assigneesTable })
+    expect(within(people).getByText('Đỗ Thu Hà')).toBeInTheDocument()
+    const main = screen.getByRole('main')
+    expect(
+      within(main).queryByRole('button', { name: /Tạo|Sửa|Xóa|Lưu|Nghiệm thu|Log/ }),
+    ).not.toBeInTheDocument()
   })
 })

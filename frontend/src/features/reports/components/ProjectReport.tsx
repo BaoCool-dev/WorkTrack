@@ -1,6 +1,7 @@
 import { BarChart3, FolderOpen, Lock } from 'lucide-react'
 import { useState } from 'react'
 import { activeSprintOf, SprintSelect, useProjects, useSprints } from '@/features/projects'
+import { useSettings } from '@/features/tasks'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
 import { EmptyState, ErrorState, Select, TableSkeleton } from '@/shared/ui'
@@ -18,7 +19,7 @@ function isForbidden(err: unknown): boolean {
   return err instanceof ApiError && (err.status === 403 || err.status === 404)
 }
 
-/** Màn "Báo cáo hiệu suất" (CF-10): Manager chọn dự án mình quản lý để xem báo cáo. */
+/** Màn "Báo cáo hiệu suất" (CF-10): Manager chọn dự án mình quản lý; CEO chọn mọi dự án, chỉ xem. */
 export function ProjectReportView() {
   // Danh sách dự án đã được server lọc theo quyền: Manager chỉ thấy dự án của mình.
   const projects = useProjects({ search: '', status: '', page: 1, pageSize: 100 })
@@ -114,6 +115,7 @@ function ReportBody({
   report: ReturnType<typeof useProjectReport>
   periodInvalid: boolean
 }) {
+  const settings = useSettings()
   if (projectId === '') return <p className="text-sm text-ink-muted">{t.pickProject}</p>
   // Khoảng ngày sai đã báo ngay dưới ô "Đến ngày", không hiện thêm khối lỗi chung.
   if (periodInvalid) return null
@@ -133,7 +135,7 @@ function ReportBody({
     return <EmptyState icon={BarChart3} title={t.emptyTitle} description={t.emptyDescription} />
   return (
     <div className="flex flex-col gap-4">
-      <SummaryCards summary={summary} />
+      <SummaryCards summary={summary} storyPointHours={settings.data?.storyPointHours} />
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
         <ComplianceDonut compliance={summary.compliance} />
         <AssigneeHoursChart assignees={assignees} />

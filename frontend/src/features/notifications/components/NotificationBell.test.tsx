@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import type { Session } from '@/features/auth'
-import { page } from '@/features/tasks/test-data'
+import { makeTask, page } from '@/features/tasks/test-data'
 import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
@@ -41,8 +41,21 @@ function mockBell(count: number, items: AppNotification[]) {
   )
 }
 
-async function openBell(label: string) {
-  const r = renderApp('/my-tasks', 'member')
+function mockTask() {
+  const task = makeTask({
+    id: 't-1',
+    title: 'Thiết kế API đăng nhập',
+    description: 'Mô tả của việc t-1',
+  })
+  server.use(
+    mock.get(`${API}/api/v1/tasks/t-1`, () => HttpResponse.json(task)),
+    mock.get(`${API}/api/v1/tasks/t-1/subtasks`, () => HttpResponse.json({ items: [] })),
+    mock.get(`${API}/api/v1/tasks/t-1/comments`, () => HttpResponse.json(page([]))),
+  )
+}
+
+async function openBell(label: string, role: 'member' | 'manager' = 'member') {
+  const r = renderApp('/my-tasks', role)
   current = r.session
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: label }))
@@ -84,25 +97,103 @@ describe('Chuông thông báo (CF-07)', () => {
     expect(items[1]).not.toHaveTextContent(n.unread)
   })
 
-  it('bấm một thông báo chưa đọc thì đánh dấu đã đọc', async () => {
+  it('bấm thông báo chưa đọc: đánh dấu đã đọc, mở đúng công việc, số chưa đọc giảm', async () => {
+    let unread = 1
     mockBell(1, [makeNotification()])
+    mockTask()
     let marked = ''
     server.use(
+      mock.get(`${BASE}/unread-count`, () => HttpResponse.json({ count: unread })),
       mock.post(`${BASE}/:id/read`, ({ params }) => {
         marked = String(params.id)
+        unread = 0
         return new HttpResponse(null, { status: 204 })
       }),
     )
     const { user, panel } = await openBell(n.bellUnread('1'))
     await user.click(
       await within(panel).findByRole('button', {
-        name: n.markRead(n.text.task_assigned('Trần Bình', 'Thiết kế API đăng nhập')),
+        name: n.openUnread(n.text.task_assigned('Trần Bình', 'Thiết kế API đăng nhập')),
       }),
     )
-    await vi.waitFor(() => {
-      expect(marked).toBe('n-1')
-    })
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(await within(dialog).findByText('Mô tả của việc t-1')).toBeInTheDocument()
+    expect(marked).toBe('n-1')
+    // Sau khi đánh dấu, chuông hỏi lại số chưa đọc ngay, không chờ chu kỳ 30 giây.
+    expect(await screen.findByRole('button', { name: n.bell })).toBeInTheDocument()
   })
+
+  it('bấm thông báo đã đọc vẫn mở công việc, không gọi đánh dấu; Esc đóng và focus về chuông', async () => {
+    mockBell(0, [makeNotification({ read: true })])
+    mockTask()
+    let called = false
+    server.use(
+      mock.post(`${BASE}/:id/read`, () => {
+        called = true
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const { user, panel } = await openBell(n.bell)
+    await user.click(
+      await within(panel).findByRole('button', {
+        name: n.openTask(n.text.task_assigned('Trần Bình', 'Thiết kế API đăng nhập')),
+      }),
+    )
+    await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(screen.queryByRole('region', { name: n.title })).not.toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: n.bell })).toHaveFocus()
+    expect(called).toBe(false)
+  })
+
+  it('công việc không còn xem được (bị gỡ khỏi dự án) thì báo không tìm thấy', async () => {
+    mockBell(0, [makeNotification({ read: true })])
+    server.use(
+      mock.get(`${API}/api/v1/tasks/t-1`, () =>
+        HttpResponse.json({ error: { code: 'TASK_NOT_FOUND', message: 'x' } }, { status: 404 }),
+      ),
+    )
+    const { user, panel } = await openBell(n.bell)
+    await user.click(await within(panel).findByRole('button', { name: /Thiết kế API đăng nhập/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(await within(dialog).findByText(messages.tasks.detail.notFoundTitle)).toBeInTheDocument()
+  })
+
+  it('403 (không còn là thành viên dự án) cũng báo không tìm thấy, không có nút Thử lại vô ích', async () => {
+    mockBell(0, [makeNotification({ read: true })])
+    server.use(
+      mock.get(`${API}/api/v1/tasks/t-1`, () =>
+        HttpResponse.json({ error: { code: 'FORBIDDEN', message: 'x' } }, { status: 403 }),
+      ),
+    )
+    const { user, panel } = await openBell(n.bell)
+    await user.click(await within(panel).findByRole('button', { name: /Thiết kế API đăng nhập/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(await within(dialog).findByText(messages.tasks.detail.notFoundTitle)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: messages.common.retry })).toBeNull()
+  })
+
+  it('Manager: tải dự án lỗi thì báo lỗi có Thử lại, không mở chi tiết ở chế độ chỉ xem', async () => {
+    mockBell(0, [makeNotification({ read: true })])
+    mockTask()
+    server.use(
+      mock.get(`${API}/api/v1/projects/:id`, () =>
+        HttpResponse.json({ error: { code: 'INTERNAL', message: 'x' } }, { status: 500 }),
+      ),
+    )
+    const { user, panel } = await openBell(n.bell, 'manager')
+    await user.click(await within(panel).findByRole('button', { name: /Thiết kế API đăng nhập/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Thiết kế API đăng nhập' })
+    expect(
+      await within(dialog).findByRole(
+        'button',
+        { name: messages.common.retry },
+        { timeout: 15000 },
+      ),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByText('Mô tả của việc t-1')).toBeNull()
+  }, 20000)
 
   it('đánh dấu đọc hết báo toast', async () => {
     mockBell(1, [makeNotification()])

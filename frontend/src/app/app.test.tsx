@@ -51,6 +51,27 @@ describe('Route guard [CF-01]', () => {
     expect(router.state.location.pathname).toBe('/')
   })
 
+  it.each(['admin', 'member'] as const)(
+    '%s gõ thẳng /reports → trạng thái không có quyền',
+    async (role) => {
+      setup('/reports', role)
+      expect(
+        await screen.findByRole('heading', { name: messages.access.forbiddenTitle }),
+      ).toBeInTheDocument()
+    },
+  )
+
+  it.each(['ceo', 'manager'] as const)(
+    '%s vào /reports → thấy màn Báo cáo hiệu suất',
+    async (role) => {
+      setup('/reports', role)
+      expect(
+        await screen.findByRole('heading', { level: 1, name: messages.reports.title }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: messages.access.forbiddenTitle })).toBeNull()
+    },
+  )
+
   it('Admin vào /admin/users → được vào', async () => {
     setup('/admin/users', 'admin')
     expect(await screen.findByRole('heading', { level: 1, name: 'Nhân sự' })).toBeInTheDocument()
@@ -74,7 +95,7 @@ describe('Sidebar theo vai trò [CF-01]', () => {
 
   it.each([
     ['admin', ['Trang của tôi', ...ADMIN_ITEMS]],
-    ['ceo', ['Trang của tôi', 'Dự án', 'Dashboard', ...ADMIN_ITEMS]],
+    ['ceo', ['Trang của tôi', 'Dự án', 'Báo cáo hiệu suất', 'Dashboard', ...ADMIN_ITEMS]],
     ['manager', ['Trang của tôi', 'Dự án', 'Công việc của tôi', 'Báo cáo hiệu suất']],
     ['member', ['Trang của tôi', 'Dự án', 'Công việc của tôi']],
   ] as const)('%s thấy đúng các mục', async (role, expected) => {

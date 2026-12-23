@@ -1,4 +1,5 @@
 import { Building2, Info, Lock } from 'lucide-react'
+import { useSettings } from '@/features/tasks'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
 import { EmptyState, ErrorState, TableSkeleton } from '@/shared/ui'
@@ -61,9 +62,10 @@ export function CompanyDashboardView() {
 }
 
 function CompanyBody({ report }: { report: CompanyReport }) {
+  const settings = useSettings()
   return (
     <div className="flex flex-col gap-4">
-      <SummaryCards summary={report.summary} />
+      <SummaryCards summary={report.summary} storyPointHours={settings.data?.storyPointHours} />
       <div className="grid grid-cols-2 gap-4">
         <ComplianceDonut compliance={report.summary.compliance} />
         <StatusDonut counts={report.statusCounts} />

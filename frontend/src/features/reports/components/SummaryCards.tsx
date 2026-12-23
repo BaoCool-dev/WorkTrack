@@ -7,8 +7,14 @@ import { ProgressBar, StatCard } from './StatCard'
 
 const t = messages.reports.cards
 
+export interface SummaryCardsProps {
+  summary: ReportSummary
+  /** Hệ số giờ/Story Point hiện tại (GET /settings); chưa tải được thì không hiện dòng hệ số. */
+  storyPointHours?: number
+}
+
 /** Năm thẻ số liệu dùng chung cho báo cáo dự án và Dashboard công ty. */
-export function SummaryCards({ summary }: { summary: ReportSummary }) {
+export function SummaryCards({ summary, storyPointHours }: SummaryCardsProps) {
   const { compliance, hours, counts, storyPoints, rework } = summary
   const donePct = counts.total === 0 ? 0 : (counts.done * 100) / counts.total
   return (
@@ -30,9 +36,16 @@ export function SummaryCards({ summary }: { summary: ReportSummary }) {
         title={t.hours}
         value={`${formatMinutesAsHours(hours.actualMinutes)} / ${formatMinutesAsHours(hours.estimatedMinutes)}`}
         note={
-          <span className="inline-flex items-center gap-1.5">
-            <HoursLevelMark level={hours.level} labelled />
-            <span className="num">{t.hoursNote(formatDeviation(hours.deviationMinutes))}</span>
+          <span className="flex flex-col gap-0.5">
+            <span className="inline-flex items-center gap-1.5">
+              <HoursLevelMark level={hours.level} labelled />
+              <span className="num">{t.hoursNote(formatDeviation(hours.deviationMinutes))}</span>
+            </span>
+            {storyPointHours !== undefined && (
+              <span className="num text-ink-faint" title={t.spRateHint}>
+                {t.spRate(formatNumber(storyPointHours))}
+              </span>
+            )}
           </span>
         }
       />

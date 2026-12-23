@@ -15,9 +15,12 @@ const LEVELS: readonly HoursLevel[] = ['ok', 'warn', 'bad']
 export function HoursLevelMark({
   level,
   labelled = false,
+  showText = false,
 }: {
   level: HoursLevel
   labelled?: boolean
+  /** Hiện chữ mức cạnh ký hiệu (bảng báo cáo); chữ đã đọc được nên ký hiệu thành trang trí. */
+  showText?: boolean
 }) {
   const shape =
     level === 'ok' ? (
@@ -27,16 +30,24 @@ export function HoursLevelMark({
     ) : (
       <polygon points="4.5,0.5 8.5,8.5 0.5,8.5" />
     )
-  return (
+  const named = labelled && !showText
+  const mark = (
     <svg
       viewBox="0 0 9 9"
       className={cn('size-2.25 shrink-0 fill-current', toneClass[level])}
-      role={labelled ? 'img' : undefined}
-      aria-label={labelled ? t[level] : undefined}
-      aria-hidden={labelled ? undefined : true}
+      role={named ? 'img' : undefined}
+      aria-label={named ? t[level] : undefined}
+      aria-hidden={named ? undefined : true}
     >
       {shape}
     </svg>
+  )
+  if (!showText) return mark
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm text-ink-muted">
+      {mark}
+      {t[level]}
+    </span>
   )
 }
 

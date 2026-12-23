@@ -41,4 +41,23 @@ describe('boardAnnouncements — câu đọc khi kéo thả bằng tiếng Việ
     )
     expect(a.onDragEnd({ active, over: null })).toBe(t.droppedOutside(card.title))
   })
+
+  it('cột bị chặn: đọc lý do và báo thẻ giữ chỗ cũ, không đọc "Đã thả vào cột"', () => {
+    const reason = 'Chỉ Quản lý dự án chuyển việc sang nhóm hoàn thành'
+    const blocked = boardAnnouncements(tasks, columns, (taskId, columnId) =>
+      taskId === card.id && columnId === target.id ? reason : null,
+    )
+    const over = asOver(`col:${target.id}`)
+    expect(blocked.onDragOver({ active, over })).toBe(
+      t.overBlocked(card.title, target.name, reason),
+    )
+    expect(blocked.onDragEnd({ active, over })).toBe(
+      t.droppedBlocked(card.title, target.name, reason),
+    )
+    // Cột khác không bị chặn vẫn đọc như cũ.
+    const first = must(columns[0])
+    expect(blocked.onDragEnd({ active, over: asOver(`col:${first.id}`) })).toBe(
+      t.dropped(card.title, first.name),
+    )
+  })
 })
