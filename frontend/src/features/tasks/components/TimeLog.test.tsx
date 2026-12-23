@@ -106,7 +106,7 @@ describe('Hộp Log giờ (CF-08)', () => {
     await user.type(within(form).getByLabelText(tl.hours), '-2')
     await user.type(within(form).getByLabelText(tl.note), 'Sửa lỗi')
     await user.click(within(form).getByRole('button', { name: tl.submit }))
-    expect(await within(form).findByText(tl.negative)).toBeInTheDocument()
+    expect(await within(form).findByText('Số giờ phải lớn hơn 0.')).toBeInTheDocument()
     expect(within(form).getByLabelText(tl.hours)).toHaveAttribute('aria-invalid', 'true')
     expect(posted).toBe(false)
   })
@@ -148,7 +148,11 @@ describe('Hộp Log giờ (CF-08)', () => {
     })
     expect((body as { workDate: string }).workDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(await screen.findByText(tl.saved)).toBeInTheDocument()
-    expect(await screen.findByRole('dialog', { name: parent.title })).toBeInTheDocument()
+    const detail = await screen.findByRole('dialog', { name: parent.title })
+    // Lưu xong: về đúng chi tiết công việc, focus nằm trên nút "Log giờ".
+    await waitFor(() => {
+      expect(within(detail).getByRole('button', { name: tl.log })).toHaveFocus()
+    })
   })
 
   it('chọn việc con làm đích: gửi vào việc con', async () => {
@@ -378,13 +382,15 @@ describe('Log giờ — báo trước khi không ghi được (R3) [CF-08]', () 
     expect(posted).toBe(false)
   })
 
-  it('form chưa nhập gì: Hủy đóng ngay', async () => {
+  it('form chưa nhập gì: Hủy đóng ngay, về chi tiết và focus nút Log giờ', async () => {
     mockAll()
     const { user, form } = await openLogDialog()
     await user.click(within(form).getByRole('button', { name: tl.cancelDialog }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: tl.dialogTitle })).not.toBeInTheDocument()
     })
+    const detail = await screen.findByRole('dialog', { name: parent.title })
+    expect(within(detail).getByRole('button', { name: tl.log })).toHaveFocus()
   })
 
   it('form đã nhập: Hủy hỏi bỏ thay đổi, Tiếp tục sửa giữ dữ liệu', async () => {

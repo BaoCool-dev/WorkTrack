@@ -27,6 +27,8 @@ Chốt giao diện đợt SUS vòng 1 trên nhánh `fix/chot-ui` (chỉ frontend
 
 > (23/12 17:00) Tự kiểm tra toàn bộ giao diện WorkTrack trên máy local bằng dữ liệu demo, thay cho việc tôi thử tay, rồi commit. Tôi cho phép chạy `make seed` và scripts/seed-demo.sql trên CSDL dev, kể cả việc đặt lại mật khẩu 4 tài khoản mẫu. … Bước 2. Thử từng luồng, mỗi mục chụp một ảnh (12 luồng) … Bước 3. Sửa: lỗi frontend nhỏ, rõ nguyên nhân thì sửa, thêm test … Bước 4. Commit: chỉ khi luồng 1, 3, 4, 5 đạt và test xanh. [rút gọn]
 
+> (23/12 17:39) Thêm nút "?" và phần chỉ từng bước ngay trên màn hình cho WorkTrack (React 19, TypeScript, Vite). … ## Phần 1. Sửa nhỏ (trên fix/chot-ui, một commit riêng) 1. Log giờ 0 đang báo "Không được log số giờ âm". Đổi thành câu đúng cho cả 0 và số âm: "Số giờ phải lớn hơn 0." … 2. Từ chi tiết công việc bấm "Log giờ" rồi Hủy hoặc lưu xong: quay lại đúng chi tiết công việc đó, focus về nút "Log giờ". 3. Hộp chi tiết đang mở: tự tải lại bình luận mỗi 30 giây, chỉ khi hộp mở và tab đang hiện. … 4. "1 Story Point = X giờ": bỏ tooltip title, thay bằng dòng chữ nhỏ thấy ngay … 5. Màn không có quyền (messages.ts:115): đổi thành "Trang này không dành cho vai trò của bạn." … 6. Nút "Phân rã bằng AI" khi Admin tắt AI: nếu Manager đọc được trạng thái bật/tắt từ API sẵn có thì khóa nút kèm lý do. Không có API thì bỏ qua và báo. [rút gọn]
+
 ## Nội dung AI tạo ra
 <!-- Liệt kê theo file/phần: AI viết gì. Có thể kèm git diff --stat của commit AI. -->
 **Các phiên trước (22–23/12, chưa commit, gom vào commit này):**
@@ -48,6 +50,14 @@ Chốt giao diện đợt SUS vòng 1 trên nhánh `fix/chot-ui` (chỉ frontend
   5. `shared/lib/messages.ts`: câu hướng dẫn Kanban không khớp giao diện (Manager: "Bấm Tạo công việc… ở form sửa việc" trong khi bảng chỉ có nút "+" và form tạo đã có Người nhận; "khối Nghiệm thu" không tồn tại; Member: "việc Chưa bắt đầu" trong khi thẻ ghi "Chưa giao") → sửa lại cho đúng.
 - Sau `/code-review medium` trên diff: sửa 2 phát hiện ở `features/tasks/components/TaskDetailById.tsx` — (a) Manager mở việc từ chuông thấy tạm trạng thái "chỉ xem" (hoặc mãi mãi nếu tải dự án lỗi) → chờ dự án tải xong, lỗi thì báo lỗi có Thử lại; (b) 403 chỉ hiện "Không tải được" + Thử lại vô ích → 403/404 đều báo không tìm thấy. Thêm 2 test trong `NotificationBell.test.tsx`. Phát hiện thứ 3 (dự án đã đóng vẫn hiện nút ghi) là báo nhầm: DTO công việc đã có `projectStatus` (`task_handler.go:90`) và `TaskDetailDialog.tsx:74` dùng nó khi không truyền prop — không sửa.
 
+**Phiên 23/12 17:39 — Phần 1, sửa nhỏ sau SUS vòng 1 (commit riêng):**
+- `shared/lib/messages.ts`, `tasks/model/timeLogForm.ts`, `docs/design/design-system.md` §7: lỗi số giờ 0/âm đổi thành "Số giờ phải lớn hơn 0."; test `timeLogForm.test.ts`, `TimeLog.test.tsx` kiểm câu nguyên văn.
+- `shared/ui/Dialog.tsx` (prop `initialFocus`), `TimeLogSection.tsx` (`logButtonRef`), `TaskDetailDialog.tsx`: Hủy hoặc lưu xong hộp Log giờ → về đúng chi tiết công việc, focus nút "Log giờ"; 2 test trong `TimeLog.test.tsx`.
+- `tasks/api/queries.ts`: `useComments` tự tải lại mỗi 30 giây (`COMMENT_POLL_MS`), `refetchIntervalInBackground: false` (tab ẩn không tải); chỉ chạy khi hộp chi tiết mở vì chỉ `CommentsSection` dùng; ô nhập là state riêng nên không mất chữ. Test trong `api/queries.test.tsx`.
+- `reports/components/SummaryCards.tsx`: bỏ `title`, thêm dòng chữ nhỏ "Giờ dự kiến tính theo hệ số lúc đặt Story Point"; sửa test `CompanyDashboard.test.tsx`.
+- `auth/components/ForbiddenState.tsx` + `messages.ts`: câu chung "Trang này không dành cho vai trò của bạn." cho mọi vai trò, giữ nút "Về trang của tôi"; sửa test `app.test.tsx`.
+- Mục 6 (khóa nút "Phân rã bằng AI" khi AI tắt): **không làm** — `GET /settings/ai` cần quyền `ManageSettings` (`backend/internal/application/setting/ai.go:89`), Manager không đọc được; nút vẫn báo lỗi `AI_DISABLED` sau khi bấm như cũ.
+
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
@@ -60,6 +70,7 @@ Chốt giao diện đợt SUS vòng 1 trên nhánh `fix/chot-ui` (chỉ frontend
 | Suýt seed nhầm CSDL: `make seed` đọc `.env` (localhost) sẽ ghi vào PostgreSQL Homebrew, không phải CSDL mà app Docker dùng | Hai PostgreSQL cùng nghe cổng 5432 | `lsof` thấy 2 tiến trình, truy vấn thử cả hai CSDL | Seed bằng cùng lệnh nhưng `DATABASE_URL` trỏ container (qua IP LAN) |
 | Báo nhầm "kéo vào Hoàn thành không có toast lý do" và đọc sai cột của thẻ | Script tạm tính tọa độ thả theo vị trí cố định, khung hướng dẫn đẩy bảng xuống; hàm tìm cột viết sai | Đối chiếu ảnh chụp và bảng `task` trong CSDL, chạy lại riêng thao tác thả | Lấy tọa độ từ tiêu đề cột thật, kiểm tra kết quả bằng CSDL |
 | Code phiên trước trong `TaskDetailById.tsx` hiện sai quyền tạm thời cho Manager và coi 403 là lỗi thử lại được | Chỉ kiểm mã `TASK_NOT_FOUND`; `canEdit` tính từ `useProject` khi chưa tải xong | `/code-review medium` | Chờ dự án tải; 403/404 báo không tìm thấy; thêm test |
+| Test tự tải lại bình luận lần đầu giả lập `setInterval` bằng `vi.useFakeTimers` → không có lần gọi API nào, test đỏ | Giả lập timer làm MSW/fetch và cơ chế chờ của thư viện test không chạy trong jsdom | Chạy riêng `queries.test.tsx` | Kiểm cấu hình observer (`refetchInterval`, `refetchIntervalInBackground`) thay vì đếm theo giờ giả |
 | Lần đầu thử "AI bị tắt" kết luận AI tắt vẫn trả kết quả | Script không bấm nút xác nhận "Tắt Trợ lý AI" nên cấu hình chưa lưu | Truy vấn `ai_setting.enabled` vẫn `t` | Bấm xác nhận, kiểm lại CSDL; sau khi thử thì bật lại |
 
 ## Kiểm chứng
@@ -70,4 +81,4 @@ Chốt giao diện đợt SUS vòng 1 trên nhánh `fix/chot-ui` (chỉ frontend
 - `make lint`: 0 issues (golangci-lint) + eslint + tsc + prettier xanh.
 - `make test`: 26 gói Go ok; Vitest 52 file, 649 test pass (sau khi sửa theo code-review).
 - Thử lại trên trình duyệt: Member và Manager bấm thông báo mở đúng việc; Manager có đủ nút Sửa / Nghiệm thu / Từ chối.
-
+- Phần 1 (23/12 17:44): `npm run lint`, `npm run typecheck` xanh; Vitest 52 file, 650 test pass.

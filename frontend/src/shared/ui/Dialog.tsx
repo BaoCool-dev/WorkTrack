@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 
 export interface DialogProps {
@@ -17,6 +17,8 @@ export interface DialogProps {
   size?: 'md' | 'lg' | 'xl'
   /** Nút ở góc phải-dưới: phụ rồi chính. */
   children?: ReactNode
+  /** Phần tử nhận focus khi mở (vd. quay lại từ hộp con); không có thì focus vào khung hộp. */
+  initialFocus?: RefObject<HTMLElement | null>
 }
 
 /** §5: nền trắng, viền, bo 6, shadow-overlay, padding 18; Escape đóng; trả focus khi đóng. */
@@ -29,20 +31,23 @@ export function Dialog({
   body,
   size = 'md',
   children,
+  initialFocus,
 }: DialogProps) {
   const titleId = useId()
   const descId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
+  const initialFocusRef = useRef(initialFocus)
 
   useEffect(() => {
     onCloseRef.current = onClose
+    initialFocusRef.current = initialFocus
   })
 
   useEffect(() => {
     if (!open) return
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    panelRef.current?.focus()
+    ;(initialFocusRef.current?.current ?? panelRef.current)?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCloseRef.current()
     }

@@ -40,13 +40,13 @@ describe('Route guard [CF-01]', () => {
     ).toBeInTheDocument()
   })
 
-  it('Manager gõ thẳng /admin/users → trạng thái không có quyền nêu vai trò', async () => {
+  it('Manager gõ thẳng /admin/users → trạng thái không có quyền, câu chung', async () => {
     const user = userEvent.setup()
     const { router } = setup('/admin/users', 'manager')
     expect(
       await screen.findByRole('heading', { name: 'Bạn không có quyền xem trang này' }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Vai trò Quản lý dự án/)).toBeInTheDocument()
+    expect(screen.getByText('Trang này không dành cho vai trò của bạn.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Về trang của tôi' }))
     expect(router.state.location.pathname).toBe('/')
   })

@@ -173,10 +173,11 @@ describe('Dashboard công ty — biểu đồ dự án xếp theo tỷ lệ đú
     })
   })
 
-  it('thẻ Giờ ghi hệ số 1 Story Point = X giờ lấy từ cấu hình', async () => {
+  it('thẻ Giờ ghi hệ số 1 Story Point = X giờ kèm dòng giải thích thấy ngay', async () => {
     mockCompany(() => HttpResponse.json(makeCompanyReport()))
     open()
     const rate = await screen.findByText(t.cards.spRate('4'))
-    expect(rate).toHaveAttribute('title', t.cards.spRateHint)
+    expect(rate).not.toHaveAttribute('title')
+    expect(screen.getByText(t.cards.spRateHint)).toBeVisible()
   })
 })

@@ -1,5 +1,5 @@
 import { Clock } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { useAuth } from '@/features/auth'
 import { isProjectClosed, type ProjectStatus } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
@@ -31,6 +31,8 @@ export interface TimeLogSectionProps {
   /** Người dùng được log giờ vào công việc này (server kiểm lại). */
   canLog: boolean
   onLog: () => void
+  /** Gắn vào nút "Log giờ" để hộp chi tiết trả focus về đây khi đóng hộp Log giờ. */
+  logButtonRef?: Ref<HTMLButtonElement>
   /** Trạng thái dự án chứa việc — dự án đã đóng thì server từ chối log/xóa giờ (H6). */
   projectStatus?: ProjectStatus
 }
@@ -39,7 +41,13 @@ export interface TimeLogSectionProps {
  * Giờ làm thực tế (CF-08): tổng giờ so với ước tính kèm ký hiệu mức (B5) và lịch sử log.
  * Giờ thực tế = giờ của chính việc + giờ của các việc con — server tính sẵn (actualMinutes).
  */
-export function TimeLogSection({ task, canLog, onLog, projectStatus }: TimeLogSectionProps) {
+export function TimeLogSection({
+  task,
+  canLog,
+  onLog,
+  logButtonRef,
+  projectStatus,
+}: TimeLogSectionProps) {
   const actual = task.actualMinutes / 60
   const hasEstimate = task.estimatedMinutes !== null
   const est = (task.estimatedMinutes ?? 0) / 60
@@ -71,6 +79,7 @@ export function TimeLogSection({ task, canLog, onLog, projectStatus }: TimeLogSe
         )}
         {canLog && (
           <Button
+            ref={logButtonRef}
             variant="secondary"
             className="ml-auto"
             icon={<Clock aria-hidden className="size-4" />}

@@ -111,8 +111,8 @@ export const messages = {
   },
   access: {
     forbiddenTitle: 'Bạn không có quyền xem trang này',
-    forbiddenReason: (role: string) =>
-      `Vai trò ${role} không được truy cập mục này. Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin.`,
+    // SUS vòng 1: một câu chung cho mọi vai trò, không liệt kê ai được vào.
+    forbiddenReason: 'Trang này không dành cho vai trò của bạn.',
     backToMine: 'Về trang của tôi',
   },
   shell: {
@@ -847,7 +847,7 @@ export const messages = {
       submit: 'Log giờ',
       cancelDialog: 'Hủy',
       saved: 'Đã log giờ',
-      negative: 'Không được log số giờ âm.',
+      negative: 'Số giờ phải lớn hơn 0.',
       hoursInvalid: 'Số giờ không hợp lệ.',
       tooMany: 'Tối đa 24 giờ cho một lần log.',
       // H1: server trả TIME_LOG_DAILY_LIMIT khi tổng giờ của bạn trong ngày đó vượt 24 giờ.

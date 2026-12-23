@@ -42,9 +42,13 @@ export function SummaryCards({ summary, storyPointHours }: SummaryCardsProps) {
               <span className="num">{t.hoursNote(formatDeviation(hours.deviationMinutes))}</span>
             </span>
             {storyPointHours !== undefined && (
-              <span className="num text-ink-faint" title={t.spRateHint}>
-                {t.spRate(formatNumber(storyPointHours))}
-              </span>
+              <>
+                <span className="num text-ink-faint">
+                  {t.spRate(formatNumber(storyPointHours))}
+                </span>
+                {/* SUS vòng 1: chữ thấy ngay thay cho tooltip title (bàn phím/cảm ứng không mở được title). */}
+                <span className="text-ink-faint">{t.spRateHint}</span>
+              </>
             )}
           </span>
         }

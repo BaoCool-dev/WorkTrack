@@ -1,5 +1,5 @@
 import { SearchX } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { AiSuggestAssignees } from '@/features/ai'
 import { useAuth, useCan } from '@/features/auth'
 import { isProjectClosed, statusGroupTone, useBoard, type ProjectStatus } from '@/features/projects'
@@ -83,6 +83,9 @@ export function TaskDetailDialog({
   const { user } = useAuth()
   const [editing, setEditing] = useState(false)
   const [logging, setLogging] = useState(false)
+  // Đóng hộp Log giờ (Hủy hoặc lưu xong) → quay lại chi tiết này, focus về nút "Log giờ".
+  const [backFromLog, setBackFromLog] = useState(false)
+  const logButtonRef = useRef<HTMLButtonElement>(null)
   const [claimError, setClaimError] = useState<string | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
@@ -110,6 +113,7 @@ export function TaskDetailDialog({
         task={task}
         onClose={() => {
           setLogging(false)
+          setBackFromLog(true)
         }}
       />
     )
@@ -291,6 +295,7 @@ export function TaskDetailDialog({
               task={task}
               canLog={canLog}
               projectStatus={projectStatus}
+              logButtonRef={logButtonRef}
               onLog={() => {
                 setLogging(true)
               }}
@@ -301,7 +306,14 @@ export function TaskDetailDialog({
     )
 
   return (
-    <Dialog open onClose={onClose} size="xl" title={task?.title ?? initial.title} body={body}>
+    <Dialog
+      open
+      onClose={onClose}
+      size="xl"
+      title={task?.title ?? initial.title}
+      body={body}
+      initialFocus={backFromLog ? logButtonRef : undefined}
+    >
       <Button variant="secondary" onClick={onClose}>
         {t.close}
       </Button>

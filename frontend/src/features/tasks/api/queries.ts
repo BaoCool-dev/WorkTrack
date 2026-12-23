@@ -227,11 +227,21 @@ export function useDeleteSubtask(parentId: string) {
 
 // ---- CF-07: bình luận ----
 
+/** Hộp chi tiết đang mở thì tự tải lại bình luận sau mỗi khoảng này (SUS vòng 1). */
+export const COMMENT_POLL_MS = 30_000
+
+/**
+ * Chỉ CommentsSection (nằm trong hộp chi tiết) dùng hook này → hộp đóng là dừng tải lại.
+ * refetchIntervalInBackground: false → tab bị ẩn thì không tải. Ô nhập bình luận là state riêng
+ * của form nên tải lại không xóa chữ đang gõ; danh sách giữ key theo id nên không nhảy cuộn.
+ */
 export function useComments(taskId: string, page: number) {
   return useQuery({
     queryKey: taskKeys.commentPage(taskId, page),
     queryFn: () => tasksApi.comments(taskId, page, COMMENT_PAGE_SIZE),
     placeholderData: keepPreviousData,
+    refetchInterval: COMMENT_POLL_MS,
+    refetchIntervalInBackground: false,
   })
 }
 

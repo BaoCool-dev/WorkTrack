@@ -205,7 +205,7 @@ Chú giải ba mức đặt trên thanh công cụ Kanban. Ngưỡng tính trong
 | Không có quyền     | Icon khóa, nêu lý do theo vai trò, nút về trang của tôi                                                                                                                                                                                                                        |
 | Thành công         | Toast (§5)                                                                                                                                                                                                                                                                     |
 | Cảnh báo nghiệp vụ | Hộp thoại: còn việc con chưa xong ("Để sau" / "Vẫn chuyển" màu `warn`); từ chối nghiệm thu (textarea lý do **bắt buộc** + checkbox "Trả thẻ về cột Đang làm và thông báo cho người nhận", nút "Từ chối" màu `bad`)                                                             |
-| Log time sai       | Giờ âm/0 → lỗi dưới ô "Không được log số giờ âm."; Done quá 24h → khối thông tin có icon khóa thay cho form                                                                                                                                                                    |
+| Log time sai       | Giờ âm/0 → lỗi dưới ô "Số giờ phải lớn hơn 0."; Done quá 24h → khối thông tin có icon khóa thay cho form                                                                                                                                                                    |
 
 ## 8. Câu chữ, chuyển động, phím tắt, truy cập
 
