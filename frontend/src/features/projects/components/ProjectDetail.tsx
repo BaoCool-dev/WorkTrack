@@ -149,19 +149,6 @@ export function ProjectDetail({
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-bold text-ink">{p.name}</h1>
         <Badge tone={projectStatusTone[p.status]}>{t.status[p.status]}</Badge>
-        {canManage && (
-          <div className="ml-auto">
-            <Button
-              variant="secondary"
-              icon={<Pencil size={16} strokeWidth={2} aria-hidden />}
-              onClick={() => {
-                setEditing(true)
-              }}
-            >
-              {t.detail.edit}
-            </Button>
-          </div>
-        )}
       </header>
       {!canManage && <p className="text-sm text-ink-muted">{t.detail.readOnly}</p>}
       <div
@@ -195,7 +182,18 @@ export function ProjectDetail({
         })}
       </div>
       <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-${tab}-tab`}>
-        {tab === 'info' && <InfoPanel project={p} />}
+        {tab === 'info' && (
+          <InfoPanel
+            project={p}
+            onEdit={
+              canManage
+                ? () => {
+                    setEditing(true)
+                  }
+                : undefined
+            }
+          />
+        )}
         {tab === 'board' && renderBoard?.(p, canManage)}
         {tab === 'tasks' && renderTasks?.(p, canManage)}
         {/* CF-13: ai xem được dự án đều thấy; panel tự nêu lý do khóa khi dự án đã đóng. */}
@@ -221,7 +219,13 @@ export function ProjectDetail({
   )
 }
 
-function InfoPanel({ project: p }: { project: Project }) {
+interface InfoPanelProps {
+  project: Project
+  /** Chỉ truyền khi người xem là Manager phụ trách; dự án đã đóng vẫn sửa được để đổi trạng thái. */
+  onEdit?: () => void
+}
+
+function InfoPanel({ project: p, onEdit }: InfoPanelProps) {
   const rows: [string, string][] = [
     [t.detail.manager, p.manager.name],
     [t.detail.memberCount, formatNumber(p.memberCount)],
@@ -230,18 +234,35 @@ function InfoPanel({ project: p }: { project: Project }) {
     [t.detail.createdAt, formatTimestampDate(p.createdAt)],
   ]
   return (
-    <div className="grid max-w-3xl grid-cols-[1fr_2fr] gap-6">
-      <dl className="flex flex-col gap-2 rounded-md border border-line bg-surface p-3">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex flex-col">
-            <dt className="text-sm font-semibold text-ink-faint">{k}</dt>
-            <dd className="num text-base text-ink">{v}</dd>
+    <div className="flex flex-col gap-3">
+      <section
+        aria-label={t.detail.tabs.info}
+        className="flex items-start gap-4 rounded-md border border-line bg-surface p-4"
+      >
+        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex min-w-0 flex-col gap-0.5">
+              <dt className="text-sm font-semibold text-ink-faint">{k}</dt>
+              <dd className="num text-base break-words text-ink">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {onEdit && (
+          <div className="shrink-0">
+            <Button
+              variant="secondary"
+              icon={<Pencil size={16} strokeWidth={2} aria-hidden />}
+              onClick={onEdit}
+            >
+              {t.detail.edit}
+            </Button>
           </div>
-        ))}
-      </dl>
-      <section className="flex flex-col gap-1">
+        )}
+      </section>
+      <section className="flex flex-col gap-1 rounded-md border border-line bg-surface p-4">
         <h2 className="text-sm font-semibold text-ink-faint">{t.form.description}</h2>
-        <p className="whitespace-pre-line text-base text-ink">
+        {/* Khoảng 80 ký tự mỗi dòng (1ch = bề rộng số 0, rộng hơn chữ thường nên 62ch ≈ 80 ký tự). */}
+        <p className="max-w-[62ch] text-base break-words whitespace-pre-line text-ink">
           {p.description || <span className="text-ink-muted">{t.detail.noDescription}</span>}
         </p>
       </section>

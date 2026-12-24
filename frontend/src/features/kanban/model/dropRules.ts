@@ -76,11 +76,11 @@ export function checkDrop(i: DropInput): DropCheck {
     return block('no_rule', `Quy trình không cho chuyển từ “${i.from.name}” sang “${i.to.name}”`)
   }
 
-  // R02, D18: việc cha chưa có Story Point không đi từ nhóm todo sang nhóm đang làm
+  // R02, D18: việc cha chưa có Story Point không rời nhóm todo, sang đang làm hay thẳng sang hoàn thành
   // (khớp domain.CheckStoryPointToStart; kiểm sau luật chuyển cột, trước WIP như backend).
-  const starts = i.from.statusGroup === 'todo' && i.to.statusGroup === 'in_progress'
-  if (starts && i.task.parentId === null && i.task.storyPoint === null) {
-    return block('story_point', 'Cần nhập Story Point trước khi bắt đầu')
+  const leavesTodo = i.from.statusGroup === 'todo' && i.to.statusGroup !== 'todo'
+  if (leavesTodo && i.task.parentId === null && i.task.storyPoint === null) {
+    return block('story_point', 'Cần nhập Story Point trước khi bắt đầu hoặc hoàn thành')
   }
 
   if (i.task.assignee && entersWip(i.from, i.to) && i.wipCount >= i.wipLimit) {

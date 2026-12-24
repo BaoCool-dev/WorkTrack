@@ -112,7 +112,7 @@ Một họ font duy nhất: **Be Vietnam Pro** (quyết định 2026-12-15). Tha
 - **Màu nhấn** cho: nút chính, liên kết, mục đang chọn, viền focus, tab đang chọn (gạch chân 2px), vùng thả hợp lệ.
   Ngoại lệ đã có trong thiết kế: **thanh dữ liệu trung tính** (thanh tiến độ SP, "Giờ của tôi tuần này", biểu đồ cột một chuỗi) dùng `accent`; biểu đồ hai chuỗi: Dự kiến `accent-soft`, Thực tế `accent`; biểu đồ nhiều nhóm dùng **thanh ngang** (tên đầy đủ bên trái, số "thực tế/dự kiến h" cuối hàng, sắp giảm dần, 10 hàng đầu + "Xem tất cả") từ 19/12/2026.
 - **Màu trạng thái chỉ để biểu thị trạng thái**, luôn đi kèm chữ. "Đang tiến hành" là xanh ngọc `active`, không bao giờ xanh dương.
-- **Nhãn** dùng bảng label 1–7, **gán theo thứ tự** (19/12/2026): nhãn chung trước, nhãn riêng dự án sau, mỗi nhóm theo tên; nhãn thứ i lấy màu thứ i nên 7 nhãn đầu không trùng màu. Chỉ khi không biết thứ tự mới rơi về hash tên. Chip không xuống dòng, tên dài cắt "…"; trên thẻ Kanban tối đa 2 chip + "+N". "Bug" là nhãn phân loại → màu nhãn; mức nghiêm trọng mới dùng màu trạng thái.
+- **Nhãn** dùng bảng label 1–7, **gán theo thứ tự tạo** (19/12/2026, sửa 24/12/2026): nhãn chung lấy màu từ đầu bảng, nhãn riêng dự án lấy từ cuối bảng, tạo cùng lúc thì theo tên. Thêm nhãn mới không làm nhãn cũ đổi màu, và tổng tối đa 7 nhãn thì không trùng màu. Chỉ khi không biết thứ tự mới rơi về hash tên. Chip không xuống dòng, tên dài cắt "…"; trên thẻ Kanban tối đa 2 chip + "+N". "Bug" là nhãn phân loại → màu nhãn; mức nghiêm trọng mới dùng màu trạng thái.
 - **Avatar chữ cái** (2 ký tự) dùng bảng màu nhãn theo hash tên người, có viền mảnh `ring-1 ring-line` để không nhìn nhầm thành chip nhãn.
 - CẤM: gradient, glassmorphism, tím, màu Tailwind mặc định (`blue-500`…), hex viết thẳng trong component.
 
@@ -133,7 +133,7 @@ Tối ưu 1366×768, thiết kế ở 1440. Desktop-only.
 **Topbar** — nền `surface`, viền dưới 1px, padding 8/20.
 
 - Trái: breadcrumb ("Dự án ›" 12px, tên dự án 14/600, badge trạng thái dự án).
-- Phải: chỉ báo `● Đang cập nhật tức thời` (12, `ok`) · chồng avatar người đang xem (24px, chồng -7px, viền trắng 2px, "+n") · ô tìm 210px có phím `/` · nút chuông 34px, chấm đỏ 6px khi có thông báo chưa đọc.
+- Phải: chỉ báo `● Đang cập nhật tức thời` (12, `ok`) · avatar người đang xem (24px, đặt cạnh nhau, cách 4px, không chồng để đọc đủ hai chữ cái, "+n"; tên lấy từ sự kiện `presence`) · ô tìm 210px có phím `/` · nút chuông 34px, chấm đỏ 6px khi có thông báo chưa đọc.
 - **Dải thông báo hệ thống nằm ngay dưới topbar**, không che nội dung (mất realtime: nền `warn-bg`; lưu thất bại: nền `bad-bg`).
 
 **Đầu trang** — padding 12/20: `h1` 20/700 + meta 12px cùng hàng; bên phải: nút phụ (vd. "Phân rã bằng AI") + nút chính có kbd (`Tạo việc [N]`).
@@ -156,7 +156,7 @@ Tối ưu 1366×768, thiết kế ở 1440. Desktop-only.
 | **Bảng**             | khung viền 1px bo 6; header nền `subtle`, 12/600 `ink-faint`; hàng 36–40px, ô 14px, phân cách viền trên 1px; cột số căn phải + `tabular-nums`                                          |
 | **Thẻ chỉ số**       | nền trắng, viền, bo 6, padding 16: tiêu đề 12 `ink-faint` → số 20/600 → phụ chú 12. Xu hướng: tam giác + "±n đ%" màu theo tốt/xấu. Không thẻ KPI khổng lồ                              |
 | **Thanh tiến độ**    | cao 4px (thẻ) hoặc 6px (thẻ chỉ số), nền `line`, bo tròn                                                                                                                               |
-| **Toast**            | nền `ink`, chữ trắng 12px, icon ✓, bo 6, `shadow-overlay`, **góc dưới phải, 3 giây, một dòng**, nút "Hoàn tác" (chữ `accent-border`) khi đảo được. Không dùng toast cho lỗi cần đọc kỹ |
+| **Toast**            | nền `ink`, chữ trắng 12px, icon ✓, bo 6, `shadow-overlay`, **góc dưới phải, 3 giây, một dòng**, mỗi loại (thành công, lỗi) chỉ giữ cái mới nhất, đang mở hộp thoại thì nâng lên trên hàng nút của hộp, nút "Hoàn tác" (chữ `accent-border`) khi đảo được. Không dùng toast cho lỗi cần đọc kỹ |
 | **Hộp thoại**        | nền trắng, viền, bo 6, `shadow-overlay`, padding 18; icon mức độ + tiêu đề 14/600 + mô tả 12; nút phải-dưới: phụ rồi chính                                                             |
 | **Khối thông tin**   | nền `subtle`, viền `line`, icon "i" — vd. "Màn hình này chỉ để theo dõi" trên Dashboard CEO                                                                                            |
 | **Icon**             | nét đơn (lucide-react), `strokeWidth={2}`, đầu tròn, 16px (menu, nút), 14–15px (trong nút nhỏ), 36px (trạng thái rỗng/lỗi). Không emoji                                                |
@@ -176,7 +176,7 @@ Tối ưu 1366×768, thiết kế ở 1440. Desktop-only.
 
 | Mức            | Điều kiện         | Màu    | Ký hiệu 8–9px |
 | -------------- | ----------------- | ------ | ------------- |
-| Trong định mức | thực tế ≤ dự kiến | `ok`   | hình vuông    |
+| Không vượt định mức | thực tế ≤ dự kiến | `ok`   | hình vuông    |
 | Vượt nhẹ       | vượt dưới 20%     | `warn` | hình tròn     |
 | Vượt nặng      | vượt trên 20%     | `bad`  | tam giác      |
 
@@ -200,7 +200,7 @@ Chú giải ba mức đặt trên thanh công cụ Kanban. Ngưỡng tính trong
 | Trạng thái         | Quy cách                                                                                                                                                                                                                                                                       |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Đang tải           | Skeleton **đúng kích thước thật** (thẻ 54px, hàng AI 44px), xen `line` và `subtle`; bố cục không nhảy khi dữ liệu về                                                                                                                                                           |
-| Rỗng               | Khung nét đứt `line-strong`, nền `page`, icon 36px `ink-faint`, tiêu đề 14/600, câu hướng dẫn 12 (tối đa ~260px), 1–2 nút hành động. Câu chữ theo vai trò (Manager: "Bạn chưa quản lý dự án nào" + Tạo dự án / Dùng mẫu; Member: "Backlog đang trống" + Xem công việc của tôi) |
+| Rỗng               | Khung nét đứt `line-strong`, nền `page`, icon 36px `ink-faint`, tiêu đề 14/600, câu hướng dẫn 12 (tối đa ~350px, `text-balance`), 1–2 nút hành động. Câu chữ theo vai trò (Manager: "Bạn chưa quản lý dự án nào" + Tạo dự án / Dùng mẫu; Member: "Backlog đang trống" + Xem công việc của tôi) |
 | Lỗi tải            | Như rỗng nhưng viền `bad-border`, icon `bad`, có mã lỗi tham chiếu + "Dữ liệu bạn đang xem có thể đã cũ", nút **Thử lại** + **Báo lỗi**                                                                                                                                        |
 | Không có quyền     | Icon khóa, nêu lý do theo vai trò, nút về trang của tôi                                                                                                                                                                                                                        |
 | Thành công         | Toast (§5)                                                                                                                                                                                                                                                                     |

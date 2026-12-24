@@ -9,7 +9,7 @@ import { makeProjectReport } from '../test-data'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
-// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+// "Xem từng bước": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
 const driverMock = vi.hoisted(() =>
   vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
 )
@@ -245,6 +245,21 @@ describe('Báo cáo theo chu kỳ (CF13)', () => {
     expect(urls[0]?.searchParams.has('to')).toBe(false)
   })
 
+  it('CF13 ô chu kỳ: tên dài chỉ cắt phần tên, ngày và trạng thái không bị cắt', async () => {
+    mockProjects()
+    const long = 'Chu kỳ hoàn thiện thanh toán trả góp cho khách hàng doanh nghiệp'
+    mockSprints([{ ...ACTIVE, name: long }])
+    trackReports()
+    open()
+    await screen.findByRole('table', { name: t.assigneesTable })
+    const field = screen.getByLabelText(t.sprint.label).parentElement
+    if (!field) throw new Error('không thấy khung ô chọn')
+    // option cũng chứa tên → chỉ tìm trong lớp hiển thị (span).
+    expect(within(field).getByText(long, { selector: 'span' })).toHaveClass('truncate')
+    const tail = `· 01/12 – 14/12/2026 · ${messages.projects.sprints.status.active}`
+    expect(within(field).getByText(tail, { selector: 'span' })).toHaveClass('shrink-0')
+  })
+
   it('CF13 chọn "Toàn dự án" thì bỏ sprint_id và hiện lại bộ lọc ngày; chọn chu kỳ đã kết thúc gửi đúng id', async () => {
     mockProjects()
     mockSprints()
@@ -305,7 +320,7 @@ describe('CEO xem Báo cáo hiệu suất (chỉ xem)', () => {
 
 describe('Hướng dẫn Báo cáo hiệu suất (SUS vòng 1)', () => {
   it.each(['manager', 'ceo'] as const)(
-    '%s: không tự hiện; "?" mở panel; "Chỉ trên màn hình" tô bộ lọc, thẻ đúng hạn, bảng và cột Mức giờ',
+    '%s: không tự hiện; "?" mở panel; "Xem từng bước" tô bộ lọc, thẻ đúng hạn, bảng và cột Mức giờ',
     async (role) => {
       driverMock.mockClear()
       mockProjects()

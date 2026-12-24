@@ -117,8 +117,9 @@ export function ProjectReportView() {
             />
           </div>
           {projectId !== '' && sprintList.length > 0 && (
-            // 26rem (364px với cỡ chữ gốc 14px): đủ cho "tên · ngày · trạng thái" (CF-13) ở 1366px.
-            <div className="w-104">
+            // Đang chọn chu kỳ: 30rem (420px với cỡ chữ gốc 14px) để đủ "tên · ngày · trạng thái" (CF-13).
+            // "Toàn dự án" thì hẹp hơn, nhường chỗ cho bộ lọc ngày nằm cùng hàng ở 1366px.
+            <div className={sprintId === '' ? 'w-104' : 'w-120'}>
               <SprintSelect
                 sprints={sprintList}
                 value={sprintId}

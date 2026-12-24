@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { projectKeys } from '@/features/projects'
-import { taskKeys, type Task } from '@/features/tasks'
+import { afterTaskMove, taskKeys, type Task } from '@/features/tasks'
 
 import { moveTask } from '../model/boardState'
 import type { MoveVars } from '../model/types'
@@ -50,9 +50,9 @@ export function useMoveTask(projectId: string) {
       qc.setQueryData(taskKeys.detail(saved.id), saved)
     },
     onSettled: () => {
-      // Số thẻ trên tiêu đề cột và WIP "của tôi" đổi theo.
+      // Số thẻ trên tiêu đề cột, tab Công việc, WIP "của tôi" và báo cáo đổi theo.
       void qc.invalidateQueries({ queryKey: projectKeys.board(projectId) })
-      void qc.invalidateQueries({ queryKey: taskKeys.mine() })
+      afterTaskMove(qc, projectId)
     },
   })
 }

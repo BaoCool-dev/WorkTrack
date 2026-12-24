@@ -35,6 +35,10 @@ interface GroupedBarChartProps {
   sortNote?: string
   /** Dòng phụ dưới tên mỗi hàng (vd. "Đúng hạn 80%"). */
   subLabel?: (group: BarGroup) => ReactNode
+  /** Nhãn nhỏ cạnh tên hàng (vd. trạng thái "Đã hủy"). */
+  badge?: (group: BarGroup) => ReactNode
+  /** Tên hàng cho trình đọc màn hình; mặc định là `label`. */
+  ariaName?: (group: BarGroup) => string
   /** Bấm hàng (hoặc Enter khi hàng đang sáng) → gọi hàm này. */
   onSelect?: (group: BarGroup) => void
   /** Câu nhắc cho trình đọc màn hình khi có onSelect (vd. "Nhấn Enter để mở dự án"). */
@@ -60,6 +64,8 @@ export function GroupedBarChart({
   sort,
   sortNote,
   subLabel,
+  badge,
+  ariaName = (g) => g.label,
   onSelect,
   selectHint,
 }: GroupedBarChartProps) {
@@ -70,7 +76,7 @@ export function GroupedBarChart({
   const rows = expanded ? sorted : sorted.slice(0, limit)
   const { active, setActive, focusProps } = useChartCursor(rows.length)
   const max = Math.max(1, ...groups.flatMap((g) => series.map((s) => g.values[s.key] ?? 0)))
-  const described = describe(label, series, sorted, format)
+  const described = describe(label, series, sorted, format, ariaName)
   const ariaLabel = onSelect && selectHint ? `${described}. ${selectHint}` : described
   const onKeyDown = (e: KeyboardEvent) => {
     const row = active === null ? undefined : rows[active]
@@ -131,9 +137,8 @@ export function GroupedBarChart({
                 <span className="line-clamp-2 text-sm break-words text-ink" title={g.label}>
                   {g.label}
                 </span>
-                <span className="truncate text-sm whitespace-nowrap text-ink-faint">
-                  {subLabel(g)}
-                </span>
+                <span className="text-sm text-ink-faint">{subLabel(g)}</span>
+                {badge && <span className="self-start empty:hidden">{badge(g)}</span>}
               </span>
             ) : (
               <span className="line-clamp-2 text-sm break-words text-ink" title={g.label}>
@@ -186,10 +191,11 @@ function describe(
   series: BarSeries[],
   groups: BarGroup[],
   format: (v: number) => string,
+  nameOf: (g: BarGroup) => string,
 ) {
   const parts = groups.map(
     (g) =>
-      `${g.label}: ${series.map((s) => `${s.label} ${format(g.values[s.key] ?? 0)}`).join(', ')}`,
+      `${nameOf(g)}: ${series.map((s) => `${s.label} ${format(g.values[s.key] ?? 0)}`).join(', ')}`,
   )
   return [label, ...parts].join('. ')
 }

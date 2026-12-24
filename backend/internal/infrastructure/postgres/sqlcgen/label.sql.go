@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createLabel = `-- name: CreateLabel :one
@@ -69,7 +70,7 @@ func (q *Queries) DeleteProjectLabel(ctx context.Context, arg DeleteProjectLabel
 
 const listLabels = `-- name: ListLabels :many
 
-SELECT l.id, l.name,
+SELECT l.id, l.name, l.created_at,
        (SELECT count(*)
         FROM task_label tl
         JOIN task t ON t.id = tl.task_id
@@ -86,15 +87,16 @@ ORDER BY lower(l.name), l.id
 `
 
 type ListLabelsRow struct {
-	ID        uuid.UUID `json:"id"`
-	Name      string    `json:"name"`
-	TaskCount int64     `json:"taskCount"`
+	ID        uuid.UUID          `json:"id"`
+	Name      string             `json:"name"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+	TaskCount int64              `json:"taskCount"`
 }
 
 // Nhãn dùng chung toàn công ty: project_id IS NULL (Admin/CEO quản lý qua /labels).
 // Nhãn riêng dự án: project_id = dự án (Manager phụ trách quản lý qua /projects/{id}/labels).
-// task_count chỉ đếm công việc trong dự án người xem được phép xem:
-// @visible_to NULL = xem tất cả (CEO); có giá trị = dự án người đó là thành viên hoặc phụ trách.
+// task_count đếm theo @visible_to: NULL = mọi dự án (Admin, CEO quản lý danh mục nên cần đúng số
+// đang chặn xóa); có giá trị = chỉ dự án người đó là thành viên hoặc phụ trách.
 // Vì sao: đếm toàn công ty sẽ lộ quy mô công việc của dự án người xem không được vào.
 func (q *Queries) ListLabels(ctx context.Context, visibleTo uuid.NullUUID) ([]ListLabelsRow, error) {
 	rows, err := q.db.Query(ctx, listLabels, visibleTo)
@@ -105,7 +107,12 @@ func (q *Queries) ListLabels(ctx context.Context, visibleTo uuid.NullUUID) ([]Li
 	items := []ListLabelsRow{}
 	for rows.Next() {
 		var i ListLabelsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.TaskCount); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.TaskCount,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -117,7 +124,7 @@ func (q *Queries) ListLabels(ctx context.Context, visibleTo uuid.NullUUID) ([]Li
 }
 
 const listProjectLabels = `-- name: ListProjectLabels :many
-SELECT l.id, l.name, l.project_id,
+SELECT l.id, l.name, l.project_id, l.created_at,
        (SELECT count(*) FROM task_label tl JOIN task t ON t.id = tl.task_id
         WHERE tl.label_id = l.id AND t.project_id = $1::uuid) AS task_count
 FROM label l
@@ -126,10 +133,11 @@ ORDER BY (l.project_id IS NULL), lower(l.name), l.id
 `
 
 type ListProjectLabelsRow struct {
-	ID        uuid.UUID     `json:"id"`
-	Name      string        `json:"name"`
-	ProjectID uuid.NullUUID `json:"projectId"`
-	TaskCount int64         `json:"taskCount"`
+	ID        uuid.UUID          `json:"id"`
+	Name      string             `json:"name"`
+	ProjectID uuid.NullUUID      `json:"projectId"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+	TaskCount int64              `json:"taskCount"`
 }
 
 // Nhãn khả dụng cho một dự án: nhãn chung + nhãn riêng của chính dự án đó.
@@ -148,6 +156,7 @@ func (q *Queries) ListProjectLabels(ctx context.Context, projectID uuid.UUID) ([
 			&i.ID,
 			&i.Name,
 			&i.ProjectID,
+			&i.CreatedAt,
 			&i.TaskCount,
 		); err != nil {
 			return nil, err

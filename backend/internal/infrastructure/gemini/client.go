@@ -128,9 +128,11 @@ func decomposeSchema() *genai.Schema {
 						"title":       {Type: genai.TypeString},
 						"description": {Type: genai.TypeString},
 						"storyPoint":  {Type: genai.TypeInteger},
+						// Yêu cầu mô hình luôn viết lý do; parseDecompose vẫn nhận khi thiếu.
+						"storyPointReason": {Type: genai.TypeString},
 					},
-					Required:         []string{"title", "description", "storyPoint"},
-					PropertyOrdering: []string{"title", "description", "storyPoint"},
+					Required:         []string{"title", "description", "storyPoint", "storyPointReason"},
+					PropertyOrdering: []string{"title", "description", "storyPoint", "storyPointReason"},
 				},
 			},
 		},
@@ -165,6 +167,8 @@ type decomposeOut struct {
 		Title       *string `json:"title"`
 		Description *string `json:"description"`
 		StoryPoint  *int    `json:"storyPoint"`
+		// RawMessage: lý do sai kiểu cũng không làm hỏng việc đọc cả danh sách.
+		StoryPointReason json.RawMessage `json:"storyPointReason"`
 	} `json:"tasks"`
 }
 
@@ -194,6 +198,9 @@ func parseDecompose(text string) ([]domain.AIDraftTask, error) {
 		d := domain.AIDraftTask{Title: *t.Title, StoryPoint: *t.StoryPoint}
 		if t.Description != nil {
 			d.Description = *t.Description
+		}
+		if json.Unmarshal(t.StoryPointReason, &d.StoryPointReason) != nil {
+			d.StoryPointReason = ""
 		}
 		tasks = append(tasks, d)
 	}

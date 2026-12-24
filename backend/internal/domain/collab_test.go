@@ -129,7 +129,8 @@ func TestNotificationExcerpt_CF07(t *testing.T) {
 
 func TestNotificationTypeValid_CF07(t *testing.T) {
 	for _, ty := range []domain.NotificationType{
-		domain.NotificationTaskAssigned, domain.NotificationTaskCommented, domain.NotificationReviewRejected,
+		domain.NotificationTaskAssigned, domain.NotificationTaskCommented,
+		domain.NotificationReviewRejected, domain.NotificationReviewApproved,
 	} {
 		if !ty.Valid() {
 			t.Fatalf("%s phải hợp lệ", ty)

@@ -628,6 +628,22 @@ func TestMove_R02_ParentWithoutStoryPointCannotStart(t *testing.T) {
 	}
 }
 
+// T3: không có đường tắt từ nhóm Chưa làm sang Hoàn thành cho việc cha thiếu SP.
+func TestMove_R02_ParentWithoutStoryPointCannotFinish(t *testing.T) {
+	e := setup(t)
+	e.st.rules[transition{e.backlog, e.done, domain.TransitionManager}] = true
+	task := e.addNoSP(e.backlog, nil)
+	_, err := e.move(e.mgr, task, e.done, 0)
+	expectErr(t, err, domain.ErrTaskStoryPointRequired)
+	if got := e.st.tasks[task.ID]; got.ColumnID != e.backlog || got.Version != task.Version ||
+		len(e.st.history) != 0 || len(e.pub.events) != 0 {
+		t.Fatalf("thẻ phải ở nguyên cột cũ, không ghi gì: %+v", got)
+	}
+	if _, err := e.move(e.mgr, e.add(e.backlog, nil), e.done, 0); err != nil {
+		t.Fatalf("có SP thì Quản lý vẫn chuyển thẳng được: %v", err)
+	}
+}
+
 func TestMove_R02_ParentWithStoryPointStarts(t *testing.T) {
 	e := setup(t)
 	task := e.add(e.backlog, &e.member)

@@ -61,7 +61,7 @@ func NewReviewService(store ReviewStore, tx ReviewTransactor, projects Projects,
 	return &ReviewService{board: &Service{store: store, projects: projects, pub: pub}, store: store, tx: tx}
 }
 
-// Approve: Duyệt → cột done đầu tiên.
+// Approve: Duyệt → cột done đầu tiên, báo người nhận việc.
 func (s *ReviewService) Approve(ctx context.Context, actor authz.Principal, id uuid.UUID, in ReviewInput) (domain.Task, error) {
 	return s.decide(ctx, actor, id, in.Version, domain.ReviewApproved, nil)
 }
@@ -168,10 +168,8 @@ func (s *ReviewService) decideLocked(ctx context.Context, st ReviewStore, actor 
 	if err := logReview(ctx, st, actor, p.ID, task.ID, d, reason); err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
-	if d == domain.ReviewRejected {
-		if err := notifyRejected(ctx, st, actor, p.ID, locked, *reason); err != nil {
-			return uuid.Nil, uuid.Nil, err
-		}
+	if err := notifyDecision(ctx, st, actor, p.ID, locked, d, reason); err != nil {
+		return uuid.Nil, uuid.Nil, err
 	}
 	return from, to, nil
 }
@@ -197,18 +195,24 @@ func logReview(ctx context.Context, st ReviewStore, actor authz.Principal, proje
 	return nil
 }
 
-// notifyRejected báo người nhận việc và người tạo (trừ chính Manager) — họ cần biết phải làm lại gì.
-func notifyRejected(ctx context.Context, st ReviewStore, actor authz.Principal, projectID uuid.UUID,
-	t domain.Task, reason string) error {
+// notifyDecision báo kết quả cho người nhận việc và người tạo, trừ chính người nghiệm thu:
+// được duyệt thì biết việc đã xong, bị từ chối thì biết phải làm lại gì.
+func notifyDecision(ctx context.Context, st ReviewStore, actor authz.Principal, projectID uuid.UUID,
+	t domain.Task, d domain.ReviewDecision, reason *string) error {
 	ids := domain.NotificationRecipients(actor.UserID, t.AssigneeID, &t.CreatedBy)
 	if len(ids) == 0 {
 		return nil
 	}
-	err := st.AddNotification(ctx, domain.NewNotification{
-		UserIDs: ids, Type: domain.NotificationReviewRejected, TaskID: t.ID, ProjectID: projectID,
-		ActorID: actor.UserID, Message: domain.NotificationExcerpt(reason),
-	})
-	if err != nil {
+	n := domain.NewNotification{
+		UserIDs: ids, Type: domain.NotificationReviewApproved, TaskID: t.ID, ProjectID: projectID, ActorID: actor.UserID,
+	}
+	if d == domain.ReviewRejected {
+		n.Type = domain.NotificationReviewRejected
+		if reason != nil {
+			n.Message = domain.NotificationExcerpt(*reason)
+		}
+	}
+	if err := st.AddNotification(ctx, n); err != nil {
 		return fmt.Errorf("add notification: %w", err)
 	}
 	return nil

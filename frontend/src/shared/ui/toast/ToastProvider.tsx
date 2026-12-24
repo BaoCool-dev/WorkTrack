@@ -11,7 +11,11 @@ interface ToastItem {
   tone: 'success' | 'error'
 }
 
-/** §5: nền ink, chữ trắng 12px, icon ✓, góc dưới phải, 3 giây, một dòng. Toast lỗi: nền `bad`, icon cảnh báo. */
+/**
+ * §5: nền ink, chữ trắng 12px, icon ✓, góc dưới phải, 3 giây, một dòng. Toast lỗi: nền `bad`, icon cảnh báo.
+ * Mỗi loại chỉ giữ cái mới nhất để làm nhanh không bị xếp chồng; đang mở hộp thoại thì nâng lên trên
+ * hàng nút (Sửa, Đóng) của hộp.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([])
   const nextId = useRef(0)
@@ -24,7 +28,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (message: string, tone: ToastItem['tone'], action?: ToastAction) => {
       const id = ++nextId.current
-      setItems((prev) => [...prev, { id, message, action, tone }])
+      setItems((prev) => [...prev.filter((t) => t.tone !== tone), { id, message, action, tone }])
       const timer = setTimeout(() => {
         timers.current.delete(timer)
         dismiss(id)
@@ -49,6 +53,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       error: (message) => {
         push(message, 'error')
       },
+      clear: () => {
+        setItems([])
+      },
     }),
     [push],
   )
@@ -59,7 +66,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed right-5 bottom-5 z-50 flex flex-col items-end gap-2"
+        className="pointer-events-none fixed right-5 bottom-5 z-50 [body:has([aria-modal=true])_&]:bottom-24 flex flex-col items-end gap-2"
       >
         {items.map((t) => (
           <div

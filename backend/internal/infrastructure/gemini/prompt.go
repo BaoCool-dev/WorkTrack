@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/ai"
+	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
 // Prompt viết tiếng Việt vì đầu ra (tiêu đề, mô tả, lý do) hiển thị thẳng cho người dùng.
@@ -25,9 +26,12 @@ func decomposePrompt(in ai.DecomposeInput) string {
 	b.WriteString("Quy tắc:\n")
 	b.WriteString("- Tối đa 15 công việc, mỗi việc có title (≤ 200 ký tự), description ngắn gọn, storyPoint.\n")
 	b.WriteString("- storyPoint chỉ được là một trong: 1, 2, 3, 5, 8, 13, 21.\n")
+	fmt.Fprintf(&b, "- storyPointReason: một câu tiếng Việt, tối đa %d ký tự, giải thích vì sao việc đó được số Story Point ấy. "+
+		"Nêu cụ thể độ phức tạp, khối lượng hoặc điều yêu cầu chưa nói rõ của chính việc đó; không viết chung chung kiểu \"việc này khá phức tạp\".\n",
+		domain.AIStoryPointReasonMaxRunes)
 	b.WriteString("- Viết bằng tiếng Việt. Chỉ dựa trên nội dung yêu cầu, không bịa thêm phạm vi.\n")
 	b.WriteString(dataNotInstruction)
-	b.WriteString("- Trả về JSON đúng schema: {\"tasks\":[{\"title\",\"description\",\"storyPoint\"}]}.\n\n")
+	b.WriteString("- Trả về JSON đúng schema: {\"tasks\":[{\"title\",\"description\",\"storyPoint\",\"storyPointReason\"}]}.\n\n")
 	fmt.Fprintf(&b, "Dự án: %s\n", in.ProjectName)
 	b.WriteString("Yêu cầu:\n<<<\n")
 	b.WriteString(in.Requirement)

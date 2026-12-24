@@ -19,7 +19,7 @@ description: Tích hợp Google Gemini cho Trợ lý AI của WorkTrack — phâ
 6. Giới hạn tần suất gọi theo người dùng.
 
 ## Phân rã yêu cầu
-Đầu vào: văn bản yêu cầu. Đầu ra: danh sách **công việc cha** `{title, description, storyPoint}` — không sinh công việc con.
+Đầu vào: văn bản yêu cầu. Đầu ra: danh sách **công việc cha** `{title, description, storyPoint, storyPointReason}` — không sinh công việc con.
 
 ## Gợi ý nhân sự
 Đầu vào: công việc + danh sách ứng viên (kỹ năng + mức, số việc cha đang làm, giờ trống). Đầu ra: Top 3 `{userRef, reason}`. Lý do phải dựa trên dữ liệu đã gửi.

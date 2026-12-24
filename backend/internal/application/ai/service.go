@@ -126,13 +126,19 @@ func (s *Service) SuggestAssignees(ctx context.Context, actor authz.Principal, t
 	ranked := rankCandidates(t, cands)
 	in, refs := buildSuggestInput(t, ranked[:min(len(ranked), domain.AIPromptCandidateMax)])
 	in.Model = cfg.Model
+	names := refNames(refs, cands)
 	var picked []domain.AISuggestion
 	err = s.run(ctx, cfg, actor.UserID, p.ID, domain.AIKindSuggestAssignees, func(ctx context.Context) error {
 		raw, err := s.assistant.SuggestAssignees(ctx, in)
 		if err != nil {
 			return err
 		}
-		picked, err = domain.ResolveAISuggestions(raw, refs)
+		// Đổi mã thành tên TRƯỚC khi cắt độ dài: cắt trước có thể biến "U10" thành "U1".
+		named := make([]domain.AIRawSuggestion, len(raw))
+		for i, r := range raw {
+			named[i] = domain.AIRawSuggestion{Ref: r.Ref, Reason: domain.NameAIRefs(r.Reason, names)}
+		}
+		picked, err = domain.ResolveAISuggestions(named, refs)
 		return err
 	})
 	switch {
@@ -221,6 +227,19 @@ func buildSuggestInput(t domain.Task, cands []Candidate) (SuggestInput, map[stri
 		Labels:          labels,
 		Candidates:      pcs,
 	}, refs
+}
+
+// refNames lập bảng mã → họ tên để viết lại lý do. Chỉ dùng trong server, không đưa vào prompt.
+func refNames(refs map[string]uuid.UUID, cands []Candidate) map[string]string {
+	byID := make(map[uuid.UUID]string, len(cands))
+	for _, c := range cands {
+		byID[c.UserID] = c.FullName
+	}
+	names := make(map[string]string, len(refs))
+	for ref, id := range refs {
+		names[ref] = byID[id]
+	}
+	return names
 }
 
 // run gọi AI với timeout tổng, thử lại 1 lần khi đầu ra sai, và ghi ai_usage_log cho MỖI lần gọi.

@@ -182,11 +182,11 @@ export function UsersPanel() {
   // Đếm theo chữ đang gõ, không chờ debounce, để nút "Xóa lọc" hiện và ẩn ngay.
   const activeFilters = countFilters({ ...filters, search: searchInput })
   const canEdit = (u: AdminUser) => canManage && (u.role !== 'ceo' || canAssignCeo)
-  // Không tự khóa mình; tài khoản pending chưa kích hoạt thì chưa có gì để khóa;
+  // Không tự khóa mình; tài khoản pending chưa có gì để khóa nên mục Khóa hiện mờ kèm lý do;
   // chỉ khóa vai trò thấp hơn mình (canLockRole). Backend vẫn kiểm tra lại
   // (USER_CANNOT_LOCK_SELF, USER_LAST_ACTIVE_ADMIN, 403 khi vai trò đích không hợp lệ).
   const canToggleLock = (u: AdminUser) =>
-    canLock && u.id !== me?.id && u.status !== 'pending' && canLockRole(me?.role, u.role)
+    canLock && u.id !== me?.id && canLockRole(me?.role, u.role)
   // Cùng luật vai trò với khóa tài khoản; chỉ tài khoản đang hoạt động mới có mật khẩu để đặt lại.
   const canResetPassword = (u: AdminUser) =>
     canManage && u.status === 'active' && canLockRole(me?.role, u.role)
@@ -241,6 +241,7 @@ export function UsersPanel() {
       items.push({
         label: disabled ? t.unlock : t.lock,
         icon: disabled ? LockOpen : Lock,
+        disabledReason: u.status === 'pending' ? t.lockPending : undefined,
         onSelect: () => {
           open({ kind: 'lock', user: u })
         },
@@ -474,6 +475,9 @@ export function UsersPanel() {
       {dialog?.kind === 'create' && (
         <UserFormDialog
           key={dialogKey}
+          onCreatedAddSkills={(user) => {
+            open({ kind: 'skills', user })
+          }}
           onClose={() => {
             setDialog(null)
           }}

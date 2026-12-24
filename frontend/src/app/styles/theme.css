@@ -97,7 +97,7 @@
 }
 
 /*
- * Khung "Chỉ trên màn hình" (driver.js, popoverClass "wt-tour"). driver.css tải động SAU file này,
+ * Khung "Xem từng bước" (driver.js, popoverClass "wt-tour"). driver.css tải động SAU file này,
  * nên mọi bộ chọn ở đây cần độ ưu tiên cao hơn (.driver-popover.wt-tour, .wt-tour .x) để thắng.
  */
 .driver-popover.wt-tour {

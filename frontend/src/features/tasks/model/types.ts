@@ -90,6 +90,8 @@ export interface Label {
   /** Khác null khi scope = 'project'. */
   projectId: string | null
   taskCount: number
+  /** Quyết định màu nhãn: nhãn tạo sau không làm nhãn cũ đổi màu. */
+  createdAt: string
 }
 
 export interface Settings {

@@ -68,6 +68,9 @@ func TestLabelProjectScope_Integration_CF06(t *testing.T) {
 	ids := map[uuid.UUID]bool{}
 	for _, l := range avail {
 		ids[l.ID] = true
+		if l.CreatedAt.IsZero() { // màu nhãn theo thứ tự tạo (L7)
+			t.Errorf("nhãn %s thiếu thời điểm tạo", l.Name)
+		}
 	}
 	if !ids[shared.ID] || !ids[labA.ID] || ids[labB.ID] {
 		t.Fatalf("nhãn khả dụng của dự án A sai: %+v", avail)

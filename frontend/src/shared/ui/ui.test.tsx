@@ -162,6 +162,59 @@ describe('Toast', () => {
     expect(screen.queryByText('Đã lưu')).not.toBeInTheDocument()
   })
 
+  it('bấm nhanh nhiều lần: chỉ giữ thông báo mới nhất, không xếp chồng (L2)', () => {
+    let n = 0
+    function Many() {
+      const toast = useToast()
+      return (
+        <Button
+          onClick={() => {
+            n += 1
+            toast.show(`Lần ${String(n)}`)
+          }}
+        >
+          Lưu
+        </Button>
+      )
+    }
+    render(
+      <ToastProvider>
+        <Many />
+      </ToastProvider>,
+    )
+    for (let i = 0; i < 3; i += 1)
+      act(() => {
+        screen.getByRole('button', { name: 'Lưu' }).click()
+      })
+    expect(screen.getByRole('status')).toHaveTextContent(/^Lần 3$/)
+  })
+
+  it('thông báo thành công không xóa thông báo lỗi đang hiện', () => {
+    function Mixed() {
+      const toast = useToast()
+      return (
+        <Button
+          onClick={() => {
+            toast.error('Bị chặn')
+            toast.show('Đã lưu')
+          }}
+        >
+          Lưu
+        </Button>
+      )
+    }
+    render(
+      <ToastProvider>
+        <Mixed />
+      </ToastProvider>,
+    )
+    act(() => {
+      screen.getByRole('button', { name: 'Lưu' }).click()
+    })
+    expect(screen.getByText('Bị chặn')).toBeInTheDocument()
+    expect(screen.getByText('Đã lưu')).toBeInTheDocument()
+  })
+
   it('câu dài vẫn đọc được: rộng tối đa 480px và có title chứa đủ câu', () => {
     const reason = 'Chỉ Quản lý dự án chuyển việc sang nhóm hoàn thành'
     function Long() {

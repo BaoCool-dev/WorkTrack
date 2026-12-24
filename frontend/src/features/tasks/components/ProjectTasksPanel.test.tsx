@@ -97,7 +97,7 @@ describe('Tab Công việc của dự án (CF-06)', () => {
     expect(screen.getByText(t.list.emptyHintManager)).toBeInTheDocument()
   })
 
-  it('rỗng: Member thấy "Backlog đang trống" và liên kết Xem công việc của tôi', async () => {
+  it('rỗng: Member thấy "Dự án chưa có công việc" và liên kết Xem công việc của tôi', async () => {
     mockProject([])
     setup('member')
     expect(await screen.findByText(t.list.emptyTitle)).toBeInTheDocument()

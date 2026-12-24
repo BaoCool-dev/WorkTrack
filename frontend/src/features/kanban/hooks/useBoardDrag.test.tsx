@@ -197,7 +197,7 @@ describe('useBoardDrag — kéo thả có luật, lạc quan, hoàn tác (CF-04,
     })
     dragTo(result, 't-2', 'c-2')
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Cần nhập Story Point trước khi bắt đầu')
+    expect(alert).toHaveTextContent('Cần nhập Story Point trước khi bắt đầu hoặc hoàn thành')
     expect(alert).toHaveClass('bg-bad')
     expect(called).toBe(false)
     expect(columnOf(result.current.tasks, 't-2')).toBe('c-1')
@@ -251,7 +251,7 @@ describe('useBoardDrag — kéo thả có luật, lạc quan, hoàn tác (CF-04,
     dragTo(result, 't-2', 'c-2')
     await waitFor(() => {
       expect(result.current.drag.saveError).toBe(
-        'Cần nhập Story Point trước khi bắt đầu. Thẻ đã trở về cột cũ.',
+        'Cần nhập Story Point trước khi bắt đầu hoặc hoàn thành. Thẻ đã trở về cột cũ.',
       )
     })
     expect(columnOf(result.current.tasks, 't-2')).toBe('c-1')

@@ -1,4 +1,11 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query'
+import { REPORTS_QUERY_KEY, TASKS_QUERY_KEY } from '@/shared/api/queryKeys'
 import type { Board, ProjectInput, SprintInput, Transition } from '../model/types'
 import { projectsApi, type ColumnInput, type ProjectListParams } from './projectsApi'
 
@@ -12,6 +19,15 @@ export const projectKeys = {
     [...projectKeys.detail(id), 'candidates', search] as const,
   board: (id: string) => [...projectKeys.detail(id), 'board'] as const,
   sprints: (id: string) => [...projectKeys.detail(id), 'sprints'] as const,
+}
+
+/**
+ * Công việc mang theo tên cột, tên và trạng thái dự án; báo cáo tính theo nhóm cột và trạng thái.
+ * Đổi các thứ đó ở dự án thì cả hai thành cũ.
+ */
+function staleTasksAndReports(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: TASKS_QUERY_KEY })
+  void qc.invalidateQueries({ queryKey: REPORTS_QUERY_KEY })
 }
 
 export function useProjects(params: ProjectListParams) {
@@ -64,6 +80,7 @@ export function useUpdateProject(id: string) {
     mutationFn: (body: ProjectInput) => projectsApi.update(id, body),
     onSuccess: (p) => {
       qc.setQueryData(projectKeys.detail(id), p)
+      staleTasksAndReports(qc)
       return qc.invalidateQueries({ queryKey: projectKeys.lists() })
     },
   })
@@ -104,6 +121,7 @@ function useBoardMutation<V>(id: string, fn: (v: V) => Promise<Board>) {
     mutationFn: fn,
     onSuccess: (b) => {
       qc.setQueryData(projectKeys.board(id), b)
+      staleTasksAndReports(qc)
     },
   })
 }
@@ -141,12 +159,15 @@ export function useSprints(id: string, enabled = true) {
   })
 }
 
-/** Tạo/kích hoạt/kết thúc đổi danh sách (và chu kỳ mặc định ở báo cáo) → làm mới danh sách. */
+/** Tạo/kích hoạt/kết thúc đổi danh sách và số liệu theo chu kỳ ở báo cáo. */
 function useSprintMutation<V>(id: string, fn: (v: V) => Promise<unknown>) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
-    onSuccess: () => qc.invalidateQueries({ queryKey: projectKeys.sprints(id) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: REPORTS_QUERY_KEY })
+      return qc.invalidateQueries({ queryKey: projectKeys.sprints(id) })
+    },
   })
 }
 

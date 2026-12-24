@@ -1,20 +1,36 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Bell, BellOff } from 'lucide-react'
+import {
+  Bell,
+  BellOff,
+  CircleCheck,
+  MessageSquare,
+  Undo2,
+  UserRoundCheck,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
-import { formatNumber, formatTimestampDate } from '@/shared/lib/format'
+import { formatNumber, formatRelativeTime, formatTimestampFull } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { TaskDetailById, taskKeys } from '@/features/tasks'
-import { Button, EmptyState, ErrorState, Skeleton, useToast } from '@/shared/ui'
+import { EmptyState, ErrorState, Skeleton, useToast } from '@/shared/ui'
 import { useMarkAllRead, useMarkRead, useNotifications, useUnreadCount } from '../api/queries'
-import type { AppNotification } from '../model/types'
+import { notificationKind, type AppNotification, type NotificationType } from '../model/types'
 
 const n = messages.notifications
 
-/** Câu hiển thị dựng từ loại + người làm + tên việc; server chỉ gửi dữ liệu, không gửi câu. */
+const TYPE_ICON: Record<NotificationType | 'other', LucideIcon> = {
+  task_assigned: UserRoundCheck,
+  task_commented: MessageSquare,
+  review_rejected: Undo2,
+  review_approved: CircleCheck,
+  other: Bell,
+}
+
+/** Câu đầy đủ cho trình đọc màn hình, dựng từ loại + người làm + tên việc; server chỉ gửi dữ liệu, không gửi câu. */
 function describe(item: AppNotification): string {
-  return n.text[item.type](item.actor?.name ?? n.someone, item.task.name)
+  return n.text[notificationKind(item.type)](item.actor?.name ?? n.someone, item.task.name)
 }
 
 /**
@@ -24,7 +40,7 @@ function describe(item: AppNotification): string {
  */
 export function NotificationBell() {
   const [open, setOpen] = useState(false)
-  const [target, setTarget] = useState<AppNotification['task'] | null>(null)
+  const [target, setTarget] = useState<AppNotification | null>(null)
   const bellRef = useRef<HTMLButtonElement>(null)
   const qc = useQueryClient()
   const unread = useUnreadCount()
@@ -73,20 +89,21 @@ export function NotificationBell() {
         <NotificationPanel
           id={panelId}
           hasUnread={count > 0}
-          onOpenTask={(task) => {
+          onOpen={(item) => {
             // Focus về chuông trước khi bảng đóng: hộp chi tiết trả focus về đúng chỗ này.
             bellRef.current?.focus()
             setOpen(false)
             // Thông báo nghĩa là việc vừa đổi: không dùng lại chi tiết và lịch sử nghiệm thu còn trong cache 30 giây.
-            void qc.invalidateQueries({ queryKey: taskKeys.detail(task.id) })
-            setTarget(task)
+            void qc.invalidateQueries({ queryKey: taskKeys.detail(item.task.id) })
+            setTarget(item)
           }}
         />
       )}
       {target && (
         <TaskDetailById
-          taskId={target.id}
-          title={target.name}
+          taskId={target.task.id}
+          title={target.task.name}
+          latestComments={target.type === 'task_commented'}
           onClose={() => {
             setTarget(null)
           }}
@@ -99,14 +116,16 @@ export function NotificationBell() {
 interface PanelProps {
   id: string
   hasUnread: boolean
-  onOpenTask: (task: AppNotification['task']) => void
+  onOpen: (item: AppNotification) => void
 }
 
-function NotificationPanel({ id, hasUnread, onOpenTask }: PanelProps) {
+function NotificationPanel({ id, hasUnread, onOpen }: PanelProps) {
   const query = useNotifications(true)
   const markAll = useMarkAllRead()
   const toast = useToast()
   const titleId = useId()
+  // Bảng chỉ gắn khi mở nên mốc "bây giờ" lấy lúc mở là đủ, không cần đếm giây.
+  const [now] = useState(() => new Date())
 
   let content
   if (query.isError)
@@ -132,9 +151,9 @@ function NotificationPanel({ id, hasUnread, onOpenTask }: PanelProps) {
     )
   else
     content = (
-      <ul className="max-h-96 overflow-y-auto">
+      <ul className="max-h-105 overflow-y-auto">
         {query.data.items.map((item) => (
-          <NotificationRow key={item.id} item={item} onOpen={onOpenTask} />
+          <NotificationRow key={item.id} item={item} now={now} onOpen={onOpen} />
         ))}
       </ul>
     )
@@ -143,17 +162,19 @@ function NotificationPanel({ id, hasUnread, onOpenTask }: PanelProps) {
     <section
       id={id}
       aria-labelledby={titleId}
-      className="absolute top-full right-0 z-30 mt-2 w-[360px] rounded-md border border-line bg-surface shadow-overlay"
+      // Để hướng dẫn tự chạy ở Kanban biết đang mở bảng nổi mà không tô sáng đè lên.
+      data-floating-panel
+      className="absolute top-full right-0 z-30 mt-2 w-[380px] rounded-md border border-line bg-surface shadow-overlay"
     >
-      <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+      <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
         <h2 id={titleId} className="text-base font-semibold text-ink">
           {n.title}
         </h2>
         {hasUnread && (
-          <Button
-            variant="ghost"
-            className="ml-auto"
-            loading={markAll.isPending}
+          <button
+            type="button"
+            className="ml-auto rounded-sm py-1 text-sm text-ink-muted hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:text-disabled"
+            disabled={markAll.isPending}
             onClick={() => {
               markAll.mutate(undefined, {
                 onSuccess: () => {
@@ -163,7 +184,7 @@ function NotificationPanel({ id, hasUnread, onOpenTask }: PanelProps) {
             }}
           >
             {n.markAll}
-          </Button>
+          </button>
         )}
       </div>
       {content}
@@ -171,33 +192,23 @@ function NotificationPanel({ id, hasUnread, onOpenTask }: PanelProps) {
   )
 }
 
+/**
+ * Đúng 2 dòng: tên công việc, rồi nội dung ngắn · thời gian. Dự án, lý do từ chối và trích bình luận
+ * không hiện ở đây; bấm vào thì xem trong chi tiết công việc.
+ */
 function NotificationRow({
   item,
+  now,
   onOpen,
 }: {
   item: AppNotification
-  onOpen: (task: AppNotification['task']) => void
+  now: Date
+  onOpen: (item: AppNotification) => void
 }) {
   const markRead = useMarkRead()
   const text = describe(item)
-  const body = (
-    <>
-      <span className="flex items-start gap-2">
-        <span className={cn('text-base text-ink', !item.read && 'font-semibold')}>{text}</span>
-        {!item.read && (
-          <span className="ml-auto shrink-0 rounded-sm border border-bad-border bg-bad-bg px-1.5 text-sm font-semibold text-bad">
-            {n.unread}
-          </span>
-        )}
-      </span>
-      {item.message && (
-        <span className="line-clamp-2 text-sm text-ink-muted">“{item.message}”</span>
-      )}
-      <span className="text-sm text-ink-faint">
-        {item.project.name} · <span className="num">{formatTimestampDate(item.createdAt)}</span>
-      </span>
-    </>
-  )
+  const kind = notificationKind(item.type)
+  const Icon = TYPE_ICON[kind]
   return (
     <li className="border-b border-line last:border-b-0">
       <button
@@ -205,15 +216,44 @@ function NotificationRow({
         aria-label={item.read ? n.openTask(text) : n.openUnread(text)}
         onClick={() => {
           if (!item.read) markRead.mutate(item.id)
-          onOpen(item.task)
+          onOpen(item)
         }}
         className={cn(
-          'flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-subtle',
-          'focus-visible:outline-2 focus-visible:outline-accent',
+          'flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-subtle',
+          'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
           !item.read && 'bg-accent-subtle',
         )}
       >
-        {body}
+        <Icon size={16} strokeWidth={2} aria-hidden className="shrink-0 text-ink-muted" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span title={item.task.name} className="truncate text-base font-semibold text-ink">
+            {item.task.name}
+          </span>
+          {/* Chỉ tên người được co lại và cắt "…"; hành động và thời gian luôn hiện đủ. */}
+          <span className="flex min-w-0 text-sm whitespace-pre text-ink-muted">
+            {kind === 'task_commented' && (
+              <>
+                <span className="truncate">{item.actor?.name ?? n.someone}</span>
+                <span className="shrink-0"> </span>
+              </>
+            )}
+            <span className="shrink-0">{n.short[kind]} · </span>
+            <time
+              dateTime={item.createdAt}
+              title={formatTimestampFull(item.createdAt)}
+              className="num shrink-0"
+            >
+              {formatRelativeTime(item.createdAt, now)}
+            </time>
+          </span>
+        </span>
+        {!item.read && (
+          <span
+            aria-hidden
+            data-testid="unread-dot"
+            className="size-[8px] shrink-0 rounded-full bg-accent"
+          />
+        )}
       </button>
     </li>
   )

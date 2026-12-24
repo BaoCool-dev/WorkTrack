@@ -20,7 +20,7 @@ describe('Thẻ Kanban — thanh so giờ (CF-08)', () => {
     )
     expect(screen.getByText('14,5/16h')).toBeInTheDocument()
     expect(screen.getByText('2/3 con')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Trong định mức' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Không vượt định mức' })).toBeInTheDocument()
   })
 
   it('vượt < 20% là "Vượt nhẹ", ≥ 20% là "Vượt nặng" (B5)', () => {
@@ -56,7 +56,7 @@ describe('Thẻ Kanban — thanh so giờ (CF-08)', () => {
 // QA bổ sung — BVA quanh ngưỡng định mức và 20% (dự kiến 960 phút → ngưỡng 1152) [CF-08].
 describe('Thẻ Kanban — biên mức giờ (QA) [CF-08]', () => {
   it.each([
-    [960, 'Trong định mức'], // đúng bằng dự kiến [TC_LOG_215]
+    [960, 'Không vượt định mức'], // đúng bằng dự kiến [TC_LOG_215]
     [961, 'Vượt nhẹ'], // vượt 1 phút
     [1151, 'Vượt nhẹ'], // ngay dưới 20% [TC_LOG_216]
     [1153, 'Vượt nặng'],

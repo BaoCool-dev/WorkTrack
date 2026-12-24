@@ -63,13 +63,13 @@ Các mã `H-GV*` nằm trong mục "Cần anh quyết" của `docs/review/kiem-t
 ## 4. "Member sẽ báo lỗi, có gì liên hệ admin"
 
 **Hiện trạng trong code**
-- Mọi lỗi 403 về quyền đều được nối thêm câu "Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin." (`BE/transport/httpapi/errors.go:47`, hằng `forbiddenHint`).
+- Mọi lỗi 403 về quyền đều được nối thêm câu "Nếu cần quyền này, hãy liên hệ Quản lý dự án hoặc Quản trị viên." (`BE/transport/httpapi/errors.go:47`, hằng `forbiddenHint`).
 - Lỗi 403 do tài khoản bị khóa hoặc chưa kích hoạt giữ câu riêng.
 - Trang "không có quyền" ở giao diện dùng cùng câu hướng dẫn (`FE/features/auth/components/ForbiddenState.tsx`).
 
 **Đã làm:** commit `d7dfd60`.
 
-**Câu trả lời:** "Member bấm vào thao tác không có quyền thì thấy câu báo nêu lý do và hướng dẫn liên hệ Manager dự án hoặc Admin. Backend vẫn là nơi chặn thật."
+**Câu trả lời:** "Member bấm vào thao tác không có quyền thì thấy câu báo nêu lý do và hướng dẫn liên hệ Quản lý dự án hoặc Quản trị viên. Backend vẫn là nơi chặn thật."
 
 ## 5. "Nói về cách tính SP khi một task nằm ở 2 sprint"
 

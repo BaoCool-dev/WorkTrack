@@ -1,5 +1,6 @@
 import { MoreHorizontal, type LucideIcon } from 'lucide-react'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { cn } from '@/shared/lib/cn'
 import { FloatingPanel } from './FloatingPanel'
 import { IconButton } from './IconButton'
 
@@ -7,6 +8,8 @@ export interface ActionMenuItem {
   label: string
   icon: LucideIcon
   onSelect: () => void
+  /** Có giá trị: mục hiện mờ, không bấm được, lý do ghi ngay dưới tên mục. */
+  disabledReason?: string
 }
 
 export interface ActionMenuProps {
@@ -36,6 +39,7 @@ export function ActionMenu({ label, tooltip, items }: ActionMenuProps) {
   }
 
   const select = (item: ActionMenuItem) => {
+    if (item.disabledReason) return
     // Về nút "⋯" trước khi chạy: hộp thoại mở ra sẽ nhớ nút này để trả focus khi đóng.
     buttonRef.current?.focus()
     setOpen(false)
@@ -74,19 +78,34 @@ export function ActionMenu({ label, tooltip, items }: ActionMenuProps) {
           }}
           onKeyDown={onMenuKeyDown}
         >
-          {items.map(({ label: text, icon: Icon, ...item }) => (
+          {items.map(({ label: text, icon: Icon, ...item }, i) => (
             <button
               key={text}
               type="button"
               role="menuitem"
               tabIndex={-1}
+              aria-labelledby={`${id}-${String(i)}`}
+              aria-disabled={item.disabledReason ? true : undefined}
+              aria-describedby={item.disabledReason ? `${id}-${String(i)}-why` : undefined}
               onClick={() => {
                 select({ label: text, icon: Icon, ...item })
               }}
-              className="flex h-9 w-full items-center gap-2 px-3 text-left text-base whitespace-nowrap text-ink outline-none hover:bg-subtle focus:bg-subtle"
+              className={cn(
+                'flex min-h-9 w-full items-center gap-2 px-3 text-left text-base outline-none hover:bg-subtle focus:bg-subtle',
+                item.disabledReason ? 'cursor-not-allowed py-1.5 text-ink-muted' : 'text-ink',
+              )}
             >
-              <Icon size={16} strokeWidth={2} aria-hidden className="text-ink-muted" />
-              {text}
+              <Icon size={16} strokeWidth={2} aria-hidden className="shrink-0 text-ink-muted" />
+              <span className="flex min-w-0 flex-col">
+                <span id={`${id}-${String(i)}`} className="whitespace-nowrap">
+                  {text}
+                </span>
+                {item.disabledReason && (
+                  <span id={`${id}-${String(i)}-why`} className="max-w-56 text-sm text-ink-muted">
+                    {item.disabledReason}
+                  </span>
+                )}
+              </span>
             </button>
           ))}
         </FloatingPanel>

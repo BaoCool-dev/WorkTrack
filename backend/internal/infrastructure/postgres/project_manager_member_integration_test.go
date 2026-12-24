@@ -35,6 +35,20 @@ func readMigrationUp(t *testing.T, file string) string {
 	return up
 }
 
+// readMigrationDown đọc phần Down của một migration.
+func readMigrationDown(t *testing.T, file string) string {
+	t.Helper()
+	b, err := os.ReadFile("../../../db/migrations/" + file) //nolint:gosec // đường dẫn cố định trong repo
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, down, ok := strings.Cut(string(b), "-- +goose Down")
+	if !ok {
+		t.Fatalf("%s không có phần Down", file)
+	}
+	return down
+}
+
 func TestIntegration_ProjectManagerMustBeMember_CF03(t *testing.T) {
 	pool := newTestPool(t)
 	ctx := t.Context()

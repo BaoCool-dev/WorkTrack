@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, UserRound } from 'lucide-react'
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import type { Ref, Task } from '@/features/tasks'
@@ -250,13 +250,27 @@ export function WipChip({ current, limit }: { current: number; limit: number }) 
   )
 }
 
-/** Chấm trạng thái realtime + chồng avatar người đang xem (24px, chồng −7px). */
+/** Người đang xem nhưng không tra được tên: hình người trung tính thay cho chữ viết tắt. */
+function OutsiderFace() {
+  return (
+    <span
+      role="img"
+      aria-label={t.realtime.outsider}
+      className="inline-flex size-6 items-center justify-center rounded-full bg-subtle text-ink-muted ring-1 ring-line"
+    >
+      <UserRound size={14} strokeWidth={2} aria-hidden />
+    </span>
+  )
+}
+
+/** Chấm trạng thái realtime + chồng avatar người đang xem (24px, đặt cạnh nhau để đọc đủ hai chữ cái). */
 export function LiveIndicator({
   status,
   viewers,
 }: {
   status: SocketStatus
-  viewers: readonly string[]
+  /** Tên người đang xem; null khi không tra được tên. */
+  viewers: readonly (string | null)[]
 }) {
   const shown = viewers.slice(0, MAX_FACES)
   const extra = viewers.length - shown.length
@@ -273,20 +287,21 @@ export function LiveIndicator({
       )}
       {viewers.length > 0 && (
         <div
-          className="flex items-center"
+          className="flex items-center gap-1"
           role="group"
           aria-label={t.realtime.presence(viewers.length)}
         >
           {shown.map((name, i) => (
             <span
-              key={`${name}-${String(i)}`}
-              className={cn('rounded-full ring-2 ring-surface', i > 0 && '-ml-1.75')}
+              key={`${name ?? ''}-${String(i)}`}
+              title={name ?? t.realtime.outsider}
+              className="inline-flex rounded-full"
             >
-              <Avatar name={name} size={24} />
+              {name === null ? <OutsiderFace /> : <Avatar name={name} size={24} />}
             </span>
           ))}
           {extra > 0 && (
-            <span className="num -ml-1.75 inline-flex size-6 items-center justify-center rounded-full bg-subtle text-sm font-semibold text-ink-muted ring-2 ring-surface">
+            <span className="num inline-flex size-6 items-center justify-center rounded-full bg-subtle text-sm font-semibold text-ink-muted">
               {t.realtime.more(extra)}
             </span>
           )}

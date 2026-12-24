@@ -334,7 +334,7 @@ func (r *LabelRepo) List(ctx context.Context, visibleTo *uuid.UUID) ([]domain.La
 	}
 	out := make([]domain.Label, 0, len(rows))
 	for _, x := range rows {
-		out = append(out, domain.Label{ID: x.ID, Name: x.Name, TaskCount: int(x.TaskCount)})
+		out = append(out, domain.Label{ID: x.ID, Name: x.Name, TaskCount: int(x.TaskCount), CreatedAt: x.CreatedAt.Time})
 	}
 	return out, nil
 }
@@ -383,7 +383,7 @@ func (r *LabelRepo) ListProject(ctx context.Context, projectID uuid.UUID) ([]dom
 	}
 	out := make([]domain.Label, 0, len(rows))
 	for _, x := range rows {
-		l := domain.Label{ID: x.ID, Name: x.Name, TaskCount: int(x.TaskCount)}
+		l := domain.Label{ID: x.ID, Name: x.Name, TaskCount: int(x.TaskCount), CreatedAt: x.CreatedAt.Time}
 		if x.ProjectID.Valid {
 			pid := x.ProjectID.UUID
 			l.ProjectID = &pid

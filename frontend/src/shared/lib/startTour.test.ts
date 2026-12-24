@@ -84,6 +84,11 @@ describe('startTour — bọc driver.js', () => {
     expect(onClosed).toHaveBeenCalledOnce()
   })
 
+  it('canStart trả false (vừa mở hộp thoại lúc đang tải) → bỏ qua, không vẽ', async () => {
+    expect(await startTour(steps, { canStart: () => false })).toEqual({ status: 'skipped' })
+    expect(driverMock).not.toHaveBeenCalled()
+  })
+
   it('tải driver.js lỗi → trả failed, không ném lỗi ra trang', async () => {
     vi.resetModules()
     vi.doMock('driver.js', () => {

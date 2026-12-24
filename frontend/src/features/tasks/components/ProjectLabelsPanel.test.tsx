@@ -80,7 +80,14 @@ describe('ProjectLabelsPanel — nhãn riêng của dự án', () => {
       mock.post(URL_LABELS, async ({ request }) => {
         body = await request.json()
         return HttpResponse.json(
-          { id: 'l-9', name: 'Momo Pay', scope: 'project', projectId: 'p-1', taskCount: 0 },
+          {
+            id: 'l-9',
+            name: 'Momo Pay',
+            scope: 'project',
+            projectId: 'p-1',
+            taskCount: 0,
+            createdAt: '2026-11-20T00:00:00Z',
+          },
           { status: 201 },
         )
       }),

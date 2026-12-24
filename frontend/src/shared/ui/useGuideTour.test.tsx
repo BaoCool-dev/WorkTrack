@@ -37,6 +37,39 @@ describe('useGuideTour', () => {
     }
   })
 
+  it('onStarted chỉ gọi khi tour đã hiện; bị bỏ qua thì không gọi gì', async () => {
+    const onUnavailable = vi.fn()
+    const onStarted = vi.fn()
+    const { view } = setup()
+    for (const status of ['skipped', 'failed'] as const) {
+      startTourMock.mockResolvedValueOnce({ status } satisfies TourResult)
+      await act(() => view.result.current(STEPS, onUnavailable, { onStarted }))
+      expect(onStarted).not.toHaveBeenCalled()
+    }
+    expect(onUnavailable).toHaveBeenCalledOnce()
+    startTourMock.mockResolvedValueOnce({ status: 'started', handle: { destroy: vi.fn() } })
+    await act(() => view.result.current(STEPS, onUnavailable, { onStarted }))
+    expect(onStarted).toHaveBeenCalledOnce()
+  })
+
+  it('bấm chạy lại khi lượt trước còn đang tải: lượt trước không được mở, không gọi onUnavailable', async () => {
+    const opts: StartTourOptions[] = []
+    const resolvers: ((r: TourResult) => void)[] = []
+    startTourMock.mockImplementation((_s: unknown, o: StartTourOptions) => {
+      opts.push(o)
+      return new Promise<TourResult>((r) => resolvers.push(r))
+    })
+    const { view } = setup()
+    const oldUnavailable = vi.fn()
+    const first = view.result.current(STEPS, oldUnavailable)
+    const second = view.result.current(STEPS, vi.fn())
+    expect(opts.map((o) => o.canStart?.())).toEqual([false, true])
+    resolvers[0]?.({ status: 'failed' })
+    resolvers[1]?.({ status: 'started', handle: { destroy: vi.fn() } })
+    await Promise.all([first, second])
+    expect(oldUnavailable).not.toHaveBeenCalled()
+  })
+
   it('gỡ component (rời trang) → destroy tour đang chạy', async () => {
     const destroy = vi.fn()
     startTourMock.mockResolvedValue({ status: 'started', handle: { destroy } })

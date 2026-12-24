@@ -80,7 +80,7 @@ export function NavItem({ item, collapsed, nested = false, inside = false }: Nav
       to={path}
       // Mục con khớp chính xác: /admin/settings/ai không được làm sáng luôn /admin/settings.
       end={path === '/' || nested}
-      // "Chỉ trên màn hình" trỏ tới mục menu (vd. Dashboard công ty chỉ sang Báo cáo hiệu suất).
+      // "Xem từng bước" trỏ tới mục menu (vd. Dashboard công ty chỉ sang Báo cáo hiệu suất).
       data-tour={`nav:${path}`}
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}

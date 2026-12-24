@@ -1,5 +1,5 @@
 import { MessageSquare } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useAuth } from '@/features/auth'
 import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
@@ -24,10 +24,31 @@ const t = messages.tasks.comments
  * Bình luận gắn công việc (CF-07), cũ nhất trước. Manager và Member viết được;
  * CEO/Admin chỉ xem. Server kiểm lại quyền theo dự án và gửi thông báo task_commented.
  */
-export function CommentsSection({ taskId }: { taskId: string }) {
+export function CommentsSection({
+  taskId,
+  startAtLatest = false,
+}: {
+  taskId: string
+  /** Mở ở trang cuối (bình luận mới nhất) — dùng khi đến từ thông báo bình luận. */
+  startAtLatest?: boolean
+}) {
   const { user } = useAuth()
   const [page, setPage] = useState(1)
+  // Đang tìm trang cuối: 'open' = vừa mở hộp, 'sent' = vừa gửi bình luận (danh sách cũ vẫn hiện).
+  const [seeking, setSeeking] = useState<'open' | 'sent' | null>(startAtLatest ? 'open' : null)
+  const [sentId, setSentId] = useState<string | null>(null)
+  const sentRef = useRef<HTMLLIElement>(null)
   const query = useComments(taskId, page)
+  // Chờ tải xong hẳn: tổng số trong cache cũ có thể chưa tính bình luận mới nhất.
+  if (seeking && query.data && !query.isFetching && !query.isPlaceholderData) {
+    const last = Math.max(1, Math.ceil(query.data.total / COMMENT_PAGE_SIZE))
+    if (last !== page) setPage(last)
+    else setSeeking(null)
+  }
+  const sentShown = query.data?.items.some((c) => c.id === sentId) ?? false
+  useEffect(() => {
+    if (sentShown) sentRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [sentId, sentShown])
   const canWrite = user?.role === 'manager' || user?.role === 'member'
 
   let content
@@ -39,7 +60,7 @@ export function CommentsSection({ taskId }: { taskId: string }) {
         onRetry={() => void query.refetch()}
       />
     )
-  else if (!query.data) content = <Skeleton className="h-16 w-full" />
+  else if (!query.data || seeking === 'open') content = <Skeleton className="h-16 w-full" />
   else if (query.data.items.length === 0)
     content = <EmptyState icon={MessageSquare} title={t.emptyTitle} description={t.emptyHint} />
   else
@@ -47,7 +68,7 @@ export function CommentsSection({ taskId }: { taskId: string }) {
       <>
         <ul aria-label={t.listLabel} className="flex flex-col gap-3">
           {query.data.items.map((c) => (
-            <li key={c.id} className="flex gap-2">
+            <li key={c.id} ref={c.id === sentId ? sentRef : undefined} className="flex gap-2">
               <Avatar name={c.author.name} size={24} />
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <p className="text-sm">
@@ -64,7 +85,10 @@ export function CommentsSection({ taskId }: { taskId: string }) {
             page={page}
             pageSize={COMMENT_PAGE_SIZE}
             total={query.data.total}
-            onChange={setPage}
+            onChange={(p) => {
+              setSeeking(null)
+              setPage(p)
+            }}
           />
         )}
       </>
@@ -75,7 +99,13 @@ export function CommentsSection({ taskId }: { taskId: string }) {
       <h3 className="text-sm font-semibold text-ink-faint">{t.title}</h3>
       {content}
       {canWrite ? (
-        <CommentForm taskId={taskId} />
+        <CommentForm
+          taskId={taskId}
+          onSent={(id) => {
+            setSentId(id)
+            setSeeking('sent')
+          }}
+        />
       ) : (
         <p className="text-sm text-ink-faint">{t.readOnly}</p>
       )}
@@ -83,7 +113,7 @@ export function CommentsSection({ taskId }: { taskId: string }) {
   )
 }
 
-function CommentForm({ taskId }: { taskId: string }) {
+function CommentForm({ taskId, onSent }: { taskId: string; onSent: (id: string) => void }) {
   const create = useCreateComment(taskId)
   const toast = useToast()
   const id = useId()
@@ -105,8 +135,9 @@ function CommentForm({ taskId }: { taskId: string }) {
     setFieldError(undefined)
     setServerError(null)
     try {
-      await create.mutateAsync(value)
+      const saved = await create.mutateAsync(value)
       setBody('')
+      onSent(saved.id)
       toast.show(t.sent)
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : messages.errors.unknown)
