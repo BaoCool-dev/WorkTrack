@@ -1,5 +1,5 @@
 import { Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { FormAlert } from '@/shared/ui'
@@ -13,18 +13,27 @@ const ts = messages.ai.suggest
 
 export interface AiSuggestAssigneesProps {
   taskId: string
+  /** Người dùng vừa bấm mở gợi ý. */
+  onOpen?: () => void
   /** Giao việc thật — chỉ chạy khi Manager bấm Chấp nhận cho một người (AI không tự giao). */
   onAccept: (s: AssigneeSuggestion) => Promise<unknown>
 }
 
 /** CF-12: gợi ý 3 người nhận kèm lý do và tải việc hiện tại, ngay trong hộp chi tiết công việc. */
-export function AiSuggestAssignees({ taskId, onAccept }: AiSuggestAssigneesProps) {
+export function AiSuggestAssignees({ taskId, onOpen, onAccept }: AiSuggestAssigneesProps) {
   const suggest = useSuggestAssignees(taskId)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const errorRef = useRef<HTMLDivElement>(null)
+
+  // Bấm Chấp nhận ở dòng dưới thì câu lỗi có thể nằm ngoài tầm nhìn.
+  useEffect(() => {
+    if (saveError) errorRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [saveError])
 
   const start = () => {
     setSaveError(null)
+    onOpen?.()
     suggest.mutate(undefined)
   }
 
@@ -57,6 +66,9 @@ export function AiSuggestAssignees({ taskId, onAccept }: AiSuggestAssigneesProps
           <h3 className="text-base font-semibold text-ink">{ts.title}</h3>
         </div>
         <p className="text-sm text-ink-muted">{ts.basis}</p>
+        <div ref={errorRef}>
+          <FormAlert message={saveError} />
+        </div>
         <ul aria-label={ts.listLabel} className="flex flex-col gap-2">
           {items.map((s) => (
             <li
@@ -83,7 +95,6 @@ export function AiSuggestAssignees({ taskId, onAccept }: AiSuggestAssigneesProps
         </ul>
         <AiElapsed ms={elapsedMs} />
         <p className="text-sm text-ink-muted">{t.previewNote}</p>
-        <FormAlert message={saveError} />
         <div>
           <AiButton variant="ghost" onClick={dismiss} disabled={saving}>
             {t.dismiss}

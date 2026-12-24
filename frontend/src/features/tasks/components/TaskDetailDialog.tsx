@@ -1,6 +1,5 @@
 import { SearchX } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
-import { AiSuggestAssignees } from '@/features/ai'
 import { useAuth, useCan } from '@/features/auth'
 import { isProjectClosed, statusGroupTone, useBoard, type ProjectStatus } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
@@ -29,6 +28,7 @@ import { LogTimeDialog } from './LogTimeDialog'
 import { RejectReviewDialog } from './RejectReviewDialog'
 import { ReviewSection } from './ReviewSection'
 import { SubtasksSection } from './SubtasksSection'
+import { SuggestAssigneeSection } from './SuggestAssigneeSection'
 import { ProjectClosedNote } from './ProjectClosedNote'
 import { TaskFormDialog } from './TaskFormDialog'
 import { TimeLogSection } from './TimeLogSection'
@@ -287,23 +287,8 @@ export function TaskDetailDialog({
                 )}
               </Field>
             </dl>
-            {/* CF-12: gợi ý người nhận chỉ cho việc cha chưa xong; giao thật chỉ khi Manager bấm Chấp nhận. */}
-            {canEdit && task.parentId === null && task.column.statusGroup !== 'done' && (
-              <AiSuggestAssignees
-                taskId={task.id}
-                onAccept={async (s) => {
-                  await update.mutateAsync({
-                    title: task.title,
-                    description: task.description,
-                    storyPoint: task.storyPoint,
-                    assigneeId: s.userId,
-                    dueDate: task.dueDate,
-                    labelIds: task.labels.map((l) => l.id),
-                  })
-                  toast.show(messages.ai.suggest.assigned(s.fullName))
-                }}
-              />
-            )}
+            {/* CF-12: gợi ý người nhận chỉ cho việc cha; giao thật chỉ khi Manager bấm Chấp nhận. */}
+            {canEdit && task.parentId === null && <SuggestAssigneeSection task={task} />}
             {task.parentId === null && <ReviewSection taskId={task.id} />}
             <TimeLogSection
               task={task}

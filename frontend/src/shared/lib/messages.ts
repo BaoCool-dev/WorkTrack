@@ -1484,6 +1484,11 @@ export const messages = {
       workload: (tasks: string, hours: string) => `${tasks} việc đang làm · ${hours} tuần này`,
       acceptFor: (name: string) => `Giao cho ${name}`,
       assigned: (name: string) => `Đã giao công việc cho ${name}`,
+      conflict: {
+        title: 'Công việc vừa được thay đổi',
+        hint: 'Chưa giao cho ai. Có thay đổi mới từ lúc bạn mở gợi ý, phần chi tiết đã hiện dữ liệu mới nhất. Xem lại rồi bấm Gợi ý người nhận nếu vẫn muốn giao.',
+        done: 'Công việc đã hoàn thành nên không đổi được người nhận.',
+      },
       // GV10: server gửi đúng câu này làm `reason` khi Gemini lỗi/hết giờ và Top 3 lấy từ
       // bảng xếp hạng theo luật (domain.AIFallbackReason). Giữ hai bên trùng chữ.
       fallbackReason: 'Xếp hạng tự động do Trợ lý AI không phản hồi',
