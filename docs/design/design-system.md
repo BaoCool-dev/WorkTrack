@@ -176,7 +176,7 @@ Tối ưu 1366×768, thiết kế ở 1440. Desktop-only.
 
 | Mức            | Điều kiện         | Màu    | Ký hiệu 8–9px |
 | -------------- | ----------------- | ------ | ------------- |
-| Trong định mức | thực tế ≤ dự kiến | `ok`   | hình vuông    |
+| Không vượt định mức | thực tế ≤ dự kiến | `ok`   | hình vuông    |
 | Vượt nhẹ       | vượt dưới 20%     | `warn` | hình tròn     |
 | Vượt nặng      | vượt trên 20%     | `bad`  | tam giác      |
 

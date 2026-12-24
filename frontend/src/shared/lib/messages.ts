@@ -1178,7 +1178,8 @@ export const messages = {
     moreLabels: (names: string) => `Nhãn khác: ${names}`,
     hoursLevel: {
       legend: 'Mức giờ',
-      ok: 'Trong định mức',
+      // Gồm cả người ghi ít giờ hơn dự kiến nhiều, nên chỉ nói "không vượt" (24/12/2026).
+      ok: 'Không vượt định mức',
       warn: 'Vượt nhẹ',
       bad: 'Vượt nặng',
     },
@@ -1275,7 +1276,7 @@ export const messages = {
       {
         target: 'hours-level-col',
         title: 'Cột Mức giờ',
-        description: 'Ký hiệu kèm chữ: Trong định mức, Vượt nhẹ hoặc Vượt nặng.',
+        description: 'Ký hiệu kèm chữ: Không vượt định mức, Vượt nhẹ hoặc Vượt nặng.',
       },
     ],
     // Cùng chữ với mục menu và breadcrumb (#21) để người dùng thấy một tên cho một màn.
@@ -1296,6 +1297,8 @@ export const messages = {
       // Mẫu số = tổng việc Done (gồm cả việc không đặt hạn) — công thức worktrack-domain.
       complianceNote: (onTime: string, late: string, noDue: string) =>
         `${onTime} đúng hạn · ${late} trễ · ${noDue} không hạn`,
+      /** Cạnh số 0% khi không việc nào trễ, chỉ vì việc xong đều không đặt hạn. */
+      noDueOnly: 'việc xong đều không đặt hạn',
       hours: 'Giờ thực tế / dự kiến',
       hoursNote: (dev: string) => `Lệch ${dev}`,
       spRate: (hours: string) => `1 Story Point = ${hours} giờ`,
@@ -1363,7 +1366,7 @@ export const messages = {
       guide: {
         title: 'Cách đọc Dashboard công ty',
         steps: [
-          'Biểu đồ dự án xếp tỷ lệ đúng hạn thấp nhất lên đầu. Bấm một hàng để mở dự án.',
+          'Biểu đồ dự án xếp tỷ lệ đúng hạn thấp nhất lên đầu, dự án đã hủy ở cuối. Bấm một hàng để mở Kanban.',
           'Thẻ Giờ ghi "1 Story Point = X giờ": giờ dự kiến tính theo hệ số này.',
           'Muốn xem giờ của từng người, mở Báo cáo hiệu suất trên menu.',
         ],
@@ -1372,7 +1375,8 @@ export const messages = {
         {
           target: 'project-chart',
           title: 'Dự án cần chú ý',
-          description: 'Dự án có tỷ lệ đúng hạn thấp nhất xếp trên cùng. Bấm một hàng để mở dự án.',
+          description:
+            'Dự án có tỷ lệ đúng hạn thấp nhất xếp trên cùng. Bấm một hàng để mở Kanban.',
         },
         {
           target: 'sp-rate',
@@ -1395,8 +1399,8 @@ export const messages = {
       hoursChart: 'Giờ dự kiến và thực tế theo dự án',
       onTimeRate: (percent: string) => `Đúng hạn ${percent}`,
       noOnTimeData: 'Chưa có số liệu',
-      sortByOnTime: 'Đúng hạn thấp nhất trước',
-      openProjectHint: 'Bấm vào hàng hoặc nhấn Enter để mở dự án',
+      sortByOnTime: 'Đúng hạn thấp nhất trước, dự án đã hủy ở cuối',
+      openProjectHint: 'Bấm vào hàng hoặc nhấn Enter để mở Kanban của dự án',
       emptyTitle: 'Công ty chưa có dự án',
       emptyDescription: 'Dashboard hiển thị khi Quản lý dự án tạo dự án đầu tiên.',
       forbiddenDescription: 'Dashboard toàn công ty chỉ dành cho CEO.',

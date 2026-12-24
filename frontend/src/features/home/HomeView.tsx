@@ -14,7 +14,7 @@ import { Link } from 'react-router'
 import { useDepartments, useUsers } from '@/features/admin'
 import { useAuth } from '@/features/auth'
 import { projectStatusTone, useProjects } from '@/features/projects'
-import { useCompanyReport, useWeekHours } from '@/features/reports'
+import { noDueNote, useCompanyReport, useWeekHours } from '@/features/reports'
 import { useMyTasks } from '@/features/tasks'
 import { formatDate, formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
@@ -195,6 +195,7 @@ function CompanyOverview() {
             tone="ok"
             loading={q.isPending}
             value={pct === null || pct === undefined ? '—' : `${String(Math.round(pct))}%`}
+            note={s ? noDueNote(s.compliance) : undefined}
             to="/company"
           />
         </div>

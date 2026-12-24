@@ -10,14 +10,15 @@ import {
 } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import {
+  Badge,
   DonutChart,
   GroupedBarChart,
   type BarGroup,
   type BarSeries,
   type ChartTone,
 } from '@/shared/ui'
-import { formatPercent, personName } from '../model/format'
-import { compareOnTime } from '../model/sort'
+import { formatPercent, noDueNote, personName } from '../model/format'
+import { compareProjects } from '../model/sort'
 import type { AssigneeReport, CompanyProjectRow, CompanyReport, Compliance } from '../model/types'
 
 const t = messages.reports
@@ -132,7 +133,7 @@ export function AssigneeHoursChart({ assignees }: { assignees: AssigneeReport[] 
 export function ProjectHoursChart({ projects }: { projects: CompanyProjectRow[] }) {
   const c = t.col
   const navigate = useNavigate()
-  const percentOf = new Map(projects.map((p) => [p.id, p.summary.compliance.percent]))
+  const byId = new Map(projects.map((p) => [p.id, p]))
   return (
     <ChartPanel title={tc.hoursChart}>
       <GroupedBarChart
@@ -140,11 +141,22 @@ export function ProjectHoursChart({ projects }: { projects: CompanyProjectRow[] 
         series={HOURS_SERIES}
         format={formatMinutesAsHours}
         valueText={hoursText}
-        sort={(a, b) => compareOnTime(percentOf.get(a.key) ?? null, percentOf.get(b.key) ?? null)}
+        sort={(a, b) => compareProjects(byId.get(a.key), byId.get(b.key))}
         sortNote={tc.sortByOnTime}
-        subLabel={(g) => onTimeText(percentOf.get(g.key) ?? null)}
+        subLabel={(g) => onTimeText(byId.get(g.key)?.summary.compliance)}
+        badge={(g) =>
+          byId.get(g.key)?.status === 'cancelled' ? (
+            <Badge tone={projectStatusTone.cancelled}>{statusLabels.cancelled}</Badge>
+          ) : null
+        }
+        ariaName={(g) =>
+          byId.get(g.key)?.status === 'cancelled'
+            ? `${g.label} (${statusLabels.cancelled})`
+            : g.label
+        }
         onSelect={(g) => {
-          void navigate(`/projects/${g.key}`)
+          // CEO bấm vào đây để xem việc trễ nên mở thẳng Kanban (L10).
+          void navigate(`/projects/${g.key}?tab=board`)
         }}
         selectHint={tc.openProjectHint}
         groups={projects.map((p) => {
@@ -170,6 +182,8 @@ export function ProjectHoursChart({ projects }: { projects: CompanyProjectRow[] 
   )
 }
 
-function onTimeText(percent: number | null): string {
-  return percent === null ? tc.noOnTimeData : tc.onTimeRate(formatPercent(percent))
+function onTimeText(c: Compliance | undefined): string {
+  if (!c || c.percent === null) return tc.noOnTimeData
+  const note = noDueNote(c)
+  return tc.onTimeRate(formatPercent(c.percent)) + (note ? ` (${note})` : '')
 }
