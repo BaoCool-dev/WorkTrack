@@ -153,6 +153,26 @@ func ResolveAISuggestions(raw []AIRawSuggestion, refs map[string]uuid.UUID) ([]A
 	return out, nil
 }
 
+// Mã ẩn danh trong câu, kèm chữ "ứng viên" đứng trước nếu có. Lấy trọn dãy số nên U10 không lẫn với U1.
+var aiRefPattern = regexp.MustCompile(`(?i)(ứng viên\s+)?\bU\d+\b`)
+
+// NameAIRefs thay mã ẩn danh (U1, U2…) trong lý do AI viết bằng tên người, để người dùng đọc được.
+// Chạy ở server SAU khi AI trả lời: tên thật không bao giờ được gửi đi. Mã không có trong names
+// (AI bịa) thành "ứng viên khác".
+func NameAIRefs(reason string, names map[string]string) string {
+	return aiRefPattern.ReplaceAllStringFunc(reason, func(m string) string {
+		at := strings.LastIndexAny(m, "Uu")
+		prefix, ref := m[:at], strings.ToUpper(m[at:])
+		if name, ok := names[ref]; ok {
+			return prefix + name
+		}
+		if prefix != "" {
+			return prefix + "khác"
+		}
+		return "ứng viên khác"
+	})
+}
+
 func truncateRunes(s string, n int) string {
 	if utf8.RuneCountInString(s) <= n {
 		return s

@@ -143,3 +143,26 @@ func TestResolveAISuggestions(t *testing.T) {
 		t.Fatalf("lý do dài %d ký tự, muốn cắt còn %d", n, domain.AIReasonMaxRunes)
 	}
 }
+
+func TestNameAIRefs_CF12(t *testing.T) {
+	names := map[string]string{"U1": "Nguyễn An", "U2": "Trần Bình", "U10": "Lê Chi"}
+	tests := []struct{ name, in, want string }{
+		{"một mã", "U1 giỏi Go.", "Nguyễn An giỏi Go."},
+		{"U10 không bị nhầm với U1", "U10 rảnh hơn U1", "Lê Chi rảnh hơn Nguyễn An"},
+		{"nhiều mã trong một câu", "So với U2, U10 và (U1), việc này hợp hơn", "So với Trần Bình, Lê Chi và (Nguyễn An), việc này hợp hơn"},
+		{"mã lạ", "Ít việc hơn U99", "Ít việc hơn ứng viên khác"},
+		{"mã lạ sau chữ ứng viên", "Ít việc hơn ứng viên U99", "Ít việc hơn ứng viên khác"},
+		{"mã lạ đầu câu", "Ứng viên U99 bận hơn", "Ứng viên khác bận hơn"},
+		{"mã quen sau chữ ứng viên", "ứng viên U2 bận hơn", "ứng viên Trần Bình bận hơn"},
+		{"chữ thường", "rảnh hơn u2", "rảnh hơn Trần Bình"},
+		{"không phải mã", "Biết CPU1, U1x và U-Net", "Biết CPU1, U1x và U-Net"},
+		{"không có mã", "Đang ít việc", "Đang ít việc"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := domain.NameAIRefs(tt.in, names); got != tt.want {
+				t.Fatalf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
