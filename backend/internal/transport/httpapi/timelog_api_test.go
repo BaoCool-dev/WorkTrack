@@ -252,6 +252,7 @@ func TestTimeLogAPI_ErrorMappingPerEndpoint_CF08(t *testing.T) {
 		{"IDOR xóa log dự án khác", http.MethodDelete, "/api/v1/time-logs/" + lid, "", "valid-member", domain.ErrTimeLogNotFound, 404, "TIME_LOG_NOT_FOUND"},
 		{"xóa log của người khác", http.MethodDelete, "/api/v1/time-logs/" + lid, "", "valid-manager", domain.ErrTimeLogNotAllowed, 403, "TIME_LOG_NOT_ALLOWED"},
 		{"xóa khi việc Done quá 24 giờ", http.MethodDelete, "/api/v1/time-logs/" + lid, "", "valid-member", domain.ErrTimeLogClosed, 409, "TIME_LOG_CLOSED"},
+		{"xóa dòng giờ cuối của việc đã hoàn thành", http.MethodDelete, "/api/v1/time-logs/" + lid, "", "valid-member", domain.ErrLastTimeLogOnDone, 409, "TIME_LOG_LAST_ON_DONE"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

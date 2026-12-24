@@ -74,6 +74,16 @@ func CheckLogWindow(group StatusGroup, doneAt, now time.Time) error {
 	return nil
 }
 
+// CheckLogDeleteKeepsHours (KPI-02): việc gốc đã hoàn thành phải còn giờ sau khi xóa một dòng log,
+// nếu không việc xóa sẽ là đường vòng để có việc hoàn thành với 0 giờ.
+// rootMinutes là tổng giờ của việc gốc và các việc con, đọc SAU khi khóa dòng việc gốc.
+func CheckLogDeleteKeepsHours(rootGroup StatusGroup, rootMinutes, deleting int) error {
+	if rootGroup == GroupDone && rootMinutes-deleting <= 0 {
+		return ErrLastTimeLogOnDone
+	}
+	return nil
+}
+
 // ResolveWorkDate trả ngày làm việc: không gửi → hôm nay theo giờ Việt Nam.
 // Không được là ngày tương lai, cũng không trước ngày tạo công việc (đều theo giờ Việt Nam).
 func ResolveWorkDate(in *time.Time, taskCreatedAt, now time.Time) (time.Time, error) {

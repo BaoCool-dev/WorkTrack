@@ -19,6 +19,7 @@ func TestReviewRepo_RejectThenApprove_CF09(t *testing.T) {
 	ctx := t.Context()
 	svc := kanban.NewReviewService(NewReviewRepo(e.db), NewReviewTx(e.db), e.projects, realtime.NewHub())
 	tk := e.newTask(t, "Nghiệm thu")
+	e.logTime(t, tk.ID, 30) // KPI-02
 	if _, err := e.move(t, e.mgr, tk.ID, "Đang làm", 0); err != nil {
 		t.Fatal(err)
 	}

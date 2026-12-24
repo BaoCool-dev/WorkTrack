@@ -112,6 +112,7 @@ var (
 	ErrTransitionNotAllowed   = errors.New("transition not allowed for this role")
 	ErrReopenReasonRequired   = errors.New("reopen reason required")
 	ErrTaskStoryPointRequired = errors.New("parent task needs a story point before it can start") // R02
+	ErrTaskHoursRequired      = errors.New("root task needs logged time before it can finish")    // KPI-02
 	ErrTaskNotAssignee        = errors.New("only the assignee or project manager can move this task")
 	ErrTaskVersionConflict    = errors.New("task was changed by someone else")
 	ErrWIPLimitReached        = errors.New("assignee reached the project WIP limit")
@@ -130,6 +131,8 @@ var (
 	ErrInvalidLogNote    = errors.New("time log note is empty or too long")
 	ErrInvalidLogDate    = errors.New("work date must not be in the future or before the task was created")
 	ErrTimeLogClosed     = errors.New("task has been done for more than 24 hours")
+	// KPI-02: xóa dòng giờ cuối của việc gốc đã hoàn thành sẽ đưa tổng về 0.
+	ErrLastTimeLogOnDone = errors.New("done root task must keep at least one time log")
 	// H1: tổng phút một người log trong một ngày vượt 1440.
 	ErrDailyLogLimit     = errors.New("total logged minutes of a user in one day exceed 1440")
 	ErrTimeLogNotAllowed = errors.New("only the project manager or the assignee can log time")

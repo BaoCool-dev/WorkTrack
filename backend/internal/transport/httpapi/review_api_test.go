@@ -189,6 +189,7 @@ func TestReviewAPI_ErrorMapping_ApproveAndList_CF09(t *testing.T) {
 		{http.MethodPost, "/review/approve", domain.ErrTaskNotFound, http.StatusNotFound, "TASK_NOT_FOUND"},
 		{http.MethodPost, "/review/approve", domain.ErrTaskNotInReview, http.StatusConflict, "TASK_NOT_IN_REVIEW"},
 		{http.MethodPost, "/review/approve", domain.ErrTransitionNotAllowed, http.StatusUnprocessableEntity, "TRANSITION_NOT_ALLOWED"},
+		{http.MethodPost, "/review/approve", domain.ErrTaskHoursRequired, http.StatusUnprocessableEntity, "TASK_HOURS_REQUIRED"},
 		{http.MethodGet, "/reviews", domain.ErrTaskNotFound, http.StatusNotFound, "TASK_NOT_FOUND"},
 	} {
 		t.Run(c.path+" "+c.err.Error(), func(t *testing.T) {

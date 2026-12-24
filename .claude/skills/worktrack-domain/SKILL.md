@@ -40,6 +40,8 @@ Nguồn: các quyết định đã chốt đến 17/11/2026. Mã R.., D.., UC.. 
 - Đơn vị lưu: **phút**, > 0. Có mô tả ngắn.
 - Không log vào việc đã Done quá **24 giờ**.
 - Log được trên cả cha và con.
+- **KPI-02:** công việc gốc chỉ vào nhóm `done` khi tổng giờ (cha + con) > 0 → 422 `TASK_HOURS_REQUIRED` (`domain.CheckHoursToFinish`). Không áp cho việc con; việc cũ đã ở `done` giữ nguyên.
+- **KPI-02:** không xóa dòng giờ cuối của việc gốc đã `done` → 409 `TIME_LOG_LAST_ON_DONE` (`domain.CheckLogDeleteKeepsHours`).
 
 ## Story Point
 - **R02:** công việc cha phải có Story Point trước khi rời nhóm `todo`, sang `in_progress` hay kéo thẳng sang `done` → 422 `TASK_STORY_POINT_REQUIRED` (`domain.CheckStoryPointToStart`). Không áp cho việc con; việc cũ đã ở `done` hoặc `in_progress` giữ nguyên.

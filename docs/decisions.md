@@ -126,6 +126,13 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-21 | R02, D18 (sửa lệch L3 ở `docs/review/13-bang-lech-thiet-ke.md`): công việc cha chưa có Story Point không được đi từ nhóm `todo` sang nhóm `in_progress`; backend trả 422 `TASK_STORY_POINT_REQUIRED` ("Cần nhập Story Point trước khi bắt đầu"), giao diện báo "Cần nhập Story Point trước khi bắt đầu. Thẻ đã trở về cột cũ." Chỉ kéo thả Kanban (`POST /tasks/{id}/move`) đưa việc cha vào nhóm đang làm; tự nhận việc giữ việc ở `todo` nên không kiểm. Không áp cho công việc con. Không chặn: đi tiếp trong nhóm `in_progress`, mở lại việc Done (việc Done không đổi được SP, chặn sẽ làm việc cũ kẹt ở Done). Đổi nhóm cột ở Cấu hình dự án không phải đường vòng: #17 (`CheckColumnGroupChange`) đã chặn mọi cột còn việc (cha hoặc con) bằng 409 `COLUMN_HAS_TASKS`, nên không thêm kiểm R02 ở đó (người dùng chốt 2026-12-21, không sửa thêm backend). Giao diện chặn sớm khi kéo (`dropRules.ts`, mã `story_point`), cùng thứ tự kiểm với backend: luật chuyển cột → SP → WIP. Không đổi CSDL |
 | 2026-12-24 | R02 mở rộng (T3, người dùng duyệt 24/12/2026): công việc cha chưa có Story Point không được **rời nhóm `todo`**, cả sang `in_progress` lẫn kéo thẳng sang `done`; vẫn là 422 `TASK_STORY_POINT_REQUIRED`, câu báo đổi thành "Cần nhập Story Point trước khi bắt đầu hoặc hoàn thành". Kiểm ở `domain.CheckStoryPointToStart`, giao diện chặn sớm ở `dropRules.ts`. Không áp cho công việc con. Việc cũ đã ở nhóm `done` hoặc `in_progress` giữ nguyên. Không đổi CSDL |
 
+### KPI-02: việc gốc phải có giờ trước khi hoàn thành (người dùng duyệt 2026-12-24)
+
+| Ngày       | Quyết định |
+| ---------- | ---------- |
+| 2026-12-24 | KPI-02: công việc gốc chỉ được đi từ ngoài vào nhóm `done` (kéo thả hoặc duyệt nghiệm thu, mọi vai trò) khi tổng giờ của nó và mọi việc con lớn hơn 0; nếu không trả 422 `TASK_HOURS_REQUIRED`. Việc con không bị chặn; việc đã hoàn thành từ trước giữ nguyên, không sửa dữ liệu cũ |
+| 2026-12-24 | KPI-02: không xóa được dòng giờ cuối của việc gốc đang ở nhóm `done` (kể cả dòng nằm ở việc con): 409 `TIME_LOG_LAST_ON_DONE`. Xóa giờ khóa dự án → việc gốc → việc con, cùng thứ tự với chuyển cột |
+
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 
 | #   | Chủ đề                    | Mặc định                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Ảnh hưởng nhánh |

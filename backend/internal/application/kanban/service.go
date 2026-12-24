@@ -183,7 +183,7 @@ func lockTask(ctx context.Context, st Store, projectID, id uuid.UUID) (domain.Ta
 	return task, lp, err
 }
 
-// checkRules: quyền kéo → luật chuyển cột → Story Point (R02) → WIP, trên dữ liệu đã khóa (lp, task).
+// checkRules: quyền kéo → luật chuyển cột → Story Point (R02) → giờ thực tế (KPI-02) → WIP, trên dữ liệu đã khóa (lp, task).
 func (s *Service) checkRules(ctx context.Context, st Store, actor authz.Principal, projectID uuid.UUID,
 	lp domain.LockedProject, task domain.Task, in MoveInput) error {
 	to := in.ColumnID
@@ -209,6 +209,11 @@ func (s *Service) checkRules(ctx context.Context, st Store, actor authz.Principa
 	}
 	// R02: kiểm sau luật chuyển cột để lỗi quyền/luật báo trước; view() đã loại việc con nên task luôn là việc cha.
 	if err := domain.CheckStoryPointToStart(task.StatusGroup, toGroup, task.ParentID == nil, task.StoryPoint); err != nil {
+		return err
+	}
+	// Duyệt nghiệm thu cũng đi qua đây (moveLocked). ActualMinutes đọc sau khi khóa dòng việc gốc;
+	// timelog.Service.Delete khóa cùng dòng đó nên giờ không thể bị xóa chen vào giữa.
+	if err := domain.CheckHoursToFinish(task.StatusGroup, toGroup, task.ParentID == nil, task.ActualMinutes); err != nil {
 		return err
 	}
 	return checkWIP(ctx, st, projectID, lp.WIPLimit, task, toGroup)

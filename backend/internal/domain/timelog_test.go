@@ -278,3 +278,24 @@ func TestCheckTimeLogActor_DecisionTable_CF08(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckLogDeleteKeepsHours_KPI02(t *testing.T) {
+	tests := []struct {
+		name            string
+		group           domain.StatusGroup
+		total, deleting int
+		want            error
+	}{
+		{"hoàn thành, xóa hết giờ", domain.GroupDone, 30, 30, domain.ErrLastTimeLogOnDone},
+		{"hoàn thành, còn 1 phút", domain.GroupDone, 31, 30, nil},
+		{"đang làm, xóa hết giờ", domain.GroupInProgress, 30, 30, nil},
+		{"chưa làm, xóa hết giờ", domain.GroupTodo, 30, 30, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := domain.CheckLogDeleteKeepsHours(tt.group, tt.total, tt.deleting); !errors.Is(err, tt.want) {
+				t.Fatalf("err = %v, muốn %v", err, tt.want)
+			}
+		})
+	}
+}
