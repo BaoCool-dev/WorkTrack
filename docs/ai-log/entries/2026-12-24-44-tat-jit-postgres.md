@@ -18,7 +18,10 @@ Tắt JIT của PostgreSQL trên web thật, theo kết quả đo tải ngày 24
 - `deploy/docker-compose.prod.yml`: thêm một dòng `command` cho service `postgres`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Các quyết định tôi đã chốt với Claude (ghi theo yêu cầu của tôi):
+- Duyệt tắt JIT trên web thật theo kết quả đo tải, chỉ thêm một dòng cấu hình, không đổi gì khác.
+- Yêu cầu nói rõ merge có tự deploy không, container nào bị tạo lại, và cho xem diff trước khi tôi đồng ý.
+- Tôi không tự sửa tay dòng code nào. Khi có lỗi, tôi nêu ý tưởng để Claude sửa và chạy lại, đọc kết quả test thấy ổn mới chốt. Tôi đã đọc hết diff.
 
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |

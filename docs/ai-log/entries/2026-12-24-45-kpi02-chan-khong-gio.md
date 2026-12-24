@@ -29,7 +29,12 @@ Công việc gốc chỉ được hoàn thành khi tổng giờ của nó và c�
 - Test cũ chỉ thêm giờ vào dữ liệu, không đổi điều kiện kiểm: hàm dựng dữ liệu `add` của gói `kanban` (9 test), `TestDelete_MoreCases_CF08`, `TestMove_R02_TodoToDoneWithoutStoryPoint_DB`, `TestReviewRepo_RejectThenApprove_CF09`, `TestReviewRepo_PendingSubtasksDoNotBlock_DB_CF09`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Các quyết định tôi đã chốt với Claude (ghi theo yêu cầu của tôi):
+- Duyệt đổi backend cho đúng việc này, không mở rộng sang việc khác.
+- Yêu cầu xóa giờ và chuyển sang hoàn thành phải khóa cùng một dòng việc gốc, thêm test Postgres chạy hai thao tác cùng lúc.
+- Test cũ bị đỏ thì chỉ được thêm giờ vào dữ liệu test. Hai việc cũ trên web thật giữ nguyên, không sửa dữ liệu.
+- Sau khi deploy, tôi tự thử trên web thật và thấy việc chưa ghi giờ đã bị chặn.
+- Tôi không tự sửa tay dòng code nào. Khi có lỗi, tôi nêu ý tưởng để Claude sửa và chạy lại, đọc kết quả test thấy ổn mới chốt. Tôi đã đọc hết diff.
 
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |

@@ -23,7 +23,11 @@ Lỗi KANBAN-2: Manager bị hạ xuống Member nhưng còn đứng tên phụ 
 - `backend/internal/infrastructure/postgres/kanban_integration_test.go`: `TestKanban_DemotedManagerCannotMoveToDone_CF04`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Các quyết định tôi đã chốt với Claude (ghi theo yêu cầu của tôi):
+- Duyệt sửa KANBAN-2, yêu cầu test đỏ trước và sửa tối thiểu, không refactor.
+- Yêu cầu sửa luôn hai hàm kiểm quyền của việc con và ghi giờ trong cùng nhánh, mỗi hàm thêm 2 ca unit test.
+- Tôi không tự sửa tay dòng code nào. Khi có lỗi, tôi nêu ý tưởng để Claude sửa và chạy lại, đọc kết quả test thấy ổn mới chốt. Tôi đã đọc hết diff.
+- Sau đó tôi có chạy lại, kết quả đúng như đã báo.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

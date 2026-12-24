@@ -40,7 +40,13 @@ Lỗi QUYEN-1: tài khoản đã kích hoạt mà quên mật khẩu thì không
 - Test: `password_reset_test.go`, `ResetPasswordDialog.test.tsx`, thêm test API, email và tích hợp.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Các quyết định tôi đã chốt với Claude (ghi theo yêu cầu của tôi):
+- QUYEN-1: chọn phương án (a), Admin/CEO gửi link đặt lại mật khẩu; phương án (c) để sau 31/12.
+- Yêu cầu log không chứa token hay link, token gắn đúng người dùng, email có câu cảnh báo và không chứa mật khẩu.
+- Chấp nhận phiên cũ tắt chậm tối đa 15 phút. Khe hở khi đăng nhập hoặc làm mới phiên đúng lúc đặt lại mật khẩu: ghi là hạn chế, không sửa.
+- Chia hai lát, duyệt lát 1 rồi mới cho làm lát 2.
+- Tôi không tự sửa tay dòng code nào. Khi có lỗi, tôi nêu ý tưởng để Claude sửa và chạy lại, đọc kết quả test thấy ổn mới chốt. Tôi đã đọc hết diff.
+- Sau đó tôi có chạy lại, kết quả đúng như đã báo.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

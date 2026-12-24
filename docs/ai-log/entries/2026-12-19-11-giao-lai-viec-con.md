@@ -27,7 +27,12 @@ Lỗi DUAN-1 (rà soát chốt backend): giao lại việc cha nhưng việc con
 - `frontend/src/features/tasks/api/queries.ts` (1 dòng) và `queries.test.tsx`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Các quyết định tôi đã chốt với Claude (ghi theo yêu cầu của tôi):
+- Duyệt kế hoạch DUAN-1, gồm migration sửa dữ liệu lệch và phần làm mới danh sách việc con ở giao diện.
+- Yêu cầu migration chạy lại an toàn, xử lý cả việc cha không có người nhận, và có test cho ca này.
+- Yêu cầu ghi một dòng nhật ký trên việc cha, nhưng bỏ qua nếu phải thêm loại sự kiện hoặc đổi schema.
+- Tôi không tự sửa tay dòng code nào. Khi có lỗi, tôi nêu ý tưởng để Claude sửa và chạy lại, đọc kết quả test thấy ổn mới chốt. Tôi đã đọc hết diff.
+- Sau đó tôi có chạy lại, kết quả đúng như đã báo.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
