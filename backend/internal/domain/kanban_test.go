@@ -163,7 +163,12 @@ func TestCheckStoryPointToStart_R02(t *testing.T) {
 	}{
 		{"việc cha có SP vào nhóm đang làm", todo, prog, true, &sp, nil},
 		{"việc cha thiếu SP vào nhóm đang làm", todo, prog, true, nil, domain.ErrTaskStoryPointRequired},
+		{"việc cha thiếu SP đi thẳng sang nhóm hoàn thành", todo, done, true, nil, domain.ErrTaskStoryPointRequired},
+		{"việc cha có SP đi thẳng sang nhóm hoàn thành", todo, done, true, &sp, nil},
 		{"việc con không có SP vẫn bắt đầu được", todo, prog, false, nil, nil},
+		{"việc con không có SP vẫn hoàn thành được", todo, done, false, nil, nil},
+		{"việc cũ thiếu SP đổi thứ tự trong nhóm hoàn thành", done, done, true, nil, nil},
+		{"việc đang làm từ trước thiếu SP vẫn hoàn thành được", prog, done, true, nil, nil},
 		{"việc cha thiếu SP trong nhóm todo", todo, todo, true, nil, nil},
 		{"việc cha thiếu SP đi tiếp trong nhóm đang làm", prog, prog, true, nil, nil},
 		{"mở lại việc Done thiếu SP không chặn", done, prog, true, nil, nil},

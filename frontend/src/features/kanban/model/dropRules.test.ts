@@ -109,12 +109,39 @@ describe('checkDrop', () => {
     expect(r).toEqual({
       ok: false,
       code: 'story_point',
-      reason: 'Cần nhập Story Point trước khi bắt đầu',
+      reason: 'Cần nhập Story Point trước khi bắt đầu hoặc hoàn thành',
     })
     // Manager cũng bị chặn: server chặn mọi vai trò.
     expect(
       checkDrop(input({ task: noSP, boardRole: 'manager', viewerId: manager.id })),
     ).toMatchObject({ ok: false, code: 'story_point' })
+  })
+  it('R02 (T3): việc cha thiếu Story Point → Quản lý không kéo thẳng sang Hoàn thành được', () => {
+    const mgr = { boardRole: 'manager' as const, viewerId: manager.id, from: backlog, to: done }
+    const transitions = [
+      ...board.transitions,
+      { fromColumnId: backlog.id, toColumnId: done.id, role: 'manager' as const },
+    ]
+    expect(
+      checkDrop(input({ ...mgr, transitions, task: makeTask({ storyPoint: null }) })),
+    ).toMatchObject({ ok: false, code: 'story_point' })
+    expect(checkDrop(input({ ...mgr, transitions, task: makeTask({ storyPoint: 3 }) }))).toEqual({
+      ok: true,
+    })
+    // Việc đang làm từ trước mà thiếu SP: không phải rời nhóm Chưa làm nên giữ như cũ.
+    expect(
+      checkDrop(
+        input({
+          ...mgr,
+          from: doing,
+          task: makeTask({ storyPoint: null }),
+          transitions: [
+            ...board.transitions,
+            { fromColumnId: doing.id, toColumnId: done.id, role: 'manager' as const },
+          ],
+        }),
+      ),
+    ).toEqual({ ok: true })
   })
   it('R02: không chặn khi có SP, đổi thứ tự trong cột, mở lại Done, việc con', () => {
     const noSP = makeTask({ storyPoint: null, assignee: { id: 'u-2', name: 'Đỗ Thu Hà' } })

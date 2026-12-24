@@ -1220,8 +1220,8 @@ export const messages = {
       saveFailed: 'Không lưu được thay đổi vị trí thẻ. Thẻ đã trở về cột cũ, vui lòng kéo lại.',
       /** Lỗi nghiệp vụ từ server (xung đột version, luật chuyển…): giữ câu của server, nói rõ thẻ đã về chỗ cũ. */
       reverted: (serverMessage: string) => `${serverMessage} Thẻ đã trở về cột cũ.`,
-      /** R02: việc cha chưa có Story Point bị server chặn khi vào nhóm đang làm (422 TASK_STORY_POINT_REQUIRED). */
-      storyPointRequired: 'Cần nhập Story Point trước khi bắt đầu.',
+      /** R02: việc cha chưa có Story Point bị server chặn khi rời nhóm chưa làm (422 TASK_STORY_POINT_REQUIRED). */
+      storyPointRequired: 'Cần nhập Story Point trước khi bắt đầu hoặc hoàn thành.',
       dismiss: 'Đóng thông báo',
       /** CF-09: chỉ cảnh báo, không chặn — Manager quyết định khi nghiệm thu. */
       reviewSubtasksWarning: (done: string, total: string) =>
