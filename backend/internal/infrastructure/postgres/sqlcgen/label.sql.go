@@ -93,8 +93,8 @@ type ListLabelsRow struct {
 
 // Nhãn dùng chung toàn công ty: project_id IS NULL (Admin/CEO quản lý qua /labels).
 // Nhãn riêng dự án: project_id = dự án (Manager phụ trách quản lý qua /projects/{id}/labels).
-// task_count chỉ đếm công việc trong dự án người xem được phép xem:
-// @visible_to NULL = xem tất cả (CEO); có giá trị = dự án người đó là thành viên hoặc phụ trách.
+// task_count đếm theo @visible_to: NULL = mọi dự án (Admin, CEO quản lý danh mục nên cần đúng số
+// đang chặn xóa); có giá trị = chỉ dự án người đó là thành viên hoặc phụ trách.
 // Vì sao: đếm toàn công ty sẽ lộ quy mô công việc của dự án người xem không được vào.
 func (q *Queries) ListLabels(ctx context.Context, visibleTo uuid.NullUUID) ([]ListLabelsRow, error) {
 	rows, err := q.db.Query(ctx, listLabels, visibleTo)

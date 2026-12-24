@@ -78,10 +78,11 @@ func (s *Service) List(ctx context.Context, actor authz.Principal) ([]domain.Lab
 	if !slices.Contains(domain.Roles, actor.Role) {
 		return nil, domain.ErrForbidden
 	}
-	// Số công việc chỉ đếm trong phạm vi người xem được phép xem: CEO xem mọi dự án,
-	// còn lại chỉ dự án mình tham gia (Admin không vào dự án nên thấy 0).
+	// Người quản lý danh mục (Admin, CEO) đếm mọi dự án: con số phải khớp luật chặn xóa nhãn
+	// đang dùng. Chỉ trả một con số, không kèm tên dự án hay công việc nên không lộ nội dung.
+	// Vai trò khác chỉ đếm trong dự án mình tham gia.
 	var visibleTo *uuid.UUID
-	if !authz.Can(actor.Role, authz.ViewAllProjects) {
+	if !authz.Can(actor.Role, authz.ManageOrg) {
 		uid := actor.UserID
 		visibleTo = &uid
 	}
