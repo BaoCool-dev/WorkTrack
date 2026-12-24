@@ -9,10 +9,10 @@ import (
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 )
 
-// Lỗi 403 về quyền phải kèm câu hướng dẫn liên hệ Manager dự án hoặc Admin;
+// Lỗi 403 về quyền phải kèm câu hướng dẫn liên hệ Quản lý dự án hoặc Quản trị viên;
 // lỗi 403 về trạng thái tài khoản (chưa kích hoạt, bị vô hiệu) giữ câu riêng của nó.
 func TestForbiddenMessages_IncludeContactHint_CF01(t *testing.T) {
-	const hint = "Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin."
+	const hint = "Nếu cần quyền này, hãy liên hệ Quản lý dự án hoặc Quản trị viên."
 	accountState := map[string]bool{"AUTH_ACCOUNT_NOT_ACTIVE": true, "AUTH_ACCOUNT_DISABLED": true}
 	n := 0
 	for _, row := range domainErrors {
@@ -43,7 +43,7 @@ func TestWriteError_ForbiddenBody_CF01(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", rec.Code)
 	}
-	want := "Bạn không có quyền thực hiện thao tác này. Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin."
+	want := "Bạn không có quyền thực hiện thao tác này. Nếu cần quyền này, hãy liên hệ Quản lý dự án hoặc Quản trị viên."
 	if !strings.Contains(rec.Body.String(), want) {
 		t.Fatalf("body = %s, want chứa %q", rec.Body, want)
 	}

@@ -309,7 +309,7 @@ describe('Nghiệm thu — QA bổ sung (CF-09)', () => {
             error: {
               code: 'FORBIDDEN',
               message:
-                'Bạn không có quyền thực hiện thao tác này. Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin.',
+                'Bạn không có quyền thực hiện thao tác này. Nếu cần quyền này, hãy liên hệ Quản lý dự án hoặc Quản trị viên.',
             },
           },
           { status: 403 },
@@ -321,7 +321,7 @@ describe('Nghiệm thu — QA bổ sung (CF-09)', () => {
     await user.click(within(form).getByRole('button', { name: tr.confirmReject }))
     expect(
       await within(form).findByText(
-        'Bạn không có quyền thực hiện thao tác này. Nếu cần quyền này, hãy liên hệ Manager dự án hoặc Admin.',
+        'Bạn không có quyền thực hiện thao tác này. Nếu cần quyền này, hãy liên hệ Quản lý dự án hoặc Quản trị viên.',
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: tr.dialogTitle })).toBeInTheDocument()

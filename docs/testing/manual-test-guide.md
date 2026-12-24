@@ -579,7 +579,7 @@ ORDER BY u.email, s.name;
     jq -n --arg f "$TODO" --arg t "$DONE" '{transitions:[{fromColumnId:$f, toColumnId:$t, role:"manager"}]}' |
       curl -s -X PUT $API/projects/$PID/transitions -H "$(H manager)" -H 'Content-Type: application/json' -d @- | jq '.transitions | length'
     ```
-    Mong đợi: `TRANSITION_MEMBER_TO_DONE` "Chỉ Manager được chuyển công việc sang nhóm Hoàn thành"; rồi `1`.
+    Mong đợi: `TRANSITION_MEMBER_TO_DONE` "Chỉ Quản lý dự án được chuyển công việc vào hoặc ra khỏi nhóm Hoàn thành"; rồi `1`.
 
 **SQL xem dữ liệu CF-03:**
 ```sql

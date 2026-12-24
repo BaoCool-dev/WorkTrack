@@ -94,7 +94,7 @@ Mở liên kết dưới đây để đặt mật khẩu mới:
 
 Liên kết có hiệu lực đến %s và chỉ dùng được một lần.
 Mật khẩu hiện tại vẫn dùng được cho tới khi bạn đặt mật khẩu mới.
-Nếu bạn không yêu cầu, hãy báo quản trị viên.
+Nếu bạn không yêu cầu, hãy báo Quản trị viên.
 
 — WorkTrack
 `, e.FullName, e.Link, e.ExpiresAt.In(m.loc).Format("15:04 02/01/2006"))
