@@ -247,26 +247,17 @@ describe('Đăng xuất khi mở nhiều tab [CF-01]', () => {
     expect(s.getSnapshot().status).toBe('signing-out')
   })
 
-  it('đăng nhập trả lời sau khi tab khác đã bấm đăng xuất: không vào phiên', async () => {
+  it('tab khác bấm đăng xuất trước khi đăng nhập được gửi mà máy chủ lỗi: báo lỗi, chưa gửi đăng nhập, không vào phiên', async () => {
     mockServer(fail(503))
-    let release = () => {}
-    const gate = new Promise<void>((r) => {
-      release = r
-    })
-    server.use(
-      mock.post(`${API}/api/v1/auth/login`, async () => {
-        await gate
-        return HttpResponse.json(makeSession('admin'))
-      }),
-      mock.post(REFRESH, fail(401)),
-    )
+    const sent = vi.fn(() => HttpResponse.json(makeSession('admin')))
+    server.use(mock.post(`${API}/api/v1/auth/login`, sent), mock.post(REFRESH, fail(401)))
     const s = create()
     await s.start()
     const login = s.login('a@b.vn', 'Matkhau123')
     fromOtherTab('1')
-    release()
-    await login
-    expect(s.getSnapshot().status).toBe('signing-out')
+    await expect(login).rejects.toMatchObject({ code: 'SESSION_BUSY' })
+    expect(sent).not.toHaveBeenCalled()
+    expect(s.getSnapshot().status).toBe('anonymous')
     expect(s.getToken()).toBeNull()
   })
 })

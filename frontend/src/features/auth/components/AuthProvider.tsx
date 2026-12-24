@@ -33,7 +33,7 @@ export function AuthProvider({ children, session = appSession }: Props) {
       // Xóa thêm lần nữa khi đăng xuất xong: lệnh ghi dở có thể đã trả dữ liệu cũ về cache.
       if (
         (prev === 'authenticated' && status !== 'authenticated') ||
-        (prev === 'signing-out' && status === 'anonymous')
+        (prev === 'signing-out' && status !== 'signing-out')
       )
         queryClient.clear()
       if (prev === 'authenticated' && status !== 'authenticated') toast.clear()

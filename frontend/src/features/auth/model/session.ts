@@ -3,12 +3,21 @@ import { messages } from '@/shared/lib/messages'
 import { authApi } from '../api/auth'
 import {
   confirmLogoutFlag,
-  hasLogoutFlag,
   isLogoutConfirmed,
   LOGOUT_PENDING_KEY,
+  parsePendingLogout,
+  type PendingLogout,
+  readPendingLogout,
   setLogoutFlag,
 } from './logoutFlag'
-import { isMarkOf, LOGIN_MARK_KEY, writeLoginMark } from './loginMark'
+import {
+  isMarkOf,
+  isMarkReplaced,
+  LOGIN_MARK_KEY,
+  readLoginMark,
+  userIdOf,
+  writeLoginMark,
+} from './loginMark'
 import type { CurrentUser, SessionResponse } from './types'
 
 export type SessionState =
@@ -23,8 +32,13 @@ export type SessionState =
 const REFRESH_LEAD_MS = 60_000
 const MIN_REFRESH_DELAY_MS = 5_000
 const MAX_RETRY_DELAY_MS = 15_000
-/** Đăng nhập chờ lệnh làm mới của phiên cũ tối đa bao lâu rồi báo lỗi để người dùng bấm lại. */
+/** Đăng nhập chờ phiên cũ làm mới hoặc đăng xuất xong tối đa bao lâu, hết giờ thì báo để bấm lại. */
 const LOGIN_WAIT_MS = 10_000
+/**
+ * Giữ khóa thêm một nhịp sau khi ghi dấu đăng nhập: trình duyệt chuyển localStorage và khóa giữa các tab
+ * bằng hai đường riêng, nhả khóa ngay thì tab kế tiếp có thể chưa thấy dấu mới.
+ */
+const MARK_SETTLE_MS = 100
 const REFRESH_LOCK = 'worktrack-session-refresh'
 
 /** 1s, 2s, 4s… tối đa 15s, lệch ngẫu nhiên tới 30% để nhiều máy không cùng gọi lại một lúc. */
@@ -38,8 +52,9 @@ function isSessionOver(err: unknown): boolean {
 }
 
 /**
- * Chạy fn khi không tab nào khác đang làm mới (L2). Refresh token xoay vòng và nằm trong cookie chung:
- * chờ tới lượt thì cookie đã là token mới, nên không gửi lại token vừa bị tab kia dùng.
+ * Khóa chung của đăng nhập, đăng xuất và làm mới phiên, chạy lần lượt giữa các tab (L2).
+ * Refresh token xoay vòng và nằm trong cookie chung: chờ tới lượt thì cookie đã là token mới,
+ * nên không gửi lại token vừa bị tab kia dùng.
  * Trình duyệt không có Web Locks thì chạy thẳng như trước.
  */
 function withTabLock<T>(fn: () => Promise<T>): Promise<T> {
@@ -47,30 +62,51 @@ function withTabLock<T>(fn: () => Promise<T>): Promise<T> {
   return navigator.locks.request(REFRESH_LOCK, fn)
 }
 
+const sessionBusy = () => new ApiError(0, 'SESSION_BUSY', messages.auth.loginBusy)
+
+/** Có người đăng xuất trước mà máy chủ chưa xác nhận: làm nốt, chưa xong thì chưa đăng nhập. */
+async function finishPendingLogout(): Promise<void> {
+  if (!readPendingLogout()) return
+  try {
+    await authApi.logout()
+  } catch {
+    throw sessionBusy()
+  }
+  confirmLogoutFlag()
+}
+
 /**
- * Chạy lệnh đăng nhập khi không còn lệnh làm mới nào đang chạy: trả lời làm mới về muộn sẽ ghi cookie
- * của tài khoản cũ đè lên cookie vừa đăng nhập. Hết giờ chờ thì ném lỗi và không gửi đăng nhập.
+ * Chạy lệnh đăng nhập khi lệnh làm mới và đăng xuất của phiên cũ đã xong: trả lời của chúng về muộn sẽ
+ * ghi đè hoặc xóa cookie vừa đăng nhập. Hết giờ chờ thì ném lỗi và không gửi đăng nhập.
  * Không có Web Locks thì chỉ chờ được lệnh của chính tab này (own).
  */
-async function afterRefresh<T>(own: Promise<unknown> | null, fn: () => Promise<T>): Promise<T> {
+async function afterOldSession<T>(own: Promise<unknown> | null, fn: () => Promise<T>): Promise<T> {
   const wait = new AbortController()
   const timer = setTimeout(() => {
-    wait.abort(new ApiError(0, 'SESSION_BUSY', messages.auth.loginBusy))
+    wait.abort(sessionBusy())
   }, LOGIN_WAIT_MS)
-  // Đã tới lượt thì hạn chờ hết tác dụng, từ đây chỉ còn hạn của chính lệnh đăng nhập.
-  const run = () => {
+  const run = async () => {
+    await finishPendingLogout()
+    if (wait.signal.aborted) throw wait.signal.reason as ApiError
+    // Từ đây hạn chờ hết tác dụng, chỉ còn hạn của chính lệnh đăng nhập.
     clearTimeout(timer)
     return fn()
   }
-  if ('locks' in navigator)
-    return navigator.locks.request(REFRESH_LOCK, { signal: wait.signal }, run)
   const expired = new Promise<never>((_resolve, reject) => {
     wait.signal.addEventListener('abort', () => {
       reject(wait.signal.reason as ApiError)
     })
   })
-  await Promise.race([own, expired])
-  return run()
+  try {
+    if ('locks' in navigator) {
+      const turn = navigator.locks.request(REFRESH_LOCK, { signal: wait.signal }, run)
+      return await Promise.race([turn, expired])
+    }
+    await Promise.race([own, expired])
+    return await Promise.race([run(), expired])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**
@@ -90,6 +126,10 @@ export function createSession() {
   let leaving: Promise<void> | null = null
   // Cờ đăng xuất đã nằm trong localStorage: chỉ khi đó mới tin dấu đã xong của tab khác.
   let flagStored = false
+  // Dấu của lần đăng nhập mà phiên ở tab này thuộc về; lệnh đăng xuất chỉ nhắm vào đúng lần đó.
+  let mark: string | null = null
+  // Người của phiên đó, còn giữ khi đang chờ đăng xuất.
+  let userId: string | null = null
   // Tăng khi đăng xuất: kết quả làm mới của phiên cũ về muộn thì bỏ qua.
   let epoch = 0
   // Tăng khi người dùng hiện tại rời tab: lời gọi API bắt đầu trước đó là của người cũ.
@@ -116,6 +156,7 @@ export function createSession() {
 
   function apply(res: SessionResponse) {
     token = res.accessToken
+    userId = res.user.id
     attempt = 0
     clearTimeout(timer)
     const delay = Math.max(
@@ -128,10 +169,14 @@ export function createSession() {
     set({ status: 'authenticated', user: res.user })
   }
 
-  /** Bỏ phiên đang có ở tab này để nhường chỗ cho người vừa đăng nhập. Cookie đã là của họ. */
+  /**
+   * Bỏ phiên (hoặc lệnh đăng xuất đang chờ) ở tab này để nhường chỗ cho người vừa đăng nhập.
+   * Cookie đã là của họ, gửi tiếp lệnh đăng xuất cũ sẽ hủy nhầm phiên của họ.
+   */
   function dropForSwitch() {
     epoch += 1
     inflight = null
+    leaving = null
     clearTimeout(timer)
     token = null
     attempt = 0
@@ -161,13 +206,13 @@ export function createSession() {
     const run = withTabLock(async () => {
       if (mine !== epoch) return null
       // Tab khác vừa bấm đăng xuất mà sự kiện storage chưa tới: không làm mới phiên đang bị hủy.
-      if (hasLogoutFlag()) {
-        flagStored = true
-        void beginLogout()
-        return null
-      }
+      if (joinPendingLogout(readPendingLogout())) return null
+      const before = mark
+      const current = readLoginMark()
       const res = await authApi.refresh()
       if (mine !== epoch) return null
+      // Dấu mới tới trong lúc chờ thì giữ dấu mới.
+      if (mark === before) mark = current
       if (state.user && state.user.id !== res.user.id) {
         // Cookie đã là của người khác mà tab này không được báo. Nhường một nhịp để giao diện gỡ hết
         // màn hình của người cũ; nơi gọi là của người cũ nên không được nhận token mới.
@@ -200,6 +245,18 @@ export function createSession() {
     clear()
   }
 
+  /**
+   * Lần đăng nhập gần nhất có phải của người ở tab này không. Họ đăng nhập lại ở tab khác thì nhận luôn
+   * dấu mới, để bấm Đăng xuất vẫn thoát thật; của người khác thì trả false.
+   */
+  function claimLogin(): boolean {
+    if (!isMarkReplaced(mark)) return true
+    const current = readLoginMark()
+    if (!current || !userId || !isMarkOf(current, userId)) return false
+    mark = current
+    return true
+  }
+
   /** Gửi lệnh đăng xuất; chưa tới được máy chủ thì hẹn thử lại. */
   function sendLogout(): Promise<void> {
     if (leaving) return leaving
@@ -207,6 +264,13 @@ export function createSession() {
     const mine = epoch
     const run = withTabLock(async () => {
       if (mine !== epoch) return
+      const target = mark
+      if (!claimLogin() || (mark !== target && flagStored && isLogoutConfirmed())) {
+        followNewLogin()
+        return
+      }
+      // Chính người này vừa đăng nhập lại ở tab khác: hủy cả lần đó, báo cho tab kia.
+      if (mark !== target) flagStored = setLogoutFlag(mark)
       // Tab khác đã làm xong trong lúc chờ khóa: gửi nữa có thể hủy nhầm phiên vừa đăng nhập.
       if (!flagStored || !isLogoutConfirmed()) {
         // Máy chủ luôn trả 204, kể cả khi phiên đã hết. 401/403 là của proxy nên cũng phải thử lại.
@@ -248,24 +312,43 @@ export function createSession() {
     return sendLogout()
   }
 
-  /** Tab khác vừa đăng nhập xong. */
-  function onLoginElsewhere(mark: string) {
-    // Đang ở form đăng nhập thì không cắt ngang người đang gõ.
-    if (signingIn || state.status === 'anonymous' || state.status === 'signing-out') return
-    if (state.status === 'loading' && state.reconnecting) return
-    // Cùng một người thì giữ nguyên màn hình.
-    if (state.user && isMarkOf(mark, state.user.id)) return
+  /** Làm theo lệnh đăng xuất còn hiệu lực của tab khác hoặc của lần mở trang trước. */
+  function joinPendingLogout(pending: PendingLogout | null): boolean {
+    if (!pending) return false
+    mark = pending.mark
+    userId = userIdOf(mark) ?? userId
+    flagStored = true
+    void beginLogout()
+    return true
+  }
+
+  function followNewLogin() {
     dropForSwitch()
     void send()
+  }
+
+  /** Tab khác vừa đăng nhập xong. */
+  function onLoginElsewhere(newMark: string) {
+    // Bỏ qua dấu của chính mình và dấu đến muộn, đã có lần đăng nhập mới hơn.
+    if (newMark === mark || newMark !== readLoginMark()) return
+    // Đang ở form đăng nhập thì không cắt ngang người đang gõ.
+    if (signingIn || state.status === 'anonymous') return
+    if (state.status === 'loading' && state.reconnecting) return
+    // Chính người đang chờ đăng xuất: để lệnh đăng xuất tới lượt tự xử lý.
+    if (state.status === 'signing-out' && userId && isMarkOf(newMark, userId)) return
+    // Cùng một người thì giữ nguyên màn hình.
+    if (state.user && isMarkOf(newMark, state.user.id)) mark = newMark
+    else followNewLogin()
   }
 
   function onStorage(e: StorageEvent) {
     if (e.key === LOGIN_MARK_KEY && e.newValue) onLoginElsewhere(e.newValue)
     if (e.key !== LOGOUT_PENDING_KEY) return
-    if (e.newValue === '1') {
-      flagStored = true
-      void beginLogout()
-    } else if (e.newValue === '0' && state.status === 'signing-out') finishLogout()
+    if (e.newValue === '0') {
+      if (state.status === 'signing-out') finishLogout()
+    }
+    // Đang đăng nhập thì tab này không còn phiên nào để bỏ; lệnh đăng nhập tự chờ đăng xuất xong.
+    else if (!signingIn) joinPendingLogout(parsePendingLogout(e.newValue))
   }
 
   function refresh(): Promise<string | null> {
@@ -300,10 +383,7 @@ export function createSession() {
      */
     start: (): Promise<void> => {
       window.addEventListener('storage', onStorage)
-      if (!started && hasLogoutFlag()) {
-        flagStored = true
-        started = beginLogout()
-      }
+      if (!started && joinPendingLogout(readPendingLogout())) started = beginLogout()
       started ??= refresh().then(() => undefined)
       return started
     },
@@ -313,23 +393,31 @@ export function createSession() {
       epoch += 1
       clearTimeout(timer)
       signingIn = true
-      const res = await afterRefresh(inflight, () => authApi.login(email, password)).finally(() => {
+      const res = await afterOldSession(inflight, async () => {
+        const next = await authApi.login(email, password)
+        // Ghi dấu khi còn giữ khóa: lệnh đăng xuất cũ đang xếp hàng tới lượt là thấy ngay và tự bỏ.
+        mark = writeLoginMark(next.user.id)
+        if ('locks' in navigator) await new Promise((r) => setTimeout(r, MARK_SETTLE_MS))
+        return next
+      }).finally(() => {
         signingIn = false
       })
       started ??= Promise.resolve()
-      // Trong lúc chờ, tab khác bấm đăng xuất: để đăng xuất chạy nốt, không vào phiên.
-      if (state.status === 'signing-out') return res.user
       epoch += 1
       inflight = null
       apply(res)
-      writeLoginMark(res.user.id)
       return res.user
     },
     /** Chỉ xong khi máy chủ xác nhận: cookie phiên là HttpOnly, trình duyệt không tự xóa được. */
-    logout: (): Promise<void> => {
+    logout: async (): Promise<void> => {
+      // Người khác đã đăng nhập mà tab này chưa kịp biết: phiên cần hủy không còn, chuyển sang người đó.
+      if (!claimLogin()) {
+        followNewLogin()
+        return
+      }
       // Đặt cờ trước khi gửi: tải lại trang giữa chừng vẫn hoàn tất đăng xuất.
-      flagStored = setLogoutFlag()
-      return beginLogout()
+      flagStored = setLogoutFlag(mark)
+      await beginLogout()
     },
     dispose: () => {
       epoch += 1
