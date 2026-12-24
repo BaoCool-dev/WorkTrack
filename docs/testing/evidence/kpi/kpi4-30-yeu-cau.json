@@ -1,0 +1,122 @@
+[
+  {
+    "stt": 1,
+    "requirement": "Xây dựng chức năng đăng nhập bằng email và mật khẩu, có quên mật khẩu qua email, khóa tạm sau 5 lần nhập sai và nhật ký đăng nhập."
+  },
+  {
+    "stt": 2,
+    "requirement": "Làm trang quản lý đơn nghỉ phép: nhân viên gửi đơn, quản lý duyệt hoặc từ chối kèm lý do, hệ thống trừ số ngày phép còn lại."
+  },
+  {
+    "stt": 3,
+    "requirement": "Xây dựng module quản lý kho: nhập kho, xuất kho, kiểm kê định kỳ, cảnh báo hàng sắp hết và báo cáo tồn kho theo tháng."
+  },
+  {
+    "stt": 4,
+    "requirement": "Tạo trang bán hàng trực tuyến gồm danh mục sản phẩm, giỏ hàng, đặt hàng, thanh toán khi nhận hàng và theo dõi trạng thái đơn."
+  },
+  {
+    "stt": 5,
+    "requirement": "Tích hợp cổng thanh toán VNPay vào website: tạo giao dịch, nhận kết quả trả về, đối soát hằng ngày và hoàn tiền."
+  },
+  {
+    "stt": 6,
+    "requirement": "Xây dựng hệ thống đặt lịch khám cho phòng khám: chọn bác sĩ, chọn khung giờ, nhắc lịch qua email và cho phép hủy trước 24 giờ."
+  },
+  {
+    "stt": 7,
+    "requirement": "Làm ứng dụng web quản lý thư viện: tra cứu sách, mượn trả, gia hạn, tính phí trễ hạn và thống kê sách được mượn nhiều."
+  },
+  {
+    "stt": 8,
+    "requirement": "Xây dựng chức năng chat nội bộ theo nhóm: gửi tin nhắn, gửi tệp, thông báo chưa đọc và tìm kiếm lịch sử trò chuyện."
+  },
+  {
+    "stt": 9,
+    "requirement": "Chuyển website giới thiệu công ty sang giao diện mới: trang chủ, tin tức, tuyển dụng, liên hệ, hỗ trợ tiếng Việt và tiếng Anh."
+  },
+  {
+    "stt": 10,
+    "requirement": "Viết API quản lý khách hàng cho phần mềm CRM: thêm, sửa, tìm kiếm, gộp khách trùng, phân công nhân viên phụ trách và xuất Excel."
+  },
+  {
+    "stt": 11,
+    "requirement": "Xây dựng bảng điều khiển doanh thu: biểu đồ theo ngày, theo chi nhánh, so với cùng kỳ, lọc theo khoảng thời gian và xuất PDF."
+  },
+  {
+    "stt": 12,
+    "requirement": "Làm hệ thống ticket hỗ trợ khách hàng: tạo ticket qua email, phân loại ưu tiên, giao người xử lý, đo thời gian phản hồi."
+  },
+  {
+    "stt": 13,
+    "requirement": "Tự động hóa triển khai: thiết lập CI chạy kiểm thử, build ảnh Docker, triển khai lên máy chủ thử nghiệm và quay lui khi lỗi."
+  },
+  {
+    "stt": 14,
+    "requirement": "Xây dựng chức năng chấm điểm trực tuyến cho giáo viên: nhập điểm, tính trung bình, khóa điểm cuối kỳ và gửi phiếu điểm cho phụ huynh."
+  },
+  {
+    "stt": 15,
+    "requirement": "Xây dựng module tính lương: lấy số công, tính phụ cấp, khấu trừ bảo hiểm và thuế, xuất phiếu lương cho từng nhân viên."
+  },
+  {
+    "stt": 16,
+    "requirement": "Làm trang quản lý tuyển dụng: đăng tin, nhận hồ sơ, chấm điểm ứng viên, xếp lịch phỏng vấn và gửi thư mời nhận việc."
+  },
+  {
+    "stt": 17,
+    "requirement": "Bổ sung đăng nhập hai lớp bằng ứng dụng xác thực, mã dự phòng và quản lý các thiết bị đã tin cậy."
+  },
+  {
+    "stt": 18,
+    "requirement": "Xây dựng hệ thống đặt phòng khách sạn: tìm phòng trống theo ngày, giữ phòng, đặt cọc, nhận phòng, trả phòng và đánh giá."
+  },
+  {
+    "stt": 19,
+    "requirement": "Di chuyển dữ liệu khách hàng từ tệp Excel cũ sang PostgreSQL: làm sạch dữ liệu, xử lý bản ghi trùng, đối chiếu số lượng và có phương án khôi phục."
+  },
+  {
+    "stt": 20,
+    "requirement": "Xây dựng chức năng khảo sát nội bộ: tạo biểu mẫu nhiều loại câu hỏi, gửi cho phòng ban, trả lời ẩn danh và thống kê kết quả."
+  },
+  {
+    "stt": 21,
+    "requirement": "Tối ưu tốc độ website tin tức: nén ảnh, bộ nhớ đệm, tải chậm nội dung, đo thời gian tải trang trước và sau khi tối ưu."
+  },
+  {
+    "stt": 22,
+    "requirement": "Làm module quản lý hợp đồng: lưu bản scan, theo dõi ngày hết hạn, nhắc gia hạn trước 30 ngày và phân quyền xem theo phòng ban."
+  },
+  {
+    "stt": 23,
+    "requirement": "Xây dựng hệ thống theo dõi giao hàng: phân đơn cho tài xế, cập nhật trạng thái, xác nhận bằng ảnh và báo cáo đơn giao trễ."
+  },
+  {
+    "stt": 24,
+    "requirement": "Làm trang học trực tuyến: khóa học, bài giảng video, bài kiểm tra trắc nghiệm, theo dõi tiến độ và cấp chứng nhận hoàn thành."
+  },
+  {
+    "stt": 25,
+    "requirement": "Xây dựng chức năng quản lý tài sản công ty: cấp phát thiết bị, thu hồi, bảo trì định kỳ, in mã QR và kiểm kê theo phòng ban."
+  },
+  {
+    "stt": 26,
+    "requirement": "Bổ sung thông báo cho ứng dụng: thông báo trong web, gửi email tổng hợp hằng ngày, cho người dùng tắt từng loại thông báo."
+  },
+  {
+    "stt": 27,
+    "requirement": "Xây dựng phần mềm gọi món cho nhà hàng: sơ đồ bàn, gọi món tại bàn, chuyển đơn xuống bếp, gộp bàn, tách hóa đơn và in hóa đơn."
+  },
+  {
+    "stt": 28,
+    "requirement": "Làm trang tra cứu văn bản nội bộ: tải tệp lên, gắn thẻ, tìm kiếm toàn văn, quản lý phiên bản và ghi nhận lượt xem."
+  },
+  {
+    "stt": 29,
+    "requirement": "Xây dựng cổng đăng ký sự kiện: tạo sự kiện, giới hạn số chỗ, gửi vé điện tử có mã QR, điểm danh tại cửa và khảo sát sau sự kiện."
+  },
+  {
+    "stt": 30,
+    "requirement": "Cải thiện khả năng truy cập của website: điều hướng bằng bàn phím, độ tương phản màu, nhãn cho trình đọc màn hình và kiểm thử theo WCAG AA."
+  }
+]
