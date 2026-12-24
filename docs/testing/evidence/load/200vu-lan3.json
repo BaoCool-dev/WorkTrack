@@ -1,0 +1,240 @@
+{
+ "run": "200vu-lan3",
+ "config": {
+  "base": "https://172-197-220-54.sslip.io",
+  "vus": 200,
+  "rampS": 120,
+  "holdS": 600,
+  "think": [
+   3,
+   8
+  ]
+ },
+ "holdFrom": 1798101101090,
+ "holdTo": 1798101701090,
+ "reqPerSec": 52.9,
+ "ops": {
+  "board": {
+   "count": 7333,
+   "p50": 56.5,
+   "p95": 71.1,
+   "p99": 109.9,
+   "max": 303.2,
+   "failRate": 0,
+   "serverCount": 7333,
+   "serverP50": 2,
+   "serverP95": 9,
+   "serverMax": 77
+  },
+  "board_tasks": {
+   "count": 7333,
+   "p50": 112.1,
+   "p95": 145.5,
+   "p99": 178.9,
+   "max": 376.5,
+   "failRate": 0,
+   "serverCount": 7333,
+   "serverP50": 10,
+   "serverP95": 35,
+   "serverMax": 119
+  },
+  "task_move": {
+   "count": 5178,
+   "p50": 67.7,
+   "p95": 91.7,
+   "p99": 137.5,
+   "max": 448.0,
+   "failRate": 0,
+   "serverCount": 5179,
+   "serverP50": 12,
+   "serverP95": 32,
+   "serverMax": 331
+  },
+  "timelog_create": {
+   "count": 3002,
+   "p50": 64.1,
+   "p95": 83.9,
+   "p99": 123.7,
+   "max": 316.0,
+   "failRate": 0,
+   "serverCount": 3004,
+   "serverP50": 9,
+   "serverP95": 24,
+   "serverMax": 251
+  },
+  "subtask_create": {
+   "count": 3038,
+   "p50": 62.4,
+   "p95": 82.0,
+   "p99": 121.0,
+   "max": 598.7,
+   "failRate": 0,
+   "serverCount": 3039,
+   "serverP50": 8,
+   "serverP95": 23,
+   "serverMax": 550
+  },
+  "subtask_delete": {
+   "count": 3038,
+   "p50": 62.0,
+   "p95": 79.4,
+   "p99": 145.3,
+   "max": 317.8,
+   "failRate": 0,
+   "serverCount": 3040,
+   "serverP50": 7,
+   "serverP95": 20,
+   "serverMax": 99
+  },
+  "notif_unread": {
+   "count": 1933,
+   "p50": 53.7,
+   "p95": 63.3,
+   "p99": 83.0,
+   "max": 311.5,
+   "failRate": 0,
+   "serverCount": 1933,
+   "serverP50": 0,
+   "serverP95": 2,
+   "serverMax": 29
+  },
+  "task_create": {
+   "count": 227,
+   "p50": 59.9,
+   "p95": 74.9,
+   "p99": 91.8,
+   "max": 281.3,
+   "failRate": 0,
+   "serverCount": 227,
+   "serverP50": 7,
+   "serverP95": 16,
+   "serverMax": 49
+  },
+  "task_update": {
+   "count": 165,
+   "p50": 60.9,
+   "p95": 89.0,
+   "p99": 279.4,
+   "max": 325.5,
+   "failRate": 0,
+   "serverCount": 165,
+   "serverP50": 8,
+   "serverP95": 26,
+   "serverMax": 264
+  },
+  "report_project": {
+   "count": 326,
+   "p50": 62.9,
+   "p95": 126.5,
+   "p99": 149.8,
+   "max": 161.1,
+   "failRate": 0,
+   "serverCount": 326,
+   "serverP50": 8,
+   "serverP95": 31,
+   "serverMax": 67
+  },
+  "report_company": {
+   "count": 154,
+   "p50": 916.9,
+   "p95": 1397.0,
+   "p99": 1552.5,
+   "max": 1605.5,
+   "failRate": 0,
+   "serverCount": 154,
+   "serverP50": 863,
+   "serverP95": 1340,
+   "serverMax": 1552
+  },
+  "all": {
+   "count": 31727,
+   "p50": 64.0,
+   "p95": 127.6,
+   "p99": 195.7,
+   "max": 1605.5,
+   "failRate": 0,
+   "serverCount": 31733,
+   "serverP50": 7,
+   "serverP95": 27,
+   "serverMax": 1552
+  }
+ },
+ "errors": {
+  "http_409": 0,
+  "http_422": 0,
+  "http_429": 0,
+  "http_5xx": 0,
+  "http_no_response": 0,
+  "http_4xx_other": 0
+ },
+ "errorsWholeRun": {
+  "http_409": 0,
+  "http_422": 0,
+  "http_429": 0,
+  "http_5xx": 0,
+  "http_no_response": 0,
+  "http_4xx_other": 0
+ },
+ "ws": {
+  "openOkRate": 1,
+  "sessions": 200,
+  "dropped": 0,
+  "events": 259717,
+  "connectP95": 211.8
+ },
+ "docker": {
+  "caddy": {
+   "samples": 118,
+   "cpuAvg": 7.8,
+   "cpuMax": 13.08,
+   "ramAvgMiB": 148.9,
+   "ramMaxMiB": 151.0
+  },
+  "web": {
+   "samples": 118,
+   "cpuAvg": 0.0,
+   "cpuMax": 0.0,
+   "ramAvgMiB": 3.5,
+   "ramMaxMiB": 3.5
+  },
+  "api": {
+   "samples": 118,
+   "cpuAvg": 17.0,
+   "cpuMax": 30.04,
+   "ramAvgMiB": 27.1,
+   "ramMaxMiB": 30.0
+  },
+  "postgres": {
+   "samples": 118,
+   "cpuAvg": 41.6,
+   "cpuMax": 164.13,
+   "ramAvgMiB": 349.1,
+   "ramMaxMiB": 385.8
+  }
+ },
+ "macCpu": {
+  "avg": 20.4,
+  "max": 26.5
+ },
+ "apiWarnings": {
+  "realtime dropped slow subscribers": 3
+ },
+ "rowsBefore": {
+  "user": 354,
+  "project": 37,
+  "task": 1793,
+  "time_log": 8457,
+  "task_move_history": 13250,
+  "activity_log": 34988,
+  "notification": 777
+ },
+ "rowsAfter": {
+  "user": 354,
+  "project": 37,
+  "task": 2044,
+  "time_log": 11746,
+  "task_move_history": 18926,
+  "activity_log": 51256,
+  "notification": 1007
+ }
+}
