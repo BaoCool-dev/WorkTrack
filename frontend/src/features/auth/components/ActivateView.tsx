@@ -8,9 +8,11 @@ import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
 import { Button, EmptyState, ErrorState, FormAlert, Input, Skeleton, useToast } from '@/shared/ui'
 import { authApi } from '../api/auth'
+import { useAuth, useSession } from '../hooks/useAuth'
 import { activateSchema, type ActivateValues } from '../model/schemas'
 import type { ActivationInfo } from '../model/types'
 import { AuthCard } from './AuthCard'
+import { ReconnectNotice } from './ReconnectNotice'
 
 const t = messages.auth
 
@@ -22,6 +24,8 @@ const t = messages.auth
 export function ActivateView() {
   const [params, setParams] = useSearchParams()
   const [token] = useState(() => params.get('token') ?? '')
+  // Giữ ở đây: đăng xuất sẽ xóa cache, mà link đã dùng thì không được kiểm tra lại.
+  const [done, setDone] = useState<ActivationInfo | null>(null)
 
   useEffect(() => {
     if (params.has('token')) setParams({}, { replace: true })
@@ -30,17 +34,18 @@ export function ActivateView() {
   const verify = useQuery({
     queryKey: ['auth', 'activation', token],
     queryFn: () => authApi.verifyActivation(token),
-    enabled: token !== '',
+    enabled: token !== '' && !done,
     retry: false,
     staleTime: Infinity,
     gcTime: 0,
   })
   const text = t.setPassword[verify.data?.purpose ?? 'unknown']
 
+  if (done) return <PasswordSet info={done} />
   return (
     <AuthCard title={text.title} subtitle={text.subtitle}>
       {token ? (
-        <VerifiedActivation token={token} verify={verify} />
+        <VerifiedActivation token={token} verify={verify} onDone={setDone} />
       ) : (
         <LinkProblem title={t.linkMissingTitle} />
       )}
@@ -80,9 +85,11 @@ function LinkProblem({
 function VerifiedActivation({
   token,
   verify,
+  onDone,
 }: {
   token: string
   verify: UseQueryResult<ActivationInfo>
+  onDone: (info: ActivationInfo) => void
 }) {
   if (verify.isPending) {
     return (
@@ -117,24 +124,80 @@ function VerifiedActivation({
       />
     )
   }
-  return <ActivateForm token={token} info={verify.data} />
+  return <ActivateForm token={token} info={verify.data} onDone={onDone} />
 }
 
-function ActivateForm({ token, info }: { token: string; info: ActivationInfo }) {
-  const { email, fullName } = info
-  const text = t.setPassword[info.purpose]
+/**
+ * Đặt mật khẩu xong. Trình duyệt đang có phiên của người khác thì hỏi, không tự đưa người vừa đặt
+ * mật khẩu vào trang của họ. Không hiện tên hay email của người đang đăng nhập.
+ */
+function PasswordSet({ info }: { info: ActivationInfo }) {
+  const { status, user, logout } = useAuth()
   const navigate = useNavigate()
   const toast = useToast()
+  const text = t.setPassword[info.purpose]
+  const other = user !== null && user.email.toLowerCase() !== info.email.toLowerCase()
+  const toLogin = status !== 'loading' && !other
+
+  useEffect(() => {
+    if (!toLogin) return
+    toast.show(text.done)
+    void navigate('/login', { replace: true })
+  }, [toLogin, toast, text, navigate])
+
+  // Chưa biết trình duyệt có phiên hay không thì chờ, đừng để trang đăng nhập tự vào phiên đó.
+  if (!other)
+    return (
+      <AuthCard title={text.title} subtitle={text.doneSubtitle}>
+        <ReconnectNotice />
+        <div role="status" aria-label={t.sessionLoading}>
+          <Skeleton className="h-10" />
+        </div>
+      </AuthCard>
+    )
+  return (
+    <AuthCard title={text.title} subtitle={text.doneSubtitle}>
+      <p role="status" className="text-base text-ink">
+        {text.doneOther}
+      </p>
+      <div className="flex flex-col gap-3">
+        <Button onClick={() => void logout()}>{t.leaveForNewAccount}</Button>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            void navigate('/', { replace: true })
+          }}
+        >
+          {t.stayInAccount}
+        </Button>
+      </div>
+    </AuthCard>
+  )
+}
+
+function ActivateForm({
+  token,
+  info,
+  onDone,
+}: {
+  token: string
+  info: ActivationInfo
+  onDone: (info: ActivationInfo) => void
+}) {
+  const { email, fullName } = info
+  const text = t.setPassword[info.purpose]
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<ActivateValues>({ resolver: zodResolver(activateSchema) })
+  const session = useSession()
   const activate = useMutation({
     mutationFn: (password: string) => authApi.activate(token, password),
-    onSuccess: () => {
-      toast.show(text.done)
-      void navigate('/login', { replace: true })
+    onSuccess: async () => {
+      // Có người đăng nhập ở tab khác sau khi trang này mở: tab chưa có phiên không được báo, phải hỏi lại.
+      if (session.getSnapshot().status === 'anonymous') await session.refresh()
+      onDone(info)
     },
   })
 
