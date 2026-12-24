@@ -1447,6 +1447,12 @@ export const messages = {
       itemStoryPoint: (i: string) => `Story Point công việc ${i}`,
       itemDescription: (i: string) => `Mô tả công việc ${i}`,
       removeItem: (title: string) => `Bỏ "${title}" khỏi đề xuất`,
+      reviewNote: 'AI ước lượng, bạn kiểm tra lại trước khi nhận.',
+      estimate: (hours: string) => `Ước tính ${hours}.`,
+      reason: (text: string) => `Vì sao: ${text}`,
+      /** Người dùng đã đổi Story Point: lý do chỉ đúng với mức AI đưa ra lúc đầu. */
+      reasonOriginal: (sp: string, text: string) =>
+        `Lý do của mức AI đề xuất ban đầu (${sp} SP): ${text}`,
       titleRequired: 'Tên công việc không được để trống.',
       empty: 'Đã bỏ hết đề xuất. Bấm Bỏ qua để nhập lại yêu cầu.',
       created: (n: string) => `Đã tạo ${n} công việc từ gợi ý AI`,

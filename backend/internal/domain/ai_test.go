@@ -166,3 +166,27 @@ func TestNameAIRefs_CF12(t *testing.T) {
 		})
 	}
 }
+
+// Lý do Story Point chỉ để tham khảo: thiếu hay dài quá thì vẫn nhận việc, không coi là đầu ra sai.
+func TestValidateAIDraftTasks_StoryPointReason_CF12(t *testing.T) {
+	const n = domain.AIStoryPointReasonMaxRunes
+	tests := []struct{ name, in, want string }{
+		{"thiếu", "", ""},
+		{"chỉ khoảng trắng", " \n ", ""},
+		{"gộp thành một dòng", "  Cần gửi email\nvà hết hạn liên kết. ", "Cần gửi email và hết hạn liên kết."},
+		{"đúng 200 ký tự", strings.Repeat("ý", n), strings.Repeat("ý", n)},
+		{"201 ký tự không có khoảng trắng", strings.Repeat("ý", n+1), strings.Repeat("ý", n-1) + "…"},
+		{"quá dài thì cắt ở hết từ", strings.Repeat("abcd ", 60), strings.TrimSpace(strings.Repeat("abcd ", 39)) + "…"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := domain.ValidateAIDraftTasks([]domain.AIDraftTask{{Title: "A", StoryPoint: 3, StoryPointReason: tt.in}})
+			if err != nil {
+				t.Fatalf("lý do không được làm hỏng kết quả: %v", err)
+			}
+			if got[0].StoryPointReason != tt.want {
+				t.Fatalf("got %q, want %q", got[0].StoryPointReason, tt.want)
+			}
+		})
+	}
+}

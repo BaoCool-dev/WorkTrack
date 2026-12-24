@@ -30,6 +30,8 @@ const (
 	// AISuggestionCount: gợi ý Top 3 nhân sự.
 	AISuggestionCount = 3
 	AIReasonMaxRunes  = 500
+	// AIStoryPointReasonMaxRunes: lý do Story Point là một câu ngắn; dài hơn thì cắt gọn.
+	AIStoryPointReasonMaxRunes = 200
 	// Timeout một yêu cầu AI, tính bằng giây. Route AI có timeout 30s nên tối đa 29s
 	// để server còn kịp trả lỗi AI_TIMEOUT thay vì bị cắt ngang.
 	AITimeoutMinSeconds = 5
@@ -64,6 +66,8 @@ type AIDraftTask struct {
 	Title       string
 	Description string
 	StoryPoint  int
+	// StoryPointReason: vì sao AI chọn số điểm đó; có thể rỗng. Chỉ để xem trước, không lưu.
+	StoryPointReason string
 }
 
 // AIRawSuggestion là gợi ý thô AI trả về: Ref là mã ẩn danh (U1, U2…) server đã gửi trong prompt.
@@ -106,7 +110,8 @@ func RedactSensitive(s string) string {
 
 // ValidateAIDraftTasks kiểm đầu ra phân rã bằng CHÍNH các luật tạo công việc thật
 // (tiêu đề, mô tả, Story Point Fibonacci) — để bản xem trước nào hiển thị cũng import được.
-// Sai bất kỳ mục nào → ErrAIBadOutput (use case sẽ thử lại một lần).
+// Sai bất kỳ mục nào → ErrAIBadOutput (use case sẽ thử lại một lần). Riêng lý do Story Point thiếu
+// hoặc quá dài thì vẫn nhận: không đáng để bỏ cả kết quả hay gọi lại AI.
 func ValidateAIDraftTasks(in []AIDraftTask) ([]AIDraftTask, error) {
 	if len(in) == 0 || len(in) > AIDecomposeMaxItems {
 		return nil, ErrAIBadOutput
@@ -124,9 +129,23 @@ func ValidateAIDraftTasks(in []AIDraftTask) ([]AIDraftTask, error) {
 		if err := ValidateStoryPoint(d.StoryPoint); err != nil {
 			return nil, ErrAIBadOutput
 		}
-		out = append(out, AIDraftTask{Title: title, Description: desc, StoryPoint: d.StoryPoint})
+		out = append(out, AIDraftTask{Title: title, Description: desc, StoryPoint: d.StoryPoint,
+			StoryPointReason: normalizeStoryPointReason(d.StoryPointReason)})
 	}
 	return out, nil
+}
+
+// normalizeStoryPointReason gộp về một dòng, dài quá thì cắt ở hết từ và thêm dấu "…".
+func normalizeStoryPointReason(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) <= AIStoryPointReasonMaxRunes {
+		return s
+	}
+	cut := truncateRunes(s, AIStoryPointReasonMaxRunes-1)
+	if i := strings.LastIndex(cut, " "); i > 0 {
+		cut = cut[:i]
+	}
+	return cut + "…"
 }
 
 // ResolveAISuggestions ánh xạ mã ẩn danh về người thật. AI có thể "bịa" người không có trong danh sách

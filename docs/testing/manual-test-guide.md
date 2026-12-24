@@ -1268,7 +1268,7 @@ Quyền: chỉ **Manager phụ trách dự án**. Member/CEO → 403; Admin ho�
    ```bash
    curl -s -X POST $API/projects/$SEED_PID/ai/decompose -H "$(H manager)" -H 'Content-Type: application/json' \
      -d '{"requirement":"Người dùng đăng nhập bằng email và đặt lại mật khẩu qua email"}' | jq
-   # {items:[{title, description, storyPoint}, ...]} — chưa có công việc nào được tạo
+   # {items:[{title, description, storyPoint, storyPointReason}, ...]} — storyPointReason rỗng khi AI không nêu lý do; chưa có công việc nào được tạo
    ```
 2. Gợi ý người nhận cho một công việc gốc:
    ```bash

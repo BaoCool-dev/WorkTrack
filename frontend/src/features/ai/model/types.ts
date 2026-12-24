@@ -4,6 +4,8 @@ export interface DecomposeItem {
   description: string
   /** Thuộc dãy Fibonacci 1..21; server đã kiểm. */
   storyPoint: number
+  /** Vì sao AI chọn số điểm đó; rỗng khi AI không nêu. Chỉ để xem trước, không lưu. */
+  storyPointReason: string
 }
 
 /** Một người được gợi ý nhận việc kèm lý do và khối lượng hiện tại. */

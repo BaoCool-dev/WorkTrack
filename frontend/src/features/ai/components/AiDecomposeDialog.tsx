@@ -1,7 +1,7 @@
 import { Trash2 } from 'lucide-react'
 import { useId, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
-import { formatNumber } from '@/shared/lib/format'
+import { formatHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { useAuth } from '@/features/auth'
 import {
@@ -30,8 +30,13 @@ const t = messages.ai
 const td = messages.ai.decompose
 const SP_OPTIONS = AI_STORY_POINTS.map((sp) => ({ value: String(sp), label: String(sp) }))
 
+/** aiStoryPoint: mức AI đề xuất, giữ lại để biết người dùng đã tự đổi hay chưa. */
+type PreviewItem = DecomposeItem & { aiStoryPoint: number }
+
 export interface AiDecomposeDialogProps {
   projectId: string
+  /** Số giờ của 1 Story Point theo cấu hình; chưa có thì không hiện giờ quy đổi. */
+  storyPointHours?: number
   /** Tạo một công việc cha thật — chỉ gọi khi người dùng bấm Chấp nhận (R: AI chỉ là bản xem trước). */
   onCreate: (item: DecomposeItem) => Promise<unknown>
   onClose: () => void
@@ -45,7 +50,12 @@ function validateRequirement(text: string): string | null {
 }
 
 /** CF-12: Manager mô tả yêu cầu → AI đề xuất công việc cha + Story Point → duyệt/sửa → tạo. */
-export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeDialogProps) {
+export function AiDecomposeDialog({
+  projectId,
+  storyPointHours,
+  onCreate,
+  onClose,
+}: AiDecomposeDialogProps) {
   const inputId = useId()
   const noteId = useId()
   const toast = useToast()
@@ -53,7 +63,7 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
   const [requirement, setRequirement] = useState('')
   const [inputError, setInputError] = useState<string | null>(null)
   // Bản nháp người dùng đang duyệt; null = chưa có kết quả (đang nhập hoặc đang chờ AI).
-  const [items, setItems] = useState<DecomposeItem[] | null>(null)
+  const [items, setItems] = useState<PreviewItem[] | null>(null)
   const [elapsedMs, setElapsedMs] = useState(0)
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -79,7 +89,7 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
     if (err) return
     decompose.mutate(requirement.trim(), {
       onSuccess: (r) => {
-        setItems(r.items)
+        setItems(r.items.map((it) => ({ ...it, aiStoryPoint: it.storyPoint })))
         setElapsedMs(r.elapsedMs)
         setEditing(false)
         setSaveError(null)
@@ -149,6 +159,7 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
             {td.previewTitle(formatNumber(items.length))}
           </h3>
         </div>
+        {items.length > 0 && <p className="text-sm text-ink-muted">{td.reviewNote}</p>}
         {items.length === 0 ? (
           <p className="text-sm text-ink-muted">{td.empty}</p>
         ) : (
@@ -160,6 +171,7 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
                 index={i}
                 item={item}
                 editing={editing}
+                storyPointHours={storyPointHours}
                 onChange={(patch) => {
                   updateItem(i, patch)
                 }}
@@ -296,13 +308,44 @@ export function AiDecomposeDialog({ projectId, onCreate, onClose }: AiDecomposeD
 
 interface PreviewRowProps {
   index: number
-  item: DecomposeItem
+  item: PreviewItem
   editing: boolean
+  storyPointHours?: number
   onChange: (patch: Partial<DecomposeItem>) => void
   onRemove: () => void
 }
 
-function PreviewRow({ index, item, editing, onChange, onRemove }: PreviewRowProps) {
+/** Giờ quy đổi của mức đang chọn và lý do AI đưa ra; không có gì để nói thì không chiếm dòng. */
+function StoryPointNote({
+  item,
+  storyPointHours,
+}: Pick<PreviewRowProps, 'item' | 'storyPointHours'>) {
+  const { storyPoint, aiStoryPoint, storyPointReason } = item
+  if (storyPointHours === undefined && !storyPointReason) return null
+  return (
+    <p className="text-sm wrap-anywhere text-ink-muted">
+      {storyPointHours !== undefined && (
+        <span className="num">{td.estimate(formatHours(storyPoint * storyPointHours))}</span>
+      )}{' '}
+      {storyPointReason && (
+        <span>
+          {storyPoint === aiStoryPoint
+            ? td.reason(storyPointReason)
+            : td.reasonOriginal(formatNumber(aiStoryPoint), storyPointReason)}
+        </span>
+      )}
+    </p>
+  )
+}
+
+function PreviewRow({
+  index,
+  item,
+  editing,
+  storyPointHours,
+  onChange,
+  onRemove,
+}: PreviewRowProps) {
   const n = formatNumber(index + 1)
   // useId: id duy nhất kể cả khi có hai hộp thoại cùng hiển thị dòng số n.
   const baseId = useId()
@@ -311,7 +354,8 @@ function PreviewRow({ index, item, editing, onChange, onRemove }: PreviewRowProp
       <li className="flex items-start gap-3 rounded-md border border-line bg-surface px-3 py-2">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="text-base font-semibold text-ink">{item.title}</span>
-          {item.description && <span className="text-sm text-ink-muted">{item.description}</span>}
+          {item.description && <span className="text-sm text-ink">{item.description}</span>}
+          <StoryPointNote item={item} storyPointHours={storyPointHours} />
         </div>
         <span className="shrink-0 num rounded-sm bg-subtle px-1.5 py-0.5 text-sm font-semibold text-ink-muted">
           {item.storyPoint} SP
@@ -348,6 +392,7 @@ function PreviewRow({ index, item, editing, onChange, onRemove }: PreviewRowProp
           }}
           className="rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
         />
+        <StoryPointNote item={item} storyPointHours={storyPointHours} />
       </div>
       <div className="w-20">
         <Select

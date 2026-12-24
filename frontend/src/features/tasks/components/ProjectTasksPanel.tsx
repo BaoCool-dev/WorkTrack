@@ -14,7 +14,7 @@ import { ApiError } from '@/shared/api/http'
 import { formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { Button, EmptyState, ErrorState, Pagination, Select, TableSkeleton } from '@/shared/ui'
-import { useCreateTask, useProjectLabels, useProjectTasks } from '../api/queries'
+import { useCreateTask, useProjectLabels, useProjectTasks, useSettings } from '../api/queries'
 import type { Task, TaskFilters } from '../model/types'
 import { ProjectClosedNote } from './ProjectClosedNote'
 import { TaskDetailDialog } from './TaskDetailDialog'
@@ -48,6 +48,7 @@ export function ProjectTasksPanel({ project, canManage: canManagePerm }: Project
   // Lọc được theo cả nhãn chung lẫn nhãn riêng của dự án.
   const labels = useProjectLabels(project.id)
   const create = useCreateTask(project.id)
+  const settings = useSettings()
 
   const patch = useCallback((next: Partial<TaskFilters>) => {
     setFilters((f) => {
@@ -228,6 +229,7 @@ export function ProjectTasksPanel({ project, canManage: canManagePerm }: Project
       {decomposing && (
         <AiDecomposeDialog
           projectId={project.id}
+          storyPointHours={settings.data?.storyPointHours}
           onCreate={(item) =>
             create.mutateAsync({
               title: item.title,

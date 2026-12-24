@@ -41,10 +41,12 @@ func (Fake) Decompose(ctx context.Context, in ai.DecomposeInput) ([]domain.AIDra
 	}
 	tasks := make([]domain.AIDraftTask, 0, len(parts))
 	for _, p := range parts {
+		sp, reason := fakeStoryPoint(p)
 		tasks = append(tasks, domain.AIDraftTask{
-			Title:       shorten(p, fakeTitleMaxRunes),
-			Description: "Bản giả lập (chưa cấu hình GEMINI_API_KEY): " + p,
-			StoryPoint:  fakeStoryPoint(p),
+			Title:            shorten(p, fakeTitleMaxRunes),
+			Description:      "Bản giả lập (chưa cấu hình GEMINI_API_KEY): " + p,
+			StoryPoint:       sp,
+			StoryPointReason: reason,
 		})
 	}
 	return tasks, nil
@@ -88,14 +90,15 @@ func splitRequirement(s string) []string {
 	return out
 }
 
-func fakeStoryPoint(s string) int {
+// fakeStoryPoint trả điểm kèm lý do nói đúng căn cứ của bản giả lập: độ dài đoạn yêu cầu.
+func fakeStoryPoint(s string) (int, string) {
 	switch n := utf8.RuneCountInString(s); {
 	case n < 60:
-		return 2
+		return 2, "Yêu cầu chỉ có một ý ngắn, khối lượng nhỏ. (Bản giả lập)"
 	case n < 150:
-		return 3
+		return 3, "Yêu cầu có vài chi tiết cần xử lý, khối lượng vừa. (Bản giả lập)"
 	default:
-		return 5
+		return 5, "Yêu cầu dài, nhiều chi tiết và còn điểm cần hỏi lại. (Bản giả lập)"
 	}
 }
 

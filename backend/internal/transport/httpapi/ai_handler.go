@@ -36,6 +36,8 @@ type aiDraftTaskResponse struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	StoryPoint  int    `json:"storyPoint"`
+	// StoryPointReason: vì sao AI chọn số điểm đó; rỗng khi AI không nêu.
+	StoryPointReason string `json:"storyPointReason"`
 }
 
 type aiSuggestionResponse struct {
@@ -66,7 +68,8 @@ func (h *aiHandler) decompose(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]aiDraftTaskResponse, 0, len(drafts))
 	for _, d := range drafts {
-		items = append(items, aiDraftTaskResponse{Title: d.Title, Description: d.Description, StoryPoint: d.StoryPoint})
+		items = append(items, aiDraftTaskResponse{Title: d.Title, Description: d.Description, StoryPoint: d.StoryPoint,
+			StoryPointReason: d.StoryPointReason})
 	}
 	writeJSON(w, http.StatusOK, itemsResponse[aiDraftTaskResponse]{Items: items})
 }
