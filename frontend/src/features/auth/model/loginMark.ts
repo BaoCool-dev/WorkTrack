@@ -18,7 +18,7 @@ export function readLoginMark(): string | null {
  * phiên kế tiếp, không vì thế mà chặn đăng nhập.
  */
 export function writeLoginMark(userId: string): string | null {
-  const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+  const nonce = `${Date.now().toString(36)}${crypto.getRandomValues(new Uint32Array(2)).join('')}`
   const mark = `${userId}.${nonce}`
   try {
     localStorage.setItem(LOGIN_MARK_KEY, mark)

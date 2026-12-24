@@ -35,7 +35,9 @@ export function taskFieldValues(task?: Task): TaskFieldValues {
 
 function fieldKey(v: TaskFieldValues, f: TaskField): string {
   // Thứ tự nhãn không có nghĩa: gắn lại cùng bộ nhãn không phải là thay đổi.
-  return f === 'labelIds' ? [...v.labelIds].sort().join(',') : v[f].trim()
+  return f === 'labelIds'
+    ? [...v.labelIds].sort((a, b) => a.localeCompare(b)).join(',')
+    : v[f].trim()
 }
 
 export function changedFields(a: TaskFieldValues, b: TaskFieldValues): TaskField[] {
