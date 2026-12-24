@@ -166,7 +166,7 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     [
       'USER_LAST_ACTIVE_ADMIN',
       409,
-      'Không thể khóa Admin cuối cùng đang hoạt động. Hãy kích hoạt thêm một Admin khác trước.',
+      'Không thể khóa Quản trị viên cuối cùng đang hoạt động. Hãy kích hoạt thêm một Quản trị viên khác trước.',
     ],
     ['USER_CANNOT_LOCK_SELF', 422, 'Bạn không thể tự khóa tài khoản của chính mình.'],
   ])('lỗi %s → câu tiếng Việt trong hộp thoại', async (code, status, text) => {
