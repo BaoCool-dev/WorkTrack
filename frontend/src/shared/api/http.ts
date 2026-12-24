@@ -39,9 +39,17 @@ export interface HttpAuth {
   refresh: () => Promise<string | null>
   /** true: chưa làm mới được vì máy chủ bận hoặc mất mạng, phiên vẫn còn. */
   isReconnecting?: () => boolean
+  /** Đổi giá trị khi người dùng hiện tại rời tab; lời gọi bắt đầu trước đó là của người cũ. */
+  getOwner?: () => number
 }
 
 let auth: HttpAuth | null = null
+
+/** Trả hàm cho biết người bắt đầu lời gọi đã rời tab hay chưa. */
+function trackOwner(): () => boolean {
+  const owner = auth?.getOwner?.()
+  return () => auth !== null && auth.getOwner?.() !== owner
+}
 
 export function configureHttpAuth(next: HttpAuth | null): void {
   auth = next
@@ -56,8 +64,9 @@ export async function wsUrl(
   opts: { refresh?: boolean } = {},
 ): Promise<string | null> {
   if (!auth) return null
+  const ownerLeft = trackOwner()
   const token = opts.refresh ? await auth.refresh() : auth.getToken()
-  if (!token) return null
+  if (!token || ownerLeft()) return null
   const base = API_BASE_URL.replace(/^http/, 'ws')
   const sep = path.includes('?') ? '&' : '?'
   return `${base}${path}${sep}access_token=${encodeURIComponent(token)}`
@@ -90,14 +99,37 @@ async function send(path: string, init: HttpInit, token: string | null): Promise
   }
 }
 
+/**
+ * Gọi API. Người bắt đầu lời gọi rời tab trước khi có trả lời thì lời gọi bị bỏ hẳn, không trả kết quả
+ * cũng không báo lỗi: nơi gọi thuộc màn hình đã đóng, chạy tiếp sẽ ghi dữ liệu người cũ vào bộ nhớ,
+ * hiện thông báo của họ, hoặc gửi lệnh kế tiếp bằng phiên của người mới.
+ */
 export async function http<T>(path: string, init: HttpInit = {}): Promise<T> {
-  const useAuth = init.auth !== false && auth !== null
-  let res = await send(path, init, useAuth ? (auth?.getToken() ?? null) : null)
+  if (init.auth === false || auth === null) return request<T>(path, init, false)
+  const ownerLeft = trackOwner()
+  try {
+    const data = await request<T>(path, init, true, ownerLeft)
+    if (!ownerLeft()) return data
+  } catch (err) {
+    if (!ownerLeft()) throw err
+  }
+  return new Promise<never>(() => {})
+}
+
+async function request<T>(
+  path: string,
+  init: HttpInit,
+  useAuth: boolean,
+  ownerLeft: () => boolean = () => false,
+): Promise<T> {
+  const token = useAuth ? (auth?.getToken() ?? null) : null
+  let res = await send(path, init, token)
 
   // Access token hết hạn → làm mới một lần rồi gửi lại; thất bại thì trả 401 cho nơi gọi.
-  if (res.status === 401 && useAuth && auth) {
+  // Lúc gọi đã không có token (đang đổi người) thì không xin token mới: đó sẽ là token của người khác.
+  if (res.status === 401 && token && auth && !ownerLeft()) {
     const fresh = await auth.refresh()
-    if (fresh) res = await send(path, init, fresh)
+    if (fresh && !ownerLeft()) res = await send(path, init, fresh)
     // Phiên còn nhưng chưa nối lại được: báo lỗi mạng, đừng để nơi gọi hiện "phiên đã hết hạn".
     else if (auth.isReconnecting?.()) throw new ApiError(0, 'NETWORK', messages.errors.network)
   }

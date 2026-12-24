@@ -8,6 +8,7 @@ import {
   LOGOUT_PENDING_KEY,
   setLogoutFlag,
 } from './logoutFlag'
+import { isMarkOf, LOGIN_MARK_KEY, writeLoginMark } from './loginMark'
 import type { CurrentUser, SessionResponse } from './types'
 
 export type SessionState =
@@ -91,11 +92,14 @@ export function createSession() {
   let flagStored = false
   // Tăng khi đăng xuất: kết quả làm mới của phiên cũ về muộn thì bỏ qua.
   let epoch = 0
+  // Tăng khi người dùng hiện tại rời tab: lời gọi API bắt đầu trước đó là của người cũ.
+  let owner = 0
   let attempt = 0
   let retryAt = 0
   const listeners = new Set<() => void>()
 
   function set(next: SessionState) {
+    if (state.user && state.user.id !== next.user?.id) owner += 1
     state = next
     listeners.forEach((l) => {
       l()
@@ -122,6 +126,16 @@ export function createSession() {
       void refresh()
     }, delay)
     set({ status: 'authenticated', user: res.user })
+  }
+
+  /** Bỏ phiên đang có ở tab này để nhường chỗ cho người vừa đăng nhập. Cookie đã là của họ. */
+  function dropForSwitch() {
+    epoch += 1
+    inflight = null
+    clearTimeout(timer)
+    token = null
+    attempt = 0
+    set({ status: 'loading', user: null })
   }
 
   /** Chưa làm mới được: giữ nguyên phiên, hẹn thử lại. */
@@ -154,6 +168,15 @@ export function createSession() {
       }
       const res = await authApi.refresh()
       if (mine !== epoch) return null
+      if (state.user && state.user.id !== res.user.id) {
+        // Cookie đã là của người khác mà tab này không được báo. Nhường một nhịp để giao diện gỡ hết
+        // màn hình của người cũ; nơi gọi là của người cũ nên không được nhận token mới.
+        dropForSwitch()
+        const next = epoch
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        if (next === epoch) apply(res)
+        return null
+      }
       apply(res)
       return res.accessToken
     })
@@ -225,7 +248,19 @@ export function createSession() {
     return sendLogout()
   }
 
+  /** Tab khác vừa đăng nhập xong. */
+  function onLoginElsewhere(mark: string) {
+    // Đang ở form đăng nhập thì không cắt ngang người đang gõ.
+    if (signingIn || state.status === 'anonymous' || state.status === 'signing-out') return
+    if (state.status === 'loading' && state.reconnecting) return
+    // Cùng một người thì giữ nguyên màn hình.
+    if (state.user && isMarkOf(mark, state.user.id)) return
+    dropForSwitch()
+    void send()
+  }
+
   function onStorage(e: StorageEvent) {
+    if (e.key === LOGIN_MARK_KEY && e.newValue) onLoginElsewhere(e.newValue)
     if (e.key !== LOGOUT_PENDING_KEY) return
     if (e.newValue === '1') {
       flagStored = true
@@ -244,6 +279,8 @@ export function createSession() {
   return {
     getSnapshot: (): SessionState => state,
     getToken: (): string | null => token,
+    /** Đổi khi người dùng hiện tại rời tab (đăng xuất, hết phiên, người khác đăng nhập). */
+    getOwner: (): number => owner,
     subscribe: (listener: () => void): (() => void) => {
       listeners.add(listener)
       return () => {
@@ -285,6 +322,7 @@ export function createSession() {
       epoch += 1
       inflight = null
       apply(res)
+      writeLoginMark(res.user.id)
       return res.user
     },
     /** Chỉ xong khi máy chủ xác nhận: cookie phiên là HttpOnly, trình duyệt không tự xóa được. */

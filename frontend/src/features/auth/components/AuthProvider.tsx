@@ -23,6 +23,7 @@ export function AuthProvider({ children, session = appSession }: Props) {
       getToken: session.getToken,
       refresh: session.refresh,
       isReconnecting: session.isReconnecting,
+      getOwner: session.getOwner,
     })
     void session.start()
     // Rời phiên (đăng xuất hoặc hết phiên) → xóa cache để người sau không thấy dữ liệu cũ.
@@ -35,6 +36,7 @@ export function AuthProvider({ children, session = appSession }: Props) {
         (prev === 'signing-out' && status === 'anonymous')
       )
         queryClient.clear()
+      if (prev === 'authenticated' && status !== 'authenticated') toast.clear()
       // Chỉ báo khi máy chủ đã xác nhận.
       if (prev === 'signing-out' && status === 'anonymous') toast.show(messages.auth.loggedOut)
       prevStatus.current = status

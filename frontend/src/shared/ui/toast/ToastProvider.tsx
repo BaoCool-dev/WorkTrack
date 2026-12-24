@@ -53,6 +53,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       error: (message) => {
         push(message, 'error')
       },
+      clear: () => {
+        setItems([])
+      },
     }),
     [push],
   )
