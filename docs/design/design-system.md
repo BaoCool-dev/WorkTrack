@@ -112,7 +112,7 @@ Một họ font duy nhất: **Be Vietnam Pro** (quyết định 2026-12-15). Tha
 - **Màu nhấn** cho: nút chính, liên kết, mục đang chọn, viền focus, tab đang chọn (gạch chân 2px), vùng thả hợp lệ.
   Ngoại lệ đã có trong thiết kế: **thanh dữ liệu trung tính** (thanh tiến độ SP, "Giờ của tôi tuần này", biểu đồ cột một chuỗi) dùng `accent`; biểu đồ hai chuỗi: Dự kiến `accent-soft`, Thực tế `accent`; biểu đồ nhiều nhóm dùng **thanh ngang** (tên đầy đủ bên trái, số "thực tế/dự kiến h" cuối hàng, sắp giảm dần, 10 hàng đầu + "Xem tất cả") từ 19/12/2026.
 - **Màu trạng thái chỉ để biểu thị trạng thái**, luôn đi kèm chữ. "Đang tiến hành" là xanh ngọc `active`, không bao giờ xanh dương.
-- **Nhãn** dùng bảng label 1–7, **gán theo thứ tự** (19/12/2026): nhãn chung trước, nhãn riêng dự án sau, mỗi nhóm theo tên; nhãn thứ i lấy màu thứ i nên 7 nhãn đầu không trùng màu. Chỉ khi không biết thứ tự mới rơi về hash tên. Chip không xuống dòng, tên dài cắt "…"; trên thẻ Kanban tối đa 2 chip + "+N". "Bug" là nhãn phân loại → màu nhãn; mức nghiêm trọng mới dùng màu trạng thái.
+- **Nhãn** dùng bảng label 1–7, **gán theo thứ tự tạo** (19/12/2026, sửa 24/12/2026): nhãn chung lấy màu từ đầu bảng, nhãn riêng dự án lấy từ cuối bảng, tạo cùng lúc thì theo tên. Thêm nhãn mới không làm nhãn cũ đổi màu, và tổng tối đa 7 nhãn thì không trùng màu. Chỉ khi không biết thứ tự mới rơi về hash tên. Chip không xuống dòng, tên dài cắt "…"; trên thẻ Kanban tối đa 2 chip + "+N". "Bug" là nhãn phân loại → màu nhãn; mức nghiêm trọng mới dùng màu trạng thái.
 - **Avatar chữ cái** (2 ký tự) dùng bảng màu nhãn theo hash tên người, có viền mảnh `ring-1 ring-line` để không nhìn nhầm thành chip nhãn.
 - CẤM: gradient, glassmorphism, tím, màu Tailwind mặc định (`blue-500`…), hex viết thẳng trong component.
 

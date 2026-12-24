@@ -5,7 +5,7 @@
 -- task_count đếm theo @visible_to: NULL = mọi dự án (Admin, CEO quản lý danh mục nên cần đúng số
 -- đang chặn xóa); có giá trị = chỉ dự án người đó là thành viên hoặc phụ trách.
 -- Vì sao: đếm toàn công ty sẽ lộ quy mô công việc của dự án người xem không được vào.
-SELECT l.id, l.name,
+SELECT l.id, l.name, l.created_at,
        (SELECT count(*)
         FROM task_label tl
         JOIN task t ON t.id = tl.task_id
@@ -33,7 +33,7 @@ DELETE FROM label WHERE id = @id AND project_id IS NULL;
 -- Nhãn khả dụng cho một dự án: nhãn chung + nhãn riêng của chính dự án đó.
 -- task_count chỉ đếm công việc của dự án này (nhãn chung dùng ở nhiều dự án; người xem
 -- dự án này không được biết số công việc ở dự án khác).
-SELECT l.id, l.name, l.project_id,
+SELECT l.id, l.name, l.project_id, l.created_at,
        (SELECT count(*) FROM task_label tl JOIN task t ON t.id = tl.task_id
         WHERE tl.label_id = l.id AND t.project_id = @project_id::uuid) AS task_count
 FROM label l
