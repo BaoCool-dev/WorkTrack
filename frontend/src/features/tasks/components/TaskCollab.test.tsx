@@ -307,6 +307,44 @@ describe('Bình luận trong chi tiết công việc (CF-07)', () => {
     })
   })
 
+  // L5: danh sách xếp cũ nhất trước, 20 bình luận một trang → bình luận mới nằm ở trang cuối.
+  it.each([
+    ['31 bình luận, đang ở trang 1', 31, '2'],
+    ['20 bình luận, bình luận mới mở trang 2', 20, '2'],
+    ['45 bình luận, nhảy tới trang 3', 45, '3'],
+  ])('gửi xong thấy ngay bình luận vừa gửi: %s', async (_name, count, lastPage) => {
+    const all = Array.from({ length: count }, (_, i) =>
+      makeComment({ id: `cm-${String(i)}`, body: `Ý kiến số ${String(i)}` }),
+    )
+    mockAll()
+    server.use(
+      mock.get(`${API}/api/v1/tasks/t-1/comments`, ({ request }) => {
+        const p = Number(new URL(request.url).searchParams.get('page'))
+        return HttpResponse.json({
+          items: all.slice((p - 1) * 20, p * 20),
+          page: p,
+          pageSize: 20,
+          total: all.length,
+        })
+      }),
+      mock.post(`${API}/api/v1/tasks/t-1/comments`, async ({ request }) => {
+        const { body } = (await request.json()) as { body: string }
+        const saved = makeComment({ id: 'cm-new', author: ME, body })
+        all.push(saved)
+        return HttpResponse.json(saved, { status: 201 })
+      }),
+    )
+    const { user, dialog } = await openDetail()
+    expect(await within(dialog).findByText('Ý kiến số 0')).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText(tc.label), 'Vừa gửi xong')
+    await user.click(within(dialog).getByRole('button', { name: tc.send }))
+    const list = await within(dialog).findByRole('list', { name: tc.listLabel })
+    expect(await within(list).findByText('Vừa gửi xong')).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(messages.pagination.page(lastPage, lastPage)),
+    ).toBeInTheDocument()
+  })
+
   it('bình luận chứa HTML hiển thị nguyên văn, không thành thẻ (đoán lỗi XSS)', async () => {
     const xss = '<img src=x onerror="alert(1)"><script>alert("xss")</script>'
     mockAll({ comments: [makeComment({ body: xss })] })
