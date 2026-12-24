@@ -116,6 +116,19 @@ func CheckStoryPointToStart(from, to StatusGroup, isParent bool, storyPoint *int
 	return nil
 }
 
+// CheckHoursToFinish (KPI-02): công việc gốc chỉ vào nhóm done khi đã có giờ thực tế,
+// tính cả giờ của các việc con (actualMinutes = Task.ActualMinutes). Áp dụng cho mọi vai trò.
+// Chỉ kiểm khi đi TỪ ngoài VÀO nhóm done: việc đã hoàn thành từ trước giữ nguyên, vẫn đổi thứ tự được.
+func CheckHoursToFinish(from, to StatusGroup, isParent bool, actualMinutes int) error {
+	if !isParent || from == GroupDone || to != GroupDone {
+		return nil
+	}
+	if actualMinutes <= 0 {
+		return ErrTaskHoursRequired
+	}
+	return nil
+}
+
 // CheckWIP chặn khi người nhận đã có đủ (hoặc vượt, nếu Manager vừa giảm giới hạn) số việc đang làm.
 func CheckWIP(current, limit int) error {
 	if current >= limit {

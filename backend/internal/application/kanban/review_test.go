@@ -550,3 +550,30 @@ func TestReview_ClosedProjectLocked_H6(t *testing.T) {
 		})
 	}
 }
+
+// KPI-02: duyệt việc chưa có giờ bị chặn và không để lại dấu vết; Từ chối không bị chặn; có giờ rồi thì duyệt được.
+func TestApprove_KPI02_NoHoursBlocked(t *testing.T) {
+	e := setupReview(t)
+	tk := e.addReview()
+	tk.ActualMinutes = 0
+	e.st.tasks[tk.ID] = tk
+	_, err := e.approve(e.mgr, tk)
+	expectErr(t, err, domain.ErrTaskHoursRequired)
+	if got := e.st.tasks[tk.ID]; got.ColumnID != e.review || got.Version != tk.Version {
+		t.Fatalf("việc phải ở nguyên cột chờ nghiệm thu: %+v", got)
+	}
+	if len(e.rs.reviews) != 0 || len(e.rs.notes) != 0 || len(e.st.history) != 0 || len(e.st.logs) != 0 || len(e.pub.events) != 0 {
+		t.Fatal("bị chặn thì không ghi nghiệm thu, thông báo, lịch sử, nhật ký, sự kiện")
+	}
+	tk.ActualMinutes = 1 // vừa ghi giờ; version không đổi nên duyệt lại được ngay
+	e.st.tasks[tk.ID] = tk
+	if _, err := e.approve(e.mgr, tk); err != nil {
+		t.Fatalf("có giờ thì duyệt được: %v", err)
+	}
+	noHours := e.addReview()
+	noHours.ActualMinutes = 0
+	e.st.tasks[noHours.ID] = noHours
+	if _, err := e.reject(e.mgr, noHours, "Chưa ghi giờ"); err != nil {
+		t.Fatalf("từ chối không cần giờ: %v", err)
+	}
+}

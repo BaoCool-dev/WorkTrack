@@ -114,6 +114,7 @@ func TestReviewRepo_PendingSubtasksDoNotBlock_DB_CF09(t *testing.T) {
 	if cur.SubtaskCount != 1 || cur.SubtaskDoneCount != 0 {
 		t.Fatalf("đếm con = %d/%d, want 0/1", cur.SubtaskDoneCount, cur.SubtaskCount)
 	}
+	e.logTime(t, parent.ID, 30) // KPI-02
 	done, err := newReviewSvc(e).Approve(ctx, e.mgr, parent.ID, kanban.ReviewInput{Version: cur.Version})
 	if err != nil || done.ColumnID != e.cols["Hoàn thành"] {
 		t.Fatalf("Duyệt khi còn con dở = %+v %v", done, err)

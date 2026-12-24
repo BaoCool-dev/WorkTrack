@@ -806,9 +806,12 @@ GROUP BY l.id, l.name ORDER BY l.name;
    ```
    Mong đợi theo thứ tự: `TRANSITION_MEMBER_TO_DONE` (422), `TASK_VERSION_CONFLICT` (409), `FORBIDDEN` (403),
    `TASK_NOT_FOUND` (404), `TASK_NOT_ASSIGNEE` (403).
-4. Member kéo sang Chờ nghiệm thu, Manager kéo sang Done:
+4. Member kéo sang Chờ nghiệm thu; Manager kéo sang Done khi chưa có giờ thì bị chặn (KPI-02), ghi giờ xong mới được:
    ```bash
    move member  $K1 $REVIEW | jq -c '{column: .column.name}'
+   move manager $K1 $DONE   | jq -c .error.code   # 422 TASK_HOURS_REQUIRED
+   curl -s -X POST $API/tasks/$K1/time-logs -H "$(H member)" -H 'Content-Type: application/json' \
+     -d '{"minutes":30,"note":"Kanban thử"}' | jq -c '{minutes}'
    move manager $K1 $DONE   | jq -c '{column: .column.name, version}'
    ```
 5. Giới hạn WIP (chỉ Manager phụ trách đổi, khoảng 1–20):
@@ -1097,7 +1100,7 @@ Cả hai thao tác đi qua đúng luật chuyển cột Kanban (§4.4), gồm `w
    - Nhập quá 500 ký tự → lỗi "Lý do tối đa 500 ký tự."
    - Nhập lý do hợp lệ rồi bấm **Từ chối** → toast "Đã từ chối nghiệm thu, công việc trở về cột đang làm". Thẻ về In Progress ở cả hai cửa sổ (realtime). Lịch sử có dòng "Từ chối" kèm lý do, tên Manager và thời gian.
 5. Ở cửa sổ Member, chuông thông báo có "… đã từ chối nghiệm thu công việc …". Member mở chi tiết thì thấy lý do trong **Lịch sử nghiệm thu**.
-6. Member kéo lại thẻ sang **Chờ nghiệm thu**. Manager bấm **Nghiệm thu** → toast "Đã nghiệm thu công việc", thẻ sang Done, lịch sử thêm dòng "Đã duyệt".
+6. Member kéo lại thẻ sang **Chờ nghiệm thu**. Nếu việc cha và các việc con chưa có giờ nào, Manager bấm **Nghiệm thu** → "Công việc chưa có giờ nào. Hãy ghi giờ trước khi hoàn thành." (KPI-02). Member log giờ, Manager bấm lại **Nghiệm thu** → toast "Đã nghiệm thu công việc", thẻ sang Done, lịch sử thêm dòng "Đã duyệt".
 7. Kiểm tra theo vai trò:
    - Member, CEO và Manager không phụ trách dự án không thấy nút **Nghiệm thu** / **Từ chối**.
    - Khi thẻ không ở cột Chờ nghiệm thu, khối nghiệm thu chỉ hiện lịch sử.
@@ -1122,6 +1125,8 @@ Cả hai thao tác đi qua đúng luật chuyển cột Kanban (§4.4), gồm `w
 3. Đưa lại vào Chờ nghiệm thu rồi duyệt:
    ```bash
    move member $R1 $REVIEW | jq -c '{column: .column.name}'
+   curl -s -X POST $API/tasks/$R1/time-logs -H "$(H member)" -H 'Content-Type: application/json' \
+     -d '{"minutes":30,"note":"Làm lại"}' | jq -c '{minutes}'   # KPI-02: phải có giờ mới duyệt được
    jq -n --argjson v "$(ver $R1)" '{version:$v}' |
      curl -s -X POST $API/tasks/$R1/review/approve -H "$(H manager)" -H 'Content-Type: application/json' -d @- |
      jq -c '{column: .column.name}'

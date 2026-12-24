@@ -231,11 +231,11 @@ func setup(t *testing.T) *env {
 	return e
 }
 
-// add thêm công việc cha (đã có Story Point, đủ điều kiện R02) vào cuối cột.
+// add thêm công việc cha (đã có Story Point theo R02 và 60 phút theo KPI-02) vào cuối cột.
 func (e *env) add(col uuid.UUID, assignee *authz.Principal) domain.Task {
 	sp := 3
 	t := domain.Task{ID: uuid.New(), ProjectID: e.project.ID, ColumnID: col,
-		StatusGroup: e.st.groups[e.project.ID][col], Version: 1, Title: "Việc", StoryPoint: &sp}
+		StatusGroup: e.st.groups[e.project.ID][col], Version: 1, Title: "Việc", StoryPoint: &sp, ActualMinutes: 60}
 	for _, x := range e.st.tasks {
 		if x.ColumnID == col {
 			t.Position++
@@ -678,4 +678,59 @@ func TestMove_R02_RuleErrorsReportedFirst(t *testing.T) {
 	task := e.addNoSP(e.review, &e.member)
 	_, err := e.move(e.member, task, e.backlog, 0)
 	expectErr(t, err, domain.ErrTransitionNotAllowed)
+}
+
+// ---- KPI-02: việc gốc phải có giờ trước khi vào nhóm hoàn thành ----
+
+// addNoHours thêm việc gốc chưa có giờ nào (cả ở chính nó lẫn việc con).
+func (e *env) addNoHours(col uuid.UUID, assignee *authz.Principal) domain.Task {
+	t := e.add(col, assignee)
+	t.ActualMinutes = 0
+	e.st.tasks[t.ID] = t
+	return t
+}
+
+func TestMove_KPI02_NoHoursCannotFinish(t *testing.T) {
+	e := setup(t)
+	e.st.rules[transition{e.backlog, e.done, domain.TransitionManager}] = true
+	for name, col := range map[string]uuid.UUID{"từ chờ nghiệm thu": e.review, "thẳng từ tồn đọng": e.backlog} {
+		t.Run(name, func(t *testing.T) {
+			task := e.addNoHours(col, &e.member)
+			_, err := e.move(e.mgr, task, e.done, 0)
+			expectErr(t, err, domain.ErrTaskHoursRequired)
+			if got := e.st.tasks[task.ID]; got.ColumnID != col || got.Version != task.Version || got.Position != task.Position {
+				t.Fatalf("thẻ phải ở nguyên chỗ cũ, không tăng version: %+v", got)
+			}
+		})
+	}
+	if len(e.st.history) != 0 || len(e.st.logs) != 0 || len(e.pub.events) != 0 {
+		t.Fatal("bị chặn thì không ghi lịch sử, nhật ký, không phát sự kiện")
+	}
+}
+
+// Member không có quyền vào nhóm done: báo lỗi quyền, không phải lỗi thiếu giờ.
+func TestMove_KPI02_RoleErrorReportedFirst(t *testing.T) {
+	e := setup(t)
+	_, err := e.move(e.member, e.addNoHours(e.review, &e.member), e.done, 0)
+	expectErr(t, err, domain.ErrMemberTransitionToDone)
+}
+
+// Việc đã hoàn thành từ trước với 0 giờ giữ nguyên: đổi thứ tự, sang cột hoàn thành khác, mở lại đều được.
+func TestMove_KPI02_ExistingDoneTaskUntouched(t *testing.T) {
+	e := setup(t)
+	closed := uuid.New()
+	e.st.groups[e.project.ID][closed] = domain.GroupDone
+	e.st.names[closed] = "Đã đóng"
+	e.st.rules[transition{e.done, closed, domain.TransitionManager}] = true
+	if _, err := e.move(e.mgr, e.addNoHours(e.done, nil), e.done, 0); err != nil {
+		t.Fatalf("đổi thứ tự: %v", err)
+	}
+	if _, err := e.move(e.mgr, e.addNoHours(e.done, nil), closed, 0); err != nil {
+		t.Fatalf("sang cột hoàn thành khác: %v", err)
+	}
+	old := e.addNoHours(e.done, nil)
+	in := kanban.MoveInput{ColumnID: e.doing, Version: old.Version, Reason: "Bổ sung giờ"}
+	if _, err := e.svc.Move(context.Background(), e.mgr, old.ID, in); err != nil {
+		t.Fatalf("mở lại: %v", err)
+	}
 }

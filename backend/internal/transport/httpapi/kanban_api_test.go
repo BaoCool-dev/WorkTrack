@@ -119,6 +119,7 @@ func TestKanbanAPI_Move_ErrorMapping_CF04_CF05(t *testing.T) {
 		{domain.ErrTransitionNotAllowed, http.StatusUnprocessableEntity, "TRANSITION_NOT_ALLOWED"},
 		{domain.ErrMemberTransitionToDone, http.StatusUnprocessableEntity, "TRANSITION_MEMBER_TO_DONE"},
 		{domain.ErrTaskStoryPointRequired, http.StatusUnprocessableEntity, "TASK_STORY_POINT_REQUIRED"}, // R02
+		{domain.ErrTaskHoursRequired, http.StatusUnprocessableEntity, "TASK_HOURS_REQUIRED"},            // KPI-02
 		{domain.ErrTaskNotAssignee, http.StatusForbidden, "TASK_NOT_ASSIGNEE"},
 		{domain.ErrForbidden, http.StatusForbidden, "FORBIDDEN"},
 	}
@@ -426,5 +427,15 @@ func TestExpiryTimer_ZeroMeansNoExpiry_CF04(t *testing.T) {
 	defer stop()
 	if ch != nil {
 		t.Error("ExpiresAt zero phải trả kênh nil (không bao giờ hết hạn)")
+	}
+}
+
+// KPI-02: câu báo lỗi là nội dung đã chốt, giao diện hiện nguyên văn.
+func TestKanbanAPI_HoursRequiredMessage_KPI02(t *testing.T) {
+	a := newKanbanAPI(t, &fakeKanban{err: domain.ErrTaskHoursRequired}, &fakeProjects{})
+	rec := a.do(t, http.MethodPost, "/api/v1/tasks/"+uuid.NewString()+"/move",
+		`{"columnId":"`+uuid.NewString()+`","position":0,"version":1}`, withToken("valid-manager"))
+	if want := "Công việc chưa có giờ nào. Hãy ghi giờ trước khi hoàn thành."; !strings.Contains(rec.Body.String(), want) {
+		t.Fatalf("body = %s, want %q", rec.Body, want)
 	}
 }

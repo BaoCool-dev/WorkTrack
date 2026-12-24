@@ -323,7 +323,9 @@ func TestMove_R02_TodoToDoneWithoutStoryPoint_DB(t *testing.T) {
 	if got, err := e.repo.Get(t.Context(), tk.ID); err != nil || got.ColumnID != tk.ColumnID || got.Version != tk.Version {
 		t.Fatalf("việc phải ở nguyên cột cũ: %+v %v", got, err)
 	}
-	if _, err := e.move(t, e.mgr, e.newTask(t, "Có SP").ID, "Hoàn thành", 0); err != nil {
+	withSP := e.newTask(t, "Có SP")
+	e.logTime(t, withSP.ID, 30) // KPI-02
+	if _, err := e.move(t, e.mgr, withSP.ID, "Hoàn thành", 0); err != nil {
 		t.Fatalf("có SP: %v", err)
 	}
 }

@@ -181,3 +181,33 @@ func TestCheckStoryPointToStart_R02(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckHoursToFinish_KPI02(t *testing.T) {
+	const (
+		todo = domain.GroupTodo
+		prog = domain.GroupInProgress
+		done = domain.GroupDone
+	)
+	tests := []struct {
+		name     string
+		from, to domain.StatusGroup
+		isParent bool
+		minutes  int
+		err      error
+	}{
+		{"đang làm → hoàn thành, 0 giờ", prog, done, true, 0, domain.ErrTaskHoursRequired},
+		{"chưa làm → hoàn thành, 0 giờ", todo, done, true, 0, domain.ErrTaskHoursRequired},
+		{"biên: 1 phút là đủ", prog, done, true, 1, nil},
+		{"việc con 0 giờ không bị chặn", prog, done, false, 0, nil},
+		{"việc cũ 0 giờ ở yên trong nhóm hoàn thành", done, done, true, 0, nil},
+		{"mở lại việc cũ 0 giờ", done, prog, true, 0, nil},
+		{"vào nhóm đang làm không cần giờ", todo, prog, true, 0, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := domain.CheckHoursToFinish(tt.from, tt.to, tt.isParent, tt.minutes); !errors.Is(err, tt.err) {
+				t.Fatalf("CheckHoursToFinish = %v; want %v", err, tt.err)
+			}
+		})
+	}
+}

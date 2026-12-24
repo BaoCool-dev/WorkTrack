@@ -112,6 +112,7 @@ var (
 	ErrTransitionNotAllowed   = errors.New("transition not allowed for this role")
 	ErrReopenReasonRequired   = errors.New("reopen reason required")
 	ErrTaskStoryPointRequired = errors.New("parent task needs a story point before it can start") // R02
+	ErrTaskHoursRequired      = errors.New("root task needs logged time before it can finish")    // KPI-02
 	ErrTaskNotAssignee        = errors.New("only the assignee or project manager can move this task")
 	ErrTaskVersionConflict    = errors.New("task was changed by someone else")
 	ErrWIPLimitReached        = errors.New("assignee reached the project WIP limit")
