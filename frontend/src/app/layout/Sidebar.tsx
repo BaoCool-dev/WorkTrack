@@ -1,12 +1,11 @@
 import { ChevronLeft, ChevronRight, LogOut } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
 import { canAccess, useAuth } from '@/features/auth'
 import { WeekHoursWidget } from '@/features/reports'
 import { cn } from '@/shared/lib/cn'
 import { shortName } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
-import { Avatar, BrandMark, useToast } from '@/shared/ui'
+import { Avatar, BrandMark } from '@/shared/ui'
 import { MENU } from './menu'
 import { NavGroup, NavItem } from './SidebarNav'
 
@@ -39,9 +38,6 @@ function useCollapsed() {
 /** §4: sidebar 240px — Bảng 4.40 (thu gọn 64px), logo, nhóm menu theo vai trò, đáy là người dùng hiện tại. */
 export function Sidebar() {
   const { user, logout } = useAuth()
-  const navigate = useNavigate()
-  const toast = useToast()
-  const [loggingOut, setLoggingOut] = useState(false)
   const { collapsed, toggle } = useCollapsed()
   if (!user) return null
   const role = messages.roles[user.role]
@@ -126,17 +122,9 @@ export function Sidebar() {
             type="button"
             aria-label={messages.auth.logout}
             title={messages.auth.logout}
-            disabled={loggingOut}
-            aria-busy={loggingOut}
-            onClick={() => {
-              setLoggingOut(true)
-              // session.logout luôn xóa phiên cục bộ kể cả khi API lỗi → không cần nhánh catch.
-              void logout().then(() => {
-                toast.show(messages.auth.loggedOut)
-                void navigate('/login', { replace: true })
-              })
-            }}
-            className="flex size-10 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-subtle outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-disabled disabled:hover:bg-transparent"
+            // Bấm là rời khung này ngay (SigningOut); AuthProvider báo khi máy chủ xác nhận xong.
+            onClick={() => void logout()}
+            className="flex size-10 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-subtle outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
           >
             <LogOut size={16} strokeWidth={2} aria-hidden />
           </button>

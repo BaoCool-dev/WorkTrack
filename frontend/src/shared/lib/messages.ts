@@ -91,6 +91,14 @@ export const messages = {
       retry: 'Thử lại ngay',
     },
     logout: 'Đăng xuất',
+    /** Màn chờ tới khi máy chủ xác nhận đăng xuất. */
+    signingOut: {
+      title: 'Đang đăng xuất',
+      subtitle: 'Đang chờ máy chủ xác nhận',
+      failed: 'Chưa đăng xuất được khỏi máy chủ, đang thử lại',
+      hint: 'Trang tự hoàn tất khi có kết nối. Đừng rời máy dùng chung khi chưa xong.',
+      retry: 'Thử lại ngay',
+    },
     loggedOut: 'Đã đăng xuất',
     /** Chữ trên trang /activate theo mục đích của link; `unknown` khi chưa kiểm tra xong hoặc link hỏng. */
     setPassword: {

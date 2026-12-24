@@ -46,5 +46,5 @@ export function renderApp(
     </QueryClientProvider>
   )
   const utils = render(strict ? <StrictMode>{app}</StrictMode> : app)
-  return { ...utils, router, session }
+  return { ...utils, router, session, queryClient }
 }

@@ -19,6 +19,7 @@ afterEach(() => {
     s.dispose()
   })
   sessions = []
+  localStorage.clear()
 })
 
 /** Máy chủ giả đếm số lần gọi; trả lần lượt từng câu trả lời, hết thì lặp lại câu cuối. */

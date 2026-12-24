@@ -1,6 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { configureHttpAuth } from '@/shared/api/http'
+import { messages } from '@/shared/lib/messages'
+import { useToast } from '@/shared/ui'
 import { SessionContext } from '../model/context'
 import { session as appSession, type Session } from '../model/session'
 
@@ -12,6 +14,7 @@ interface Props {
 
 export function AuthProvider({ children, session = appSession }: Props) {
   const queryClient = useQueryClient()
+  const toast = useToast()
   const prevStatus = useRef(session.getSnapshot().status)
   const wasReconnecting = useRef(false)
 
@@ -25,7 +28,15 @@ export function AuthProvider({ children, session = appSession }: Props) {
     // Rời phiên (đăng xuất hoặc hết phiên) → xóa cache để người sau không thấy dữ liệu cũ.
     const unsubscribe = session.subscribe(() => {
       const status = session.getSnapshot().status
-      if (prevStatus.current === 'authenticated' && status === 'anonymous') queryClient.clear()
+      const prev = prevStatus.current
+      // Xóa thêm lần nữa khi đăng xuất xong: lệnh ghi dở có thể đã trả dữ liệu cũ về cache.
+      if (
+        (prev === 'authenticated' && status !== 'authenticated') ||
+        (prev === 'signing-out' && status === 'anonymous')
+      )
+        queryClient.clear()
+      // Chỉ báo khi máy chủ đã xác nhận.
+      if (prev === 'signing-out' && status === 'anonymous') toast.show(messages.auth.loggedOut)
       prevStatus.current = status
       // Vừa nối lại được: tải lại những phần đã báo lỗi trong lúc mất kết nối.
       const reconnecting = session.isReconnecting()
@@ -40,7 +51,7 @@ export function AuthProvider({ children, session = appSession }: Props) {
       window.removeEventListener('online', onOnline)
       configureHttpAuth(null)
     }
-  }, [session, queryClient])
+  }, [session, queryClient, toast])
 
   return <SessionContext value={session}>{children}</SessionContext>
 }

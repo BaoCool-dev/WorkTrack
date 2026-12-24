@@ -18,7 +18,13 @@ export const authApi = {
       auth: false,
       signal: AbortSignal.timeout(30_000),
     }),
-  logout: () => http<undefined>(`${BASE}/logout`, { method: 'POST', auth: false }),
+  // Hạn chờ như refresh: cũng giữ khóa chung của các tab.
+  logout: () =>
+    http<undefined>(`${BASE}/logout`, {
+      method: 'POST',
+      auth: false,
+      signal: AbortSignal.timeout(30_000),
+    }),
   me: () => http<CurrentUser>(`${BASE}/me`),
   verifyActivation: (token: string) =>
     http<ActivationInfo>(`${BASE}/activation/verify`, {

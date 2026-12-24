@@ -1,10 +1,19 @@
 import { ApiError } from '@/shared/api/http'
 import { authApi } from '../api/auth'
+import {
+  confirmLogoutFlag,
+  hasLogoutFlag,
+  isLogoutConfirmed,
+  LOGOUT_PENDING_KEY,
+  setLogoutFlag,
+} from './logoutFlag'
 import type { CurrentUser, SessionResponse } from './types'
 
 export type SessionState =
   | { status: 'loading'; user: null; reconnecting?: boolean }
   | { status: 'anonymous'; user: null; reconnecting?: undefined }
+  /** Đã bỏ phiên ở trình duyệt, chờ máy chủ xác nhận. failed: lần gửi gần nhất chưa tới được. */
+  | { status: 'signing-out'; user: null; failed: boolean; reconnecting?: undefined }
   /** reconnecting: chưa làm mới được vì máy chủ bận hoặc mất mạng, phiên vẫn còn. */
   | { status: 'authenticated'; user: CurrentUser; reconnecting?: boolean }
 
@@ -47,6 +56,9 @@ export function createSession() {
   // token cũ và thu hồi cả phiên → mọi lời gọi refresh dùng chung một promise.
   let inflight: Promise<string | null> | null = null
   let started: Promise<void> | null = null
+  let leaving: Promise<void> | null = null
+  // Cờ đăng xuất đã nằm trong localStorage: chỉ khi đó mới tin dấu đã xong của tab khác.
+  let flagStored = false
   // Tăng khi đăng xuất: kết quả làm mới của phiên cũ về muộn thì bỏ qua.
   let epoch = 0
   let attempt = 0
@@ -84,7 +96,7 @@ export function createSession() {
 
   /** Chưa làm mới được: giữ nguyên phiên, hẹn thử lại. */
   function scheduleRetry(err: unknown) {
-    if (state.status === 'anonymous') return
+    if (state.status === 'anonymous' || state.status === 'signing-out') return
     const asked = err instanceof ApiError ? (err.retryAfterMs ?? 0) : 0
     const wait = Math.max(asked, retryDelay(attempt))
     attempt += 1
@@ -102,6 +114,12 @@ export function createSession() {
     const mine = epoch
     const run = withTabLock(async () => {
       if (mine !== epoch) return null
+      // Tab khác vừa bấm đăng xuất mà sự kiện storage chưa tới: không làm mới phiên đang bị hủy.
+      if (hasLogoutFlag()) {
+        flagStored = true
+        void beginLogout()
+        return null
+      }
       const res = await authApi.refresh()
       if (mine !== epoch) return null
       apply(res)
@@ -120,7 +138,71 @@ export function createSession() {
     return run
   }
 
+  /** Máy chủ đã hủy phiên (ở tab này hoặc tab khác). */
+  function finishLogout() {
+    epoch += 1
+    leaving = null
+    clear()
+  }
+
+  /** Gửi lệnh đăng xuất; chưa tới được máy chủ thì hẹn thử lại. */
+  function sendLogout(): Promise<void> {
+    if (leaving) return leaving
+    clearTimeout(timer)
+    const mine = epoch
+    const run = withTabLock(async () => {
+      if (mine !== epoch) return
+      // Tab khác đã làm xong trong lúc chờ khóa: gửi nữa có thể hủy nhầm phiên vừa đăng nhập.
+      if (!flagStored || !isLogoutConfirmed()) {
+        // Máy chủ luôn trả 204, kể cả khi phiên đã hết. 401/403 là của proxy nên cũng phải thử lại.
+        await authApi.logout()
+        if (mine !== epoch) return
+        confirmLogoutFlag()
+      }
+      finishLogout()
+    })
+      .catch((err: unknown) => {
+        if (mine !== epoch) return
+        const asked = err instanceof ApiError ? (err.retryAfterMs ?? 0) : 0
+        timer = setTimeout(
+          () => {
+            void sendLogout()
+          },
+          Math.max(asked, retryDelay(attempt)),
+        )
+        attempt += 1
+        set({ status: 'signing-out', user: null, failed: true })
+      })
+      .finally(() => {
+        if (leaving === run) leaving = null
+      })
+    leaving = run
+    return run
+  }
+
+  /** Bỏ phiên ở trình duyệt ngay, rồi mới chờ máy chủ. */
+  function beginLogout(): Promise<void> {
+    if (state.status !== 'signing-out') {
+      epoch += 1
+      inflight = null
+      clearTimeout(timer)
+      token = null
+      attempt = 0
+      set({ status: 'signing-out', user: null, failed: false })
+    }
+    return sendLogout()
+  }
+
+  function onStorage(e: StorageEvent) {
+    if (e.key !== LOGOUT_PENDING_KEY) return
+    if (e.newValue === '1') {
+      flagStored = true
+      void beginLogout()
+    } else if (e.newValue === '0' && state.status === 'signing-out') finishLogout()
+  }
+
   function refresh(): Promise<string | null> {
+    if (state.status === 'signing-out') return Promise.resolve(null)
     // Đang chờ tới lượt thử lại: không để API và WebSocket cùng gọi dồn vào máy chủ đang bận.
     if (state.reconnecting && !inflight && Date.now() < retryAt) return Promise.resolve(null)
     return send()
@@ -139,36 +221,44 @@ export function createSession() {
     refresh,
     /** Thử nối lại ngay, không đợi hết thời gian chờ (nút Thử lại, hoặc trình duyệt báo có mạng). */
     retry: async (): Promise<void> => {
-      if (state.reconnecting) await send()
+      if (state.status === 'signing-out') await sendLogout()
+      else if (state.reconnecting) await send()
     },
     isReconnecting: (): boolean => state.reconnecting === true,
-    /** Khôi phục phiên từ cookie khi mở app. Gọi nhiều lần vẫn chỉ chạy một lần. */
+    /**
+     * Khôi phục phiên từ cookie khi mở app. Gọi nhiều lần vẫn chỉ chạy một lần.
+     * Lần trước đăng xuất chưa xong thì hoàn tất đăng xuất, không khôi phục phiên.
+     */
     start: (): Promise<void> => {
+      window.addEventListener('storage', onStorage)
+      if (!started && hasLogoutFlag()) {
+        flagStored = true
+        started = beginLogout()
+      }
       started ??= refresh().then(() => undefined)
       return started
     },
     login: async (email: string, password: string): Promise<CurrentUser> => {
       const res = await authApi.login(email, password)
       started ??= Promise.resolve()
+      // Trong lúc chờ, tab khác bấm đăng xuất: để đăng xuất chạy nốt, không vào phiên.
+      if (state.status === 'signing-out') return res.user
       // Lệnh làm mới của phiên cũ còn đang chạy thì bỏ kết quả của nó.
       epoch += 1
       inflight = null
       apply(res)
       return res.user
     },
-    logout: async (): Promise<void> => {
-      try {
-        await authApi.logout()
-      } catch {
-        // Máy chủ lỗi vẫn xóa phiên phía trình duyệt; cookie sẽ hết hạn theo TTL.
-      }
-      epoch += 1
-      inflight = null
-      clear()
+    /** Chỉ xong khi máy chủ xác nhận: cookie phiên là HttpOnly, trình duyệt không tự xóa được. */
+    logout: (): Promise<void> => {
+      // Đặt cờ trước khi gửi: tải lại trang giữa chừng vẫn hoàn tất đăng xuất.
+      flagStored = setLogoutFlag()
+      return beginLogout()
     },
     dispose: () => {
       epoch += 1
       clearTimeout(timer)
+      window.removeEventListener('storage', onStorage)
       listeners.clear()
     },
   }
