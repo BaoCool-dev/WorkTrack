@@ -208,3 +208,27 @@ func TestSuggestBadOutput(t *testing.T) {
 		})
 	}
 }
+
+// Lý do Story Point sai kiểu hoặc thiếu thì bỏ trống, không làm hỏng cả kết quả (không gọi lại AI).
+func TestDecomposeStoryPointReason_CF12(t *testing.T) {
+	text := `{"tasks":[
+		{"title":"A","description":"","storyPoint":3,"storyPointReason":"Cần gửi email và kiểm liên kết hết hạn."},
+		{"title":"B","description":"","storyPoint":2},
+		{"title":"C","description":"","storyPoint":1,"storyPointReason":null},
+		{"title":"D","description":"","storyPoint":5,"storyPointReason":{"vi":"sai kiểu"}}]}`
+	c, got := newTestClient(t, http.StatusOK, geminiReply(t, text), 0)
+	tasks, err := c.Decompose(context.Background(), ai.DecomposeInput{Requirement: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Cần gửi email và kiểm liên kết hết hạn.", "", "", ""}
+	for i, w := range want {
+		if tasks[i].StoryPointReason != w {
+			t.Errorf("việc %d: lý do = %q, want %q", i, tasks[i].StoryPointReason, w)
+		}
+	}
+	// Có trong cả prompt lẫn schema gửi đi.
+	if n := strings.Count(got.body, "storyPointReason"); n < 3 {
+		t.Errorf("request nhắc storyPointReason %d lần, muốn có ở prompt và schema", n)
+	}
+}

@@ -1,3 +1,5 @@
+import { messages } from './messages'
+
 const numberFormat = new Intl.NumberFormat('vi-VN')
 
 /** 5480 → "5.480" */
@@ -80,4 +82,42 @@ export function overdueDays(day: string | null, now: Date = new Date()): number 
 export function shortName(fullName: string): string {
   const words = fullName.trim().split(/\s+/).filter(Boolean)
   return words.slice(-2).join(' ')
+}
+
+const VN_TIME_ZONE = 'Asia/Ho_Chi_Minh'
+const vnDateFormat = new Intl.DateTimeFormat('vi-VN', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  timeZone: VN_TIME_ZONE,
+})
+const vnTimeFormat = new Intl.DateTimeFormat('vi-VN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: VN_TIME_ZONE,
+})
+
+/** Mốc thời gian ISO → "24/12/2026 14:05" theo giờ Việt Nam, bất kể múi giờ của máy. */
+export function formatTimestampFull(iso: string): string {
+  const d = new Date(iso)
+  return `${vnDateFormat.format(d)} ${vnTimeFormat.format(d)}`
+}
+
+const MINUTE_MS = 60_000
+const HOUR_MS = 3_600_000
+
+/**
+ * Thời gian tương đối cho danh sách thông báo: "vừa xong", "5 phút trước", "3 giờ trước",
+ * "2 ngày trước"; từ 7 ngày trở lên ghi ngày theo giờ Việt Nam. Mốc ở tương lai (đồng hồ máy chạy
+ * chậm hơn server) coi như vừa xong.
+ */
+export function formatRelativeTime(iso: string, now: Date): string {
+  const t = messages.relativeTime
+  const diff = now.getTime() - new Date(iso).getTime()
+  if (diff < MINUTE_MS) return t.now
+  if (diff < HOUR_MS) return t.minutes(formatNumber(Math.floor(diff / MINUTE_MS)))
+  if (diff < DAY_MS) return t.hours(formatNumber(Math.floor(diff / HOUR_MS)))
+  if (diff < 7 * DAY_MS) return t.days(formatNumber(Math.floor(diff / DAY_MS)))
+  return vnDateFormat.format(new Date(iso))
 }

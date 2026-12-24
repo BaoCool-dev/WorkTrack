@@ -36,7 +36,8 @@
    - `ValidateAIDraftTasks`: SP ngoài thang, tiêu đề rỗng, quá 15 việc → `ErrAIBadOutput`.
    - **Mỗi lần gọi** ghi một dòng `ai_usage_log` (người gọi, dự án, loại, model, `duration_ms`, thành công hay mã lỗi). Ghi bằng `context.WithoutCancel`, để vẫn ghi được khi đã quá giờ. Ghi log lỗi thì **cả yêu cầu lỗi**.
    - Đầu ra sai định dạng thì **thử lại đúng 1 lần**. Timeout tính tổng cho cả hai lần.
-4. Trả danh sách nháp. **Không ghi gì vào bảng `task`.** Manager sửa, chọn rồi bấm Tạo. Lúc đó frontend gọi API tạo công việc bình thường, **tuần tự từng việc** (file 04).
+   - `storyPointReason` (một câu, tối đa 200 ký tự, vì sao được số điểm đó): thiếu hoặc sai kiểu thì để rỗng, dài thì cắt gọn. **Không** hủy kết quả, **không** gọi lại AI.
+4. Trả danh sách nháp `{items:[{title, description, storyPoint, storyPointReason}]}`. Lý do chỉ để xem trước, không gửi lên khi tạo việc và không có trong `ai_usage_log`. **Không ghi gì vào bảng `task`.** Manager sửa, chọn rồi bấm Tạo. Lúc đó frontend gọi API tạo công việc bình thường, **tuần tự từng việc** (file 04).
 
 ### 3.2. Gợi ý người nhận (`POST /tasks/{id}/ai/suggest-assignees`)
 
@@ -44,6 +45,7 @@
 2. `Candidates`: các thành viên Manager/Member của dự án, kèm kỹ năng + mức thành thạo, số việc đang làm **ở mọi dự án**, số phút đã log tuần này.
 3. `buildSuggestInput`: mỗi người thành mã **U1, U2…**. **Không** gửi tên, email hay id ra Gemini.
 4. Gemini trả `[{ref, reason}]`. `ResolveAISuggestions` ánh xạ ngược; mã lạ thì coi là `ErrAIBadOutput` và thử lại 1 lần.
+   - Mã nằm **trong câu lý do** được `NameAIRefs` đổi thành họ tên ngay trên server (U10 không lẫn U1, mã lạ thành "ứng viên khác"). Đổi tên trước rồi mới cắt 500 ký tự. Tên thật vẫn không gửi ra Gemini.
 5. Giao diện có **Chấp nhận** (điền người vào ô Người thực hiện) hoặc **Bỏ qua**.
 
 ## 4. Quy tắc nghiệp vụ
@@ -52,9 +54,11 @@
 |---|---|---|
 | Kết quả luôn là bản xem trước | Service chỉ trả về, không ghi `task` | Đọc code `Decompose` |
 | Mỗi lần gọi đều có log, kể cả thất bại hay thử lại | `run` | `TestDecomposeSuccessRedactsAndLogs`, `TestDecomposeLogFailureIsError`, `TestDecomposeRetriesOnceOnBadOutput` |
+| Lý do Story Point không làm hỏng kết quả | `normalizeStoryPointReason`, `parseDecompose` | `TestValidateAIDraftTasks_StoryPointReason_CF12`, `TestDecomposeStoryPointReason_CF12` |
 | Timeout và thông báo rõ | `run` + `classify` → 504 `AI_TIMEOUT` | `TestDecomposeTimeout`, `TestDeadlineKeepsContextError` |
 | Che dữ liệu nhạy cảm | `RedactSensitive` | `TestRedactSensitive` |
 | Không gửi tên người | Mã ẩn danh | `TestSuggestAnonymizesAndMapsBack`, `TestSuggestParsesAndPromptHasNoPersonalData` |
+| Lý do hiện tên người, không hiện mã U1, U2 | `NameAIRefs` | `TestNameAIRefs_CF12`, `TestSuggestReasonShowsNames_CF12` |
 | Đầu ra phải đúng thang SP và mã người | `ValidateAIDraftTasks`, `ResolveAISuggestions` | `TestValidateAIDraftTasks`, `TestResolveAISuggestions`, `TestSuggestRetriesWhenAllRefsInvalid` |
 | Không đủ dữ liệu thì không gọi AI | `NormalizeAIRequirement` | `TestDecomposeInvalidRequirementNoCall` |
 | Không có ứng viên → 409 | `ErrAINoCandidates` | `TestSuggestNoCandidates` |

@@ -9,7 +9,7 @@ export function DataTable({
   children,
 }: {
   label: string
-  /** tour: giá trị data-tour cho "Chỉ trên màn hình" (vd. tô sáng một cột). */
+  /** tour: giá trị data-tour cho "Xem từng bước" (vd. tô sáng một cột). */
   head: {
     label: string
     numeric?: boolean

@@ -1,4 +1,15 @@
-export type NotificationType = 'task_assigned' | 'task_commented' | 'review_rejected'
+export const NOTIFICATION_TYPES = [
+  'task_assigned',
+  'task_commented',
+  'review_rejected',
+  'review_approved',
+] as const
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
+
+/** Loại giao diện biết cách hiện; máy chủ mới hơn gửi loại lạ thì dùng câu chung ('other'). */
+export function notificationKind(type: string): NotificationType | 'other' {
+  return NOTIFICATION_TYPES.find((x) => x === type) ?? 'other'
+}
 
 interface Ref {
   id: string
@@ -8,11 +19,12 @@ interface Ref {
 /** Khớp notificationResponse ở backend (GET /api/v1/me/notifications). */
 export interface AppNotification {
   id: string
-  type: NotificationType
+  /** Một trong NOTIFICATION_TYPES, hoặc loại mới mà bản web này chưa biết. */
+  type: string
   task: Ref
   project: Ref
   actor: Ref | null
-  /** Trích đoạn bình luận hoặc lý do từ chối; rỗng với task_assigned. */
+  /** Trích đoạn bình luận hoặc lý do từ chối; rỗng với các loại khác. */
   message: string
   read: boolean
   createdAt: string

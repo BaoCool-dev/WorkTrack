@@ -42,7 +42,7 @@ Còn việc con chưa xong thì frontend hiện **toast cảnh báo** sau khi ch
    - Việc phải **đang ở đúng cột chờ**, nếu không thì `ErrTaskNotInReview`.
    - **`moveLocked`**: dùng lại **toàn bộ luật Kanban** (luật chuyển, version, lịch sử chuyển cột, WIP), đặt thẻ ở đầu cột đích.
    - `InsertReview`: một dòng `task_review` gồm quyết định, lý do, cột đi, cột đến.
-   - Từ chối thì `notifyRejected`: thông báo `review_rejected` cho người nhận việc, **cùng transaction**.
+   - Ghi thông báo cho người nhận việc và người tạo, trừ người nghiệm thu (`notifyDecision`), **cùng transaction**: từ chối là `review_rejected`, duyệt là `review_approved` (thêm 24/12/2026).
 5. Commit, rồi phát `task.moved`.
 
 ## 4. Quy tắc nghiệp vụ

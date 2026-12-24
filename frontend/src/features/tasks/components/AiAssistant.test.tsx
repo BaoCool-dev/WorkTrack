@@ -19,8 +19,19 @@ const PATH = '/projects/p-1?tab=tasks'
 const REQUIREMENT = 'Người dùng đăng nhập bằng email và đặt lại mật khẩu qua email.'
 
 const ITEMS = [
-  { title: 'API đăng nhập', description: 'Xác thực email + mật khẩu', storyPoint: 3 },
-  { title: 'Màn hình đăng nhập', description: 'Form và thông báo lỗi', storyPoint: 2 },
+  {
+    title: 'API đăng nhập',
+    description: 'Xác thực email + mật khẩu',
+    storyPoint: 3,
+    storyPointReason: 'Phải khóa tài khoản khi nhập sai nhiều lần.',
+  },
+  // AI không nêu lý do: server trả chuỗi rỗng.
+  {
+    title: 'Màn hình đăng nhập',
+    description: 'Form và thông báo lỗi',
+    storyPoint: 2,
+    storyPointReason: '',
+  },
 ]
 
 let current: Session | undefined
@@ -260,6 +271,16 @@ describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
     })
   })
 
+  it('có kết quả: hàng nút Chấp nhận luôn dính ở đáy phần cuộn (L8)', async () => {
+    mockProject()
+    mockDecompose()
+    const { dialog } = await runDecompose()
+    const accept = within(dialog).getByRole('button', { name: ai.accept })
+    expect(accept.closest('[data-sticky-actions]')).toHaveClass('sticky', '-bottom-px')
+    // Phần thân tự cuộn, hàng nút Đóng của hộp thoại đứng yên.
+    expect(dialog).toHaveClass('overflow-hidden')
+  })
+
   it('Sửa: đổi tên, mô tả, Story Point và bỏ một đề xuất trước khi chấp nhận', async () => {
     mockProject()
     mockDecompose()
@@ -286,6 +307,52 @@ describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
       description: 'Trả JWT khi đúng mật khẩu',
       storyPoint: 5,
     })
+  })
+
+  it('mỗi việc hiện giờ quy đổi và lý do Story Point; thiếu lý do thì chỉ hiện giờ', async () => {
+    mockProject()
+    mockDecompose()
+    const { preview } = await runDecompose()
+    const [first, second] = within(preview).getAllByRole('listitem')
+    if (!first || !second) throw new Error('thiếu dòng xem trước')
+    // Hệ số trong cấu hình là 4 giờ một Story Point.
+    expect(await within(first).findByText(td.estimate('12h'))).toBeInTheDocument()
+    expect(
+      within(first).getByText(td.reason('Phải khóa tài khoản khi nhập sai nhiều lần.')),
+    ).toBeInTheDocument()
+    expect(within(second).getByText(td.estimate('8h'))).toBeInTheDocument()
+    expect(second).not.toHaveTextContent(td.reason('').trim())
+    expect(within(preview).getByText(td.reviewNote)).toBeInTheDocument()
+  })
+
+  it('không tải được cấu hình: vẫn hiện lý do, không hiện giờ', async () => {
+    mockProject()
+    mockDecompose()
+    server.use(
+      mock.get(`${API}/api/v1/settings`, () =>
+        HttpResponse.json({ error: { code: 'INTERNAL', message: 'x' } }, { status: 500 }),
+      ),
+    )
+    const { preview } = await runDecompose()
+    expect(
+      within(preview).getByText(td.reason('Phải khóa tài khoản khi nhập sai nhiều lần.')),
+    ).toBeInTheDocument()
+    expect(within(preview).queryByText(/Ước tính/)).not.toBeInTheDocument()
+  })
+
+  it('tự đổi Story Point: giờ tính lại, lý do ghi rõ là của mức AI đề xuất ban đầu', async () => {
+    mockProject()
+    mockDecompose()
+    const { user, dialog } = await runDecompose()
+    await user.click(within(dialog).getByRole('button', { name: ai.edit }))
+    const select = within(dialog).getByLabelText(td.itemStoryPoint('1'))
+    await user.selectOptions(select, '8')
+    const original = td.reasonOriginal('3', 'Phải khóa tài khoản khi nhập sai nhiều lần.')
+    expect(within(dialog).getByText(original)).toBeInTheDocument()
+    expect(within(dialog).getByText(td.estimate('32h'))).toBeInTheDocument()
+    // Chọn lại đúng mức ban đầu thì lý do lại là của mức đang chọn.
+    await user.selectOptions(select, '3')
+    expect(within(dialog).queryByText(original)).not.toBeInTheDocument()
   })
 
   it('Sửa để trống tên: báo lỗi, không tạo công việc', async () => {

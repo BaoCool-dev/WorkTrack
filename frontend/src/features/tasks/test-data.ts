@@ -29,13 +29,34 @@ export function makeTask(over: Partial<Task> = {}): Task {
 }
 
 export const LABELS: Label[] = [
-  { id: 'l-1', name: 'Backend', scope: 'company', projectId: null, taskCount: 2 },
-  { id: 'l-2', name: 'Frontend', scope: 'company', projectId: null, taskCount: 0 },
+  {
+    id: 'l-1',
+    name: 'Backend',
+    scope: 'company',
+    projectId: null,
+    taskCount: 2,
+    createdAt: '2026-11-20T00:00:00Z',
+  },
+  {
+    id: 'l-2',
+    name: 'Frontend',
+    scope: 'company',
+    projectId: null,
+    taskCount: 0,
+    createdAt: '2026-11-20T00:00:00Z',
+  },
 ]
 
 /** Nhãn riêng của dự án p-1. */
 export const OWN_LABELS: Label[] = [
-  { id: 'l-3', name: 'VNPay', scope: 'project', projectId: 'p-1', taskCount: 1 },
+  {
+    id: 'l-3',
+    name: 'VNPay',
+    scope: 'project',
+    projectId: 'p-1',
+    taskCount: 1,
+    createdAt: '2026-11-20T00:00:00Z',
+  },
 ]
 
 /** GET /projects/p-1/labels trả cả nhãn chung lẫn nhãn riêng. */

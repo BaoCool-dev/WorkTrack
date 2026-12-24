@@ -37,7 +37,15 @@ export function SprintSelect({
       active={value !== ''}
       disabled={disabled}
       hint={range ? t.hint(range) : undefined}
-      // Tên chu kỳ dài vẫn có thể bị cắt trong ô: tooltip hiện đủ nhãn đang chọn.
+      // Tên dài thì chỉ phần tên bị cắt "…"; ngày và trạng thái luôn hiện đủ. Tooltip có đủ cả nhãn.
+      valueDisplay={
+        picked && (
+          <span className="flex min-w-0 whitespace-pre">
+            <span className="truncate">{picked.name}</span>
+            <span className="num shrink-0">{t.option('', range ?? '', status[picked.status])}</span>
+          </span>
+        )
+      }
       title={options.find((o) => o.value === value)?.label}
       options={options}
       onChange={(e) => {

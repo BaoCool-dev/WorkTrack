@@ -93,7 +93,7 @@ type fakeLabels struct{ f *fakeTasks }
 
 func (l fakeLabels) List(_ context.Context, a authz.Principal) ([]domain.Label, error) {
 	l.f.hit(a)
-	return []domain.Label{{ID: uuid.New(), Name: "backend", TaskCount: 1}}, l.f.labelErr
+	return []domain.Label{{ID: uuid.New(), Name: "backend", TaskCount: 1, CreatedAt: testNow}}, l.f.labelErr
 }
 
 func (l fakeLabels) Create(_ context.Context, a authz.Principal, name string) (domain.Label, error) {
@@ -290,7 +290,7 @@ func TestTaskAPI_ResponseShape(t *testing.T) {
 	}
 	rec = a.do(t, http.MethodGet, "/api/v1/labels", "", withToken("valid-member"))
 	var ls itemsResponse[labelResponse]
-	if err := json.Unmarshal(rec.Body.Bytes(), &ls); err != nil || len(ls.Items) != 1 || ls.Items[0].TaskCount != 1 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &ls); err != nil || len(ls.Items) != 1 || ls.Items[0].TaskCount != 1 || !ls.Items[0].CreatedAt.Equal(testNow) {
 		t.Fatalf("labels %s", rec.Body.String())
 	}
 }

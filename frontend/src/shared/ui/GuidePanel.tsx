@@ -16,7 +16,7 @@ export interface GuidePanelProps {
   /** Câu chốt dưới các bước (tùy chọn). */
   note?: ReactNode
   onDismiss: () => void
-  /** Có thì hiện nút phụ "Chỉ trên màn hình" (chỉ màn nào truyền các bước tour). */
+  /** Có thì hiện nút phụ "Xem từng bước" (chỉ màn nào truyền các bước tour). */
   onShowOnScreen?: () => void
   className?: string
 }

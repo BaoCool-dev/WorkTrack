@@ -123,7 +123,7 @@ func TestSMTPMailer_SendPasswordReset_CF01(t *testing.T) {
 		t.Errorf("tiêu đề: %q", subj)
 	}
 	body, _ := io.ReadAll(quotedprintable.NewReader(msg.Body))
-	for _, want := range []string{"Nguyễn Văn An", link, "10:00 23/12/2026", "Nếu bạn không yêu cầu, hãy báo quản trị viên"} {
+	for _, want := range []string{"Nguyễn Văn An", link, "10:00 23/12/2026", "Nếu bạn không yêu cầu, hãy báo Quản trị viên"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("thân thư thiếu %q:\n%s", want, body)
 		}

@@ -29,12 +29,19 @@ type Hub struct {
 
 type subscriber struct {
 	userID uuid.UUID
+	name   string
 	send   chan []byte
 }
 
 // NewHub tạo Hub rỗng.
 func NewHub() *Hub {
 	return &Hub{rooms: map[uuid.UUID]map[*subscriber]struct{}{}, now: time.Now}
+}
+
+// wireUser là một người đang mở bảng. Có tên để bảng hiện đúng cả người không thuộc dự án (CEO).
+type wireUser struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 // wireEvent là định dạng JSON gửi cho client. Trường rỗng bị lược để tin nhỏ gọn.
@@ -48,6 +55,7 @@ type wireEvent struct {
 	Position     *int        `json:"position,omitempty"`
 	Version      *int        `json:"version,omitempty"`
 	UserIDs      []uuid.UUID `json:"userIds,omitempty"`
+	Users        []wireUser  `json:"users,omitempty"`
 	// SentAt: thời điểm máy chủ phát — dùng đo độ trễ đồng bộ (KPI 1).
 	SentAt time.Time `json:"sentAt"`
 }
@@ -74,9 +82,10 @@ func (h *Hub) Publish(ctx context.Context, e domain.BoardEvent) {
 }
 
 // Join thêm một subscriber vào phòng dự án và báo presence mới cho cả phòng.
+// name là họ tên người mở bảng; rỗng thì client tự tra theo danh sách thành viên.
 // msgs bị đóng khi Hub ngắt subscriber chậm; leave() gọi khi kết nối đóng (gọi nhiều lần vẫn an toàn).
-func (h *Hub) Join(projectID, userID uuid.UUID) (msgs <-chan []byte, leave func()) {
-	s := &subscriber{userID: userID, send: make(chan []byte, SendBuffer)}
+func (h *Hub) Join(projectID, userID uuid.UUID, name string) (msgs <-chan []byte, leave func()) {
+	s := &subscriber{userID: userID, name: name, send: make(chan []byte, SendBuffer)}
 	h.mu.Lock()
 	room := h.rooms[projectID]
 	if room == nil {
@@ -165,9 +174,11 @@ func (h *Hub) removeLocked(projectID uuid.UUID, s *subscriber) bool {
 // broadcastPresence gửi danh sách người đang mở bảng (mỗi người một lần dù mở nhiều tab).
 func (h *Hub) broadcastPresence(projectID uuid.UUID) {
 	h.mu.Lock()
-	seen := map[uuid.UUID]struct{}{}
+	seen := map[uuid.UUID]string{}
 	for s := range h.rooms[projectID] {
-		seen[s.userID] = struct{}{}
+		if seen[s.userID] == "" {
+			seen[s.userID] = s.name
+		}
 	}
 	h.mu.Unlock()
 	ids := make([]uuid.UUID, 0, len(seen))
@@ -175,8 +186,14 @@ func (h *Hub) broadcastPresence(projectID uuid.UUID) {
 		ids = append(ids, id)
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i].String() < ids[j].String() })
+	users := make([]wireUser, 0, len(ids))
+	for _, id := range ids {
+		if seen[id] != "" {
+			users = append(users, wireUser{ID: id, Name: seen[id]})
+		}
+	}
 	h.broadcast(context.Background(), projectID, wireEvent{
-		Type: domain.EventPresence, ProjectID: projectID, UserIDs: ids, SentAt: h.now().UTC(),
+		Type: domain.EventPresence, ProjectID: projectID, UserIDs: ids, Users: users, SentAt: h.now().UTC(),
 	})
 }
 

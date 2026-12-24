@@ -15,6 +15,8 @@ export interface DialogProps {
    * đứng yên, phần thân tự lo cuộn (vd. chia cột); dưới 1024px như lg.
    */
   size?: 'md' | 'lg' | 'xl'
+  /** Tiêu đề và hàng nút đứng yên, chỉ phần thân cuộn (nội dung dài ở size md, lg). */
+  scrollBody?: boolean
   /** Nút ở góc phải-dưới: phụ rồi chính. */
   children?: ReactNode
   /** Phần tử nhận focus khi mở (vd. quay lại từ hộp con); không có thì focus vào khung hộp. */
@@ -30,6 +32,7 @@ export function Dialog({
   icon,
   body,
   size = 'md',
+  scrollBody = false,
   children,
   initialFocus,
 }: DialogProps) {
@@ -74,7 +77,8 @@ export function Dialog({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          'max-h-full w-full overflow-y-auto rounded-md border border-line bg-surface p-4.5 shadow-overlay focus:outline-none',
+          'max-h-full w-full rounded-md border border-line bg-surface p-4.5 shadow-overlay focus:outline-none',
+          scrollBody ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
           size === 'md' && 'max-w-110',
           size === 'lg' && 'max-w-140',
           size === 'xl' && 'max-w-140 lg:flex lg:max-w-[1200px] lg:flex-col lg:overflow-hidden',
@@ -94,7 +98,14 @@ export function Dialog({
           </div>
         </div>
         {body && (
-          <div className={cn('mt-4', size === 'xl' && 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col')}>
+          <div
+            className={cn(
+              'mt-4',
+              // -mx/px: chừa chỗ cho viền focus của ô nhập, không bị mép cuộn cắt mất.
+              scrollBody && '-mx-1 min-h-0 flex-1 overflow-y-auto px-1',
+              size === 'xl' && 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col',
+            )}
+          >
             {body}
           </div>
         )}

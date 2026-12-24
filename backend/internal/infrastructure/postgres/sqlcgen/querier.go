@@ -152,8 +152,8 @@ type Querier interface {
 	ListJobTitles(ctx context.Context) ([]ListJobTitlesRow, error)
 	// Nhãn dùng chung toàn công ty: project_id IS NULL (Admin/CEO quản lý qua /labels).
 	// Nhãn riêng dự án: project_id = dự án (Manager phụ trách quản lý qua /projects/{id}/labels).
-	// task_count chỉ đếm công việc trong dự án người xem được phép xem:
-	// @visible_to NULL = xem tất cả (CEO); có giá trị = dự án người đó là thành viên hoặc phụ trách.
+	// task_count đếm theo @visible_to: NULL = mọi dự án (Admin, CEO quản lý danh mục nên cần đúng số
+	// đang chặn xóa); có giá trị = chỉ dự án người đó là thành viên hoặc phụ trách.
 	// Vì sao: đếm toàn công ty sẽ lộ quy mô công việc của dự án người xem không được vào.
 	ListLabels(ctx context.Context, visibleTo uuid.NullUUID) ([]ListLabelsRow, error)
 	// CF-02: mọi dự án người này phụ trách (gồm dự án đã đóng), để cảnh báo trước khi đổi vai trò/khóa

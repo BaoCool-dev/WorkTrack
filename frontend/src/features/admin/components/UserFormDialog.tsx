@@ -56,11 +56,13 @@ function fieldFor(code: string): keyof UserFormInput | undefined {
 export interface UserFormDialogProps {
   /** Không có = thêm mới. */
   user?: AdminUser
+  /** Thêm mới xong thì mở hồ sơ kỹ năng của người vừa tạo; có thì form hiện nút "Tạo và gắn kỹ năng". */
+  onCreatedAddSkills?: (user: AdminUser) => void
   onClose: () => void
 }
 
 /** Thêm/sửa nhân sự (CF-02). Chờ tải danh mục để giá trị mặc định của ô chọn khớp. */
-export function UserFormDialog({ user, onClose }: UserFormDialogProps) {
+export function UserFormDialog({ user, onCreatedAddSkills, onClose }: UserFormDialogProps) {
   const departments = useDepartments()
   const jobTitles = useCatalog('job-titles')
   if (departments.data && jobTitles.data)
@@ -69,6 +71,7 @@ export function UserFormDialog({ user, onClose }: UserFormDialogProps) {
         user={user}
         departments={departments.data}
         jobTitles={jobTitles.data}
+        onCreatedAddSkills={onCreatedAddSkills}
         onClose={onClose}
       />
     )
@@ -96,11 +99,13 @@ function UserForm({
   user,
   departments,
   jobTitles,
+  onCreatedAddSkills,
   onClose,
 }: {
   user?: AdminUser
   departments: Department[]
   jobTitles: CatalogItem[]
+  onCreatedAddSkills?: (user: AdminUser) => void
   onClose: () => void
 }) {
   const formId = useId()
@@ -146,7 +151,7 @@ function UserForm({
   })
   const guard = useDiscardGuard(isDirty, onClose)
 
-  const save = async (values: UserFormValues) => {
+  const save = async (values: UserFormValues, addSkills = false) => {
     setServerError(null)
     // Lỗi server hiện trong form, nên rời bước xác nhận (nếu đang ở đó) để người dùng thấy.
     setRoleConfirm(null)
@@ -163,6 +168,10 @@ function UserForm({
       } else {
         const res = await create.mutateAsync(values)
         toast.show(res.emailSent ? t.created : t.createdNoEmail)
+        if (addSkills && onCreatedAddSkills) {
+          onCreatedAddSkills(res.user)
+          return
+        }
       }
       onClose()
     } catch (err) {
@@ -205,6 +214,8 @@ function UserForm({
   return (
     <Dialog
       open
+      // Ba nút khi tạo mới: rộng hơn để chữ trên nút không xuống dòng.
+      size={!user && onCreatedAddSkills ? 'lg' : 'md'}
       onClose={closeOrBack}
       title={
         roleConfirm && user
@@ -297,6 +308,15 @@ function UserForm({
           <Button variant="secondary" onClick={guard.requestClose}>
             {messages.common.cancel}
           </Button>
+          {!user && onCreatedAddSkills && (
+            <Button
+              variant="secondary"
+              disabled={isSubmitting}
+              onClick={() => void handleSubmit((values) => save(values, true))()}
+            >
+              {t.submitCreateSkills}
+            </Button>
+          )}
           <Button type="submit" form={formId} loading={isSubmitting}>
             {user ? t.submitEdit : t.submitCreate}
           </Button>

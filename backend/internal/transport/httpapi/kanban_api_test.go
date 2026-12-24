@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -42,13 +43,15 @@ func (f *fakeKanban) Move(_ context.Context, _ authz.Principal, id uuid.UUID, in
 type fakeHub struct {
 	joined chan uuid.UUID
 	ch     chan []byte
+	name   string // họ tên nhận ở lần vào phòng gần nhất; đọc sau khi nhận từ joined
 }
 
 func newFakeHub() *fakeHub {
 	return &fakeHub{joined: make(chan uuid.UUID, 1), ch: make(chan []byte, 1)}
 }
 
-func (h *fakeHub) Join(projectID, _ uuid.UUID) (<-chan []byte, func()) {
+func (h *fakeHub) Join(projectID, _ uuid.UUID, name string) (<-chan []byte, func()) {
+	h.name = name
 	h.joined <- projectID
 	return h.ch, func() {}
 }
@@ -249,6 +252,46 @@ func TestWS_MemberReceivesProjectEvents_CF04(t *testing.T) {
 		t.Errorf("msg = %s", msg)
 	}
 	_ = conn.Close(websocket.StatusNormalClosure, "")
+}
+
+type fakeNames struct{ err error }
+
+func (f fakeNames) GetByID(_ context.Context, id uuid.UUID) (domain.User, error) {
+	return domain.User{ID: id, FullName: "Phạm Quốc Hùng"}, f.err
+}
+
+// L1: tên người mở bảng đi kèm presence; không đọc được tên thì vẫn mở kênh bình thường.
+func TestWS_PassesViewerNameToHub_CF04(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"đọc được tên", nil, "Phạm Quốc Hùng"},
+		{"lỗi CSDL", errors.New("db"), ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newFakeHub()
+			srv := httptest.NewServer(NewRouter(Deps{
+				DB: fakePinger{}, Auth: &fakeAuth{}, Accounts: &fakeAccounts{}, Org: &fakeOrg{}, Projects: &fakeProjects{},
+				Kanban: &fakeKanban{}, Hub: h, Tokens: fakeVerifier{}, UserStatus: fakeStatuses{}, UserNames: fakeNames{err: c.err},
+				Now: func() time.Time { return testNow },
+			}))
+			defer srv.Close()
+			conn, resp, err := websocket.Dial(t.Context(), wsURL(srv, uuid.New(), "valid-ceo"), nil)
+			if resp != nil && resp.Body != nil {
+				defer func() { _ = resp.Body.Close() }()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.CloseNow() }()
+			<-h.joined
+			if h.name != c.want {
+				t.Errorf("name = %q, want %q", h.name, c.want)
+			}
+		})
+	}
 }
 
 // Mọi endpoint Kanban đều chặn khi thiếu token, trước khi chạm service.

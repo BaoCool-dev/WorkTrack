@@ -31,7 +31,8 @@ func (f *fakeAI) Decompose(_ context.Context, a authz.Principal, pid uuid.UUID, 
 	if f.err != nil {
 		return nil, f.err
 	}
-	return []domain.AIDraftTask{{Title: "Màn hình đăng nhập", Description: "Form email + mật khẩu", StoryPoint: 3}}, nil
+	return []domain.AIDraftTask{{Title: "Màn hình đăng nhập", Description: "Form email + mật khẩu", StoryPoint: 3,
+		StoryPointReason: "Một form, một API, luật nhập đã rõ."}}, nil
 }
 
 func (f *fakeAI) SuggestAssignees(_ context.Context, a authz.Principal, tid uuid.UUID) ([]ai.Suggestion, error) {
@@ -63,7 +64,8 @@ func TestAIAPI_Decompose_OK_CF12(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if len(body.Items) != 1 || body.Items[0].Title != "Màn hình đăng nhập" || body.Items[0].StoryPoint != 3 {
+	if len(body.Items) != 1 || body.Items[0].Title != "Màn hình đăng nhập" || body.Items[0].StoryPoint != 3 ||
+		body.Items[0].StoryPointReason != "Một form, một API, luật nhập đã rõ." {
 		t.Errorf("body = %+v", body)
 	}
 }

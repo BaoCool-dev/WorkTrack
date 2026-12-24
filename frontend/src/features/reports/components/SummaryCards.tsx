@@ -1,7 +1,7 @@
 import { formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { HoursLevelMark } from '@/shared/ui'
-import { formatDeviation, formatPercent } from '../model/format'
+import { formatDeviation, formatPercent, noDueNote } from '../model/format'
 import type { ReportSummary } from '../model/types'
 import { ProgressBar, StatCard } from './StatCard'
 
@@ -16,13 +16,19 @@ export interface SummaryCardsProps {
 /** Năm thẻ số liệu dùng chung cho báo cáo dự án và Dashboard công ty. */
 export function SummaryCards({ summary, storyPointHours }: SummaryCardsProps) {
   const { compliance, hours, counts, storyPoints, rework } = summary
+  const noDue = noDueNote(compliance)
   const donePct = counts.total === 0 ? 0 : (counts.done * 100) / counts.total
   return (
     <div className="grid grid-cols-5 gap-3">
       <StatCard
         tour="compliance-card"
         title={t.compliance}
-        value={formatPercent(compliance.percent)}
+        value={
+          <>
+            {formatPercent(compliance.percent)}
+            {noDue && <span className="ml-1.5 text-sm font-normal text-ink-muted">{noDue}</span>}
+          </>
+        }
         note={
           <span className="num">
             {t.complianceNote(

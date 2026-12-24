@@ -6,6 +6,7 @@ import { makeProject } from '@/features/projects/test-data'
 import { makeCompanyReport } from '@/features/reports/test-data'
 import { makeTask } from '@/features/tasks/test-data'
 import { messages } from '@/shared/lib/messages'
+import { makeSession } from '@/test/fixtures'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 
@@ -114,5 +115,45 @@ describe('Trang của tôi (S03)', () => {
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual(['/projects', '/my-tasks'])
+  })
+
+  /** a đứng trước b trong trang. */
+  const before = (a: Element, b: Element) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it.each(['member', 'manager'] as const)(
+    '%s: ô số liệu, Bắt đầu nhanh, rồi mới tới Việc đang làm; việc đang làm chỉ gọi API một lần',
+    async (role) => {
+      myTasks()
+      let doingCalls = 0
+      // Token riêng: chỉ đếm lời gọi của lần vẽ này, không lẫn request còn sót của test trước.
+      const token = `tok-dem-${role}`
+      server.events.on('request:start', ({ request }) => {
+        const mine = request.headers.get('Authorization') === `Bearer ${token}`
+        if (mine && request.url.includes('statusGroup=in_progress')) doingCalls++
+      })
+      current = renderApp('/', role, makeSession(role, token)).session
+      const quick = await screen.findByRole('region', { name: t.quickTitle })
+      const doing = screen.getByRole('heading', { name: t.doingTitle })
+      expect(await screen.findByText('Viết API đăng nhập')).toBeInTheDocument()
+      expect(before(screen.getByText(t.weekHours), quick)).toBe(true)
+      expect(before(quick, doing)).toBe(true)
+      if (role === 'manager')
+        expect(before(doing, screen.getByRole('heading', { name: t.myProjects }))).toBe(true)
+      expect(doingCalls).toBe(1)
+      server.events.removeAllListeners()
+      // Ít thẻ thì chia đều hết bề ngang.
+      expect(within(quick).getByRole('list')).toHaveClass(
+        role === 'member' ? 'sm:grid-cols-2' : 'sm:grid-cols-3',
+      )
+      expect(within(quick).getByRole('list')).not.toHaveClass('lg:grid-cols-4')
+    },
+  )
+
+  it('CEO: Bắt đầu nhanh vẫn đứng trước khối dự án, lưới 4 cột', async () => {
+    current = renderApp('/', 'ceo').session
+    const quick = await screen.findByRole('region', { name: t.quickTitle })
+    expect(before(quick, screen.getByRole('heading', { name: t.companyProjects }))).toBe(true)
+    expect(within(quick).getByRole('list')).toHaveClass('lg:grid-cols-4')
   })
 })

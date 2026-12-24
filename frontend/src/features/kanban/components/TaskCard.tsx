@@ -17,7 +17,7 @@ export interface CardDnd {
   onOpen: (task: Task) => void
   /** Màu nhãn theo thứ tự nhãn của dự án (bảng tính một lần ở KanbanBoard). */
   tones?: ReadonlyMap<string, number>
-  /** Giá trị data-tour cho "Chỉ trên màn hình" ('my-card' hoặc 'card'). */
+  /** Giá trị data-tour cho "Xem từng bước" ('my-card' hoặc 'card'). */
   tour?: string
 }
 
@@ -67,7 +67,8 @@ export function DraggableTaskCard({ task, draggable, onOpen, tones, tour }: Card
       }}
       className={cn(
         'rounded-md focus-visible:outline-2 focus-visible:outline-accent',
-        draggable ? 'cursor-grab' : 'cursor-pointer',
+        // Bàn tay nắm = kéo được; ngón trỏ = chỉ bấm mở chi tiết.
+        draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
       )}
     >
       <TaskCardView task={task} tones={tones} />

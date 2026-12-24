@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import type { Role, Session } from '@/features/auth'
+import { messages } from '@/shared/lib/messages'
 import { renderApp } from '@/test/render'
 import { API, server } from '@/test/server'
 import type { AdminUser, UserImpact } from '../model/types'
@@ -110,7 +111,12 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
   it.each([
     ['active', 'Nguyễn Văn An', ['Kỹ năng', 'Gửi link đặt lại mật khẩu', 'Khóa']],
     ['disabled', 'Lê Thị Cúc', ['Kỹ năng', 'Mở khóa']],
-    ['pending', 'Trần Bình', ['Kỹ năng', 'Gửi lại email kích hoạt']],
+    // Khóa vẫn hiện nhưng mờ, kèm lý do (24/12, L3).
+    [
+      'pending',
+      'Trần Bình',
+      ['Kỹ năng', 'Gửi lại email kích hoạt', `Khóa${messages.admin.users.lockPending}`],
+    ],
     ['chính mình', 'Trần Thị Mai', ['Kỹ năng']],
   ])('menu của tài khoản %s có đúng các mục', async (_, name, labels) => {
     const user = userEvent.setup()
@@ -166,7 +172,7 @@ describe('Khóa / mở khóa tài khoản (CF-01)', () => {
     [
       'USER_LAST_ACTIVE_ADMIN',
       409,
-      'Không thể khóa Admin cuối cùng đang hoạt động. Hãy kích hoạt thêm một Admin khác trước.',
+      'Không thể khóa Quản trị viên cuối cùng đang hoạt động. Hãy kích hoạt thêm một Quản trị viên khác trước.',
     ],
     ['USER_CANNOT_LOCK_SELF', 422, 'Bạn không thể tự khóa tài khoản của chính mình.'],
   ])('lỗi %s → câu tiếng Việt trong hộp thoại', async (code, status, text) => {

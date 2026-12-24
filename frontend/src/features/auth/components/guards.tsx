@@ -9,6 +9,8 @@ export function RequireAuth() {
   const { status } = useAuth()
   const location = useLocation()
   if (status === 'loading') return <SessionLoading />
+  // Trang đăng nhập giữ màn chờ đăng xuất; không kèm next để người sau không mở trang của người trước.
+  if (status === 'signing-out') return <Navigate to="/login" replace />
   if (status === 'anonymous') {
     const next = encodeURIComponent(location.pathname + location.search)
     return <Navigate to={`/login?next=${next}`} replace />

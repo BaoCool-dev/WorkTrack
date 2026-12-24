@@ -1,6 +1,5 @@
 import { SearchX } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
-import { AiSuggestAssignees } from '@/features/ai'
 import { useAuth, useCan } from '@/features/auth'
 import { isProjectClosed, statusGroupTone, useBoard, type ProjectStatus } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
@@ -29,6 +28,7 @@ import { LogTimeDialog } from './LogTimeDialog'
 import { RejectReviewDialog } from './RejectReviewDialog'
 import { ReviewSection } from './ReviewSection'
 import { SubtasksSection } from './SubtasksSection'
+import { SuggestAssigneeSection } from './SuggestAssigneeSection'
 import { ProjectClosedNote } from './ProjectClosedNote'
 import { TaskFormDialog } from './TaskFormDialog'
 import { TimeLogSection } from './TimeLogSection'
@@ -48,6 +48,8 @@ export interface TaskDetailDialogProps {
    * thì khóa sửa, nhận việc, nghiệm thu, gợi ý AI và việc con — backend chặn các thao tác đó.
    */
   projectStatus?: ProjectStatus
+  /** Mở phần Bình luận ở trang mới nhất (đến từ thông báo bình luận). */
+  latestComments?: boolean
   onClose: () => void
 }
 
@@ -68,6 +70,7 @@ export function TaskDetailDialog({
   initial,
   canEdit: canEditPerm,
   projectStatus: projectStatusProp,
+  latestComments = false,
   onClose,
 }: TaskDetailDialogProps) {
   // K1: mở từ "Công việc của tôi" không có dự án trong tay → dùng projectStatus trong DTO công việc.
@@ -82,10 +85,11 @@ export function TaskDetailDialog({
   const toast = useToast()
   const { user } = useAuth()
   const [editing, setEditing] = useState(false)
-  const [logging, setLogging] = useState(false)
-  // Đóng hộp Log giờ (Hủy hoặc lưu xong) → quay lại chi tiết này, focus về nút "Log giờ".
-  const [backFromLog, setBackFromLog] = useState(false)
-  const logButtonRef = useRef<HTMLButtonElement>(null)
+  // Id việc đang ghi giờ: chính việc này (nút "Log giờ") hoặc một việc con (nút đồng hồ của dòng đó).
+  const [logTarget, setLogTarget] = useState<string | null>(null)
+  // Đóng hộp Log giờ (Hủy hoặc lưu xong) → quay lại chi tiết này, focus về đúng nút đã bấm.
+  const [backFromLog, setBackFromLog] = useState<string | null>(null)
+  const returnButtonRef = useRef<HTMLButtonElement>(null)
   const [claimError, setClaimError] = useState<string | null>(null)
   const [rejecting, setRejecting] = useState(false)
   const [reviewError, setReviewError] = useState<string | null>(null)
@@ -107,13 +111,14 @@ export function TaskDetailDialog({
     // Log time không bị EnsureOpen chặn (LogTimeDialog tự báo khi việc đã khóa) → dùng quyền gốc.
     (canEditPerm || (owner !== undefined && owner !== null && owner.id === user.id))
 
-  if (logging && task)
+  if (logTarget !== null && task)
     return (
       <LogTimeDialog
         task={task}
+        initialTargetId={logTarget}
         onClose={() => {
-          setLogging(false)
-          setBackFromLog(true)
+          setLogTarget(null)
+          setBackFromLog(logTarget)
         }}
       />
     )
@@ -229,9 +234,18 @@ export function TaskDetailDialog({
             </section>
             {/* Con chỉ 1 cấp: chi tiết của một việc con không có khối việc con. */}
             {task.parentId === null && (
-              <SubtasksSection task={task} canEdit={canEdit} projectClosed={closed} />
+              <SubtasksSection
+                task={task}
+                canEdit={canEdit}
+                projectClosed={closed}
+                canLog={canLog}
+                onLog={setLogTarget}
+                returnFocus={
+                  backFromLog === null ? undefined : { id: backFromLog, ref: returnButtonRef }
+                }
+              />
             )}
-            <CommentsSection taskId={task.id} />
+            <CommentsSection taskId={task.id} startAtLatest={latestComments} />
           </div>
           <div className="flex flex-col gap-3 lg:w-[360px] lg:shrink-0 lg:overflow-y-auto lg:pr-1">
             <dl className="grid grid-cols-3 gap-3 lg:grid-cols-2 rounded-md border border-line bg-surface p-3">
@@ -273,31 +287,16 @@ export function TaskDetailDialog({
                 )}
               </Field>
             </dl>
-            {/* CF-12: gợi ý người nhận chỉ cho việc cha chưa xong; giao thật chỉ khi Manager bấm Chấp nhận. */}
-            {canEdit && task.parentId === null && task.column.statusGroup !== 'done' && (
-              <AiSuggestAssignees
-                taskId={task.id}
-                onAccept={async (s) => {
-                  await update.mutateAsync({
-                    title: task.title,
-                    description: task.description,
-                    storyPoint: task.storyPoint,
-                    assigneeId: s.userId,
-                    dueDate: task.dueDate,
-                    labelIds: task.labels.map((l) => l.id),
-                  })
-                  toast.show(messages.ai.suggest.assigned(s.fullName))
-                }}
-              />
-            )}
+            {/* CF-12: gợi ý người nhận chỉ cho việc cha; giao thật chỉ khi Manager bấm Chấp nhận. */}
+            {canEdit && task.parentId === null && <SuggestAssigneeSection task={task} />}
             {task.parentId === null && <ReviewSection taskId={task.id} />}
             <TimeLogSection
               task={task}
               canLog={canLog}
               projectStatus={projectStatus}
-              logButtonRef={logButtonRef}
+              logButtonRef={backFromLog === task.id ? returnButtonRef : undefined}
               onLog={() => {
-                setLogging(true)
+                setLogTarget(task.id)
               }}
             />
           </div>
@@ -312,7 +311,7 @@ export function TaskDetailDialog({
       size="xl"
       title={task?.title ?? initial.title}
       body={body}
-      initialFocus={backFromLog ? logButtonRef : undefined}
+      initialFocus={backFromLog === null ? undefined : returnButtonRef}
     >
       <Button variant="secondary" onClick={onClose}>
         {t.close}

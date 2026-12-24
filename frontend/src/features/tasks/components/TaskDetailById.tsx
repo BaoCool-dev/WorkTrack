@@ -14,6 +14,8 @@ export interface TaskDetailByIdProps {
   taskId: string
   /** Tên việc nơi mở đang biết (vd. trong thông báo) — hiện làm tiêu đề khi đang tải. */
   title: string
+  /** Đến từ thông báo bình luận → mở bình luận ở trang mới nhất. */
+  latestComments?: boolean
   onClose: () => void
 }
 
@@ -21,15 +23,25 @@ export interface TaskDetailByIdProps {
  * Mở chi tiết công việc khi chỉ có mã (chuông thông báo). Quyền sửa như trên Kanban: Manager phụ
  * trách dự án — chỉ để ẩn/hiện nút, server kiểm lại.
  */
-export function TaskDetailById({ taskId, title, onClose }: TaskDetailByIdProps) {
+export function TaskDetailById({ taskId, title, latestComments, onClose }: TaskDetailByIdProps) {
   const query = useTask(taskId)
   const { user } = useAuth()
 
   if (query.data)
     return user?.role === 'manager' ? (
-      <ManagerTaskDetail task={query.data} userId={user.id} onClose={onClose} />
+      <ManagerTaskDetail
+        task={query.data}
+        userId={user.id}
+        latestComments={latestComments}
+        onClose={onClose}
+      />
     ) : (
-      <TaskDetailDialog initial={query.data} canEdit={false} onClose={onClose} />
+      <TaskDetailDialog
+        initial={query.data}
+        canEdit={false}
+        latestComments={latestComments}
+        onClose={onClose}
+      />
     )
 
   return (
@@ -92,10 +104,12 @@ function Shell({
 function ManagerTaskDetail({
   task,
   userId,
+  latestComments,
   onClose,
 }: {
   task: Task
   userId: string
+  latestComments?: boolean
   onClose: () => void
 }) {
   const project = useProject(task.projectId)
@@ -112,6 +126,7 @@ function ManagerTaskDetail({
     <TaskDetailDialog
       initial={task}
       canEdit={project.data.manager.id === userId}
+      latestComments={latestComments}
       onClose={onClose}
     />
   )

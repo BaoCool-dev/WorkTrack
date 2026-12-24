@@ -116,6 +116,8 @@ type labelResponse struct {
 	Scope     string  `json:"scope"`
 	ProjectID *string `json:"projectId"`
 	TaskCount int     `json:"taskCount"`
+	// Bỏ trống ở câu trả lời của lệnh tạo và sửa; danh sách nhãn luôn có.
+	CreatedAt time.Time `json:"createdAt,omitzero"`
 }
 
 const (
@@ -302,7 +304,7 @@ func (h *taskHandler) myWIP(w http.ResponseWriter, r *http.Request) {
 }
 
 func toLabelResponse(l domain.Label) labelResponse {
-	out := labelResponse{ID: l.ID.String(), Name: l.Name, Scope: labelScopeCompany, TaskCount: l.TaskCount}
+	out := labelResponse{ID: l.ID.String(), Name: l.Name, Scope: labelScopeCompany, TaskCount: l.TaskCount, CreatedAt: l.CreatedAt}
 	if !l.IsShared() {
 		pid := l.ProjectID.String()
 		out.Scope, out.ProjectID = labelScopeProject, &pid

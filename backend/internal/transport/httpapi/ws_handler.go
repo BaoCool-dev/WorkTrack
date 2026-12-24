@@ -18,7 +18,13 @@ import (
 // Khai báo ở nơi dùng để tầng transport không import infrastructure.
 type BoardHub interface {
 	// Join trả kênh nhận sự kiện đã mã hóa JSON và hàm rời phòng. Kênh bị đóng khi client quá chậm hoặc mất quyền vào phòng.
-	Join(projectID, userID uuid.UUID) (<-chan []byte, func())
+	// name là họ tên người mở bảng, gửi kèm presence cho cả phòng.
+	Join(projectID, userID uuid.UUID, name string) (<-chan []byte, func())
+}
+
+// UserNameReader đọc họ tên một tài khoản (cài đặt: postgres.UserRepo).
+type UserNameReader interface {
+	GetByID(ctx context.Context, id uuid.UUID) (domain.User, error)
 }
 
 const (
@@ -32,6 +38,7 @@ type wsHandler struct {
 	projects ProjectService
 	tokens   TokenVerifier
 	users    UserStatusReader
+	names    UserNameReader
 	now      func() time.Time
 	origins  []string
 }
@@ -73,6 +80,8 @@ func (h *wsHandler) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	name := h.viewerName(r.Context(), actor.UserID)
+
 	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.origins})
 	if err != nil {
 		return // Accept đã tự trả lỗi HTTP (sai origin, không phải yêu cầu WebSocket…)
@@ -83,7 +92,7 @@ func (h *wsHandler) serve(w http.ResponseWriter, r *http.Request) {
 	// và hủy ctx khi client ngắt.
 	ctx := c.CloseRead(r.Context())
 
-	msgs, leave := h.hub.Join(pid, actor.UserID)
+	msgs, leave := h.hub.Join(pid, actor.UserID, name)
 	defer leave()
 
 	// #9: token chỉ được kiểm lúc bắt tay, nhưng kết nối có thể sống hàng giờ. Hẹn giờ đóng đúng lúc
@@ -95,6 +104,19 @@ func (h *wsHandler) serve(w http.ResponseWriter, r *http.Request) {
 	if err := pump(ctx, c, msgs, expired); err != nil && !isNormalClose(err) {
 		slog.DebugContext(r.Context(), "ws closed", "project_id", pid, "err", err)
 	}
+}
+
+// viewerName: không đọc được tên thì trả rỗng, vì tên chỉ để hiển thị, không đáng để chặn kênh realtime.
+func (h *wsHandler) viewerName(ctx context.Context, id uuid.UUID) string {
+	if h.names == nil {
+		return ""
+	}
+	u, err := h.names.GetByID(ctx, id)
+	if err != nil {
+		slog.WarnContext(ctx, "ws viewer name", "user_id", id, "err", err)
+		return ""
+	}
+	return u.FullName
 }
 
 // expiryTimer trả kênh báo khi token hết hạn. exp zero (không rõ hạn) → kênh nil, không bao giờ báo.

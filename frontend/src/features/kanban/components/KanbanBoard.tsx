@@ -10,7 +10,7 @@ import {
   type CollisionDetection,
 } from '@dnd-kit/core'
 import { Eye } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useAuth } from '@/features/auth'
@@ -32,6 +32,7 @@ import {
 } from '@/features/tasks'
 import { ApiError } from '@/shared/api/http'
 import { messages } from '@/shared/lib/messages'
+import type { TourStep } from '@/shared/lib/startTour'
 import {
   Button,
   EmptyState,
@@ -126,15 +127,17 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
   const tones = useLabelTones(project.id)
   const create = useCreateTask(project.id)
   const navigate = useNavigate()
-  const guide = useGuide('kanban', viewerId)
+  const guide = useGuide('kanban', viewerId, { firstRun: 'tour' })
   const guideText = t.guide[boardRole ?? 'viewer']
   const guideButtonRef = useRef<HTMLButtonElement>(null)
   const runTour = useGuideTour(guideButtonRef)
+  const tourSteps = t.tour[boardRole ?? 'viewer']
   const showOnScreen = () => {
-    // Đóng panel (coi như đã xem) rồi mới tô sáng; tải lỗi hoặc không còn bước nào → mở lại panel.
-    guide.dismiss()
-    void runTour(t.tour[boardRole ?? 'viewer'], guide.show)
+    // Đóng panel rồi mới tô sáng; tải lỗi hoặc không còn bước nào → mở lại panel.
+    guide.hide()
+    void runTour(tourSteps, guide.show, { onStarted: guide.markSeen })
   }
+  useFirstVisitTour({ guide, steps: tourSteps, runTour, boardEmpty: tasks.length === 0 })
 
   const [filters, setFilters] = useState<BoardFilters>(NO_FILTERS)
   const [wipPerson, setWipPerson] = useState<{ id: string; name: string } | null>(null)
@@ -164,8 +167,15 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
 
   const announcements = boardAnnouncements(tasks, columns, drag.blockedReason)
   const visible = filterTasks(tasks, filters)
-  const nameOf = new Map((members.data ?? []).map((m) => [m.userId, m.fullName]))
-  const viewers = socket.presence.map((id) => nameOf.get(id) ?? t.unassigned)
+  // Ưu tiên tên trong danh sách thành viên, rồi quản lý dự án, rồi người đăng nhập, cuối cùng là tên
+  // máy chủ gửi kèm (người ngoài danh sách thành viên, vd. CEO đang xem bảng). Mục sau trong Map đè mục trước nên xếp ngược thứ tự ưu tiên.
+  const nameOf = new Map([
+    ...socket.presenceNames,
+    ...(user ? [[user.id, user.fullName] as const] : []),
+    [project.manager.id, project.manager.name] as const,
+    ...(members.data ?? []).map((m) => [m.userId, m.fullName] as const),
+  ])
+  const viewers = socket.presence.map((id) => nameOf.get(id) ?? null)
 
   return (
     <div className="flex flex-col gap-2">
@@ -262,7 +272,8 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
             <div
               role="region"
               aria-label={t.boardLabel}
-              className="flex min-h-[calc(100vh-16rem)] items-stretch gap-3 overflow-x-auto pb-3"
+              // select-none: kéo trên thẻ không được phép kéo thì trình duyệt không bôi chọn chữ cả bảng.
+              className="flex min-h-[calc(100vh-16rem)] items-stretch select-none gap-3 overflow-x-auto pb-3"
             >
               {columns.map((col, i) => {
                 const cards = columnTasks(visible, col.id)
@@ -381,6 +392,55 @@ function BoardCanvas({ project, canManage: canManagePerm, board, tasks }: Canvas
       )}
     </div>
   )
+}
+
+/** Đang mở hộp thoại hoặc bảng nổi (chi tiết việc, chuông thông báo…) thì không tô sáng đè lên. */
+const hasOpenDialog = () =>
+  document.querySelector('[role="dialog"], [data-floating-panel]') !== null
+
+/**
+ * Lần đầu vào bảng Kanban: tự chạy "Xem từng bước" thay cho panel chữ. Bảng đã vẽ xong (BoardCanvas
+ * chỉ gắn khi có dữ liệu) nên các phần tử cần tô đã có mặt. Đang mở hộp thoại thì bỏ qua, lần vào
+ * sau mới chạy. Chỉ ghi khóa "đã xem" khi tour hiện được; lỗi thì mở panel chữ. Bảng chưa có việc
+ * thì chưa vẽ cột và thẻ, tour sẽ cụt gần hết bước → cũng mở panel chữ, để dành tour cho lần sau.
+ * Panel chữ đã bấm "Đã hiểu" thì không tự mở lại.
+ */
+function useFirstVisitTour({
+  guide,
+  steps,
+  runTour,
+  boardEmpty,
+}: {
+  guide: ReturnType<typeof useGuide>
+  steps: readonly TourStep[]
+  runTour: ReturnType<typeof useGuideTour>
+  boardEmpty: boolean
+}) {
+  const { isFirstVisit, isTextUnread, markSeen, panelId, show } = guide
+  const attempted = useRef(false)
+  useEffect(() => {
+    if (attempted.current) return
+    // Hẹn sang nhịp sau rồi mới chạy: StrictMode gắn–gỡ–gắn thì lần hẹn đầu bị hủy, tour chạy một lần.
+    const timer = window.setTimeout(() => {
+      attempted.current = true
+      if (!isFirstVisit() || hasOpenDialog()) return
+      const showText = () => {
+        if (isTextUnread()) show()
+      }
+      if (boardEmpty) {
+        showText()
+        return
+      }
+      void runTour(steps, showText, {
+        onStarted: markSeen,
+        // Trong lúc tải driver.js người dùng có thể đã mở hộp thoại hoặc tự bấm "?".
+        canStart: () => !hasOpenDialog() && document.getElementById(panelId) === null,
+      })
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [boardEmpty, isFirstVisit, isTextUnread, markSeen, panelId, runTour, show, steps])
 }
 
 /** Câu giải thích quyền ngay trên bảng: Member biết mình kéo được gì, CEO/Admin biết mình chỉ xem. */

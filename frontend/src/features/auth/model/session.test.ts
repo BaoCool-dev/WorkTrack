@@ -91,7 +91,7 @@ describe('session', () => {
     s.dispose()
   })
 
-  it('logout: xóa phiên kể cả khi máy chủ lỗi', async () => {
+  it('logout khi máy chủ lỗi: bỏ người dùng và token, nhưng chưa coi là đã đăng xuất', async () => {
     server.use(
       mock.post(`${API}/api/v1/auth/login`, () => HttpResponse.json(makeSession())),
       mock.post(`${API}/api/v1/auth/logout`, () => HttpResponse.error()),
@@ -99,9 +99,10 @@ describe('session', () => {
     const s = createSession()
     await s.login('member@worktrack.local', 'Matkhau123')
     await s.logout()
-    expect(s.getSnapshot()).toEqual({ status: 'anonymous', user: null })
+    expect(s.getSnapshot()).toEqual({ status: 'signing-out', user: null, failed: true })
     expect(s.getToken()).toBeNull()
     s.dispose()
+    localStorage.clear()
   })
 
   it('làm mới thất bại giữa phiên → chuyển anonymous', async () => {

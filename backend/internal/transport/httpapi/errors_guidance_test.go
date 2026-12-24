@@ -47,7 +47,7 @@ func TestProjectConfigClosedMessage_H5(t *testing.T) {
 func TestMemberErrorMessages_IncludeNextStep_CF04_CF06_CF08(t *testing.T) {
 	assertErrorHints(t, map[string]string{
 		"TIME_LOG_DATE_INVALID": "từ ngày tạo công việc tới hôm nay",
-		"TIME_LOG_CLOSED":       "Nhờ Manager mở lại việc nếu cần ghi bổ sung",
+		"TIME_LOG_CLOSED":       "Nhờ Quản lý dự án mở lại việc nếu cần ghi bổ sung",
 		"TASK_WIP_LIMIT":        "Hoàn thành hoặc chuyển bớt việc đang làm trước",
 		"TASK_NOT_CLAIMABLE":    "Tải lại danh sách",
 		"TASK_ALREADY_ASSIGNED": "Tải lại để xem việc khác",
@@ -72,6 +72,19 @@ func assertErrorHints(t *testing.T, want map[string]string) {
 	for code := range want {
 		if !seen[code] {
 			t.Errorf("không tìm thấy mã %s trong bảng ánh xạ lỗi", code)
+		}
+	}
+}
+
+// Câu lỗi gọi vai trò và nhóm cột đúng như giao diện (frontend/src/shared/lib/messages.ts),
+// không ghi cứng tên cột vì người dùng tự đặt được.
+func TestErrorMessages_UseUIWording_CF01_CF04(t *testing.T) {
+	banned := []string{"Manager", "Admin", "Member", "Cần làm", "cột Chờ nghiệm thu", "quản trị viên"}
+	for _, row := range domainErrors {
+		for _, word := range banned {
+			if strings.Contains(row.he.msg, word) {
+				t.Errorf("%s: message %q còn chữ %q khác với giao diện", row.he.code, row.he.msg, word)
+			}
 		}
 	}
 }

@@ -35,6 +35,7 @@ type Label struct {
 	Name      string
 	ProjectID *uuid.UUID
 	TaskCount int
+	CreatedAt time.Time // thứ tự tạo quyết định màu nhãn trên giao diện
 }
 
 // IsShared cho biết nhãn dùng chung toàn công ty (không thuộc dự án nào).

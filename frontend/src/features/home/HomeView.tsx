@@ -14,7 +14,7 @@ import { Link } from 'react-router'
 import { useDepartments, useUsers } from '@/features/admin'
 import { useAuth } from '@/features/auth'
 import { projectStatusTone, useProjects } from '@/features/projects'
-import { useCompanyReport, useWeekHours } from '@/features/reports'
+import { noDueNote, useCompanyReport, useWeekHours } from '@/features/reports'
 import { useMyTasks } from '@/features/tasks'
 import { formatDate, formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
@@ -42,10 +42,12 @@ export function HomeView({ shortcuts }: { shortcuts: readonly ShortcutPage[] }) 
       ) : (
         <HomeHero name={user.fullName} role={user.role} />
       )}
-      {worker && <MyWork />}
+      {worker && <MyStats />}
       {user.role === 'ceo' && <CompanyOverview />}
       {(user.role === 'admin' || user.role === 'ceo') && <PeopleOverview />}
       <QuickActions user={user} pages={shortcuts} />
+      {/* Thứ tự chung: dải chào, ô số liệu, Bắt đầu nhanh, rồi các danh sách. */}
+      {worker && <DoingPanel />}
       {(user.role === 'manager' || user.role === 'ceo') && (
         <ProjectsPanel title={user.role === 'ceo' ? t.companyProjects : t.myProjects} />
       )}
@@ -55,89 +57,93 @@ export function HomeView({ shortcuts }: { shortcuts: readonly ShortcutPage[] }) 
 
 const MINE = { search: '', page: 1 } as const
 
-function MyWork() {
-  const now = useNow()
+/** Ô "Đang làm" và khối "Việc đang làm" cùng một khóa truy vấn → chỉ gọi API một lần. */
+const useDoingTasks = () => useMyTasks({ ...MINE, statusGroup: 'in_progress', pageSize: 5 })
+
+function MyStats() {
   const todo = useMyTasks({ ...MINE, statusGroup: 'todo', pageSize: 1 })
-  const doing = useMyTasks({ ...MINE, statusGroup: 'in_progress', pageSize: 5 })
+  const doing = useDoingTasks()
   const done = useMyTasks({ ...MINE, statusGroup: 'done', pageSize: 1 })
   const week = useWeekHours()
 
   return (
-    <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile
-          label={t.todo}
-          icon={CircleDashed}
-          value={todo.data?.total ?? '—'}
-          loading={todo.isPending}
-          to="/my-tasks"
-        />
-        <StatTile
-          label={t.doing}
-          icon={LoaderCircle}
-          tone="accent"
-          value={doing.data?.total ?? '—'}
-          loading={doing.isPending}
-          to="/my-tasks"
-        />
-        <StatTile
-          label={t.done}
-          icon={CircleCheck}
-          tone="ok"
-          value={done.data?.total ?? '—'}
-          loading={done.isPending}
-          to="/my-tasks"
-        />
-        <StatTile
-          label={t.weekHours}
-          icon={Timer}
-          loading={week.isPending}
-          value={week.data ? formatMinutesAsHours(week.data.loggedMinutes) : '—'}
-          note={
-            week.data ? t.weekHoursNote(formatMinutesAsHours(week.data.targetMinutes)) : undefined
-          }
-        />
-      </div>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <StatTile
+        label={t.todo}
+        icon={CircleDashed}
+        value={todo.data?.total ?? '—'}
+        loading={todo.isPending}
+        to="/my-tasks"
+      />
+      <StatTile
+        label={t.doing}
+        icon={LoaderCircle}
+        tone="accent"
+        value={doing.data?.total ?? '—'}
+        loading={doing.isPending}
+        to="/my-tasks"
+      />
+      <StatTile
+        label={t.done}
+        icon={CircleCheck}
+        tone="ok"
+        value={done.data?.total ?? '—'}
+        loading={done.isPending}
+        to="/my-tasks"
+      />
+      <StatTile
+        label={t.weekHours}
+        icon={Timer}
+        loading={week.isPending}
+        value={week.data ? formatMinutesAsHours(week.data.loggedMinutes) : '—'}
+        note={
+          week.data ? t.weekHoursNote(formatMinutesAsHours(week.data.targetMinutes)) : undefined
+        }
+      />
+    </div>
+  )
+}
 
-      <Panel title={t.doingTitle} action={{ label: t.viewAllMine, to: '/my-tasks' }}>
-        {doing.isPending ? (
-          <Skeleton className="h-24" />
-        ) : doing.isError ? (
-          <p className="text-sm text-bad">{t.loadError}</p>
-        ) : doing.data.items.length === 0 ? (
-          <p className="text-sm text-ink-muted">{t.doingEmpty}</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-line">
-            {doing.data.items.map((task) => {
-              const late = isPastDay(task.dueDate, now)
-              const due = formatDate(task.dueDate)
-              return (
-                <li key={task.id}>
-                  <Link
-                    to={`/projects/${task.projectId}?tab=board`}
-                    className="flex items-center gap-3 py-2.5 hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-base font-semibold text-ink">
-                        {task.title}
-                      </span>
-                      <span className="truncate text-sm text-ink-faint">
-                        {task.projectName} · {task.column.name}
-                      </span>
+function DoingPanel() {
+  const now = useNow()
+  const doing = useDoingTasks()
+  return (
+    <Panel title={t.doingTitle} action={{ label: t.viewAllMine, to: '/my-tasks' }}>
+      {doing.isPending ? (
+        <Skeleton className="h-24" />
+      ) : doing.isError ? (
+        <p className="text-sm text-bad">{t.loadError}</p>
+      ) : doing.data.items.length === 0 ? (
+        <p className="text-sm text-ink-muted">{t.doingEmpty}</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-line">
+          {doing.data.items.map((task) => {
+            const late = isPastDay(task.dueDate, now)
+            const due = formatDate(task.dueDate)
+            return (
+              <li key={task.id}>
+                <Link
+                  to={`/projects/${task.projectId}?tab=board`}
+                  className="flex items-center gap-3 py-2.5 hover:bg-subtle focus-visible:outline-2 focus-visible:outline-accent"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-base font-semibold text-ink">{task.title}</span>
+                    <span className="truncate text-sm text-ink-faint">
+                      {task.projectName} · {task.column.name}
                     </span>
-                    {late ? (
-                      <Badge tone="bad">{t.overdue}</Badge>
-                    ) : (
-                      due && <span className="num text-sm text-ink-muted">{t.due(due)}</span>
-                    )}
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Panel>
-    </>
+                  </span>
+                  {late ? (
+                    <Badge tone="bad">{t.overdue}</Badge>
+                  ) : (
+                    due && <span className="num text-sm text-ink-muted">{t.due(due)}</span>
+                  )}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Panel>
   )
 }
 
@@ -189,6 +195,7 @@ function CompanyOverview() {
             tone="ok"
             loading={q.isPending}
             value={pct === null || pct === undefined ? '—' : `${String(Math.round(pct))}%`}
+            note={s ? noDueNote(s.compliance) : undefined}
             to="/company"
           />
         </div>

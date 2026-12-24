@@ -180,6 +180,7 @@ func buildDeps(cfg config, pool *pgxpool.Pool) (httpapi.Deps, error) {
 		Tokens:   jwt,
 		// Khóa tài khoản có hiệu lực ngay: middleware kiểm lại status mỗi request.
 		UserStatus: users,
+		UserNames:  users,
 		Now:        now,
 	}, nil
 }

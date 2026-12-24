@@ -8,7 +8,7 @@ import { makeCompanyReport, makeSummary } from '../test-data'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 
-// "Chỉ trên màn hình": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
+// "Xem từng bước": giả lập driver.js, chỉ ghi lại các bước được truyền vào.
 const driverMock = vi.hoisted(() =>
   vi.fn(() => ({ drive: vi.fn(), destroy: vi.fn(), isActive: () => true })),
 )
@@ -188,6 +188,43 @@ describe('Dashboard công ty — biểu đồ dự án xếp theo tỷ lệ đú
     })
   })
 
+  it('CEO bấm dự án thì vào thẳng Kanban (L10)', async () => {
+    mockCompany(() => HttpResponse.json(makeCompanyReport({ projects })))
+    const { router } = open()
+    const chart = await screen.findByRole('img', { name: hoursChartName })
+    fireEvent.click(within(chart).getByText('Dự án D'))
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('?tab=board')
+    })
+  })
+
+  it('dự án đã hủy xuống cuối và có nhãn trạng thái, không đứng đầu (L9)', async () => {
+    const cancelled = { ...project('p-x', 'Dự án X', 0), status: 'cancelled' as const }
+    mockCompany(() => HttpResponse.json(makeCompanyReport({ projects: [cancelled, ...projects] })))
+    open()
+    const chart = await screen.findByRole('img', { name: hoursChartName })
+    const label = chart.getAttribute('aria-label') ?? ''
+    expect(label.indexOf('Dự án X')).toBeGreaterThan(label.indexOf('Dự án B'))
+    expect(label).toContain(`Dự án X (${messages.projects.status.cancelled})`)
+    expect(within(chart).getByText(messages.projects.status.cancelled)).toBeInTheDocument()
+  })
+
+  it('0% vì việc xong không đặt hạn: chú thích ngay cạnh số; 0% vì trễ thì không (L9)', async () => {
+    const noDue = {
+      ...project('p-n', 'Dự án N', 0),
+      summary: makeSummary({ compliance: { onTime: 0, late: 0, noDue: 3, percent: 0 } }),
+    }
+    const late = {
+      ...project('p-l', 'Dự án L', 0),
+      summary: makeSummary({ compliance: { onTime: 0, late: 2, noDue: 1, percent: 0 } }),
+    }
+    mockCompany(() => HttpResponse.json(makeCompanyReport({ projects: [noDue, late] })))
+    open()
+    const chart = await screen.findByRole('img', { name: hoursChartName })
+    expect(within(chart).getAllByText(/việc xong đều không đặt hạn/)).toHaveLength(1)
+    expect(within(chart).getByText('Đúng hạn 0% (việc xong đều không đặt hạn)')).toBeInTheDocument()
+  })
+
   it('thẻ Giờ ghi hệ số 1 Story Point = X giờ kèm dòng giải thích thấy ngay', async () => {
     mockCompany(() => HttpResponse.json(makeCompanyReport()))
     open()
@@ -215,7 +252,7 @@ describe('Hướng dẫn Dashboard công ty (SUS vòng 1)', () => {
     expect(screen.queryByRole('region', { name: g.title })).not.toBeInTheDocument()
   })
 
-  it('"Chỉ trên màn hình" tô biểu đồ dự án, hệ số Story Point và mục Báo cáo hiệu suất', async () => {
+  it('"Xem từng bước" tô biểu đồ dự án, hệ số Story Point và mục Báo cáo hiệu suất', async () => {
     driverMock.mockClear()
     mockCompany(() => HttpResponse.json(makeCompanyReport()))
     const r = open()

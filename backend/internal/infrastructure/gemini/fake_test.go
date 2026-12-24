@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/ai"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
@@ -20,6 +21,11 @@ func TestFakeDecomposeProducesValidDrafts(t *testing.T) {
 	}
 	if tasks[0].Title != "Xây dựng màn hình đăng nhập" || tasks[1].Title != "Gửi email đặt lại mật khẩu" {
 		t.Errorf("titles = %q, %q", tasks[0].Title, tasks[1].Title)
+	}
+	for _, d := range tasks {
+		if d.StoryPointReason == "" || utf8.RuneCountInString(d.StoryPointReason) > domain.AIStoryPointReasonMaxRunes {
+			t.Errorf("lý do Story Point = %q", d.StoryPointReason)
+		}
 	}
 	// Đầu ra giả lập phải qua đúng luật domain như đầu ra thật.
 	if _, err := domain.ValidateAIDraftTasks(tasks); err != nil {

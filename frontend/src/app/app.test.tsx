@@ -344,7 +344,7 @@ describe('Đăng nhập [CF-01][UC01]', () => {
 })
 
 describe('Đăng xuất [CF-01]', () => {
-  it('đang đăng xuất → nút bị khóa, bấm lần hai không gọi API lần nữa', async () => {
+  it('đang đăng xuất → ẩn khung trang ngay, bấm dồn dập vẫn chỉ gọi API một lần', async () => {
     const user = userEvent.setup()
     let release: () => void = () => undefined
     const logout = vi.fn(
@@ -358,11 +358,13 @@ describe('Đăng xuất [CF-01]', () => {
     server.use(mock.post(`${API}/api/v1/auth/logout`, logout))
     const { router } = setup('/', 'member')
     const button = await screen.findByRole('button', { name: 'Đăng xuất' })
-    await user.click(button)
+    await user.dblClick(button)
+    expect(await screen.findByRole('heading', { name: 'Đang đăng xuất' })).toBeInTheDocument()
+    expect(button).not.toBeInTheDocument()
+    expect(screen.queryByText('Đã đăng xuất')).not.toBeInTheDocument()
     await waitFor(() => {
-      expect(button).toBeDisabled()
+      expect(logout).toHaveBeenCalled()
     })
-    await user.click(button)
     release()
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/login')

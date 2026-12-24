@@ -154,9 +154,9 @@ func TestAccountLock_TakesEffectImmediately_CF01(t *testing.T) {
 	other := activeUser(t, pool, users, "imm-o@it.local", domain.RoleMember)
 
 	pid := uuid.New()
-	memMsgs, leaveMem := hub.Join(pid, mem)
+	memMsgs, leaveMem := hub.Join(pid, mem, "")
 	defer leaveMem()
-	otherMsgs, leaveOther := hub.Join(pid, other)
+	otherMsgs, leaveOther := hub.Join(pid, other, "")
 	defer leaveOther()
 
 	if err := svc.LockUser(ctx, admin, mem); err != nil {

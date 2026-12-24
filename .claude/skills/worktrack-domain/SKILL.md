@@ -42,6 +42,7 @@ Nguồn: các quyết định đã chốt đến 17/11/2026. Mã R.., D.., UC.. 
 - Log được trên cả cha và con.
 
 ## Story Point
+- **R02:** công việc cha phải có Story Point trước khi rời nhóm `todo`, sang `in_progress` hay kéo thẳng sang `done` → 422 `TASK_STORY_POINT_REQUIRED` (`domain.CheckStoryPointToStart`). Không áp cho việc con; việc cũ đã ở `done` hoặc `in_progress` giữ nguyên.
 - Chỉ ở cha. Quy đổi giờ ước tính = SP × hệ số. ⚠ **Hệ số chưa chốt** (BRD ghi chú 1 SP : 4 giờ) → để là cấu hình, hỏi giá trị trước khi hiển thị số cụ thể.
 
 ## Công thức báo cáo (chỉ tính công việc gốc: `parent_task_id IS NULL`)

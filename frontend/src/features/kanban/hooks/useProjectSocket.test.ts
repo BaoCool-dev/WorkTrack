@@ -55,4 +55,12 @@ describe('applyBoardEvent (CF-05): chi tiết công việc theo kịp bảng', (
     })
     expect(detailStale()).toBe(true)
   })
+
+  it('người khác chuyển thẻ: tab Công việc, Công việc của tôi và báo cáo thành cũ (L4)', () => {
+    const { qc, task, moved } = setup()
+    const keys = [[...taskKeys.project('p-1'), { page: 1 }], taskKeys.wip(), ['reports', 'project']]
+    for (const key of keys) qc.setQueryData(key, {})
+    applyBoardEvent(qc, 'p-1', moved(task.version + 1))
+    for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated).toBe(true)
+  })
 })

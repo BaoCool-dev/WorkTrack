@@ -1,5 +1,5 @@
-import { ListChecks, Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { Clock, ListChecks, Trash2 } from 'lucide-react'
+import { useId, useState, type RefObject } from 'react'
 import { useAuth } from '@/features/auth'
 import { statusGroupTone, useBoard, type StatusGroup } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
@@ -13,12 +13,19 @@ import {
   EmptyState,
   ErrorState,
   FormAlert,
+  IconButton,
   Input,
   Select,
   Skeleton,
   useToast,
 } from '@/shared/ui'
-import { useCreateSubtask, useDeleteSubtask, useMoveSubtask, useSubtasks } from '../api/queries'
+import {
+  useCreateSubtask,
+  useDeleteSubtask,
+  useMoveSubtask,
+  useSubtasks,
+  useTimeLogWindow,
+} from '../api/queries'
 import type { Task } from '../model/types'
 
 const t = messages.tasks.subtasks
@@ -39,17 +46,31 @@ export function SubtasksSection({
   task,
   canEdit,
   projectClosed = false,
+  canLog = false,
+  onLog,
+  returnFocus,
 }: {
   task: Task
   canEdit: boolean
   /** Dự án đã hoàn thành/hủy: backend chặn thêm/chuyển/xóa con (EnsureOpen) → chỉ xem. */
   projectClosed?: boolean
+  /** Người dùng được log giờ vào việc cha, nên cũng vào được việc con (server kiểm lại). */
+  canLog?: boolean
+  /** Mở hộp Log giờ với việc con đã chọn sẵn. */
+  onLog?: (subtaskId: string) => void
+  /** Vừa đóng hộp Log giờ của việc con `id` → gắn ref vào nút của dòng đó để trả focus. */
+  returnFocus?: { id: string; ref: RefObject<HTMLButtonElement | null> }
 }) {
   const { user } = useAuth()
   const query = useSubtasks(task.id)
   const board = useBoard(task.projectId)
   const canAdd = !projectClosed && (canEdit || (user !== null && task.assignee?.id === user.id))
   const [adding, setAdding] = useState(false)
+  // Việc cha khóa thì mọi việc con đều khóa: hỏi một lần, chung cache với mục Giờ làm thực tế (nơi nêu lý do).
+  // Việc con đã xong còn có thể khóa riêng (server checkWindows) → SubtaskRow hỏi thêm cho dòng đó.
+  const askWindow = canLog && !projectClosed
+  const logWindow = useTimeLogWindow(task.id, askWindow)
+  const showLog = askWindow && !logWindow.isPending && logWindow.data?.closed !== true
 
   const subs = query.data ?? []
   const done = subs.filter((s) => s.column.statusGroup === 'done').length
@@ -78,7 +99,21 @@ export function SubtasksSection({
         className="flex flex-col divide-y divide-line rounded-md border border-line"
       >
         {subs.map((s) => (
-          <SubtaskRow key={s.id} parentId={task.id} sub={s} columns={columns} canChange={canAdd} />
+          <SubtaskRow
+            key={s.id}
+            parent={task}
+            sub={s}
+            columns={columns}
+            canChange={canAdd}
+            onLog={
+              showLog && onLog
+                ? () => {
+                    onLog(s.id)
+                  }
+                : undefined
+            }
+            logButtonRef={returnFocus?.id === s.id ? returnFocus.ref : undefined}
+          />
         ))}
       </ul>
     )
@@ -107,7 +142,7 @@ export function SubtasksSection({
       {content}
       {adding && (
         <AddSubtaskForm
-          parentId={task.id}
+          parent={task}
           onDone={() => {
             setAdding(false)
           }}
@@ -119,8 +154,8 @@ export function SubtasksSection({
   )
 }
 
-function AddSubtaskForm({ parentId, onDone }: { parentId: string; onDone: () => void }) {
-  const create = useCreateSubtask(parentId)
+function AddSubtaskForm({ parent, onDone }: { parent: Task; onDone: () => void }) {
+  const create = useCreateSubtask(parent)
   const toast = useToast()
   const [title, setTitle] = useState('')
   const [fieldError, setFieldError] = useState<string>()
@@ -181,15 +216,18 @@ function AddSubtaskForm({ parentId, onDone }: { parentId: string; onDone: () => 
 }
 
 interface RowProps {
-  parentId: string
+  parent: Task
   sub: Task
   columns: { value: string; label: string; statusGroup: StatusGroup }[]
   canChange: boolean
+  /** Không truyền = không được log giờ hoặc việc cha đã khóa → không hiện nút. */
+  onLog?: () => void
+  logButtonRef?: RefObject<HTMLButtonElement | null>
 }
 
-function SubtaskRow({ parentId, sub, columns, canChange }: RowProps) {
-  const move = useMoveSubtask(parentId)
-  const remove = useDeleteSubtask(parentId)
+function SubtaskRow({ parent, sub, columns, canChange, onLog, logButtonRef }: RowProps) {
+  const move = useMoveSubtask(parent)
+  const remove = useDeleteSubtask(parent)
   const toast = useToast()
   const [confirming, setConfirming] = useState(false)
   const confirmTitleId = useId()
@@ -209,6 +247,10 @@ function SubtaskRow({ parentId, sub, columns, canChange }: RowProps) {
   // Checklist: tick = sang cột done đầu tiên, bỏ tick = về cột in_progress đầu tiên.
   // Chỉ đổi cột qua API move sẵn có nên người nhận và Log time của việc con giữ nguyên, không đổi CSDL.
   const isDone = sub.column.statusGroup === 'done'
+  // Chỉ việc con đã xong mới có thể khóa riêng (Done quá 24 giờ) → các dòng khác không gọi thêm API.
+  const askOwnWindow = onLog !== undefined && isDone
+  const ownWindow = useTimeLogWindow(sub.id, askOwnWindow)
+  const canLogHere = !askOwnWindow || (!ownWindow.isPending && ownWindow.data?.closed !== true)
   const target = columns.find((c) => c.statusGroup === (isDone ? 'in_progress' : 'done'))
 
   const onRemove = async () => {
@@ -237,23 +279,28 @@ function SubtaskRow({ parentId, sub, columns, canChange }: RowProps) {
           }}
         />
         <span
-          className={`min-w-0 flex-1 truncate text-base ${isDone ? 'text-ink-faint line-through' : 'text-ink'}`}
+          title={sub.title}
+          className={`line-clamp-2 min-w-0 flex-1 text-base break-words ${isDone ? 'text-ink-faint line-through' : 'text-ink'}`}
         >
           {sub.title}
         </span>
-        <span className="num text-sm text-ink-muted">
+        <span className="num shrink-0 text-sm text-ink-muted">
           {t.logged(formatMinutesAsHours(sub.loggedMinutes))}
         </span>
         {sub.assignee ? (
-          <span className="flex items-center gap-1 text-sm text-ink-muted">
+          <span title={sub.assignee.name} className="inline-flex shrink-0">
             <Avatar name={sub.assignee.name} size={24} />
-            {sub.assignee.name}
           </span>
         ) : (
-          <span className="text-sm text-ink-faint">{t.unassigned}</span>
+          <span
+            role="img"
+            aria-label={t.unassigned}
+            title={t.unassigned}
+            className="size-6 shrink-0 rounded-full border border-dashed border-line-strong"
+          />
         )}
         {canChange && columns.length > 0 ? (
-          <div className="w-44">
+          <div className="w-44 shrink-0">
             <Select
               label={t.column(sub.title)}
               hideLabel
@@ -265,6 +312,15 @@ function SubtaskRow({ parentId, sub, columns, canChange }: RowProps) {
           </div>
         ) : (
           <Badge tone={statusGroupTone[sub.column.statusGroup]}>{sub.column.name}</Badge>
+        )}
+        {onLog && canLogHere && (
+          <IconButton
+            ref={logButtonRef}
+            icon={Clock}
+            label={t.logTime(sub.title)}
+            tooltip={messages.tasks.timeLog.log}
+            onClick={onLog}
+          />
         )}
         {canChange && (
           <Button

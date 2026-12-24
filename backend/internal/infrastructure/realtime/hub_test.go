@@ -31,9 +31,9 @@ func recv(t *testing.T, ch <-chan []byte) wireEvent {
 func TestHub_PublishOnlyToSameProject(t *testing.T) {
 	h := NewHub()
 	p1, p2, u1, u2 := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	a, leaveA := h.Join(p1, u1)
+	a, leaveA := h.Join(p1, u1, "")
 	defer leaveA()
-	b, leaveB := h.Join(p2, u2)
+	b, leaveB := h.Join(p2, u2, "")
 	defer leaveB()
 	recv(t, a) // presence của chính mình
 	recv(t, b)
@@ -54,13 +54,13 @@ func TestHub_PublishOnlyToSameProject(t *testing.T) {
 func TestHub_PresenceJoinLeave(t *testing.T) {
 	h := NewHub()
 	p, u1, u2 := uuid.New(), uuid.New(), uuid.New()
-	a, leaveA := h.Join(p, u1)
+	a, leaveA := h.Join(p, u1, "")
 	recv(t, a)
-	_, leaveB := h.Join(p, u2)
+	_, leaveB := h.Join(p, u2, "")
 	if got := recv(t, a); got.Type != domain.EventPresence || len(got.UserIDs) != 2 {
 		t.Fatalf("want 2 online, got %+v", got)
 	}
-	_, leaveB2 := h.Join(p, u2) // tab thứ hai của cùng người → vẫn 2 người
+	_, leaveB2 := h.Join(p, u2, "") // tab thứ hai của cùng người → vẫn 2 người
 	if got := recv(t, a); len(got.UserIDs) != 2 {
 		t.Fatalf("same user twice should count once, got %+v", got.UserIDs)
 	}
@@ -80,7 +80,7 @@ func TestHub_PresenceJoinLeave(t *testing.T) {
 func TestHub_SlowSubscriberIsDropped(t *testing.T) {
 	h := NewHub()
 	p := uuid.New()
-	slow, leave := h.Join(p, uuid.New())
+	slow, leave := h.Join(p, uuid.New(), "")
 	defer leave()
 	for range SendBuffer + 1 {
 		h.Publish(context.Background(), domain.BoardEvent{Type: domain.EventTaskUpdated, ProjectID: p, TaskID: uuid.New()})
@@ -99,11 +99,11 @@ func TestHub_SlowSubscriberIsDropped(t *testing.T) {
 func TestHub_DisconnectUser_ClosesOnlyThatUser_CF01(t *testing.T) {
 	h := NewHub()
 	p1, p2, locked, other := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	a1, leaveA1 := h.Join(p1, locked)
+	a1, leaveA1 := h.Join(p1, locked, "")
 	defer leaveA1()
-	a2, leaveA2 := h.Join(p2, locked)
+	a2, leaveA2 := h.Join(p2, locked, "")
 	defer leaveA2()
-	o, leaveO := h.Join(p1, other)
+	o, leaveO := h.Join(p1, other, "")
 	defer leaveO()
 	drain(a1)
 	drain(a2)
@@ -140,11 +140,11 @@ func drain(ch <-chan []byte) {
 func TestHub_DisconnectMember_OnlyThatProject_CF04(t *testing.T) {
 	h := NewHub()
 	p1, p2, removed, other := uuid.New(), uuid.New(), uuid.New(), uuid.New()
-	a1, leaveA1 := h.Join(p1, removed)
+	a1, leaveA1 := h.Join(p1, removed, "")
 	defer leaveA1()
-	a2, leaveA2 := h.Join(p2, removed)
+	a2, leaveA2 := h.Join(p2, removed, "")
 	defer leaveA2()
-	o, leaveO := h.Join(p1, other)
+	o, leaveO := h.Join(p1, other, "")
 	defer leaveO()
 	drain(a1)
 	drain(a2)
@@ -168,5 +168,23 @@ func TestHub_DisconnectMember_OnlyThatProject_CF04(t *testing.T) {
 	}
 	if h.DisconnectMember(p1, removed) != 0 {
 		t.Error("gọi lại phải không ngắt thêm gì")
+	}
+}
+
+// L1 (24/12/2026): presence kèm họ tên để bảng hiện đúng người không thuộc dự án, vd. CEO.
+func TestHub_PresenceCarriesNames(t *testing.T) {
+	h := NewHub()
+	p, ceo, noName := uuid.New(), uuid.New(), uuid.New()
+	a, leaveA := h.Join(p, ceo, "Phạm Quốc Hùng")
+	defer leaveA()
+	recv(t, a)
+	_, leaveB := h.Join(p, noName, "")
+	defer leaveB()
+	got := recv(t, a)
+	if len(got.UserIDs) != 2 {
+		t.Fatalf("want 2 online, got %+v", got.UserIDs)
+	}
+	if len(got.Users) != 1 || got.Users[0].ID != ceo || got.Users[0].Name != "Phạm Quốc Hùng" {
+		t.Fatalf("want only the known name, got %+v", got.Users)
 	}
 }

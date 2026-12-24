@@ -579,7 +579,7 @@ ORDER BY u.email, s.name;
     jq -n --arg f "$TODO" --arg t "$DONE" '{transitions:[{fromColumnId:$f, toColumnId:$t, role:"manager"}]}' |
       curl -s -X PUT $API/projects/$PID/transitions -H "$(H manager)" -H 'Content-Type: application/json' -d @- | jq '.transitions | length'
     ```
-    Mong đợi: `TRANSITION_MEMBER_TO_DONE` "Chỉ Manager được chuyển công việc sang nhóm Hoàn thành"; rồi `1`.
+    Mong đợi: `TRANSITION_MEMBER_TO_DONE` "Chỉ Quản lý dự án được chuyển công việc vào hoặc ra khỏi nhóm Hoàn thành"; rồi `1`.
 
 **SQL xem dữ liệu CF-03:**
 ```sql
@@ -1268,7 +1268,7 @@ Quyền: chỉ **Manager phụ trách dự án**. Member/CEO → 403; Admin ho�
    ```bash
    curl -s -X POST $API/projects/$SEED_PID/ai/decompose -H "$(H manager)" -H 'Content-Type: application/json' \
      -d '{"requirement":"Người dùng đăng nhập bằng email và đặt lại mật khẩu qua email"}' | jq
-   # {items:[{title, description, storyPoint}, ...]} — chưa có công việc nào được tạo
+   # {items:[{title, description, storyPoint, storyPointReason}, ...]} — storyPointReason rỗng khi AI không nêu lý do; chưa có công việc nào được tạo
    ```
 2. Gợi ý người nhận cho một công việc gốc:
    ```bash

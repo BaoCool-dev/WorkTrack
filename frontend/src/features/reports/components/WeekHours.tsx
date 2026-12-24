@@ -15,9 +15,11 @@ export function WeekHoursWidget() {
   const pct = targetMinutes > 0 ? Math.min(100, (loggedMinutes * 100) / targetMinutes) : 0
   return (
     <div className="flex flex-col gap-1.5 px-1.5 pb-3">
-      <div className="flex items-baseline justify-between">
-        <span className="text-sm text-ink-faint">{t.label}</span>
-        <span className="num text-sm font-semibold text-ink">{t.value(logged, target)}</span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="text-sm whitespace-nowrap text-ink-faint">{t.label}</span>
+        <span className="num text-sm font-semibold whitespace-nowrap text-ink">
+          {t.value(logged, target)}
+        </span>
       </div>
       <div
         role="img"

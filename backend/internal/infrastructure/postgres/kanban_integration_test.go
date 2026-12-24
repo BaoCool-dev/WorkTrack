@@ -310,6 +310,24 @@ func TestKanban_DemotedManagerCannotMoveToDone_CF04(t *testing.T) {
 	}
 }
 
+// T3: chặn đường tắt Chưa làm → Hoàn thành của việc cha thiếu Story Point trên CSDL thật, luật chuyển mặc định.
+func TestMove_R02_TodoToDoneWithoutStoryPoint_DB(t *testing.T) {
+	e := newKanbanEnv(t)
+	tk, err := e.tasks.Create(t.Context(), e.mgr, e.p.ID, task.Input{Title: "Thiếu SP"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.move(t, e.mgr, tk.ID, "Hoàn thành", 0); !errors.Is(err, domain.ErrTaskStoryPointRequired) {
+		t.Fatalf("err = %v, want ErrTaskStoryPointRequired", err)
+	}
+	if got, err := e.repo.Get(t.Context(), tk.ID); err != nil || got.ColumnID != tk.ColumnID || got.Version != tk.Version {
+		t.Fatalf("việc phải ở nguyên cột cũ: %+v %v", got, err)
+	}
+	if _, err := e.move(t, e.mgr, e.newTask(t, "Có SP").ID, "Hoàn thành", 0); err != nil {
+		t.Fatalf("có SP: %v", err)
+	}
+}
+
 // R02 + #17: đổi nhóm cột sang in_progress không là đường vòng để đưa việc thiếu Story Point vào nhóm
 // đang làm, vì task_count (ListBoardColumns) đếm cả việc cha lẫn việc con nên cột còn việc nào cũng bị chặn.
 func TestColumnGroupChange_R02_BlockedWhileColumnHasTasks_17(t *testing.T) {

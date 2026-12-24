@@ -76,12 +76,13 @@ const (
 	NotificationTaskAssigned   NotificationType = "task_assigned"
 	NotificationTaskCommented  NotificationType = "task_commented"
 	NotificationReviewRejected NotificationType = "review_rejected"
+	NotificationReviewApproved NotificationType = "review_approved"
 )
 
 // Valid: loại thông báo có trong danh sách cho phép.
 func (t NotificationType) Valid() bool {
 	switch t {
-	case NotificationTaskAssigned, NotificationTaskCommented, NotificationReviewRejected:
+	case NotificationTaskAssigned, NotificationTaskCommented, NotificationReviewRejected, NotificationReviewApproved:
 		return true
 	}
 	return false

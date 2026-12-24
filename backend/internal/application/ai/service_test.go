@@ -3,6 +3,7 @@ package ai_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -443,5 +444,33 @@ func TestSuggestRetriesWhenAllRefsInvalid(t *testing.T) {
 	}
 	if len(st.logs) != 2 || st.logs[0].ErrorCode != "bad_output" {
 		t.Fatalf("logs = %+v", st.logs)
+	}
+}
+
+// Lý do AI viết theo mã ẩn danh; người dùng phải thấy tên, còn Gemini thì không bao giờ nhận tên.
+func TestSuggestReasonShowsNames_CF12(t *testing.T) {
+	// Mã đứng đúng chỗ cắt 500 ký tự: đổi tên trước rồi mới cắt, không để "U10" bị cắt thành "U1".
+	long := strings.Repeat("ý", domain.AIReasonMaxRunes-2) + "U10"
+	cands := make([]ai.Candidate, 12)
+	for i := range cands {
+		cands[i] = ai.Candidate{UserID: uuid.New(), FullName: "Người " + string(rune('A'+i)), ActiveTasks: i}
+	}
+	a := &fakeAssistant{suggestions: [][]domain.AIRawSuggestion{{
+		{Ref: "U1", Reason: "U1 ít việc hơn U2, U10 và U77"},
+		{Ref: "U2", Reason: long},
+	}}}
+	got, err := newSvc(a, &fakeStore{candidates: cands}, time.Second).
+		SuggestAssignees(context.Background(), pr(managerID, domain.RoleManager), rootTask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Người A ít việc hơn Người B, Người J và ứng viên khác"; got[0].Reason != want {
+		t.Errorf("reason = %q, want %q", got[0].Reason, want)
+	}
+	if !strings.HasSuffix(got[1].Reason, "ýNg") {
+		t.Errorf("lý do dài kết thúc bằng %q, muốn phần đầu của tên", got[1].Reason[len(got[1].Reason)-6:])
+	}
+	if sent := fmt.Sprintf("%+v", a.lastSug); strings.Contains(sent, "Người ") {
+		t.Errorf("tên thật lọt vào dữ liệu gửi AI: %s", sent)
 	}
 }

@@ -2,13 +2,23 @@ import { cn } from '@/shared/lib/cn'
 import { formatMinutesAsHours, formatNumber } from '@/shared/lib/format'
 import { messages } from '@/shared/lib/messages'
 import { DataTable, HoursLevelMark, cellClass } from '@/shared/ui'
-import { formatDeviation, formatPercent, personName } from '../model/format'
+import { formatDeviation, formatPercent, noDueNote, personName } from '../model/format'
 import { byDeviation } from '../model/sort'
-import type { AssigneeReport } from '../model/types'
+import type { AssigneeReport, Compliance } from '../model/types'
 
 const t = messages.reports
 const c = t.col
 const num = cn(cellClass, 'num text-right')
+
+function PercentCell({ compliance }: { compliance: Compliance }) {
+  const note = noDueNote(compliance)
+  return (
+    <td className={num}>
+      {formatPercent(compliance.percent)}
+      {note && <span className="block text-sm text-ink-faint">{note}</span>}
+    </td>
+  )
+}
 
 export function AssigneeTable({ assignees }: { assignees: AssigneeReport[] }) {
   return (
@@ -38,8 +48,8 @@ export function AssigneeTable({ assignees }: { assignees: AssigneeReport[] }) {
             <td className={num}>{formatNumber(s.counts.total)}</td>
             <td className={num}>{formatNumber(s.counts.done)}</td>
             <td className={num}>{formatNumber(a.creditedStoryPoints)}</td>
-            <td className={num}>{formatPercent(s.compliance.percent)}</td>
-            <td className={num}>{formatPercent(s.originalCompliance.percent)}</td>
+            <PercentCell compliance={s.compliance} />
+            <PercentCell compliance={s.originalCompliance} />
             <td className={num}>{formatNumber(s.extensions)}</td>
             <td className={num}>{formatMinutesAsHours(s.hours.estimatedMinutes)}</td>
             <td className={num}>{formatMinutesAsHours(s.hours.actualMinutes)}</td>

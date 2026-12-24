@@ -2,7 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { projectKeys, type Board } from '@/features/projects'
-import { taskKeys, type Task } from '@/features/tasks'
+import { afterTaskMove, taskKeys, type Task } from '@/features/tasks'
 import { wsUrl } from '@/shared/api/http'
 
 import { kanbanApi } from '../api/kanbanApi'
@@ -23,6 +23,7 @@ export function backoffDelay(attempt: number): number {
 export function applyBoardEvent(qc: QueryClient, projectId: string, e: BoardEvent): void {
   const key = taskKeys.board(projectId)
   invalidateStaleDetail(qc, e)
+  afterTaskMove(qc, projectId)
   if (
     e.type === 'task.moved' &&
     e.taskId &&
@@ -65,6 +66,8 @@ interface SocketState {
   status: SocketStatus
   /** id người đang mở bảng này (gồm cả mình). */
   presence: string[]
+  /** Họ tên máy chủ gửi kèm; người nào máy chủ không đọc được tên thì không có ở đây. */
+  presenceNames: ReadonlyMap<string, string>
 }
 
 /**
@@ -73,7 +76,11 @@ interface SocketState {
  */
 export function useProjectSocket(projectId: string): SocketState {
   const qc = useQueryClient()
-  const [state, setState] = useState<SocketState>({ status: 'connecting', presence: [] })
+  const [state, setState] = useState<SocketState>({
+    status: 'connecting',
+    presence: [],
+    presenceNames: new Map(),
+  })
 
   useEffect(() => {
     let disposed = false
@@ -105,7 +112,12 @@ export function useProjectSocket(projectId: string): SocketState {
       ws.onmessage = (msg: MessageEvent<string>) => {
         const e = parseEvent(msg.data)
         if (!e) return
-        if (e.type === 'presence') setState((s) => ({ ...s, presence: e.userIds ?? [] }))
+        if (e.type === 'presence')
+          setState((s) => ({
+            ...s,
+            presence: e.userIds ?? [],
+            presenceNames: new Map(e.users?.map((u) => [u.id, u.name])),
+          }))
         else applyBoardEvent(qc, projectId, e)
       }
       ws.onclose = () => {

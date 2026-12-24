@@ -1009,3 +1009,40 @@ describe('Validation và hộp xác nhận (chốt 16/12/2026)', () => {
     expect(cap.bodies).toHaveLength(1)
   })
 })
+
+describe('Chỗ dễ lúng túng ở màn Nhân sự (24/12, L3 và SUS)', () => {
+  it('tài khoản Chờ kích hoạt: mục Khóa bị khóa kèm lý do, bấm không mở hộp thoại', async () => {
+    const user = userEvent.setup()
+    mockAdminApi()
+    setup('/admin/users', 'admin')
+    const menu = await openMenu(user, 'Trần Bình')
+    const lock = menu.getByRole('menuitem', { name: 'Khóa' })
+    expect(lock).toHaveAttribute('aria-disabled', 'true')
+    expect(lock).toHaveAccessibleDescription(
+      'Tài khoản chưa kích hoạt nên chưa đăng nhập được, không cần khóa.',
+    )
+    await user.click(lock)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('tạo tài khoản rồi gắn kỹ năng ngay, không phải tìm trong menu', async () => {
+    const user = userEvent.setup()
+    const cap = mockAdminApi()
+    setup('/admin/users')
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Thêm nhân sự' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Thêm nhân sự' }))
+    await user.type(dialog.getByLabelText('Email'), 'an@worktrack.local')
+    await user.type(dialog.getByLabelText('Họ tên'), 'Nguyễn Văn An')
+    await user.click(dialog.getByRole('button', { name: 'Tạo và gắn kỹ năng' }))
+    const skills = within(
+      await screen.findByRole('dialog', {
+        name: messages.admin.skillForm.title('Nguyễn Văn An'),
+      }),
+    )
+    await user.click(skills.getByRole('button', { name: messages.admin.skillForm.save }))
+    await waitFor(() => {
+      expect(cap.bodies.map((b) => b.path)).toEqual(['/users', '/users/u-new/skills'])
+    })
+  })
+})

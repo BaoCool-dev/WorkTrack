@@ -179,6 +179,18 @@ func TestTaskRepo_ServiceFlow_CF06(t *testing.T) {
 	if err != nil || len(ls) != 1 || ls[0].TaskCount != 1 {
 		t.Fatalf("danh mục nhãn: %+v %v", ls, err)
 	}
+	// T1: Admin không vào dự án nào nhưng quản lý danh mục, nên thấy đúng số việc đang chặn xóa.
+	var attached int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM task_label WHERE label_id = $1`, lb.ID).Scan(&attached); err != nil {
+		t.Fatal(err)
+	}
+	if ls, err := labels.List(ctx, admin); err != nil || attached != 1 || len(ls) != 1 || ls[0].TaskCount != attached {
+		t.Fatalf("Admin đếm nhãn: %+v %v, SQL = %d", ls, err, attached)
+	}
+	// Người ngoài dự án vẫn chỉ đếm trong phạm vi của mình.
+	if ls, err := labels.List(ctx, out); err != nil || len(ls) != 1 || ls[0].TaskCount != 0 {
+		t.Fatalf("người ngoài đếm nhãn: %+v %v", ls, err)
+	}
 	if _, err := tasks.Update(ctx, mgr, tk3.ID, task.Input{Title: "Có nhãn"}); err != nil {
 		t.Fatal(err)
 	}

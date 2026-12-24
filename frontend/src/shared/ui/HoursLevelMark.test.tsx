@@ -19,3 +19,9 @@ describe('HoursLevelMark', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 })
+
+// L9: lệch âm nhiều (thực tế ít hơn dự kiến) vẫn ở mức này nên chữ chỉ được nói "không vượt".
+it('mức ok ghi "Không vượt định mức", không khẳng định giờ khớp định mức', () => {
+  render(<HoursLevelMark level="ok" labelled showText />)
+  expect(screen.getByText('Không vượt định mức')).toBeInTheDocument()
+})

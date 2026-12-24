@@ -34,8 +34,11 @@ export function EmptyState({
         aria-hidden
         className={tone === 'error' ? 'text-bad' : 'text-ink-faint'}
       />
-      <h2 className="text-base font-semibold text-ink">{title}</h2>
-      {description && <div className="max-w-65 text-sm text-ink-muted">{description}</div>}
+      <h2 className="text-base font-semibold text-balance text-ink">{title}</h2>
+      {/* text-balance: chia đều các dòng, không để lẻ một chữ ở dòng cuối; khung hẹp thì tự co theo khung. */}
+      {description && (
+        <div className="max-w-100 text-sm text-balance text-ink-muted">{description}</div>
+      )}
       {actions && <div className="mt-2 flex gap-2">{actions}</div>}
     </section>
   )

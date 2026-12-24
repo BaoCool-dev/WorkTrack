@@ -11,6 +11,8 @@ export interface ToastApi {
   show: (message: string, action?: ToastAction) => void
   /** Thông báo bị chặn/thất bại một dòng (nền `bad`, icon cảnh báo), tự ẩn sau 3 giây. */
   error: (message: string) => void
+  /** Bỏ mọi thông báo đang hiện (đổi người dùng: chữ và nút trong đó là của người cũ). */
+  clear: () => void
 }
 
 export const ToastContext = createContext<ToastApi | null>(null)

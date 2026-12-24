@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { REPORTS_QUERY_KEY } from '@/shared/api/queryKeys'
 import type { ReportPeriod } from '../model/types'
 import { reportsApi } from './reportsApi'
 
@@ -6,7 +7,7 @@ const NO_PERIOD: ReportPeriod = { from: '', to: '' }
 
 // Khoảng ngày nằm SAU id trong key: invalidate theo reportKeys.project(id) vẫn trúng mọi khoảng.
 export const reportKeys = {
-  all: ['reports'] as const,
+  all: REPORTS_QUERY_KEY,
   project: (id: string) => [...reportKeys.all, 'project', id] as const,
   projectPeriod: (id: string, p: ReportPeriod) => [...reportKeys.project(id), p] as const,
   company: () => [...reportKeys.all, 'company'] as const,

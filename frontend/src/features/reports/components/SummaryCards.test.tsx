@@ -14,6 +14,21 @@ describe('SummaryCards — tỷ lệ tuân thủ', () => {
     expect(screen.getByText('60%')).toBeInTheDocument()
   })
 
+  it('0% chỉ vì việc xong không đặt hạn: chú thích ngay cạnh số (L9)', () => {
+    const { rerender } = render(
+      <SummaryCards
+        summary={makeSummary({ compliance: { onTime: 0, late: 0, noDue: 1, percent: 0 } })}
+      />,
+    )
+    expect(screen.getByText('việc xong đều không đặt hạn')).toBeInTheDocument()
+    rerender(
+      <SummaryCards
+        summary={makeSummary({ compliance: { onTime: 0, late: 1, noDue: 1, percent: 0 } })}
+      />,
+    )
+    expect(screen.queryByText('việc xong đều không đặt hạn')).not.toBeInTheDocument()
+  })
+
   it('hiện "—" khi chưa có việc Done', () => {
     render(
       <SummaryCards

@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { projectKeys } from '@/features/projects'
+import { REPORTS_QUERY_KEY, TASKS_QUERY_KEY } from '@/shared/api/queryKeys'
 import {
   COMMENT_PAGE_SIZE,
   TIME_LOG_PAGE_SIZE,
@@ -20,7 +21,7 @@ import { labelToneMap } from '../model/labelTones'
 import { tasksApi, type MyTaskListParams, type TaskListParams } from './tasksApi'
 
 export const taskKeys = {
-  all: ['tasks'] as const,
+  all: TASKS_QUERY_KEY,
   project: (projectId: string) => [...taskKeys.all, 'project', projectId] as const,
   list: (projectId: string, p: TaskListParams) => [...taskKeys.project(projectId), p] as const,
   /** Thẻ trên bảng Kanban — nằm dưới project(...) để mọi lần ghi công việc cũng làm mới bảng. */
@@ -50,6 +51,22 @@ export function afterTaskWrite(qc: QueryClient, task: Task) {
   void qc.invalidateQueries({ queryKey: taskKeys.mine() })
   void qc.invalidateQueries({ queryKey: projectKeys.board(task.projectId) })
   void qc.invalidateQueries({ queryKey: taskKeys.labels })
+  void qc.invalidateQueries({ queryKey: REPORTS_QUERY_KEY })
+}
+
+/**
+ * Sau khi một thẻ đổi cột (tự kéo hoặc người khác kéo): danh sách việc, việc của tôi và báo cáo đã
+ * xem trước đó thành cũ. Bảng Kanban đã được dời thẻ tại chỗ nên không tải lại; báo cáo chỉ đánh
+ * dấu cũ để mỗi lần kéo không gọi thêm API (sidebar luôn hiện giờ tuần này).
+ */
+export function afterTaskMove(qc: QueryClient, projectId: string) {
+  const board = taskKeys.board(projectId)
+  void qc.invalidateQueries({
+    queryKey: taskKeys.project(projectId),
+    predicate: (q) => q.queryKey[board.length - 1] !== board.at(-1),
+  })
+  void qc.invalidateQueries({ queryKey: taskKeys.mine() })
+  void qc.invalidateQueries({ queryKey: REPORTS_QUERY_KEY, refetchType: 'none' })
 }
 
 export function useProjectTasks(projectId: string, params: TaskListParams) {
@@ -62,6 +79,16 @@ export function useProjectTasks(projectId: string, params: TaskListParams) {
 
 export function useTask(id: string, enabled = true) {
   return useQuery({ queryKey: taskKeys.detail(id), queryFn: () => tasksApi.get(id), enabled })
+}
+
+/** Tải thẳng từ server, không dùng cache — để kiểm tra việc có bị đổi trước khi ghi đè (L1). */
+export function useFetchLatestTask() {
+  const qc = useQueryClient()
+  return async (id: string) => {
+    const latest = await tasksApi.get(id)
+    qc.setQueryData(taskKeys.detail(id), latest)
+    return latest
+  }
 }
 
 export function useCreateTask(projectId: string) {
@@ -189,8 +216,17 @@ export function useUpdateSettings() {
 }
 
 // ---- CF-07: công việc con ----
-// Con không phát sự kiện realtime và không lên bảng Kanban (decisions.md C) — sau mỗi thao tác
-// chỉ cần làm mới danh sách con của cha.
+// Con không phát sự kiện realtime và không lên bảng Kanban (decisions.md C), nhưng thẻ của cha
+// hiện "x/y con" nên phải làm mới cả cha lẫn danh sách con.
+
+function afterSubtaskWrite(qc: QueryClient, parent: Task) {
+  // exact: bình luận, giờ, lịch sử nghiệm thu của cha không đổi theo việc con.
+  void qc.invalidateQueries({ queryKey: taskKeys.detail(parent.id), exact: true })
+  void qc.invalidateQueries({ queryKey: taskKeys.project(parent.projectId) })
+  void qc.invalidateQueries({ queryKey: taskKeys.mine() })
+  void qc.invalidateQueries({ queryKey: REPORTS_QUERY_KEY })
+  return qc.invalidateQueries({ queryKey: taskKeys.subtasks(parent.id) })
+}
 
 export function useSubtasks(parentId: string, enabled = true) {
   return useQuery({
@@ -200,28 +236,32 @@ export function useSubtasks(parentId: string, enabled = true) {
   })
 }
 
-export function useCreateSubtask(parentId: string) {
+export function useCreateSubtask(parent: Task) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: SubtaskInput) => tasksApi.createSubtask(parentId, body),
-    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.subtasks(parentId) }),
+    mutationFn: (body: SubtaskInput) => tasksApi.createSubtask(parent.id, body),
+    onSuccess: () => afterSubtaskWrite(qc, parent),
   })
 }
 
-export function useMoveSubtask(parentId: string) {
+export function useMoveSubtask(parent: Task) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, columnId }: { id: string; columnId: string }) =>
       tasksApi.moveSubtask(id, columnId),
-    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.subtasks(parentId) }),
+    onSuccess: (_data, { id }) => {
+      // Mốc hoàn thành đổi thì khóa Log giờ 24 giờ của việc con cũng đổi.
+      void qc.invalidateQueries({ queryKey: taskKeys.timeLogWindow(id) })
+      return afterSubtaskWrite(qc, parent)
+    },
   })
 }
 
-export function useDeleteSubtask(parentId: string) {
+export function useDeleteSubtask(parent: Task) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => tasksApi.deleteSubtask(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: taskKeys.subtasks(parentId) }),
+    onSuccess: () => afterSubtaskWrite(qc, parent),
   })
 }
 
@@ -257,7 +297,8 @@ export function useCreateComment(taskId: string) {
 
 /**
  * Sau khi ghi/xóa log: giờ thực tế đổi ở chính việc, ở việc cha (giờ con cộng lên cha),
- * ở danh sách con, danh sách công việc và thẻ trên bảng Kanban.
+ * ở danh sách con, danh sách công việc và thẻ trên bảng Kanban, và ở mọi báo cáo
+ * (gồm "Giờ của tôi tuần này" ở sidebar).
  * detail(...) bao cả lịch sử log nên chỉ cần làm mới theo tiền tố.
  */
 function afterTimeLogWrite(qc: QueryClient, task: Task) {
@@ -268,6 +309,7 @@ function afterTimeLogWrite(qc: QueryClient, task: Task) {
   void qc.invalidateQueries({ queryKey: taskKeys.project(task.projectId) })
   void qc.invalidateQueries({ queryKey: taskKeys.mine() })
   void qc.invalidateQueries({ queryKey: projectKeys.board(task.projectId) })
+  void qc.invalidateQueries({ queryKey: REPORTS_QUERY_KEY })
 }
 
 export function useTimeLogs(taskId: string, page: number) {
