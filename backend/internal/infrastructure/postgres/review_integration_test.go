@@ -6,6 +6,8 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/application/kanban"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/domain"
 	"github.com/BaoCool-dev/WorkTrack/backend/internal/infrastructure/realtime"
@@ -32,10 +34,8 @@ func TestReviewRepo_RejectThenApprove_CF09(t *testing.T) {
 	if got.ColumnID != e.cols["Đang làm"] {
 		t.Fatalf("Từ chối → cột %v, want In Progress", got.ColumnID)
 	}
-	var notes int
-	if err := e.db.QueryRow(ctx, `SELECT count(*) FROM notification WHERE task_id = $1 AND type = $2 AND user_id = $3`,
-		tk.ID, string(domain.NotificationReviewRejected), e.mem.UserID).Scan(&notes); err != nil || notes != 1 {
-		t.Fatalf("thông báo từ chối = %d %v, want 1", notes, err)
+	if n := countNotes(t, e, tk.ID, domain.NotificationReviewRejected); n != 1 {
+		t.Fatalf("thông báo từ chối = %d, want 1", n)
 	}
 
 	// Không ở cột Chờ nghiệm thu → không được Duyệt.
@@ -53,6 +53,10 @@ func TestReviewRepo_RejectThenApprove_CF09(t *testing.T) {
 	}
 	if done.ColumnID != e.cols["Hoàn thành"] {
 		t.Fatalf("Duyệt → cột %v, want Done", done.ColumnID)
+	}
+
+	if n := countNotes(t, e, tk.ID, domain.NotificationReviewApproved); n != 1 {
+		t.Fatalf("thông báo được duyệt = %d, want 1", n)
 	}
 
 	hist, err := svc.Reviews(ctx, e.mem, tk.ID)
@@ -75,5 +79,70 @@ func TestReviewRepo_RejectThenApprove_CF09(t *testing.T) {
 	err = NewProjectRepo(e.db).DeleteColumn(ctx, e.p.ID, e.cols["Chờ nghiệm thu"])
 	if !errors.Is(err, domain.ErrColumnHasReviews) {
 		t.Fatalf("xóa cột có lịch sử nghiệm thu = %v, want ErrColumnHasReviews", err)
+	}
+}
+
+// countNotes đếm thông báo một loại mà người nhận việc (e.mem) có về một công việc.
+func countNotes(t *testing.T, e *kanbanEnv, taskID uuid.UUID, ty domain.NotificationType) int {
+	t.Helper()
+	var n int
+	if err := e.db.QueryRow(t.Context(),
+		`SELECT count(*) FROM notification WHERE task_id = $1 AND type = $2 AND user_id = $3`,
+		taskID, string(ty), e.mem.UserID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// T2: migration nới loại thông báo chạy lên, xuống, lên lại được khi đã có dữ liệu loại mới.
+func TestMigration_NotificationReviewApproved_UpDownUp_CF09(t *testing.T) {
+	const file = "20261224080500_notification_review_approved.sql"
+	e := newKanbanEnv(t) // đã chạy Up của mọi migration
+	ctx := t.Context()
+	tk := e.newTask(t, "Đã duyệt")
+	insert := func(ty string) error {
+		_, err := e.db.Exec(ctx, `INSERT INTO notification (user_id, type, task_id, actor_id)
+			VALUES ($1, $2, $3, $4)`, e.mem.UserID, ty, tk.ID, e.mgr.UserID)
+		return err
+	}
+	run := func(name, sql string) {
+		t.Helper()
+		tx, err := e.db.Begin(ctx) // goose chạy mỗi migration trong một transaction
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(ctx) }()
+		if _, err := tx.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, ty := range []string{"review_approved", "review_rejected", "task_commented"} {
+		if err := insert(ty); err != nil {
+			t.Fatalf("Up phải nhận %s: %v", ty, err)
+		}
+	}
+	if err := insert("khac"); err == nil {
+		t.Fatal("loại lạ vẫn phải bị chặn")
+	}
+
+	run("Down", readMigrationDown(t, file))
+	if n := countNotes(t, e, tk.ID, domain.NotificationReviewApproved); n != 0 {
+		t.Fatalf("sau Down còn %d thông báo loại mới", n)
+	}
+	for _, ty := range []domain.NotificationType{domain.NotificationReviewRejected, domain.NotificationTaskCommented} {
+		if n := countNotes(t, e, tk.ID, ty); n != 1 {
+			t.Fatalf("Down làm mất thông báo %s: còn %d", ty, n)
+		}
+	}
+	if err := insert("review_approved"); err == nil {
+		t.Fatal("sau Down loại mới phải bị chặn")
+	}
+
+	run("Up lại", readMigrationUp(t, file))
+	if err := insert("review_approved"); err != nil {
+		t.Fatalf("Up lại phải nhận loại mới: %v", err)
 	}
 }

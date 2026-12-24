@@ -1,5 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Bell, BellOff, MessageSquare, Undo2, UserRoundCheck, type LucideIcon } from 'lucide-react'
+import {
+  Bell,
+  BellOff,
+  CircleCheck,
+  MessageSquare,
+  Undo2,
+  UserRoundCheck,
+  type LucideIcon,
+} from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError } from '@/shared/api/http'
 import { cn } from '@/shared/lib/cn'
@@ -8,19 +16,21 @@ import { messages } from '@/shared/lib/messages'
 import { TaskDetailById, taskKeys } from '@/features/tasks'
 import { EmptyState, ErrorState, Skeleton, useToast } from '@/shared/ui'
 import { useMarkAllRead, useMarkRead, useNotifications, useUnreadCount } from '../api/queries'
-import type { AppNotification, NotificationType } from '../model/types'
+import { notificationKind, type AppNotification, type NotificationType } from '../model/types'
 
 const n = messages.notifications
 
-const TYPE_ICON: Record<NotificationType, LucideIcon> = {
+const TYPE_ICON: Record<NotificationType | 'other', LucideIcon> = {
   task_assigned: UserRoundCheck,
   task_commented: MessageSquare,
   review_rejected: Undo2,
+  review_approved: CircleCheck,
+  other: Bell,
 }
 
 /** Câu đầy đủ cho trình đọc màn hình, dựng từ loại + người làm + tên việc; server chỉ gửi dữ liệu, không gửi câu. */
 function describe(item: AppNotification): string {
-  return n.text[item.type](item.actor?.name ?? n.someone, item.task.name)
+  return n.text[notificationKind(item.type)](item.actor?.name ?? n.someone, item.task.name)
 }
 
 /**
@@ -197,7 +207,8 @@ function NotificationRow({
 }) {
   const markRead = useMarkRead()
   const text = describe(item)
-  const Icon = TYPE_ICON[item.type]
+  const kind = notificationKind(item.type)
+  const Icon = TYPE_ICON[kind]
   return (
     <li className="border-b border-line last:border-b-0">
       <button
@@ -220,13 +231,13 @@ function NotificationRow({
           </span>
           {/* Chỉ tên người được co lại và cắt "…"; hành động và thời gian luôn hiện đủ. */}
           <span className="flex min-w-0 text-sm whitespace-pre text-ink-muted">
-            {item.type === 'task_commented' && (
+            {kind === 'task_commented' && (
               <>
                 <span className="truncate">{item.actor?.name ?? n.someone}</span>
                 <span className="shrink-0"> </span>
               </>
             )}
-            <span className="shrink-0">{n.short[item.type]} · </span>
+            <span className="shrink-0">{n.short[kind]} · </span>
             <time
               dateTime={item.createdAt}
               title={formatTimestampFull(item.createdAt)}

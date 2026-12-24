@@ -10,7 +10,7 @@
 
 | Tầng | File | Nội dung |
 |---|---|---|
-| Domain | `internal/domain/collab.go` | `CheckSubtaskActor`, `CheckSubtaskParent`, `NormalizeComment` (1–2000 ký tự), `CanComment`, `NotificationType` (`task_assigned`, `task_commented`, `review_rejected`), `NotificationRecipients` (bỏ trùng, bỏ người thao tác), `AssignmentRecipient`, `NotificationExcerpt` (200 ký tự) |
+| Domain | `internal/domain/collab.go` | `CheckSubtaskActor`, `CheckSubtaskParent`, `NormalizeComment` (1–2000 ký tự), `CanComment`, `NotificationType` (`task_assigned`, `task_commented`, `review_rejected`, `review_approved`), `NotificationRecipients` (bỏ trùng, bỏ người thao tác), `AssignmentRecipient`, `NotificationExcerpt` (200 ký tự) |
 | Application | `internal/application/subtask/service.go` | `List`, `Create`, `Move` (**không qua luật chuyển**), `Delete`, `lockChildAndCheck`, `lockTask` |
 | Application | `internal/application/comment/service.go` | `List`, `Create` (+ ghi thông báo trong cùng transaction), `currentAssignee` |
 | Application | `internal/application/notification/service.go` | `List`, `UnreadCount`, `MarkRead`, `MarkAllRead` (chỉ của chính mình) |

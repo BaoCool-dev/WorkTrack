@@ -1021,18 +1021,23 @@ export const messages = {
     retry: 'Thử lại',
     emptyTitle: 'Chưa có thông báo',
     emptyHint:
-      'Bạn sẽ nhận thông báo khi được giao việc, có bình luận mới hoặc bị từ chối nghiệm thu.',
+      'Bạn sẽ nhận thông báo khi được giao việc, có bình luận mới, được nghiệm thu hoặc bị từ chối nghiệm thu.',
     someone: 'Ai đó',
     text: {
       task_assigned: (actor: string, task: string) => `${actor} đã giao cho bạn công việc ${task}`,
       task_commented: (actor: string, task: string) => `${actor} đã bình luận trong ${task}`,
       review_rejected: (actor: string, task: string) =>
         `${actor} đã từ chối nghiệm thu công việc ${task}`,
+      review_approved: (actor: string, task: string) => `${actor} đã nghiệm thu công việc ${task}`,
+      // Loại mà bản web này chưa biết: câu chung, vẫn bấm vào xem việc được.
+      other: (_actor: string, task: string) => `Có cập nhật mới ở công việc ${task}`,
     },
     /** Dòng thứ hai của thông báo. Bình luận ghép sau tên người nên tách riêng để cắt được tên dài. */
     short: {
       task_assigned: 'Được giao cho bạn',
       review_rejected: 'Bị từ chối nghiệm thu',
+      review_approved: 'Đã được nghiệm thu',
+      other: 'Có cập nhật mới',
       task_commented: 'đã bình luận',
     },
   },

@@ -124,8 +124,11 @@ func TestApprove_ManagerMovesToDoneAndRecords_CF09(t *testing.T) {
 	if len(e.st.history) != 1 || e.st.history[0].ToColumnID != e.done {
 		t.Fatalf("move history = %+v", e.st.history)
 	}
-	if len(e.rs.notes) != 0 {
-		t.Fatalf("approve must not notify, got %+v", e.rs.notes)
+	// T2: người nhận việc được báo việc đã duyệt.
+	if len(e.rs.notes) != 1 || e.rs.notes[0].Type != domain.NotificationReviewApproved ||
+		len(e.rs.notes[0].UserIDs) != 1 || e.rs.notes[0].UserIDs[0] != e.member.UserID ||
+		e.rs.notes[0].TaskID != tk.ID || e.rs.notes[0].ActorID != e.mgr.UserID || e.rs.notes[0].Message != "" {
+		t.Fatalf("notes = %+v", e.rs.notes)
 	}
 	if len(e.pub.events) != 1 || e.pub.events[0].Type != domain.EventTaskMoved ||
 		e.pub.events[0].FromColumnID != e.review || e.pub.events[0].ToColumnID != e.done {
@@ -387,6 +390,32 @@ func TestReject_NotificationRecipients_CF09(t *testing.T) {
 			t.Fatalf("notes = %+v reviews = %+v", e.rs.notes, e.rs.reviews)
 		}
 	})
+}
+
+// T2: Manager tự duyệt việc mình nhận và mình tạo thì không tự báo cho mình.
+func TestApprove_SelfAssigned_NoNotification_CF09(t *testing.T) {
+	e := setupReview(t)
+	tk := e.add(e.review, &e.mgr)
+	tk.CreatedBy = e.mgr.UserID
+	e.st.tasks[tk.ID] = tk
+	if _, err := e.approve(e.mgr, tk); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.rs.notes) != 0 || len(e.rs.reviews) != 1 {
+		t.Fatalf("notes = %+v reviews = %+v", e.rs.notes, e.rs.reviews)
+	}
+}
+
+// T2: ghi thông báo lỗi thì cả lần duyệt phải hủy (cùng giao dịch), không để việc xong mà thiếu thông báo.
+func TestApprove_NotificationFailure_RollsBack_CF09(t *testing.T) {
+	e := setupReview(t)
+	tk := e.addReview()
+	e.rs.failNote = true
+	_, err := e.approve(e.mgr, tk)
+	expectErr(t, err, errBoom)
+	if e.st.tasks[tk.ID].ColumnID != e.review || len(e.rs.reviews) != 0 || len(e.pub.events) != 0 {
+		t.Fatal("việc phải còn ở cột chờ nghiệm thu và chưa ghi nghiệm thu")
+	}
 }
 
 // Biên WIP: người nhận đã đầy WIP (2/2). Từ chối (in_progress → in_progress) và Duyệt (→ done) không làm

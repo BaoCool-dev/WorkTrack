@@ -126,6 +126,46 @@ describe('Chuông thông báo (CF-07)', () => {
     ).not.toHaveClass('bg-accent-subtle')
   })
 
+  it('việc được duyệt: dòng "Đã được nghiệm thu", biểu tượng khác bị từ chối, bấm vào mở chi tiết (T2, CF-09)', async () => {
+    mockBell(1, [
+      makeNotification({ type: 'review_approved' }),
+      makeNotification({ id: 'n-2', type: 'review_rejected', read: true }),
+    ])
+    mockTask()
+    server.use(mock.post(`${BASE}/:id/read`, () => new HttpResponse(null, { status: 204 })))
+    const { user, panel } = await openBell(n.bellUnread('1'))
+    const [approved, rejected] = await within(panel).findAllByRole('listitem')
+    expect(approved).toHaveTextContent('Đã được nghiệm thu · ')
+    const icon = (el?: HTMLElement) => el?.querySelector('svg')?.innerHTML
+    expect(icon(approved)).toBeTruthy()
+    expect(icon(approved)).not.toBe(icon(rejected))
+    await user.click(
+      within(panel).getByRole('button', {
+        name: n.openUnread('Trần Bình đã nghiệm thu công việc Thiết kế API đăng nhập'),
+      }),
+    )
+    expect(await screen.findByText('Mô tả của việc t-1')).toBeInTheDocument()
+  })
+
+  it('loại thông báo lạ: hiện câu chung, các dòng khác và việc bấm mở vẫn chạy (T2)', async () => {
+    mockBell(0, [
+      makeNotification({ type: 'loai_moi_sau_nay', read: true }),
+      makeNotification({ id: 'n-2', read: true, task: { id: 't-2', name: 'Việc khác' } }),
+    ])
+    mockTask()
+    const { user, panel } = await openBell(n.bell)
+    const items = await within(panel).findAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]).toHaveTextContent('Có cập nhật mới · ')
+    expect(items[1]).toHaveTextContent('Được giao cho bạn · ')
+    await user.click(
+      within(panel).getByRole('button', {
+        name: n.openTask('Có cập nhật mới ở công việc Thiết kế API đăng nhập'),
+      }),
+    )
+    expect(await screen.findByText('Mô tả của việc t-1')).toBeInTheDocument()
+  })
+
   it('bấm thông báo bình luận: chi tiết công việc hiện bình luận đó', async () => {
     mockBell(0, [makeNotification({ type: 'task_commented', message: 'Nhớ thêm…', read: true })])
     mockTask()
