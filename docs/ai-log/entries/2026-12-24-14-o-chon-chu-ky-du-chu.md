@@ -26,7 +26,7 @@ Phần của plan (kế hoạch đã duyệt): Phần 11. Ô chọn chu kỳ ở
 - `ProjectReport.test.tsx`: 1 ca tên dài.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Lỗi do AI tìm ra khi rà soát, theo yêu cầu rà soát của tôi. Tôi duyệt kế hoạch sửa. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

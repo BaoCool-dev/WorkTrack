@@ -25,7 +25,7 @@ Phần của plan (kế hoạch đã duyệt): Phần 2. Hình người đang xe
 - `KanbanBoard.test.tsx`: 1 test (viết trước, đỏ) gồm CEO, Manager, thành viên và một người không tra được tên.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi phát hiện hình đại diện hiện chữ CG khó hiểu và hỏi lại, từ đó tìm ra lỗi. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

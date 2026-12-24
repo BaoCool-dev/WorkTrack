@@ -25,7 +25,7 @@ Phần của plan (kế hoạch đã duyệt): Phần 10. Trang của tôi (`fea
 - `HomeView.test.tsx`: 3 ca (Member, Manager, CEO), gồm đếm số lần gọi API việc đang làm.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi phát hiện vị trí Bắt đầu nhanh của Thành viên khác các vai trò khác. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

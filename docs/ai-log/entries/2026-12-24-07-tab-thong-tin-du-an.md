@@ -26,7 +26,7 @@ Phần của plan (kế hoạch đã duyệt): Phần 4. Tab Thông tin dự án
 - Test: nút có ở tab Thông tin, không có ở Kanban; người chỉ xem không thấy (ca có sẵn); chưa có mô tả. Ca "dự án đã hoàn thành: tab … khóa cấu hình" đổi kỳ vọng nút theo plan.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi góp ý bố cục chưa ổn và nút Sửa thông tin không nên hiện ở Kanban. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

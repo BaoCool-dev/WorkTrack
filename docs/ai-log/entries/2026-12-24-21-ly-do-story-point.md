@@ -26,7 +26,7 @@ Phần của plan (kế hoạch đã duyệt): PHẦN 6. Thêm trường lý do 
 - Tài liệu: `docs/review/10-tro-ly-ai.md`, `docs/testing/manual-test-guide.md`, skill `gemini-ai`, một dòng mục C ở `docs/decisions.md`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi đề xuất AI giải thích vì sao chọn số Story Point và duyệt mở backend cho việc này. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

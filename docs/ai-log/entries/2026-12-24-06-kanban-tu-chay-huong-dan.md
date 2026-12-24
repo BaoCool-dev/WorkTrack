@@ -28,7 +28,7 @@ Phần của plan (kế hoạch đã duyệt): Phần 3. Hướng dẫn.
 - `docs/decisions.md` mục C: 1 dòng về trường hợp đang mở hộp thoại.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi góp ý tên nút khó hiểu và yêu cầu hướng dẫn tự chạy cho người dùng mới. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

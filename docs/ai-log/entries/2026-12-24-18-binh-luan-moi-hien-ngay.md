@@ -23,7 +23,7 @@ Phần của plan (kế hoạch đã duyệt): PHẦN 3. Việc có trên 20 bì
 - `CommentsSection`: gửi xong thì nhảy tới trang cuối và cuộn tới bình luận vừa gửi. Danh sách cũ vẫn hiện trong lúc tải, không nháy khung chờ.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Lỗi do AI tìm ra khi rà soát, theo yêu cầu rà soát của tôi. Tôi duyệt kế hoạch sửa. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

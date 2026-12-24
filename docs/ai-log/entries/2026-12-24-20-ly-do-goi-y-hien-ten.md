@@ -25,7 +25,7 @@ Phần của plan (kế hoạch đã duyệt): PHẦN 5. Sau khi nhận kết qu
 - Cập nhật `docs/review/10-tro-ly-ai.md`.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi duyệt mở backend để sửa lỗi này. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

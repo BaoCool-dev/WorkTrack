@@ -27,7 +27,7 @@ Phần của plan (kế hoạch đã duyệt): PHẦN 4. Sửa các câu chữ d
 - Câu chữ từ backend ("Manager", "Cần làm") chưa sửa vì backend chỉ mở cho phần 5 và 6.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Lỗi do AI tìm ra khi rà soát, theo yêu cầu rà soát của tôi. Tôi duyệt kế hoạch sửa. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

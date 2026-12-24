@@ -23,7 +23,7 @@ Phần của plan (kế hoạch đã duyệt): Phần 1. Trang đăng nhập.
 - `frontend/src/shared/lib/messages.ts`: đổi `forgotPassword` và `noAccount` đúng câu trong plan. Không đổi bố cục.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi thấy câu trợ giúp bị xuống dòng trông không đẹp và yêu cầu sửa. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

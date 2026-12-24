@@ -26,7 +26,7 @@ Phần của plan (kế hoạch đã duyệt): Phần 9. Bảng thông báo (`No
 - Test: 1 ca đủ 3 loại với giờ cố định, 1 ca bấm thông báo bình luận, 11 ca biên thời gian; ca từ chối nghiệm thu có sẵn vẫn giữ; ca XSS đổi theo nội dung mới.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi góp ý bảng thông báo rối, chọn chỉ hiện tiêu đề và nội dung ngắn, bấm vào mới xem chi tiết. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

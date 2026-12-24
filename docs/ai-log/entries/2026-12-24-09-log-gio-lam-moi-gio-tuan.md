@@ -25,7 +25,7 @@ Phần của plan (kế hoạch đã duyệt): Phần 6. Log giờ không làm m
 - `TimeLog.test.tsx`: 2 test (ghi giờ, xóa log), viết trước khi sửa.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Lỗi do AI tìm ra khi rà soát, theo yêu cầu rà soát của tôi. Tôi duyệt kế hoạch sửa. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

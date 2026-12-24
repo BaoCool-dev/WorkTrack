@@ -26,7 +26,7 @@ Phần của plan (kế hoạch đã duyệt): Phần 8. Việc con (`SubtasksSe
 - Test: 3 ca mới ở `TimeLog.test.tsx`; 1 ca ở `TaskCollab.test.tsx` đổi cách tìm tên người nhận từ chữ sang nhãn của hình.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi hỏi giờ của việc con có tính vào việc cha không, từ đó thống nhất thêm nút log giờ. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

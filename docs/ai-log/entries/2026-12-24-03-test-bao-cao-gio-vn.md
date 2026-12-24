@@ -24,7 +24,7 @@ Test tích hợp báo cáo phải lấy "hôm nay" theo giờ Việt Nam, để 
 - `backend/internal/infrastructure/postgres/report_integration_test.go`: đổi 1 dòng trong `TestReport_RepoAndService_CF10_CF11` theo đúng nội dung prompt đưa ra. Không sửa code chạy thật.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi thấy CI đỏ khi tạo PR, gửi log để tìm nguyên nhân và duyệt cách sửa test. Phần code do AI viết.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
