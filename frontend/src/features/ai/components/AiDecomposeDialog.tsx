@@ -184,27 +184,33 @@ export function AiDecomposeDialog({
         )}
         <AiElapsed ms={elapsedMs} />
         <p className="text-sm text-ink-muted">{t.previewNote}</p>
-        <FormAlert message={saveError} />
-        <div className="flex gap-2">
-          <AiButton
-            variant="primary"
-            onClick={() => void accept()}
-            disabled={saving || items.length === 0}
-          >
-            {t.accept}
-          </AiButton>
-          <AiButton
-            onClick={() => {
-              setEditing((v) => !v)
-            }}
-            disabled={saving}
-            aria-pressed={editing}
-          >
-            {t.edit}
-          </AiButton>
-          <AiButton variant="ghost" onClick={dismiss} disabled={saving}>
-            {t.dismiss}
-          </AiButton>
+        {/* Dính ở đáy phần cuộn: danh sách dài hay đang mở hướng dẫn vẫn thấy nút Chấp nhận (L8). */}
+        <div
+          data-sticky-actions
+          className="sticky bottom-0 -mx-3 -mb-3 flex flex-col gap-2 rounded-b-md border-t border-ai-border bg-ai-bg p-3"
+        >
+          <FormAlert message={saveError} />
+          <div className="flex gap-2">
+            <AiButton
+              variant="primary"
+              onClick={() => void accept()}
+              disabled={saving || items.length === 0}
+            >
+              {t.accept}
+            </AiButton>
+            <AiButton
+              onClick={() => {
+                setEditing((v) => !v)
+              }}
+              disabled={saving}
+              aria-pressed={editing}
+            >
+              {t.edit}
+            </AiButton>
+            <AiButton variant="ghost" onClick={dismiss} disabled={saving}>
+              {t.dismiss}
+            </AiButton>
+          </div>
         </div>
       </AiSuggestionBlock>
     )
@@ -277,6 +283,7 @@ export function AiDecomposeDialog({
       title={td.title}
       description={td.description}
       size="lg"
+      scrollBody
       body={
         <div className="flex flex-col gap-3">
           {guide.open && (

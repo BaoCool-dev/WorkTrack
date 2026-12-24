@@ -271,6 +271,16 @@ describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
     })
   })
 
+  it('có kết quả: hàng nút Chấp nhận luôn dính ở đáy phần cuộn (L8)', async () => {
+    mockProject()
+    mockDecompose()
+    const { dialog } = await runDecompose()
+    const accept = within(dialog).getByRole('button', { name: ai.accept })
+    expect(accept.closest('[data-sticky-actions]')).toHaveClass('sticky', 'bottom-0')
+    // Phần thân tự cuộn, hàng nút Đóng của hộp thoại đứng yên.
+    expect(dialog).toHaveClass('overflow-hidden')
+  })
+
   it('Sửa: đổi tên, mô tả, Story Point và bỏ một đề xuất trước khi chấp nhận', async () => {
     mockProject()
     mockDecompose()
