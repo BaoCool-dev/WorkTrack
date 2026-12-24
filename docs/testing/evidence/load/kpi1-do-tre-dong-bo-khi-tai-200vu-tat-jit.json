@@ -1,0 +1,343 @@
+{
+  "summary": {
+    "measuredAt": "2026-12-24T09:29:52.895Z",
+    "api": "https://172-197-220-54.sslip.io",
+    "project": "Cổng thông tin nội bộ",
+    "columns": [
+      "Tồn đọng",
+      "Cần làm"
+    ],
+    "runs": 40,
+    "endToEndMs": {
+      "min": 67.8,
+      "p50": 74.4,
+      "p95": 95.3,
+      "max": 108.3,
+      "mean": 76.9
+    },
+    "targetP95Ms": 2000,
+    "pass": true
+  },
+  "samples": [
+    {
+      "run": 1,
+      "to": "Cần làm",
+      "endToEndMs": 90.7,
+      "httpMs": 78.5,
+      "clientSpreadMs": 7.7,
+      "serverSentAt": "2026-12-24T09:29:46.035355674Z"
+    },
+    {
+      "run": 2,
+      "to": "Tồn đọng",
+      "endToEndMs": 71.9,
+      "httpMs": 62.2,
+      "clientSpreadMs": 6.8,
+      "serverSentAt": "2026-12-24T09:29:46.210547236Z"
+    },
+    {
+      "run": 3,
+      "to": "Cần làm",
+      "endToEndMs": 75.7,
+      "httpMs": 63.4,
+      "clientSpreadMs": 9.5,
+      "serverSentAt": "2026-12-24T09:29:46.385079824Z"
+    },
+    {
+      "run": 4,
+      "to": "Tồn đọng",
+      "endToEndMs": 71.9,
+      "httpMs": 60.2,
+      "clientSpreadMs": 6.2,
+      "serverSentAt": "2026-12-24T09:29:46.56021305Z"
+    },
+    {
+      "run": 5,
+      "to": "Cần làm",
+      "endToEndMs": 80.6,
+      "httpMs": 75,
+      "clientSpreadMs": 6.2,
+      "serverSentAt": "2026-12-24T09:29:46.738294171Z"
+    },
+    {
+      "run": 6,
+      "to": "Tồn đọng",
+      "endToEndMs": 76.7,
+      "httpMs": 69.6,
+      "clientSpreadMs": 3.7,
+      "serverSentAt": "2026-12-24T09:29:46.921351691Z"
+    },
+    {
+      "run": 7,
+      "to": "Cần làm",
+      "endToEndMs": 73.4,
+      "httpMs": 64.7,
+      "clientSpreadMs": 4.6,
+      "serverSentAt": "2026-12-24T09:29:47.096637351Z"
+    },
+    {
+      "run": 8,
+      "to": "Tồn đọng",
+      "endToEndMs": 86,
+      "httpMs": 77.2,
+      "clientSpreadMs": 8.4,
+      "serverSentAt": "2026-12-24T09:29:47.280730078Z"
+    },
+    {
+      "run": 9,
+      "to": "Cần làm",
+      "endToEndMs": 75.8,
+      "httpMs": 70.8,
+      "clientSpreadMs": 5.3,
+      "serverSentAt": "2026-12-24T09:29:47.459782931Z"
+    },
+    {
+      "run": 10,
+      "to": "Tồn đọng",
+      "endToEndMs": 69.6,
+      "httpMs": 61.6,
+      "clientSpreadMs": 6.5,
+      "serverSentAt": "2026-12-24T09:29:47.631288075Z"
+    },
+    {
+      "run": 11,
+      "to": "Cần làm",
+      "endToEndMs": 73.5,
+      "httpMs": 64.9,
+      "clientSpreadMs": 4.8,
+      "serverSentAt": "2026-12-24T09:29:47.806033267Z"
+    },
+    {
+      "run": 12,
+      "to": "Tồn đọng",
+      "endToEndMs": 75.9,
+      "httpMs": 65.2,
+      "clientSpreadMs": 9.4,
+      "serverSentAt": "2026-12-24T09:29:47.978755097Z"
+    },
+    {
+      "run": 13,
+      "to": "Cần làm",
+      "endToEndMs": 70,
+      "httpMs": 62,
+      "clientSpreadMs": 7,
+      "serverSentAt": "2026-12-24T09:29:48.152723508Z"
+    },
+    {
+      "run": 14,
+      "to": "Tồn đọng",
+      "endToEndMs": 70,
+      "httpMs": 61.5,
+      "clientSpreadMs": 7.4,
+      "serverSentAt": "2026-12-24T09:29:48.323556498Z"
+    },
+    {
+      "run": 15,
+      "to": "Cần làm",
+      "endToEndMs": 95.3,
+      "httpMs": 68,
+      "clientSpreadMs": 22.1,
+      "serverSentAt": "2026-12-24T09:29:48.503242903Z"
+    },
+    {
+      "run": 16,
+      "to": "Tồn đọng",
+      "endToEndMs": 74,
+      "httpMs": 63.4,
+      "clientSpreadMs": 7.2,
+      "serverSentAt": "2026-12-24T09:29:48.694090113Z"
+    },
+    {
+      "run": 17,
+      "to": "Cần làm",
+      "endToEndMs": 67.8,
+      "httpMs": 57.8,
+      "clientSpreadMs": 6.7,
+      "serverSentAt": "2026-12-24T09:29:48.864514079Z"
+    },
+    {
+      "run": 18,
+      "to": "Tồn đọng",
+      "endToEndMs": 79.9,
+      "httpMs": 63.2,
+      "clientSpreadMs": 13,
+      "serverSentAt": "2026-12-24T09:29:49.038322717Z"
+    },
+    {
+      "run": 19,
+      "to": "Cần làm",
+      "endToEndMs": 69.3,
+      "httpMs": 58.5,
+      "clientSpreadMs": 7,
+      "serverSentAt": "2026-12-24T09:29:49.214048605Z"
+    },
+    {
+      "run": 20,
+      "to": "Tồn đọng",
+      "endToEndMs": 69.1,
+      "httpMs": 58.7,
+      "clientSpreadMs": 6.9,
+      "serverSentAt": "2026-12-24T09:29:49.384942947Z"
+    },
+    {
+      "run": 21,
+      "to": "Cần làm",
+      "endToEndMs": 70.4,
+      "httpMs": 61.1,
+      "clientSpreadMs": 7.9,
+      "serverSentAt": "2026-12-24T09:29:49.554939939Z"
+    },
+    {
+      "run": 22,
+      "to": "Tồn đọng",
+      "endToEndMs": 77.7,
+      "httpMs": 69.1,
+      "clientSpreadMs": 6.7,
+      "serverSentAt": "2026-12-24T09:29:49.735335997Z"
+    },
+    {
+      "run": 23,
+      "to": "Cần làm",
+      "endToEndMs": 76.2,
+      "httpMs": 63.3,
+      "clientSpreadMs": 10.1,
+      "serverSentAt": "2026-12-24T09:29:49.907604872Z"
+    },
+    {
+      "run": 24,
+      "to": "Tồn đọng",
+      "endToEndMs": 70.9,
+      "httpMs": 62.3,
+      "clientSpreadMs": 5.9,
+      "serverSentAt": "2026-12-24T09:29:50.083193286Z"
+    },
+    {
+      "run": 25,
+      "to": "Cần làm",
+      "endToEndMs": 75.3,
+      "httpMs": 65,
+      "clientSpreadMs": 7.5,
+      "serverSentAt": "2026-12-24T09:29:50.258243447Z"
+    },
+    {
+      "run": 26,
+      "to": "Tồn đọng",
+      "endToEndMs": 71.6,
+      "httpMs": 62.5,
+      "clientSpreadMs": 6.8,
+      "serverSentAt": "2026-12-24T09:29:50.432199316Z"
+    },
+    {
+      "run": 27,
+      "to": "Cần làm",
+      "endToEndMs": 71.8,
+      "httpMs": 61.8,
+      "clientSpreadMs": 6.6,
+      "serverSentAt": "2026-12-24T09:29:50.602314255Z"
+    },
+    {
+      "run": 28,
+      "to": "Tồn đọng",
+      "endToEndMs": 73.9,
+      "httpMs": 64.5,
+      "clientSpreadMs": 7.2,
+      "serverSentAt": "2026-12-24T09:29:50.776453572Z"
+    },
+    {
+      "run": 29,
+      "to": "Cần làm",
+      "endToEndMs": 75.2,
+      "httpMs": 63.2,
+      "clientSpreadMs": 8.8,
+      "serverSentAt": "2026-12-24T09:29:50.951506288Z"
+    },
+    {
+      "run": 30,
+      "to": "Tồn đọng",
+      "endToEndMs": 80.9,
+      "httpMs": 69.1,
+      "clientSpreadMs": 12.3,
+      "serverSentAt": "2026-12-24T09:29:51.128934052Z"
+    },
+    {
+      "run": 31,
+      "to": "Cần làm",
+      "endToEndMs": 108.3,
+      "httpMs": 100.4,
+      "clientSpreadMs": 0.8,
+      "serverSentAt": "2026-12-24T09:29:51.347009028Z"
+    },
+    {
+      "run": 32,
+      "to": "Tồn đọng",
+      "endToEndMs": 70.5,
+      "httpMs": 61.3,
+      "clientSpreadMs": 7,
+      "serverSentAt": "2026-12-24T09:29:51.517717465Z"
+    },
+    {
+      "run": 33,
+      "to": "Cần làm",
+      "endToEndMs": 70.4,
+      "httpMs": 61.6,
+      "clientSpreadMs": 6.6,
+      "serverSentAt": "2026-12-24T09:29:51.689956057Z"
+    },
+    {
+      "run": 34,
+      "to": "Tồn đọng",
+      "endToEndMs": 74.4,
+      "httpMs": 65,
+      "clientSpreadMs": 8.3,
+      "serverSentAt": "2026-12-24T09:29:51.863637466Z"
+    },
+    {
+      "run": 35,
+      "to": "Cần làm",
+      "endToEndMs": 74.6,
+      "httpMs": 67.6,
+      "clientSpreadMs": 5.4,
+      "serverSentAt": "2026-12-24T09:29:52.041305028Z"
+    },
+    {
+      "run": 36,
+      "to": "Tồn đọng",
+      "endToEndMs": 73.5,
+      "httpMs": 67.7,
+      "clientSpreadMs": 6,
+      "serverSentAt": "2026-12-24T09:29:52.215367698Z"
+    },
+    {
+      "run": 37,
+      "to": "Cần làm",
+      "endToEndMs": 76.6,
+      "httpMs": 61.9,
+      "clientSpreadMs": 12.5,
+      "serverSentAt": "2026-12-24T09:29:52.38580701Z"
+    },
+    {
+      "run": 38,
+      "to": "Tồn đọng",
+      "endToEndMs": 87,
+      "httpMs": 83,
+      "clientSpreadMs": 4.4,
+      "serverSentAt": "2026-12-24T09:29:52.578256044Z"
+    },
+    {
+      "run": 39,
+      "to": "Cần làm",
+      "endToEndMs": 78.3,
+      "httpMs": 71.8,
+      "clientSpreadMs": 7,
+      "serverSentAt": "2026-12-24T09:29:52.757721908Z"
+    },
+    {
+      "run": 40,
+      "to": "Tồn đọng",
+      "endToEndMs": 101.4,
+      "httpMs": 101.7,
+      "clientSpreadMs": 0.1,
+      "serverSentAt": "2026-12-24T09:29:52.931449223Z"
+    }
+  ]
+}
