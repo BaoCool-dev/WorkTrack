@@ -773,6 +773,20 @@ export const messages = {
       create: 'Tạo công việc',
       created: 'Đã tạo công việc',
       updated: 'Đã lưu công việc',
+      /** L1: việc đã bị đổi trong lúc form đang mở — hỏi trước, không ghi đè. */
+      conflict: {
+        title: 'Công việc vừa được thay đổi',
+        hint: 'Chưa lưu gì. Có thay đổi mới trong lúc bạn đang sửa, nội dung bạn nhập vẫn còn.',
+        listLabel: 'Những trường đã đổi',
+        empty: 'Trống',
+        alsoEdited: (fields: string) =>
+          `Bạn cũng đang sửa: ${fields}. Tải dữ liệu mới vẫn giữ phần bạn nhập ở các trường này.`,
+        back: 'Quay lại',
+        reload: 'Tải dữ liệu mới',
+        loaded: 'Đã tải dữ liệu mới. Kiểm tra lại rồi bấm Lưu.',
+        kept: (fields: string) =>
+          `Đã tải dữ liệu mới, vẫn giữ phần bạn nhập ở: ${fields}. Bấm Lưu sẽ thay nội dung mới của các trường này.`,
+      },
     },
     detail: {
       loadError: 'Không tải được công việc',

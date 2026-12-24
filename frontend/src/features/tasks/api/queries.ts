@@ -65,6 +65,16 @@ export function useTask(id: string, enabled = true) {
   return useQuery({ queryKey: taskKeys.detail(id), queryFn: () => tasksApi.get(id), enabled })
 }
 
+/** Tải thẳng từ server, không dùng cache — để kiểm tra việc có bị đổi trước khi ghi đè (L1). */
+export function useFetchLatestTask() {
+  const qc = useQueryClient()
+  return async (id: string) => {
+    const latest = await tasksApi.get(id)
+    qc.setQueryData(taskKeys.detail(id), latest)
+    return latest
+  }
+}
+
 export function useCreateTask(projectId: string) {
   const qc = useQueryClient()
   return useMutation({
