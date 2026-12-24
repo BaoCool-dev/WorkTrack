@@ -196,9 +196,10 @@ describe('Nhiều tab cùng làm mới phiên (L2)', () => {
     )
     const s = create()
     const started = s.start()
-    await s.login('manager@worktrack.local', 'Matkhau123')
+    // Đăng nhập chờ lệnh cũ xong mới gửi (cookie về muộn sẽ đè cookie vừa đăng nhập).
+    const login = s.login('manager@worktrack.local', 'Matkhau123')
     release()
-    await started
+    await Promise.all([started, login])
     expect(s.getSnapshot().status).toBe('authenticated')
   })
 

@@ -78,6 +78,8 @@ export const messages = {
     password: 'Mật khẩu',
     submitLogin: 'Đăng nhập',
     submittingLogin: 'Đang đăng nhập…',
+    loginBusy:
+      'Phiên trước còn đang được xử lý nên chưa đăng nhập được. Vui lòng bấm Đăng nhập lại.',
     forgotPassword: 'Quên mật khẩu? Liên hệ quản trị viên để đặt lại.',
     noAccount: 'Chưa có tài khoản? Hãy liên hệ quản trị viên.',
     emailRequired: 'Vui lòng nhập email.',

@@ -1,4 +1,5 @@
 import { ApiError } from '@/shared/api/http'
+import { messages } from '@/shared/lib/messages'
 import { authApi } from '../api/auth'
 import {
   confirmLogoutFlag,
@@ -21,6 +22,8 @@ export type SessionState =
 const REFRESH_LEAD_MS = 60_000
 const MIN_REFRESH_DELAY_MS = 5_000
 const MAX_RETRY_DELAY_MS = 15_000
+/** Đăng nhập chờ lệnh làm mới của phiên cũ tối đa bao lâu rồi báo lỗi để người dùng bấm lại. */
+const LOGIN_WAIT_MS = 10_000
 const REFRESH_LOCK = 'worktrack-session-refresh'
 
 /** 1s, 2s, 4s… tối đa 15s, lệch ngẫu nhiên tới 30% để nhiều máy không cùng gọi lại một lúc. */
@@ -44,6 +47,32 @@ function withTabLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * Chạy lệnh đăng nhập khi không còn lệnh làm mới nào đang chạy: trả lời làm mới về muộn sẽ ghi cookie
+ * của tài khoản cũ đè lên cookie vừa đăng nhập. Hết giờ chờ thì ném lỗi và không gửi đăng nhập.
+ * Không có Web Locks thì chỉ chờ được lệnh của chính tab này (own).
+ */
+async function afterRefresh<T>(own: Promise<unknown> | null, fn: () => Promise<T>): Promise<T> {
+  const wait = new AbortController()
+  const timer = setTimeout(() => {
+    wait.abort(new ApiError(0, 'SESSION_BUSY', messages.auth.loginBusy))
+  }, LOGIN_WAIT_MS)
+  // Đã tới lượt thì hạn chờ hết tác dụng, từ đây chỉ còn hạn của chính lệnh đăng nhập.
+  const run = () => {
+    clearTimeout(timer)
+    return fn()
+  }
+  if ('locks' in navigator)
+    return navigator.locks.request(REFRESH_LOCK, { signal: wait.signal }, run)
+  const expired = new Promise<never>((_resolve, reject) => {
+    wait.signal.addEventListener('abort', () => {
+      reject(wait.signal.reason as ApiError)
+    })
+  })
+  await Promise.race([own, expired])
+  return run()
+}
+
+/**
  * Phiên đăng nhập: access token chỉ nằm trong biến của closure (không localStorage),
  * refresh token nằm trong cookie HttpOnly do backend đặt.
  * Dùng với useSyncExternalStore qua subscribe/getSnapshot.
@@ -56,6 +85,7 @@ export function createSession() {
   // token cũ và thu hồi cả phiên → mọi lời gọi refresh dùng chung một promise.
   let inflight: Promise<string | null> | null = null
   let started: Promise<void> | null = null
+  let signingIn = false
   let leaving: Promise<void> | null = null
   // Cờ đăng xuất đã nằm trong localStorage: chỉ khi đó mới tin dấu đã xong của tab khác.
   let flagStored = false
@@ -111,6 +141,8 @@ export function createSession() {
   /** Gửi lệnh làm mới; đang có lệnh chạy thì dùng chung kết quả. */
   function send(): Promise<string | null> {
     if (inflight) return inflight
+    // Đang đăng nhập: không gửi thêm lệnh làm mới của phiên cũ.
+    if (signingIn) return Promise.resolve(null)
     const mine = epoch
     const run = withTabLock(async () => {
       if (mine !== epoch) return null
@@ -239,11 +271,17 @@ export function createSession() {
       return started
     },
     login: async (email: string, password: string): Promise<CurrentUser> => {
-      const res = await authApi.login(email, password)
+      // Bỏ kết quả làm mới của phiên cũ ngay từ lúc bấm, để trang không nhảy vào tài khoản cũ khi đang chờ.
+      // Đăng nhập lỗi cũng không tự nối lại phiên cũ: người đang gõ có thể là người khác.
+      epoch += 1
+      clearTimeout(timer)
+      signingIn = true
+      const res = await afterRefresh(inflight, () => authApi.login(email, password)).finally(() => {
+        signingIn = false
+      })
       started ??= Promise.resolve()
       // Trong lúc chờ, tab khác bấm đăng xuất: để đăng xuất chạy nốt, không vào phiên.
       if (state.status === 'signing-out') return res.user
-      // Lệnh làm mới của phiên cũ còn đang chạy thì bỏ kết quả của nó.
       epoch += 1
       inflight = null
       apply(res)

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http as mock, HttpResponse } from 'msw'
 import { messages } from '@/shared/lib/messages'
@@ -75,6 +75,44 @@ describe('Mất kết nối khi làm mới phiên (T4)', () => {
     await user.click(screen.getByRole('button', { name: messages.auth.submitLogin }))
     expect(await screen.findByRole('button', { name: messages.notifications.bell })).toBeVisible()
     expect(router.state.location.pathname).not.toBe('/login')
+  })
+
+  it('đăng nhập khi lệnh làm mới cũ còn treo: báo lỗi rõ, nút bấm lại được', async () => {
+    const { session } = open('/login')
+    server.use(mock.post(REFRESH, () => new HttpResponse(null, { status: 503 })))
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(messages.auth.email), 'admin@worktrack.local')
+    await user.type(screen.getByLabelText(messages.auth.password), 'Matkhau123')
+    const login = vi.fn(() => HttpResponse.json(makeSession('admin')))
+    let release = () => {}
+    const gate = new Promise<void>((r) => {
+      release = r
+    })
+    server.use(
+      mock.post(`${API}/api/v1/auth/login`, login),
+      mock.post(REFRESH, async () => {
+        await gate
+        return HttpResponse.json(makeSession('member'))
+      }),
+    )
+    const old = session.retry()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const button = screen.getByRole('button', { name: messages.auth.submitLogin })
+    fireEvent.click(button)
+    await waitFor(() => {
+      expect(button).toBeDisabled()
+    })
+    await vi.advanceTimersByTimeAsync(11_000)
+    expect(await screen.findByText(messages.auth.loginBusy)).toBeInTheDocument()
+    expect(button).toBeEnabled()
+    expect(login).not.toHaveBeenCalled()
+    release()
+    await old
+    // Lệnh cũ của A về sau đó cũng không tự mở tài khoản A.
+    expect(session.getSnapshot().status).not.toBe('authenticated')
+    fireEvent.click(button)
+    expect(await screen.findByRole('button', { name: messages.notifications.bell })).toBeVisible()
+    expect(session.getSnapshot().user?.role).toBe('admin')
   })
 
   it('tài khoản bị khóa giữa chừng: vẫn bị đưa ra trang đăng nhập', async () => {

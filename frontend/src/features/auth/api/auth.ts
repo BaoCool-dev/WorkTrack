@@ -10,6 +10,8 @@ export const authApi = {
       method: 'POST',
       json: { email, password },
       auth: false,
+      // Hạn chờ như refresh: cũng giữ khóa chung của các tab.
+      signal: AbortSignal.timeout(30_000),
     }),
   // Có hạn chờ: lệnh này giữ khóa chung của các tab, treo mãi thì mọi tab cùng kẹt.
   refresh: () =>
