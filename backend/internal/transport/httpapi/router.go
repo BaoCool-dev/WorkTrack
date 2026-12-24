@@ -34,6 +34,8 @@ type Deps struct {
 	Tokens        TokenVerifier
 	// UserStatus: kiểm lại tài khoản còn active ở mỗi request/kết nối WebSocket (khóa có hiệu lực ngay).
 	UserStatus UserStatusReader
+	// UserNames: họ tên người mở bảng Kanban, gửi kèm presence (nil thì không gửi tên).
+	UserNames UserNameReader
 	// CF-08
 	TimeLogs TimeLogService
 	// CF-09
@@ -85,7 +87,7 @@ func NewRouter(d Deps) http.Handler {
 
 	// WebSocket sống lâu (hàng giờ) nên KHÔNG nằm dưới middleware.Timeout — mọi route còn lại có Timeout 30s.
 	// Tự xác thực bằng access_token trên query (trình duyệt không gửi được header khi mở WebSocket).
-	wsh := &wsHandler{hub: d.Hub, projects: d.Projects, tokens: d.Tokens, users: d.UserStatus, now: d.Now, origins: wsOriginPatterns(d.CORSOrigin)}
+	wsh := &wsHandler{hub: d.Hub, projects: d.Projects, tokens: d.Tokens, users: d.UserStatus, names: d.UserNames, now: d.Now, origins: wsOriginPatterns(d.CORSOrigin)}
 	r.Get("/api/v1/projects/{projectID}/ws", wsh.serve)
 
 	r.Group(func(r chi.Router) {

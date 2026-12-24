@@ -506,3 +506,33 @@ describe('Bộ lọc người nhận dạng danh sách (19/12)', () => {
     )
   })
 })
+
+describe('Người đang xem và bề ngang bảng (24/12, L1, L5, L11)', () => {
+  it('người ngoài dự án: hiện tên máy chủ gửi kèm; ảnh đại diện không chồng lên nhau', async () => {
+    setup('member')
+    await column('Backlog')
+    await waitFor(() => {
+      expect(FakeSocket.instances.length).toBe(1)
+    })
+    FakeSocket.last().open()
+    FakeSocket.last().emit({
+      type: 'presence',
+      projectId: 'p-1',
+      userIds: ['u-manager', 'u-ceo'],
+      users: [
+        { id: 'u-manager', name: 'Trần Bình' },
+        { id: 'u-ceo', name: 'Phạm Quốc Hùng' },
+      ],
+      sentAt: '',
+    })
+    const faces = await screen.findByRole('group', { name: t.realtime.presence(2) })
+    expect(within(faces).getByTitle('Phạm Quốc Hùng')).toBeInTheDocument()
+    expect(within(faces).queryByTitle(t.realtime.outsider)).not.toBeInTheDocument()
+    for (const face of faces.children) expect(face.className).not.toMatch(/-ml-/)
+  })
+
+  it('cột trải hết bề ngang, không bị giới hạn chiều rộng tối đa', async () => {
+    setup('manager')
+    expect((await column('Backlog')).className).not.toMatch(/max-w-/)
+  })
+})

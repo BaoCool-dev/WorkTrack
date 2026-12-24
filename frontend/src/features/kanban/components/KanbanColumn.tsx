@@ -37,7 +37,8 @@ export function KanbanColumn({ column, count, dropState, onAdd, tour, children }
       data-tour={tour}
       data-drop={valid ? 'valid' : blocked ? 'blocked' : undefined}
       className={cn(
-        'flex max-w-80 min-w-60 flex-1 basis-0 flex-col gap-2 rounded-md border bg-subtle p-2.5',
+        // Không đặt bề ngang tối đa: ít cột hoặc màn rộng thì các cột chia nhau hết hàng.
+        'flex min-w-60 flex-1 basis-0 flex-col gap-2 rounded-md border bg-subtle p-2.5',
         valid && 'border-2 border-accent bg-accent-subtle p-[9px]',
         blocked && 'border-dashed border-line-strong opacity-60',
         !valid && !blocked && 'border-line',

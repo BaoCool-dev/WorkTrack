@@ -263,7 +263,7 @@ function OutsiderFace() {
   )
 }
 
-/** Chấm trạng thái realtime + chồng avatar người đang xem (24px, chồng −7px). */
+/** Chấm trạng thái realtime + chồng avatar người đang xem (24px, đặt cạnh nhau để đọc đủ hai chữ cái). */
 export function LiveIndicator({
   status,
   viewers,
@@ -287,7 +287,7 @@ export function LiveIndicator({
       )}
       {viewers.length > 0 && (
         <div
-          className="flex items-center"
+          className="flex items-center gap-1"
           role="group"
           aria-label={t.realtime.presence(viewers.length)}
         >
@@ -295,13 +295,13 @@ export function LiveIndicator({
             <span
               key={`${name ?? ''}-${String(i)}`}
               title={name ?? t.realtime.outsider}
-              className={cn('inline-flex rounded-full ring-2 ring-surface', i > 0 && '-ml-1.75')}
+              className="inline-flex rounded-full"
             >
               {name === null ? <OutsiderFace /> : <Avatar name={name} size={24} />}
             </span>
           ))}
           {extra > 0 && (
-            <span className="num -ml-1.75 inline-flex size-6 items-center justify-center rounded-full bg-subtle text-sm font-semibold text-ink-muted ring-2 ring-surface">
+            <span className="num inline-flex size-6 items-center justify-center rounded-full bg-subtle text-sm font-semibold text-ink-muted">
               {t.realtime.more(extra)}
             </span>
           )}

@@ -133,7 +133,7 @@ Tối ưu 1366×768, thiết kế ở 1440. Desktop-only.
 **Topbar** — nền `surface`, viền dưới 1px, padding 8/20.
 
 - Trái: breadcrumb ("Dự án ›" 12px, tên dự án 14/600, badge trạng thái dự án).
-- Phải: chỉ báo `● Đang cập nhật tức thời` (12, `ok`) · chồng avatar người đang xem (24px, chồng -7px, viền trắng 2px, "+n") · ô tìm 210px có phím `/` · nút chuông 34px, chấm đỏ 6px khi có thông báo chưa đọc.
+- Phải: chỉ báo `● Đang cập nhật tức thời` (12, `ok`) · avatar người đang xem (24px, đặt cạnh nhau, cách 4px, không chồng để đọc đủ hai chữ cái, "+n"; tên lấy từ sự kiện `presence`) · ô tìm 210px có phím `/` · nút chuông 34px, chấm đỏ 6px khi có thông báo chưa đọc.
 - **Dải thông báo hệ thống nằm ngay dưới topbar**, không che nội dung (mất realtime: nền `warn-bg`; lưu thất bại: nền `bad-bg`).
 
 **Đầu trang** — padding 12/20: `h1` 20/700 + meta 12px cùng hàng; bên phải: nút phụ (vd. "Phân rã bằng AI") + nút chính có kbd (`Tạo việc [N]`).

@@ -66,6 +66,8 @@ interface SocketState {
   status: SocketStatus
   /** id người đang mở bảng này (gồm cả mình). */
   presence: string[]
+  /** Họ tên máy chủ gửi kèm; người nào máy chủ không đọc được tên thì không có ở đây. */
+  presenceNames: ReadonlyMap<string, string>
 }
 
 /**
@@ -74,7 +76,11 @@ interface SocketState {
  */
 export function useProjectSocket(projectId: string): SocketState {
   const qc = useQueryClient()
-  const [state, setState] = useState<SocketState>({ status: 'connecting', presence: [] })
+  const [state, setState] = useState<SocketState>({
+    status: 'connecting',
+    presence: [],
+    presenceNames: new Map(),
+  })
 
   useEffect(() => {
     let disposed = false
@@ -106,7 +112,12 @@ export function useProjectSocket(projectId: string): SocketState {
       ws.onmessage = (msg: MessageEvent<string>) => {
         const e = parseEvent(msg.data)
         if (!e) return
-        if (e.type === 'presence') setState((s) => ({ ...s, presence: e.userIds ?? [] }))
+        if (e.type === 'presence')
+          setState((s) => ({
+            ...s,
+            presence: e.userIds ?? [],
+            presenceNames: new Map(e.users?.map((u) => [u.id, u.name])),
+          }))
         else applyBoardEvent(qc, projectId, e)
       }
       ws.onclose = () => {
