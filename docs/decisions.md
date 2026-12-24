@@ -133,6 +133,15 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | 2026-12-24 | KPI-02: công việc gốc chỉ được đi từ ngoài vào nhóm `done` (kéo thả hoặc duyệt nghiệm thu, mọi vai trò) khi tổng giờ của nó và mọi việc con lớn hơn 0; nếu không trả 422 `TASK_HOURS_REQUIRED`. Việc con không bị chặn; việc đã hoàn thành từ trước giữ nguyên, không sửa dữ liệu cũ |
 | 2026-12-24 | KPI-02: không xóa được dòng giờ cuối của việc gốc đang ở nhóm `done` (kể cả dòng nằm ở việc con): 409 `TIME_LOG_LAST_ON_DONE`. Xóa giờ khóa dự án → việc gốc → việc con, cùng thứ tự với chuyển cột |
 
+### KPI-04: gọi lại khi Gemini báo 503 (người dùng duyệt 2026-12-25)
+
+| Ngày       | Quyết định |
+| ---------- | ---------- |
+| 2026-12-25 | KPI-04: adapter Gemini tự gọi lại khi và chỉ khi lỗi là 503, chờ 500 ms ± 100 ms, trong timeout tổng sẵn có (không tăng). Sau khi chờ mà còn dưới 1,5 giây thì không gọi lại, trả 503 như cũ. Không gọi lại với 400, 401, 403, 429, lỗi mạng, quá giờ hoặc khi người dùng đã hủy. Áp dụng cho cả phân rã và gợi ý nhân sự |
+| 2026-12-25 | KPI-04: giới hạn "một lần" tính theo **mỗi lần service gọi adapter**, không theo cả thao tác, để logic nằm trọn ở tầng hạ tầng. Service vẫn thử lại 1 lần khi đầu ra sai định dạng, nên trường hợp xấu nhất (503 → sai định dạng → 503 → gọi lại) là 4 lần gọi Gemini, vẫn trong một timeout |
+| 2026-12-25 | KPI-04: không dùng cơ chế gọi lại của SDK (`genai.HTTPRetryOptions`, v1.79.1): nó gọi lại cả khi lỗi mạng dù chỉ khai báo mã 503, và không kiểm còn đủ thời gian trước khi chờ |
+| 2026-12-25 | KPI-04: một thao tác vẫn tính một lượt giới hạn tần suất. `ai_usage_log` ghi một dòng cho mỗi lần service gọi adapter, thời gian gồm cả lần gọi lại và lúc chờ; việc có gọi lại chỉ nằm ở log ứng dụng (`gemini 503`, trường `retried`), không đổi CSDL |
+
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 
 | #   | Chủ đề                    | Mặc định                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Ảnh hưởng nhánh |

@@ -1,5 +1,5 @@
 // Package gemini cài đặt port ai.Assistant (CF-12) bằng SDK chính thức google.golang.org/genai.
-// Adapter chỉ gọi mô hình và parse JSON; quyền, timeout, ghi ai_usage_log và kiểm tra
+// Adapter chỉ gọi mô hình (gọi lại một lần khi 503) và parse JSON; quyền, timeout, ghi ai_usage_log và kiểm tra
 // nghiệp vụ (Story Point Fibonacci, mã ứng viên hợp lệ) nằm ở application/ai và domain.
 package gemini
 
@@ -8,8 +8,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"math/rand/v2"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
 	"google.golang.org/genai"
 
@@ -30,7 +34,19 @@ type Config struct {
 type Client struct {
 	client *genai.Client
 	model  string
+	// retryWait trả thời gian chờ trước khi gọi lại sau 503; test thay bằng giá trị ngắn.
+	retryWait func() time.Duration
+	// retryMinLeft: sau khi chờ phải còn ít nhất chừng này thời gian thì mới gọi lại.
+	retryMinLeft time.Duration
 }
+
+// Gọi lại khi Gemini báo 503: chờ 500 ms ± 100 ms rồi gọi thêm đúng một lần.
+const (
+	retryWaitBase   = 500 * time.Millisecond
+	retryWaitJitter = 100 * time.Millisecond
+	// Lượt phân rã thành công nhanh nhất đo được là 1.539 ms (KPI-04, 24/12/2026).
+	retryMinLeft = 1500 * time.Millisecond
+)
 
 var _ ai.Assistant = (*Client)(nil)
 
@@ -54,7 +70,7 @@ func New(ctx context.Context, cfg Config) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("gemini new client: %w", err)
 	}
-	return &Client{client: c, model: cfg.Model}, nil
+	return &Client{client: c, model: cfg.Model, retryWait: defaultRetryWait, retryMinLeft: retryMinLeft}, nil
 }
 
 // Model trả mô hình thực dùng: mô hình đang cấu hình, hoặc mặc định của Client khi để trống.
@@ -86,10 +102,16 @@ func (c *Client) SuggestAssignees(ctx context.Context, in ai.SuggestInput) ([]do
 // generate yêu cầu đầu ra JSON theo schema (structured output) và trả phần text.
 // model truyền theo từng lần gọi nên đổi cấu hình không cần tạo lại client.
 func (c *Client) generate(ctx context.Context, model, prompt string, schema *genai.Schema) (string, error) {
-	res, err := c.client.Models.GenerateContent(ctx, model, genai.Text(prompt), &genai.GenerateContentConfig{
-		ResponseMIMEType: "application/json",
-		ResponseSchema:   schema,
-	})
+	call := func() (*genai.GenerateContentResponse, error) {
+		return c.client.Models.GenerateContent(ctx, model, genai.Text(prompt), &genai.GenerateContentConfig{
+			ResponseMIMEType: "application/json",
+			ResponseSchema:   schema,
+		})
+	}
+	res, err := call()
+	if isServiceUnavailable(err) {
+		res, err = c.retryUnavailable(ctx, model, err, call)
+	}
 	if err != nil {
 		return "", mapError(ctx, err)
 	}
@@ -98,6 +120,57 @@ func (c *Client) generate(ctx context.Context, model, prompt string, schema *gen
 		return "", fmt.Errorf("gemini empty response: %w", domain.ErrAIBadOutput)
 	}
 	return text, nil
+}
+
+// retryUnavailable gọi lại đúng một lần sau 503, trong hạn chót sẵn có của ctx (không nới timeout).
+// Không đủ thời gian thì trả lại lỗi 503 ban đầu. Không dùng HTTPRetryOptions của SDK vì nó gọi lại
+// cả khi lỗi mạng (docs/decisions.md mục A). Log không chứa khóa, prompt hay thông báo lỗi của Gemini.
+func (c *Client) retryUnavailable(ctx context.Context, model string, first error,
+	call func() (*genai.GenerateContentResponse, error),
+) (*genai.GenerateContentResponse, error) {
+	wait := c.retryWait()
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) < wait+c.retryMinLeft {
+		slog.WarnContext(ctx, "gemini 503", "model", model, "retried", false, "reason", "not_enough_time")
+		return nil, first
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		slog.WarnContext(ctx, "gemini 503", "model", model, "retried", false, "reason", "canceled")
+		return nil, ctx.Err()
+	case <-timer.C:
+	}
+	res, err := call()
+	slog.WarnContext(ctx, "gemini 503", "model", model, "retried", true,
+		"wait_ms", wait.Milliseconds(), "result", callResult(ctx, err))
+	return res, err
+}
+
+func defaultRetryWait() time.Duration {
+	//nolint:gosec // dao động thời gian chờ, không dùng cho bảo mật
+	return retryWaitBase - retryWaitJitter + rand.N(2*retryWaitJitter+1)
+}
+
+func isServiceUnavailable(err error) bool {
+	var apiErr genai.APIError
+	return errors.As(err, &apiErr) && apiErr.Code == http.StatusServiceUnavailable
+}
+
+// callResult tóm tắt kết quả một lần gọi để ghi log: ok, timeout, canceled, mã HTTP hoặc network.
+func callResult(ctx context.Context, err error) string {
+	var apiErr genai.APIError
+	switch {
+	case err == nil:
+		return "ok"
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return "timeout"
+	case ctx.Err() != nil:
+		return "canceled"
+	case errors.As(err, &apiErr):
+		return strconv.Itoa(apiErr.Code)
+	}
+	return "network"
 }
 
 // mapError: lỗi context giữ nguyên để use case phân loại timeout/hủy;
