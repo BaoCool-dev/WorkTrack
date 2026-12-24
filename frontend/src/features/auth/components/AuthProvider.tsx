@@ -13,18 +13,31 @@ interface Props {
 export function AuthProvider({ children, session = appSession }: Props) {
   const queryClient = useQueryClient()
   const prevStatus = useRef(session.getSnapshot().status)
+  const wasReconnecting = useRef(false)
 
   useEffect(() => {
-    configureHttpAuth({ getToken: session.getToken, refresh: session.refresh })
+    configureHttpAuth({
+      getToken: session.getToken,
+      refresh: session.refresh,
+      isReconnecting: session.isReconnecting,
+    })
     void session.start()
     // Rời phiên (đăng xuất hoặc hết phiên) → xóa cache để người sau không thấy dữ liệu cũ.
     const unsubscribe = session.subscribe(() => {
       const status = session.getSnapshot().status
       if (prevStatus.current === 'authenticated' && status === 'anonymous') queryClient.clear()
       prevStatus.current = status
+      // Vừa nối lại được: tải lại những phần đã báo lỗi trong lúc mất kết nối.
+      const reconnecting = session.isReconnecting()
+      if (wasReconnecting.current && !reconnecting && status === 'authenticated')
+        void queryClient.invalidateQueries({ predicate: (q) => q.state.status === 'error' })
+      wasReconnecting.current = reconnecting
     })
+    const onOnline = () => void session.retry()
+    window.addEventListener('online', onOnline)
     return () => {
       unsubscribe()
+      window.removeEventListener('online', onOnline)
       configureHttpAuth(null)
     }
   }, [session, queryClient])

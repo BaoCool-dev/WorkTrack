@@ -84,6 +84,12 @@ export const messages = {
     emailInvalid: 'Email chưa đúng định dạng.',
     passwordRequired: 'Vui lòng nhập mật khẩu.',
     sessionLoading: 'Đang kiểm tra phiên đăng nhập…',
+    /** Không làm mới được phiên vì máy chủ bận hoặc mất mạng: chưa hết phiên nên không đăng xuất. */
+    reconnect: {
+      title: 'Đang kết nối lại',
+      hint: 'Máy chủ đang bận hoặc mạng bị ngắt. Trang sẽ tự tiếp tục khi có kết nối, bạn không cần đăng nhập lại.',
+      retry: 'Thử lại ngay',
+    },
     logout: 'Đăng xuất',
     loggedOut: 'Đã đăng xuất',
     /** Chữ trên trang /activate theo mục đích của link; `unknown` khi chưa kiểm tra xong hoặc link hỏng. */

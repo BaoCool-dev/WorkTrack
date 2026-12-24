@@ -1,0 +1,79 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http as mock, HttpResponse } from 'msw'
+import { messages } from '@/shared/lib/messages'
+import { makeSession } from '@/test/fixtures'
+import { renderApp } from '@/test/render'
+import { API, server } from '@/test/server'
+import type { Session } from '../model/session'
+
+// T4: màn hình khi không làm mới được phiên.
+const t = messages.auth.reconnect
+const REFRESH = `${API}/api/v1/auth/refresh`
+const busy = () =>
+  HttpResponse.json(
+    { error: { code: 'RATE_LIMITED', message: 'x' } },
+    { status: 429, headers: { 'Retry-After': '60' } },
+  )
+const users = () => HttpResponse.json({ items: [], page: 1, pageSize: 20, total: 0 })
+
+let current: Session | undefined
+afterEach(() => {
+  current?.dispose()
+  current = undefined
+})
+
+function open(path: string) {
+  const r = renderApp(path, 'admin')
+  current = r.session
+  server.use(
+    mock.get(`${API}/api/v1/me/notifications/unread-count`, () => HttpResponse.json({ count: 0 })),
+    mock.get(`${API}/api/v1/users`, users),
+  )
+  return r
+}
+
+describe('Mất kết nối khi làm mới phiên (T4)', () => {
+  it('tải lại trang gặp 429: ở nguyên trang đích, hiện Đang kết nối lại; Thử lại thì vào được', async () => {
+    const { router } = open('/admin/users?status=active')
+    server.use(mock.post(REFRESH, busy))
+    expect(await screen.findByText(t.title)).toBeInTheDocument()
+    expect(screen.queryByLabelText(messages.auth.password)).not.toBeInTheDocument()
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      '/admin/users?status=active',
+    )
+    server.use(mock.post(REFRESH, () => HttpResponse.json(makeSession('admin'))))
+    await userEvent.setup().click(screen.getByRole('button', { name: t.retry }))
+    expect(await screen.findByRole('button', { name: messages.notifications.bell })).toBeVisible()
+    expect(screen.queryByText(t.title)).not.toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/users')
+  })
+
+  it('đang dùng: hiện dải Đang kết nối lại, vẫn thấy trang; nối lại xong thì dải mất', async () => {
+    const { session } = open('/admin/users')
+    await screen.findByRole('button', { name: messages.notifications.bell })
+    server.use(mock.post(REFRESH, () => new HttpResponse(null, { status: 503 })))
+    await session.refresh()
+    expect(await screen.findByText(t.title)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: messages.notifications.bell })).toBeInTheDocument()
+    server.use(mock.post(REFRESH, () => HttpResponse.json(makeSession('admin'))))
+    await userEvent.setup().click(screen.getByRole('button', { name: t.retry }))
+    await waitFor(() => {
+      expect(screen.queryByText(t.title)).not.toBeInTheDocument()
+    })
+  })
+
+  it('tài khoản bị khóa giữa chừng: vẫn bị đưa ra trang đăng nhập', async () => {
+    const { session, router } = open('/admin/users')
+    await screen.findByRole('button', { name: messages.notifications.bell })
+    const disabled = () =>
+      HttpResponse.json(
+        { error: { code: 'ACCOUNT_DISABLED', message: 'Tài khoản đã bị khóa' } },
+        { status: 401 },
+      )
+    server.use(mock.get(`${API}/api/v1/users`, disabled), mock.post(REFRESH, disabled))
+    await session.refresh()
+    expect(await screen.findByLabelText(messages.auth.password)).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+  })
+})

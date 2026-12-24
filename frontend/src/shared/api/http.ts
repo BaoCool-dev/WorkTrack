@@ -6,13 +6,23 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080
 export class ApiError extends Error {
   readonly status: number
   readonly code: string
+  /** Máy chủ yêu cầu chờ bao lâu (header Retry-After), nếu có. */
+  readonly retryAfterMs: number | undefined
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, retryAfterMs?: number) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.retryAfterMs = retryAfterMs
   }
+}
+
+/** Retry-After là số giây hoặc một thời điểm (RFC 9110). */
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined
+  const ms = /^\d+$/.test(value.trim()) ? Number(value) * 1000 : Date.parse(value) - Date.now()
+  return Number.isNaN(ms) ? undefined : Math.max(ms, 0)
 }
 
 interface ErrorBody {
@@ -25,8 +35,10 @@ interface ErrorBody {
  */
 export interface HttpAuth {
   getToken: () => string | null
-  /** Làm mới access token (single-flight). Trả token mới hoặc null nếu phiên đã hết. */
+  /** Làm mới access token (single-flight). Trả token mới; null nếu phiên đã hết hoặc chưa làm mới được. */
   refresh: () => Promise<string | null>
+  /** true: chưa làm mới được vì máy chủ bận hoặc mất mạng, phiên vẫn còn. */
+  isReconnecting?: () => boolean
 }
 
 let auth: HttpAuth | null = null
@@ -86,6 +98,8 @@ export async function http<T>(path: string, init: HttpInit = {}): Promise<T> {
   if (res.status === 401 && useAuth && auth) {
     const fresh = await auth.refresh()
     if (fresh) res = await send(path, init, fresh)
+    // Phiên còn nhưng chưa nối lại được: báo lỗi mạng, đừng để nơi gọi hiện "phiên đã hết hạn".
+    else if (auth.isReconnecting?.()) throw new ApiError(0, 'NETWORK', messages.errors.network)
   }
 
   if (!res.ok) {
@@ -94,6 +108,7 @@ export async function http<T>(path: string, init: HttpInit = {}): Promise<T> {
       res.status,
       body.error?.code ?? 'UNKNOWN',
       body.error?.message ?? messages.errors.unknown,
+      parseRetryAfter(res.headers.get('Retry-After')),
     )
   }
   if (res.status === 204) return undefined as T

@@ -11,7 +11,13 @@ export const authApi = {
       json: { email, password },
       auth: false,
     }),
-  refresh: () => http<SessionResponse>(`${BASE}/refresh`, { method: 'POST', auth: false }),
+  // Có hạn chờ: lệnh này giữ khóa chung của các tab, treo mãi thì mọi tab cùng kẹt.
+  refresh: () =>
+    http<SessionResponse>(`${BASE}/refresh`, {
+      method: 'POST',
+      auth: false,
+      signal: AbortSignal.timeout(30_000),
+    }),
   logout: () => http<undefined>(`${BASE}/logout`, { method: 'POST', auth: false }),
   me: () => http<CurrentUser>(`${BASE}/me`),
   verifyActivation: (token: string) =>
