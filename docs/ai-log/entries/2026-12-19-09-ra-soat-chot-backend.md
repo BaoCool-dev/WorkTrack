@@ -22,7 +22,10 @@ Rà toàn bộ backend trước khi chốt (hạn 31/12): tìm lỗi theo 6 mi�
 - `docs/decisions.md` mục A: ghi 2 quyết định DUAN-2 và GIO-3 của người dùng.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Các quyết định tôi đã chốt với Claude (ghi theo yêu cầu của tôi):
+- DUAN-2: chọn giữ nguyên (thành viên đã có việc Done thì không gỡ khỏi dự án được), ghi là hạn chế.
+- GIO-3: chọn giữ nguyên, Dashboard vẫn tính quá hạn cho dự án đã hủy hoặc hoàn thành.
+- Tôi không tự sửa tay dòng code nào. Khi có lỗi, tôi nêu ý tưởng để Claude sửa và chạy lại, đọc kết quả test thấy ổn mới chốt. Tôi đã đọc hết diff.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 

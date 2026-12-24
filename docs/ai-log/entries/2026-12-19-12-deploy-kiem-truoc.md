@@ -28,7 +28,11 @@ Hai lỗi rà soát chốt backend. VANHANH-1: production bắt buộc có key G
 - `.env.example` đi cùng commit nhưng không do AI sửa.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Các quyết định tôi đã chốt với Claude (ghi theo yêu cầu của tôi):
+- Duyệt kiểm khóa và tên mô hình Gemini trước khi build, sao lưu hỏng thì dừng, không migrate.
+- Để VANHANH-2 và VANHANH-4 đến VANHANH-8 ngoài phạm vi.
+- Tôi tự sửa file cấu hình mẫu `.env.example`, không giao cho Claude.
+- Ngoài file đó, tôi không tự sửa tay dòng code nào. Khi có lỗi, tôi nêu ý tưởng để Claude sửa và chạy lại, đọc kết quả test thấy ổn mới chốt. Tôi đã đọc hết diff.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
