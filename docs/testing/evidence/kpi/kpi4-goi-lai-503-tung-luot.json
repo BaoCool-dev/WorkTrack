@@ -1,0 +1,458 @@
+{
+  "commit": "151870c",
+  "model": "gemini-3.5-flash-lite",
+  "timeoutGiay": 10,
+  "cachNhauMs": 12500,
+  "yeuCauSha256": "ff18ba0f37f80ccc40d37dd53f4df2fe0d13ef8ee107349e0ef3ccd93c88d65b",
+  "batDauVN": "2026-12-25 00:23:32",
+  "ketThucVN": "2026-12-25 00:29:39",
+  "luot": [
+    {
+      "stt": 1,
+      "goiLucVN": "2026-12-25 00:23:32",
+      "ms": 3140,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 2,
+      "goiLucVN": "2026-12-25 00:23:45",
+      "ms": 1909,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 3,
+      "goiLucVN": "2026-12-25 00:23:57",
+      "ms": 5200,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": true,
+      "goiLai": [
+        {
+          "coGoiLai": true,
+          "choMs": 419,
+          "ketQua": "ok"
+        }
+      ],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 4,
+      "goiLucVN": "2026-12-25 00:24:10",
+      "ms": 4217,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": true,
+      "goiLai": [
+        {
+          "coGoiLai": true,
+          "choMs": 481,
+          "ketQua": "ok"
+        }
+      ],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 5,
+      "goiLucVN": "2026-12-25 00:24:22",
+      "ms": 2154,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 6,
+      "goiLucVN": "2026-12-25 00:24:35",
+      "ms": 5544,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 7,
+      "goiLucVN": "2026-12-25 00:24:47",
+      "ms": 2110,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 6,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 8,
+      "goiLucVN": "2026-12-25 00:25:00",
+      "ms": 6604,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 9,
+      "goiLucVN": "2026-12-25 00:25:12",
+      "ms": 4895,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 10,
+      "goiLucVN": "2026-12-25 00:25:25",
+      "ms": 5768,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 6,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 11,
+      "goiLucVN": "2026-12-25 00:25:37",
+      "ms": 2308,
+      "http": 503,
+      "maLoi": "AI_UNAVAILABLE",
+      "soViec": 0,
+      "thanhCong": false,
+      "dat": false,
+      "lanDau503": true,
+      "goiLai": [
+        {
+          "coGoiLai": true,
+          "choMs": 573,
+          "ketQua": "503"
+        }
+      ],
+      "loiGhiLog": [
+        "unavailable"
+      ]
+    },
+    {
+      "stt": 12,
+      "goiLucVN": "2026-12-25 00:25:50",
+      "ms": 4919,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 13,
+      "goiLucVN": "2026-12-25 00:26:02",
+      "ms": 6239,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": true,
+      "goiLai": [
+        {
+          "coGoiLai": true,
+          "choMs": 542,
+          "ketQua": "ok"
+        }
+      ],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 14,
+      "goiLucVN": "2026-12-25 00:26:15",
+      "ms": 2445,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 15,
+      "goiLucVN": "2026-12-25 00:26:27",
+      "ms": 2454,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 16,
+      "goiLucVN": "2026-12-25 00:26:40",
+      "ms": 4012,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 6,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 17,
+      "goiLucVN": "2026-12-25 00:26:52",
+      "ms": 1640,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 3,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 18,
+      "goiLucVN": "2026-12-25 00:27:05",
+      "ms": 9636,
+      "http": 503,
+      "maLoi": "AI_UNAVAILABLE",
+      "soViec": 0,
+      "thanhCong": false,
+      "dat": false,
+      "lanDau503": true,
+      "goiLai": [
+        {
+          "coGoiLai": true,
+          "choMs": 418,
+          "ketQua": "504"
+        }
+      ],
+      "loiGhiLog": [
+        "unavailable"
+      ]
+    },
+    {
+      "stt": 19,
+      "goiLucVN": "2026-12-25 00:27:17",
+      "ms": 2973,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 6,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 20,
+      "goiLucVN": "2026-12-25 00:27:30",
+      "ms": 2376,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 21,
+      "goiLucVN": "2026-12-25 00:27:42",
+      "ms": 3830,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": true,
+      "goiLai": [
+        {
+          "coGoiLai": true,
+          "choMs": 585,
+          "ketQua": "ok"
+        }
+      ],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 22,
+      "goiLucVN": "2026-12-25 00:27:55",
+      "ms": 1937,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 23,
+      "goiLucVN": "2026-12-25 00:28:07",
+      "ms": 2692,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 24,
+      "goiLucVN": "2026-12-25 00:28:20",
+      "ms": 4628,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 25,
+      "goiLucVN": "2026-12-25 00:28:32",
+      "ms": 5467,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 26,
+      "goiLucVN": "2026-12-25 00:28:45",
+      "ms": 3532,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": true,
+      "goiLai": [
+        {
+          "coGoiLai": true,
+          "choMs": 509,
+          "ketQua": "ok"
+        }
+      ],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 27,
+      "goiLucVN": "2026-12-25 00:28:57",
+      "ms": 5804,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 6,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 28,
+      "goiLucVN": "2026-12-25 00:29:10",
+      "ms": 1760,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 5,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 29,
+      "goiLucVN": "2026-12-25 00:29:22",
+      "ms": 4404,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    },
+    {
+      "stt": 30,
+      "goiLucVN": "2026-12-25 00:29:35",
+      "ms": 3568,
+      "http": 200,
+      "maLoi": null,
+      "soViec": 4,
+      "thanhCong": true,
+      "dat": true,
+      "lanDau503": false,
+      "goiLai": [],
+      "loiGhiLog": []
+    }
+  ],
+  "tongHop": {
+    "datCoGoiLai": "28/30 = 93.3%",
+    "datNeuKhongGoiLai": "23/30 = 76.7%",
+    "luotLanDau503": 7,
+    "luotCoGap503": 7,
+    "luotCoGoiLai": 7,
+    "luotGoiLaiThanhCong": 5,
+    "p95MsMoiLuot": 6604,
+    "p95MsLuotThanhCong": 6239,
+    "lonNhatMs": 9636
+  }
+}

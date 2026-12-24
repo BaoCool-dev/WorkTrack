@@ -1,0 +1,344 @@
+{
+  "tomTat": {
+    "cach": "tự động, local, 2 tiến trình Google Chrome có cửa sổ",
+    "trinhDuyet": [
+      {
+        "hien": "visible",
+        "ua": "Chrome/159.0.0.0"
+      },
+      {
+        "hien": "visible",
+        "ua": "Chrome/159.0.0.0"
+      }
+    ],
+    "soLuot": 40,
+    "loi": 0,
+    "nhoNhat": 30,
+    "p50": 41,
+    "p95": 105,
+    "lonNhat": 112,
+    "soLanBTaiLaiTrang": 0
+  },
+  "luot": [
+    {
+      "luot": 1,
+      "luc": "2026-12-24 23:58:43.219",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 78,
+      "loi": null
+    },
+    {
+      "luot": 2,
+      "luc": "2026-12-24 23:58:44.588",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 45,
+      "loi": null
+    },
+    {
+      "luot": 3,
+      "luc": "2026-12-24 23:58:45.567",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 40,
+      "loi": null
+    },
+    {
+      "luot": 4,
+      "luc": "2026-12-24 23:58:46.722",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 38,
+      "loi": null
+    },
+    {
+      "luot": 5,
+      "luc": "2026-12-24 23:58:48.018",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 41,
+      "loi": null
+    },
+    {
+      "luot": 6,
+      "luc": "2026-12-24 23:58:49.305",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 108,
+      "loi": null
+    },
+    {
+      "luot": 7,
+      "luc": "2026-12-24 23:58:50.427",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 47,
+      "loi": null
+    },
+    {
+      "luot": 8,
+      "luc": "2026-12-24 23:58:51.427",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 39,
+      "loi": null
+    },
+    {
+      "luot": 9,
+      "luc": "2026-12-24 23:58:52.584",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 83,
+      "loi": null
+    },
+    {
+      "luot": 10,
+      "luc": "2026-12-24 23:58:53.865",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 77,
+      "loi": null
+    },
+    {
+      "luot": 11,
+      "luc": "2026-12-24 23:58:55.181",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 47,
+      "loi": null
+    },
+    {
+      "luot": 12,
+      "luc": "2026-12-24 23:58:56.214",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 43,
+      "loi": null
+    },
+    {
+      "luot": 13,
+      "luc": "2026-12-24 23:58:57.542",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 36,
+      "loi": null
+    },
+    {
+      "luot": 14,
+      "luc": "2026-12-24 23:58:58.719",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 37,
+      "loi": null
+    },
+    {
+      "luot": 15,
+      "luc": "2026-12-24 23:58:59.716",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 93,
+      "loi": null
+    },
+    {
+      "luot": 16,
+      "luc": "2026-12-24 23:59:00.947",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 46,
+      "loi": null
+    },
+    {
+      "luot": 17,
+      "luc": "2026-12-24 23:59:02.163",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 43,
+      "loi": null
+    },
+    {
+      "luot": 18,
+      "luc": "2026-12-24 23:59:03.138",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 31,
+      "loi": null
+    },
+    {
+      "luot": 19,
+      "luc": "2026-12-24 23:59:04.454",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 39,
+      "loi": null
+    },
+    {
+      "luot": 20,
+      "luc": "2026-12-24 23:59:05.497",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 54,
+      "loi": null
+    },
+    {
+      "luot": 21,
+      "luc": "2026-12-24 23:59:06.675",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 105,
+      "loi": null
+    },
+    {
+      "luot": 22,
+      "luc": "2026-12-24 23:59:07.994",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 62,
+      "loi": null
+    },
+    {
+      "luot": 23,
+      "luc": "2026-12-24 23:59:09.125",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 75,
+      "loi": null
+    },
+    {
+      "luot": 24,
+      "luc": "2026-12-24 23:59:10.312",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 47,
+      "loi": null
+    },
+    {
+      "luot": 25,
+      "luc": "2026-12-24 23:59:11.536",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 34,
+      "loi": null
+    },
+    {
+      "luot": 26,
+      "luc": "2026-12-24 23:59:12.754",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 39,
+      "loi": null
+    },
+    {
+      "luot": 27,
+      "luc": "2026-12-24 23:59:13.723",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 41,
+      "loi": null
+    },
+    {
+      "luot": 28,
+      "luc": "2026-12-24 23:59:14.785",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 37,
+      "loi": null
+    },
+    {
+      "luot": 29,
+      "luc": "2026-12-24 23:59:15.950",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 32,
+      "loi": null
+    },
+    {
+      "luot": 30,
+      "luc": "2026-12-24 23:59:17.066",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 30,
+      "loi": null
+    },
+    {
+      "luot": 31,
+      "luc": "2026-12-24 23:59:18.375",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 37,
+      "loi": null
+    },
+    {
+      "luot": 32,
+      "luc": "2026-12-24 23:59:19.600",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 38,
+      "loi": null
+    },
+    {
+      "luot": 33,
+      "luc": "2026-12-24 23:59:20.751",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 42,
+      "loi": null
+    },
+    {
+      "luot": 34,
+      "luc": "2026-12-24 23:59:21.903",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 37,
+      "loi": null
+    },
+    {
+      "luot": 35,
+      "luc": "2026-12-24 23:59:22.923",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 35,
+      "loi": null
+    },
+    {
+      "luot": 36,
+      "luc": "2026-12-24 23:59:24.068",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 45,
+      "loi": null
+    },
+    {
+      "luot": 37,
+      "luc": "2026-12-24 23:59:25.332",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 112,
+      "loi": null
+    },
+    {
+      "luot": 38,
+      "luc": "2026-12-24 23:59:26.389",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 38,
+      "loi": null
+    },
+    {
+      "luot": 39,
+      "luc": "2026-12-24 23:59:27.578",
+      "tu": "Tồn đọng",
+      "den": "Cần làm",
+      "ms": 35,
+      "loi": null
+    },
+    {
+      "luot": 40,
+      "luc": "2026-12-24 23:59:28.601",
+      "tu": "Cần làm",
+      "den": "Tồn đọng",
+      "ms": 33,
+      "loi": null
+    }
+  ]
+}

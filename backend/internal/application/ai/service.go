@@ -23,7 +23,8 @@ const (
 )
 
 // maxAttempts: thử lại đúng 1 lần khi AI trả đầu ra sai định dạng (mô hình ngôn ngữ đôi khi
-// lệch schema). Hết giờ hay dịch vụ lỗi thì không thử lại — người dùng đã chờ đủ lâu.
+// lệch schema). Hết giờ hay dịch vụ lỗi thì không thử lại ở đây; riêng 503 đã được adapter Gemini
+// gọi lại một lần bên trong mỗi lần gọi, vẫn trong timeout tổng của run.
 const maxAttempts = 2
 
 // Service là use case Trợ lý AI. Chỉ tạo BẢN XEM TRƯỚC — không ghi công việc hay phân công;
