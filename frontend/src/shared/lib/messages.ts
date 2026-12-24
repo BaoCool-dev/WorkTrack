@@ -611,7 +611,8 @@ export const messages = {
       colOrder: 'Thứ tự',
       colName: 'Tên cột',
       colGroup: 'Nhóm trạng thái',
-      colTasks: 'Số việc',
+      // Bảng Kanban chỉ đếm việc cha nên hai số khác nhau; nói rõ ở đây.
+      colTasks: 'Số việc (gồm việc con)',
       colActions: 'Thao tác',
       moveUp: (name: string) => `Đưa cột ${name} lên`,
       moveDown: (name: string) => `Đưa cột ${name} xuống`,

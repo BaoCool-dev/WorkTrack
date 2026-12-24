@@ -217,7 +217,8 @@ export function ProjectList() {
         <ProjectFormDialog
           save={async (body) => {
             const p = await create.mutateAsync(body)
-            void navigate(`/projects/${encodeURIComponent(p.id)}`)
+            // Việc kế tiếp luôn là thêm người, nên mở sẵn tab Thành viên.
+            void navigate(`/projects/${encodeURIComponent(p.id)}?tab=members`)
           }}
           onClose={() => {
             setCreating(false)

@@ -285,6 +285,14 @@ describe('Chi tiết dự án (CF-03)', () => {
   })
 
   describe('Cột Kanban', () => {
+    it('nói rõ số việc tính cả việc con, vì bảng Kanban chỉ đếm việc cha (L4)', async () => {
+      mockDetail()
+      setup('/projects/p-1?tab=columns', 'manager')
+      expect(
+        await screen.findByRole('columnheader', { name: 'Số việc (gồm việc con)' }),
+      ).toBeInTheDocument()
+    })
+
     it('đổi thứ tự gửi columnIds mới', async () => {
       mockDetail()
       let body: unknown

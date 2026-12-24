@@ -144,6 +144,8 @@ describe('Danh sách dự án (CF-03)', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/projects/p-new')
     })
+    // SUS: việc kế tiếp luôn là thêm người nên mở sẵn tab Thành viên.
+    expect(router.state.location.search).toBe('?tab=members')
     expect(body).toEqual({
       name: 'Ví điện tử',
       description: '',
