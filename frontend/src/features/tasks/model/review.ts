@@ -11,8 +11,11 @@ export function reviewColumnId(columns: readonly BoardColumn[]): string | null {
   const inProgress = columns.filter((c) => c.statusGroup === 'in_progress')
   const hasDone = columns.some((c) => c.statusGroup === 'done')
   if (inProgress.length < 2 || !hasDone) return null
-  const last = inProgress.reduce((a, b) => (b.position > a.position ? b : a))
-  return last.id
+  const last = inProgress.reduce<BoardColumn | null>(
+    (a, b) => (a && a.position >= b.position ? a : b),
+    null,
+  )
+  return last?.id ?? null
 }
 
 /** Việc cha còn việc con chưa xong → chỉ cảnh báo, vẫn cho chuyển sang chờ nghiệm thu. */

@@ -52,7 +52,7 @@ export function TransitionsPanel({
   const version =
     board.data.columns.map((c) => c.id).join() +
     '#' +
-    [...toSet(board.data.transitions)].sort().join()
+    [...toSet(board.data.transitions)].sort((a, b) => a.localeCompare(b)).join()
   return (
     <Editor
       key={version}

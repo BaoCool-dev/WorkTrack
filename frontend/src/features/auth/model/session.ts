@@ -226,9 +226,10 @@ export function createSession() {
       return res.accessToken
     })
       .catch((err: unknown) => {
-        if (mine !== epoch) return null
-        if (isSessionOver(err)) clear()
-        else scheduleRetry(err)
+        if (mine === epoch) {
+          if (isSessionOver(err)) clear()
+          else scheduleRetry(err)
+        }
         return null
       })
       .finally(() => {
