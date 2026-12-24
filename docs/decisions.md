@@ -131,6 +131,7 @@ Theo skill `worktrack-domain` (vai trò, công việc cha/con, WIP, Log time, ng
 | Ngày       | Quyết định |
 | ---------- | ---------- |
 | 2026-12-24 | KPI-02: công việc gốc chỉ được đi từ ngoài vào nhóm `done` (kéo thả hoặc duyệt nghiệm thu, mọi vai trò) khi tổng giờ của nó và mọi việc con lớn hơn 0; nếu không trả 422 `TASK_HOURS_REQUIRED`. Việc con không bị chặn; việc đã hoàn thành từ trước giữ nguyên, không sửa dữ liệu cũ |
+| 2026-12-24 | KPI-02: không xóa được dòng giờ cuối của việc gốc đang ở nhóm `done` (kể cả dòng nằm ở việc con): 409 `TIME_LOG_LAST_ON_DONE`. Xóa giờ khóa dự án → việc gốc → việc con, cùng thứ tự với chuyển cột |
 
 ## B. Mặc định tạm (dùng ngay, người dùng có thể đổi)
 

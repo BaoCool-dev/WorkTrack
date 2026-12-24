@@ -991,7 +991,7 @@ ORDER BY n.created_at DESC LIMIT 10;
 4. Mở **Kanban** của dự án → thẻ công việc cha có thanh giờ "3,5/16h" và "0/1 con". Log thêm cho tới khi vượt ước lượng:
    thanh đổi màu cảnh báo rồi màu đỏ theo ngưỡng (B5, design-system §6), kèm dấu mức giờ (không chỉ dựa vào màu).
 5. Ở lịch sử log, Member chỉ thấy nút xóa trên **log của chính mình** → bấm → "Xóa log giờ này?" ngay trong dòng → **Xóa** → toast "Đã xóa log giờ",
-   tổng giờ giảm. Manager không thấy nút xóa trên log của Member.
+   tổng giờ giảm. Manager không thấy nút xóa trên log của Member. Dòng giờ cuối của việc đã hoàn thành thì không xóa được (KPI-02).
 6. Manager phụ trách dự án log được cho mọi công việc trong dự án. Member mở một công việc **không giao cho mình**: không có
    nút **Log giờ**, vẫn xem được lịch sử. CEO mở chi tiết (Dự án → tab Công việc): chỉ xem, không có nút **Log giờ**.
 7. Chuyển công việc sang Done, rồi dùng SQL "giả Done quá 24 giờ" bên dưới → mở lại **Log giờ** → nhập và bấm **Log giờ** → hộp hiện khối

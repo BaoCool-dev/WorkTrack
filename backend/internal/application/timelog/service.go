@@ -146,6 +146,7 @@ func (s *Service) Create(ctx context.Context, actor authz.Principal, taskID uuid
 }
 
 // Delete: chỉ tác giả xóa dòng log của mình, cùng luật 24 giờ như khi ghi.
+// Không xóa được dòng giờ cuối của việc gốc đã hoàn thành (KPI-02).
 func (s *Service) Delete(ctx context.Context, actor authz.Principal, logID uuid.UUID) error {
 	l, err := s.store.GetLog(ctx, logID)
 	if err != nil {
@@ -162,15 +163,18 @@ func (s *Service) Delete(ctx context.Context, actor authz.Principal, logID uuid.
 	}
 	var rootID uuid.UUID
 	err = s.tx.InTx(ctx, func(st Store) error {
-		locked, err := lockTask(ctx, st, l.ProjectID, l.TaskID)
-		if err != nil {
-			return err
-		}
-		root, err := rootOf(ctx, st, locked)
+		locked, root, err := lockWithRoot(ctx, st, l)
 		if err != nil {
 			return err
 		}
 		if err := checkWindows(ctx, st, s.now(), locked, root); err != nil {
+			return err
+		}
+		// Đọc lại sau khóa: dòng vừa bị một yêu cầu khác xóa thì báo 404, không trừ giờ hai lần.
+		if _, err := st.GetLog(ctx, logID); err != nil {
+			return fmt.Errorf("get locked time log: %w", err)
+		}
+		if err := domain.CheckLogDeleteKeepsHours(root.StatusGroup, root.ActualMinutes, l.Minutes); err != nil {
 			return err
 		}
 		rootID = root.ID
@@ -254,6 +258,26 @@ func lockTask(ctx context.Context, st Store, projectID, id uuid.UUID) (domain.Ta
 		return domain.Task{}, fmt.Errorf("get task: %w", err)
 	}
 	return t, nil
+}
+
+// lockWithRoot khóa dự án → việc GỐC → việc con (nếu dòng log nằm ở việc con), rồi đọc bản đã khóa.
+// Vì sao khóa cả việc gốc: kanban.Service.Move khóa dự án → việc gốc trước khi kiểm tổng giờ. Xóa giờ
+// khóa cùng dòng, cùng thứ tự nên hai thao tác phải xếp hàng, không để lại việc hoàn thành với 0 giờ.
+func lockWithRoot(ctx context.Context, st Store, l domain.TimeLog) (locked, root domain.Task, err error) {
+	if l.ParentID == nil {
+		root, err = lockTask(ctx, st, l.ProjectID, l.TaskID)
+		return root, root, err
+	}
+	if root, err = lockTask(ctx, st, l.ProjectID, *l.ParentID); err != nil {
+		return domain.Task{}, domain.Task{}, err
+	}
+	if err = st.Lock(ctx, l.TaskID); err != nil {
+		return domain.Task{}, domain.Task{}, fmt.Errorf("lock subtask: %w", err)
+	}
+	if locked, err = st.Get(ctx, l.TaskID); err != nil {
+		return domain.Task{}, domain.Task{}, fmt.Errorf("get subtask: %w", err)
+	}
+	return locked, root, nil
 }
 
 // publishRoot báo thẻ việc gốc đổi giờ thực tế để mọi người đang mở bảng làm mới thanh giờ.

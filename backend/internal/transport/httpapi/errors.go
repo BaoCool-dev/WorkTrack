@@ -162,6 +162,7 @@ var domainErrors = []struct {
 	{domain.ErrInvalidLogNote, httpError{http.StatusUnprocessableEntity, "TIME_LOG_NOTE_INVALID", "Mô tả công việc đã làm là bắt buộc, tối đa 500 ký tự"}},
 	{domain.ErrInvalidLogDate, httpError{http.StatusUnprocessableEntity, "TIME_LOG_DATE_INVALID", "Ngày làm việc phải nằm trong khoảng từ ngày tạo công việc tới hôm nay. Chọn lại ngày trong khoảng đó."}},
 	{domain.ErrTimeLogClosed, httpError{http.StatusConflict, "TIME_LOG_CLOSED", "Công việc đã hoàn thành quá 24 giờ, không thể log thêm hoặc xóa giờ. Nhờ Quản lý dự án mở lại việc nếu cần ghi bổ sung."}},
+	{domain.ErrLastTimeLogOnDone, httpError{http.StatusConflict, "TIME_LOG_LAST_ON_DONE", "Công việc đã hoàn thành phải còn ít nhất một dòng giờ. Hãy ghi giờ đúng trước rồi xóa dòng này."}},
 	{domain.ErrDailyLogLimit, httpError{http.StatusConflict, "TIME_LOG_DAILY_LIMIT", "Tổng giờ bạn đã log trong ngày này sẽ vượt 24 giờ. Xem lại các log của ngày đó, giảm số phút hoặc chọn đúng ngày làm việc."}},
 	{domain.ErrTimeLogNotAllowed, httpError{http.StatusForbidden, "TIME_LOG_NOT_ALLOWED", "Bạn không có quyền log giờ hoặc xóa log này." + forbiddenHint}},
 	{domain.ErrTimeLogNotFound, httpError{http.StatusNotFound, "TIME_LOG_NOT_FOUND", "Không tìm thấy log giờ"}},

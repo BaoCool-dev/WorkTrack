@@ -131,6 +131,8 @@ var (
 	ErrInvalidLogNote    = errors.New("time log note is empty or too long")
 	ErrInvalidLogDate    = errors.New("work date must not be in the future or before the task was created")
 	ErrTimeLogClosed     = errors.New("task has been done for more than 24 hours")
+	// KPI-02: xóa dòng giờ cuối của việc gốc đã hoàn thành sẽ đưa tổng về 0.
+	ErrLastTimeLogOnDone = errors.New("done root task must keep at least one time log")
 	// H1: tổng phút một người log trong một ngày vượt 1440.
 	ErrDailyLogLimit     = errors.New("total logged minutes of a user in one day exceed 1440")
 	ErrTimeLogNotAllowed = errors.New("only the project manager or the assignee can log time")

@@ -31,11 +31,13 @@ func (f *fakeProjects) Get(_ context.Context, actor authz.Principal, id uuid.UUI
 }
 
 type fakeStore struct {
-	tasks   map[uuid.UUID]domain.Task
-	doneAt  map[uuid.UUID]time.Time
-	logs    []domain.TimeLog
-	locks   []string
-	failNew bool
+	tasks  map[uuid.UUID]domain.Task
+	doneAt map[uuid.UUID]time.Time
+	logs   []domain.TimeLog
+	locks  []string
+	// lockedIDs: id các công việc đã khóa, theo thứ tự (KPI-02).
+	lockedIDs []uuid.UUID
+	failNew   bool
 	// onLock chạy khi khóa công việc: giả lập thay đổi đồng thời (giao lại việc, kéo sang Done)
 	// xảy ra giữa lần kiểm tra trước giao dịch và lần kiểm lại trong giao dịch.
 	onLock func()
@@ -75,6 +77,12 @@ func (f *fakeStore) Get(_ context.Context, id uuid.UUID) (domain.Task, error) {
 	if !ok {
 		return domain.Task{}, domain.ErrTaskNotFound
 	}
+	// Như task_view.actual_minutes: giờ của chính việc cộng giờ các việc con.
+	for _, l := range f.logs {
+		if l.TaskID == id || (l.ParentID != nil && *l.ParentID == id) {
+			t.ActualMinutes += l.Minutes
+		}
+	}
 	return t, nil
 }
 
@@ -85,6 +93,7 @@ func (f *fakeStore) LockProject(_ context.Context, _ uuid.UUID) (domain.LockedPr
 
 func (f *fakeStore) Lock(_ context.Context, id uuid.UUID) error {
 	f.locks = append(f.locks, "task")
+	f.lockedIDs = append(f.lockedIDs, id)
 	if f.onLock != nil {
 		f.onLock()
 	}
@@ -597,6 +606,10 @@ func TestDelete_MoreCases_CF08(t *testing.T) {
 	t.Run("Done đúng 24 giờ → vẫn xóa được", func(t *testing.T) {
 		f := setup()
 		l, _ := f.svc.Create(ctx, f.assignee, f.parentID, timelog.Input{Minutes: 10, Note: "x"})
+		// KPI-02: còn một dòng giờ khác để việc đã hoàn thành không về 0 giờ.
+		if _, err := f.svc.Create(ctx, f.assignee, f.parentID, timelog.Input{Minutes: 20, Note: "y"}); err != nil {
+			t.Fatal(err)
+		}
 		f.setGroup(f.parentID, domain.GroupDone, now.Add(-24*time.Hour))
 		if err := f.svc.Delete(ctx, f.assignee, l.ID); err != nil {
 			t.Fatalf("err = %v", err)
@@ -711,5 +724,73 @@ func TestClosedProject_TimeLogLocked_H6(t *testing.T) {
 				t.Fatalf("xem log: %v", err)
 			}
 		})
+	}
+}
+
+// KPI-02: việc gốc đã hoàn thành phải còn giờ; tính theo tổng của việc gốc và mọi việc con.
+func TestDelete_KPI02_LastLogOfDoneTask(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		name       string
+		logOnChild bool
+		done       string // "parent" | "child" | ""
+		keepOther  bool
+		want       error
+	}{
+		{"dòng cuối ở việc gốc", false, "parent", false, domain.ErrLastTimeLogOnDone},
+		{"dòng cuối nằm ở việc con", true, "parent", false, domain.ErrLastTimeLogOnDone},
+		{"còn dòng khác ở việc gốc", true, "parent", true, nil},
+		{"việc gốc chưa hoàn thành", false, "", false, nil},
+		{"chỉ việc con hoàn thành, việc gốc chưa", true, "child", false, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := setup()
+			target := f.parentID
+			if c.logOnChild {
+				target = f.childID
+			}
+			l, err := f.svc.Create(ctx, f.assignee, target, timelog.Input{Minutes: 10, Note: "x"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.keepOther {
+				if _, err := f.svc.Create(ctx, f.assignee, f.parentID, timelog.Input{Minutes: 1, Note: "y"}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch c.done {
+			case "parent":
+				f.setGroup(f.parentID, domain.GroupDone, now.Add(-time.Hour))
+			case "child":
+				f.setGroup(f.childID, domain.GroupDone, now.Add(-time.Hour))
+			}
+			logs, acts := len(f.st.logs), len(f.st.acts)
+			f.pub.events = nil
+			err = f.svc.Delete(ctx, f.assignee, l.ID)
+			if !errors.Is(err, c.want) {
+				t.Fatalf("err = %v, want %v", err, c.want)
+			}
+			if c.want != nil && (len(f.st.logs) != logs || len(f.st.acts) != acts || len(f.pub.events) != 0) {
+				t.Fatal("bị chặn thì không xóa, không ghi nhật ký, không phát sự kiện")
+			}
+		})
+	}
+}
+
+// KPI-02: xóa giờ khóa dự án → việc gốc → việc con, cùng thứ tự với kanban.Service.Move.
+func TestDelete_KPI02_LocksRootBeforeChild(t *testing.T) {
+	f := setup()
+	ctx := context.Background()
+	l, err := f.svc.Create(ctx, f.assignee, f.childID, timelog.Input{Minutes: 10, Note: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.st.locks, f.st.lockedIDs = nil, nil
+	if err := f.svc.Delete(ctx, f.assignee, l.ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.st.locks) == 0 || f.st.locks[0] != "project" ||
+		len(f.st.lockedIDs) != 2 || f.st.lockedIDs[0] != f.parentID || f.st.lockedIDs[1] != f.childID {
+		t.Fatalf("thứ tự khóa = %v %v", f.st.locks, f.st.lockedIDs)
 	}
 }

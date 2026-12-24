@@ -211,7 +211,8 @@ func (s *Service) checkRules(ctx context.Context, st Store, actor authz.Principa
 	if err := domain.CheckStoryPointToStart(task.StatusGroup, toGroup, task.ParentID == nil, task.StoryPoint); err != nil {
 		return err
 	}
-	// Duyệt nghiệm thu cũng đi qua đây (moveLocked). ActualMinutes đọc sau khi khóa dòng việc gốc.
+	// Duyệt nghiệm thu cũng đi qua đây (moveLocked). ActualMinutes đọc sau khi khóa dòng việc gốc;
+	// timelog.Service.Delete khóa cùng dòng đó nên giờ không thể bị xóa chen vào giữa.
 	if err := domain.CheckHoursToFinish(task.StatusGroup, toGroup, task.ParentID == nil, task.ActualMinutes); err != nil {
 		return err
 	}
