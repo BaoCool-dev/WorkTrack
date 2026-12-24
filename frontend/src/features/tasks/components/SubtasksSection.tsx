@@ -101,7 +101,7 @@ export function SubtasksSection({
         {subs.map((s) => (
           <SubtaskRow
             key={s.id}
-            parentId={task.id}
+            parent={task}
             sub={s}
             columns={columns}
             canChange={canAdd}
@@ -142,7 +142,7 @@ export function SubtasksSection({
       {content}
       {adding && (
         <AddSubtaskForm
-          parentId={task.id}
+          parent={task}
           onDone={() => {
             setAdding(false)
           }}
@@ -154,8 +154,8 @@ export function SubtasksSection({
   )
 }
 
-function AddSubtaskForm({ parentId, onDone }: { parentId: string; onDone: () => void }) {
-  const create = useCreateSubtask(parentId)
+function AddSubtaskForm({ parent, onDone }: { parent: Task; onDone: () => void }) {
+  const create = useCreateSubtask(parent)
   const toast = useToast()
   const [title, setTitle] = useState('')
   const [fieldError, setFieldError] = useState<string>()
@@ -216,7 +216,7 @@ function AddSubtaskForm({ parentId, onDone }: { parentId: string; onDone: () => 
 }
 
 interface RowProps {
-  parentId: string
+  parent: Task
   sub: Task
   columns: { value: string; label: string; statusGroup: StatusGroup }[]
   canChange: boolean
@@ -225,9 +225,9 @@ interface RowProps {
   logButtonRef?: RefObject<HTMLButtonElement | null>
 }
 
-function SubtaskRow({ parentId, sub, columns, canChange, onLog, logButtonRef }: RowProps) {
-  const move = useMoveSubtask(parentId)
-  const remove = useDeleteSubtask(parentId)
+function SubtaskRow({ parent, sub, columns, canChange, onLog, logButtonRef }: RowProps) {
+  const move = useMoveSubtask(parent)
+  const remove = useDeleteSubtask(parent)
   const toast = useToast()
   const [confirming, setConfirming] = useState(false)
   const confirmTitleId = useId()

@@ -2,7 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 
 import { projectKeys, type Board } from '@/features/projects'
-import { taskKeys, type Task } from '@/features/tasks'
+import { afterTaskMove, taskKeys, type Task } from '@/features/tasks'
 import { wsUrl } from '@/shared/api/http'
 
 import { kanbanApi } from '../api/kanbanApi'
@@ -23,6 +23,7 @@ export function backoffDelay(attempt: number): number {
 export function applyBoardEvent(qc: QueryClient, projectId: string, e: BoardEvent): void {
   const key = taskKeys.board(projectId)
   invalidateStaleDetail(qc, e)
+  afterTaskMove(qc, projectId)
   if (
     e.type === 'task.moved' &&
     e.taskId &&
