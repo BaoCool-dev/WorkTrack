@@ -19,6 +19,8 @@ export type TaskFieldValues = Pick<TaskFormInput, TaskField>
 
 /** Khi việc đã hoàn thành, server khóa các trường này nên không giữ phần người dùng nhập. */
 const LOCKED_WHEN_DONE: readonly TaskField[] = ['storyPoint', 'assigneeId', 'dueDate']
+const isLocked = (task: Task, f: TaskField) =>
+  task.column.statusGroup === 'done' && LOCKED_WHEN_DONE.includes(f)
 
 export function taskFieldValues(task?: Task): TaskFieldValues {
   return {
@@ -44,8 +46,10 @@ export interface TaskConflict {
   latest: Task
   /** Trường đã bị đổi trên server và khác với phần người dùng đang nhập. */
   changed: TaskField[]
-  /** Trong đó, những trường người dùng cũng đã sửa. */
+  /** Trong đó, những trường người dùng cũng đã sửa và còn giữ được. */
   alsoEdited: TaskField[]
+  /** Việc vừa hoàn thành: những trường người dùng đã sửa nhưng server không cho đổi nữa. */
+  locked: TaskField[]
 }
 
 /** So bản lúc mở form với bản mới nhất; null = lưu được, không đè lên thay đổi của ai. */
@@ -55,9 +59,11 @@ export function findConflict(base: Task, latest: Task, mine: TaskFieldValues): T
   // Bản mới trùng với phần đang nhập (vd. lần lưu trước đã ghi nhưng mất phản hồi) thì không mất gì.
   const unlikeMine = changedFields(now, mine)
   const changed = changedFields(before, now).filter((f) => unlikeMine.includes(f))
-  if (changed.length === 0) return null
   const edited = changedFields(before, mine)
-  return { latest, changed, alsoEdited: changed.filter((f) => edited.includes(f)) }
+  const locked = edited.filter((f) => isLocked(latest, f) && unlikeMine.includes(f))
+  if (changed.length === 0 && locked.length === 0) return null
+  const alsoEdited = changed.filter((f) => edited.includes(f) && !locked.includes(f))
+  return { latest, changed, alsoEdited, locked }
 }
 
 /** Bản mới làm nền, giữ lại những trường người dùng đã tự sửa. */
@@ -66,9 +72,7 @@ export function mergeEdits(
   latest: Task,
   mine: TaskFieldValues,
 ): { values: TaskFieldValues; kept: TaskField[] } {
-  const kept = changedFields(taskFieldValues(base), mine).filter(
-    (f) => latest.column.statusGroup !== 'done' || !LOCKED_WHEN_DONE.includes(f),
-  )
+  const kept = changedFields(taskFieldValues(base), mine).filter((f) => !isLocked(latest, f))
   const keptValues = Object.fromEntries(kept.map((f) => [f, mine[f]])) as Partial<TaskFieldValues>
   return { values: { ...taskFieldValues(latest), ...keptValues }, kept }
 }

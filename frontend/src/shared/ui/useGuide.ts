@@ -29,7 +29,8 @@ export interface UseGuideOptions {
   /**
    * 'panel' (mặc định): lần đầu tự mở panel chữ.
    * 'tour': lần đầu KHÔNG mở panel; màn tự hỏi isFirstVisit() để chạy "Xem từng bước", chạy được
-   * rồi mới gọi markSeen(). Bảng Kanban dùng cách này.
+   * rồi mới gọi markSeen(). Đóng panel chữ chỉ ghi khóa riêng của panel, tour vẫn để dành cho
+   * lần sau. Bảng Kanban dùng cách này.
    */
   firstRun?: 'panel' | 'tour'
 }
@@ -44,6 +45,7 @@ export function useGuide(
   { autoOpen = true, firstRun = 'panel' }: UseGuideOptions = {},
 ) {
   const key = guideStorageKey(screen, userId)
+  const textKey = firstRun === 'tour' ? `${key}.text` : key
   const initialOpen = useCallback(
     () => autoOpen && firstRun === 'panel' && !readDismissed(key),
     [autoOpen, firstRun, key],
@@ -54,14 +56,16 @@ export function useGuide(
   if (state.key !== key) setState({ key, open })
 
   const dismiss = useCallback(() => {
-    if (autoOpen) writeDismissed(key)
+    if (autoOpen) writeDismissed(textKey)
     setState({ key, open: false })
-  }, [autoOpen, key])
+  }, [autoOpen, key, textKey])
   const markSeen = useCallback(() => {
     writeDismissed(key)
   }, [key])
   /** Lần đầu vào màn (chưa có khóa). Hàm, không phải giá trị: đọc lại localStorage lúc cần. */
   const isFirstVisit = useCallback(() => !readDismissed(key), [key])
+  /** Panel chữ chưa từng được đóng: còn được phép tự mở thay cho tour. */
+  const isTextUnread = useCallback(() => !readDismissed(textKey), [textKey])
   /** Đóng panel mà không ghi nhớ (vd. đóng để chạy "Xem từng bước"). */
   const hide = useCallback(() => {
     setState({ key, open: false })
@@ -72,10 +76,20 @@ export function useGuide(
   const toggle = useCallback(() => {
     setState((s) => {
       const wasOpen = s.key === key ? s.open : initialOpen()
-      if (wasOpen && autoOpen) writeDismissed(key)
+      if (wasOpen && autoOpen) writeDismissed(textKey)
       return { key, open: !wasOpen }
     })
-  }, [autoOpen, initialOpen, key])
+  }, [autoOpen, initialOpen, key, textKey])
 
-  return { open, dismiss, hide, show, toggle, isFirstVisit, markSeen, panelId: `guide-${screen}` }
+  return {
+    open,
+    dismiss,
+    hide,
+    show,
+    toggle,
+    isFirstVisit,
+    isTextUnread,
+    markSeen,
+    panelId: `guide-${screen}`,
+  }
 }

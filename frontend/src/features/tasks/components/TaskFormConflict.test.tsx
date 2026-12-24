@@ -117,6 +117,21 @@ describe('Form Sửa công việc khi việc vừa có người đổi (CF-06, L
     expect(puts).toHaveLength(0)
   })
 
+  // Chrome thật: nút "Tải dữ liệu mới" bị React đổi tại chỗ thành nút Lưu (type=submit) giữa lúc bấm
+  // nên form tự gửi. jsdom không gửi, vì vậy kiểm hai nút không dùng chung một phần tử DOM.
+  it('bấm Tải dữ liệu mới không biến thành bấm Lưu', async () => {
+    const { other } = mockServer()
+    const { user, form } = await openEdit()
+    await user.type(within(form).getByLabelText(t.form.title), ' v2')
+    const save = screen.getByRole('button', { name: t.form.save })
+    other({ assignee: HA })
+    await user.click(save)
+    const reload = await screen.findByRole('button', { name: tc.reload })
+    expect(reload).not.toBe(save)
+    await user.click(reload)
+    expect(await screen.findByRole('button', { name: t.form.save })).not.toBe(reload)
+  })
+
   it('cả hai cùng sửa mô tả: báo rõ, tải mới vẫn giữ chữ người dùng nhập và nhắc so lại', async () => {
     const { puts, other } = mockServer()
     const { user, form } = await openEdit()
@@ -143,6 +158,30 @@ describe('Form Sửa công việc khi việc vừa có người đổi (CF-06, L
     await waitFor(() => {
       expect(puts).toHaveLength(1)
     })
+  })
+
+  it('việc vừa hoàn thành khi đang đổi hạn: báo rõ, tải mới thì bỏ phần bị khóa, vẫn lưu được tên', async () => {
+    const { db, puts, other } = mockServer()
+    const { user, form } = await openEdit()
+    await user.type(within(form).getByLabelText(t.form.title), ' v2')
+    const due = within(form).getByLabelText(t.form.dueDate)
+    await user.clear(due)
+    await user.type(due, '2026-12-10')
+    other({ column: { id: 'c-4', name: 'Done', statusGroup: 'done' } })
+    await click(user, t.form.save)
+    const box = await screen.findByRole('dialog', { name: tc.title })
+    expect(within(box).getByText(tc.locked(t.form.dueDate))).toBeInTheDocument()
+    expect(within(box).queryByRole('list', { name: tc.listLabel })).not.toBeInTheDocument()
+    expect(puts).toHaveLength(0)
+
+    await click(user, tc.reload)
+    expect(await screen.findByLabelText(t.form.dueDate)).toHaveAttribute('readonly')
+    expect(screen.getByLabelText(t.form.dueDate)).toHaveValue('2026-12-15')
+    await click(user, t.form.save)
+    await waitFor(() => {
+      expect(puts).toHaveLength(1)
+    })
+    expect(db.task).toMatchObject({ title: 'Thiết kế API đăng nhập v2', dueDate: '2026-12-15' })
   })
 
   it('không tải lại được việc: không ghi, báo lỗi, giữ chữ đang nhập', async () => {

@@ -782,6 +782,8 @@ export const messages = {
         empty: 'Trống',
         alsoEdited: (fields: string) =>
           `Bạn cũng đang sửa: ${fields}. Tải dữ liệu mới vẫn giữ phần bạn nhập ở các trường này.`,
+        locked: (fields: string) =>
+          `Công việc đã hoàn thành nên không đổi được: ${fields}. Tải dữ liệu mới sẽ bỏ phần bạn nhập ở các trường này.`,
         back: 'Quay lại',
         reload: 'Tải dữ liệu mới',
         loaded: 'Đã tải dữ liệu mới. Kiểm tra lại rồi bấm Lưu.',

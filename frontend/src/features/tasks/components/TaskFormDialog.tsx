@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useProject, useProjectMembers } from '@/features/projects'
 import { ApiError } from '@/shared/api/http'
@@ -162,7 +162,9 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
         : t.estimateHint(formatHours(Number(sp) * perSp), formatHours(perSp))
 
   // Story Point sửa được ở mọi cột trước Done; việc đã hoàn thành thì khóa (server cũng chặn — CF-06).
-  const spLocked = base?.column.statusGroup === 'done'
+  // Việc có thể đổi cột trong lúc form đang mở: khóa theo bản mới hơn giữa cache và bản đang sửa.
+  const newest = task && base && task.version > base.version ? task : base
+  const spLocked = newest?.column.statusGroup === 'done'
   if (spLocked) estimateHint = t.storyPointLocked
   // GV7/GV8: cùng lý do, người nhận và hạn chót cũng khóa khi Done (server trả 409 *_LOCKED).
   const doneLocked = spLocked
@@ -374,7 +376,8 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
       {guard.asking ? (
         <DiscardButtons onKeep={guard.keepEditing} onDiscard={guard.discard} />
       ) : conflict ? (
-        <>
+        // key riêng: không cho React đổi nút này thành nút Lưu (type=submit) ngay giữa lúc bấm.
+        <Fragment key="conflict">
           <Button
             variant="secondary"
             onClick={() => {
@@ -384,16 +387,16 @@ export function TaskFormDialog({ projectId, task, save, onClose }: TaskFormDialo
             {t.conflict.back}
           </Button>
           <Button onClick={loadLatest}>{t.conflict.reload}</Button>
-        </>
+        </Fragment>
       ) : (
-        <>
+        <Fragment key="form">
           <Button variant="secondary" onClick={guard.requestClose}>
             {messages.common.cancel}
           </Button>
           <Button type="submit" form={formId} loading={isSubmitting}>
             {isEdit ? t.save : t.create}
           </Button>
-        </>
+        </Fragment>
       )}
     </Dialog>
   )

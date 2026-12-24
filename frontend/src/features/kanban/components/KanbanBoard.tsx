@@ -402,6 +402,7 @@ const hasOpenDialog = () =>
  * chỉ gắn khi có dữ liệu) nên các phần tử cần tô đã có mặt. Đang mở hộp thoại thì bỏ qua, lần vào
  * sau mới chạy. Chỉ ghi khóa "đã xem" khi tour hiện được; lỗi thì mở panel chữ. Bảng chưa có việc
  * thì chưa vẽ cột và thẻ, tour sẽ cụt gần hết bước → cũng mở panel chữ, để dành tour cho lần sau.
+ * Panel chữ đã bấm "Đã hiểu" thì không tự mở lại.
  */
 function useFirstVisitTour({
   guide,
@@ -414,7 +415,7 @@ function useFirstVisitTour({
   runTour: ReturnType<typeof useGuideTour>
   boardEmpty: boolean
 }) {
-  const { isFirstVisit, markSeen, panelId, show } = guide
+  const { isFirstVisit, isTextUnread, markSeen, panelId, show } = guide
   const attempted = useRef(false)
   useEffect(() => {
     if (attempted.current) return
@@ -422,11 +423,14 @@ function useFirstVisitTour({
     const timer = window.setTimeout(() => {
       attempted.current = true
       if (!isFirstVisit() || hasOpenDialog()) return
+      const showText = () => {
+        if (isTextUnread()) show()
+      }
       if (boardEmpty) {
-        show()
+        showText()
         return
       }
-      void runTour(steps, show, {
+      void runTour(steps, showText, {
         onStarted: markSeen,
         // Trong lúc tải driver.js người dùng có thể đã mở hộp thoại hoặc tự bấm "?".
         canStart: () => !hasOpenDialog() && document.getElementById(panelId) === null,
@@ -435,7 +439,7 @@ function useFirstVisitTour({
     return () => {
       window.clearTimeout(timer)
     }
-  }, [boardEmpty, isFirstVisit, markSeen, panelId, runTour, show, steps])
+  }, [boardEmpty, isFirstVisit, isTextUnread, markSeen, panelId, runTour, show, steps])
 }
 
 /** Câu giải thích quyền ngay trên bảng: Member biết mình kéo được gì, CEO/Admin biết mình chỉ xem. */

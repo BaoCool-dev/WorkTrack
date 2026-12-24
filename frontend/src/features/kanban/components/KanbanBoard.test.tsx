@@ -353,7 +353,7 @@ describe('Bộ lọc người nhận dạng danh sách (19/12)', () => {
       expect(driverMock).toHaveBeenCalledOnce()
     })
 
-    it('tour không chạy được: mở panel chữ, chưa ghi khóa; Đã hiểu mới ghi', async () => {
+    it('tour không chạy được: mở panel chữ, Đã hiểu chỉ tắt panel, tour vẫn để dành', async () => {
       // Bảng trống của Member: không có thẻ, cột nào để tô.
       setup('member', [])
       const panel = await screen.findByRole('region', { name: t.guide.member.title })
@@ -362,7 +362,33 @@ describe('Bộ lọc người nhận dạng danh sách (19/12)', () => {
       await userEvent
         .setup()
         .click(within(panel).getByRole('button', { name: messages.guide.dismiss }))
-      expect(window.localStorage.getItem(seenKey('member'))).toBe('1')
+      expect(panel).not.toBeInTheDocument()
+      expect(window.localStorage.getItem(seenKey('member'))).toBeNull()
+    })
+
+    it('dự án mới: bấm Đã hiểu lúc bảng trống, có việc rồi vào lại thì tour vẫn tự chạy', async () => {
+      const first = setup('manager', [])
+      const name = t.guide.manager.title
+      const panel = await screen.findByRole('region', { name })
+      await userEvent
+        .setup()
+        .click(within(panel).getByRole('button', { name: messages.guide.dismiss }))
+      first.unmount()
+      current?.dispose()
+
+      // Vẫn trống: panel đã đọc thì không tự mở lại.
+      const second = setup('manager', [])
+      await screen.findByRole('button', { name: messages.guide.open })
+      await settle()
+      expect(screen.queryByRole('region', { name })).not.toBeInTheDocument()
+      second.unmount()
+      current?.dispose()
+
+      setup('manager')
+      await column('Backlog')
+      await waitFor(() => {
+        expect(driverMock).toHaveBeenCalledOnce()
+      })
     })
 
     it('tải driver.js lỗi: mở panel chữ, chưa ghi khóa', async () => {
