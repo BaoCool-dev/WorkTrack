@@ -214,6 +214,8 @@ function UserForm({
   return (
     <Dialog
       open
+      // Ba nút khi tạo mới: rộng hơn để chữ trên nút không xuống dòng.
+      size={!user && onCreatedAddSkills ? 'lg' : 'md'}
       onClose={closeOrBack}
       title={
         roleConfirm && user

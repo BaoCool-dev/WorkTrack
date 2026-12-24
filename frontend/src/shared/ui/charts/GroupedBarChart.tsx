@@ -138,7 +138,7 @@ export function GroupedBarChart({
                   {g.label}
                 </span>
                 <span className="text-sm text-ink-faint">{subLabel(g)}</span>
-                {badge?.(g)}
+                {badge && <span className="self-start empty:hidden">{badge(g)}</span>}
               </span>
             ) : (
               <span className="line-clamp-2 text-sm break-words text-ink" title={g.label}>

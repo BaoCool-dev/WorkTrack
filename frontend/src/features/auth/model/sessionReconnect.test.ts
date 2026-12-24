@@ -181,6 +181,26 @@ describe('Nhiều tab cùng làm mới phiên (L2)', () => {
     expect(b.getSnapshot().status).toBe('authenticated')
   })
 
+  it('đăng nhập trong lúc lệnh làm mới cũ còn chạy: trả lời 401 đến muộn không đẩy ra ngoài', async () => {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      mock.post(URL, async () => {
+        await gate
+        return fail(401)()
+      }),
+      mock.post(`${API}/api/v1/auth/login`, ok),
+    )
+    const s = create()
+    const started = s.start()
+    await s.login('manager@worktrack.local', 'Matkhau123')
+    release()
+    await started
+    expect(s.getSnapshot().status).toBe('authenticated')
+  })
+
   it('không lưu token vào localStorage hay sessionStorage', async () => {
     mockRefresh(ok)
     const s = create()

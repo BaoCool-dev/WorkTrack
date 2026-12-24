@@ -276,7 +276,7 @@ describe('Phân rã yêu cầu bằng AI (CF-12)', () => {
     mockDecompose()
     const { dialog } = await runDecompose()
     const accept = within(dialog).getByRole('button', { name: ai.accept })
-    expect(accept.closest('[data-sticky-actions]')).toHaveClass('sticky', 'bottom-0')
+    expect(accept.closest('[data-sticky-actions]')).toHaveClass('sticky', '-bottom-px')
     // Phần thân tự cuộn, hàng nút Đóng của hộp thoại đứng yên.
     expect(dialog).toHaveClass('overflow-hidden')
   })

@@ -150,6 +150,9 @@ export function createSession() {
     login: async (email: string, password: string): Promise<CurrentUser> => {
       const res = await authApi.login(email, password)
       started ??= Promise.resolve()
+      // Lệnh làm mới của phiên cũ còn đang chạy thì bỏ kết quả của nó.
+      epoch += 1
+      inflight = null
       apply(res)
       return res.user
     },

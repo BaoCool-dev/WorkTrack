@@ -187,7 +187,7 @@ export function AiDecomposeDialog({
         {/* Dính ở đáy phần cuộn: danh sách dài hay đang mở hướng dẫn vẫn thấy nút Chấp nhận (L8). */}
         <div
           data-sticky-actions
-          className="sticky bottom-0 -mx-3 -mb-3 flex flex-col gap-2 rounded-b-md border-t border-ai-border bg-ai-bg p-3"
+          className="sticky -bottom-px z-10 -mx-3 -mb-3 flex flex-col gap-2 rounded-b-md border-t border-ai-border bg-ai-bg p-3"
         >
           <FormAlert message={saveError} />
           <div className="flex gap-2">

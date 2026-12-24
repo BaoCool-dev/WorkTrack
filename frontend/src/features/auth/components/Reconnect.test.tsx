@@ -63,6 +63,20 @@ describe('Mất kết nối khi làm mới phiên (T4)', () => {
     })
   })
 
+  it('mở trang đăng nhập khi máy chủ không làm mới được phiên: vẫn có form và đăng nhập được', async () => {
+    const { router } = open('/login')
+    server.use(
+      mock.post(REFRESH, () => new HttpResponse(null, { status: 500 })),
+      mock.post(`${API}/api/v1/auth/login`, () => HttpResponse.json(makeSession('admin'))),
+    )
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText(messages.auth.email), 'admin@worktrack.local')
+    await user.type(screen.getByLabelText(messages.auth.password), 'Matkhau123')
+    await user.click(screen.getByRole('button', { name: messages.auth.submitLogin }))
+    expect(await screen.findByRole('button', { name: messages.notifications.bell })).toBeVisible()
+    expect(router.state.location.pathname).not.toBe('/login')
+  })
+
   it('tài khoản bị khóa giữa chừng: vẫn bị đưa ra trang đăng nhập', async () => {
     const { session, router } = open('/admin/users')
     await screen.findByRole('button', { name: messages.notifications.bell })
