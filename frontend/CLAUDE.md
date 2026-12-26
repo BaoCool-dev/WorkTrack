@@ -13,7 +13,7 @@ TanStack Query v5 (server state) · Zustand (UI state thuần) · react-hook-for
 **Biểu đồ:** bản thiết kế chỉ dùng thanh ngang và đường đơn giản → tự dựng `shared/ui/charts` (`BarRows` bằng div, `LineChart` bằng SVG, có `role="img"` + `aria-label`). Chỉ thêm thư viện biểu đồ nếu cần tooltip/tương tác phức tạp và người dùng đồng ý.
 
 ## Thiết kế
-- Đọc `docs/design/design-system.md` trước khi làm màn hình: tra màn và feature ở bảng §9, bám theo bố cục (§4), component (§5–§7) và câu chữ (§8) trong đó.
+- Đọc `docs/design/design-system.md` trước khi làm màn hình: tra màn và feature ở bảng §9, bám theo bố cục (§4), component (§5–§7) và câu chữ (§8) trong đó; chỗ nào mâu thuẫn thì §10 thắng.
 - `shared/ui` dựng đúng danh sách component ở `docs/design/design-system.md` §5–§7 **trước** khi làm màn hình đầu tiên: `Button`, `Input`, `Badge`, `LabelChip`, `FilterChip`, `Kbd`, `DataTable`, `StatCard`, `ProgressBar`, `HoursBar` + `HoursLevelMark`, `TaskCard`, `Avatar`/`AvatarStack`, `Toast`, `Dialog`, `Banner`, `InfoBox`, `EmptyState`, `ErrorState`, `Skeleton`, `AiSuggestion`, `AppShell` (Sidebar + Topbar).
 - `shared/lib/format.ts`: `formatHours`, `formatNumber`, `formatPercentPoint`, `formatDate`, `formatDateRange` — `Intl` với `vi-VN`. `shared/lib/hoursLevel.ts`: `getHoursLevel(actual, estimated)` → `"ok" | "warn" | "bad"`. Có unit test cho cả hai.
 

@@ -33,6 +33,7 @@ Sửa ba chỗ tài liệu chưa khớp repo: E2E đang đi tay (chưa có test 
 ## Lỗi / ảo giác của AI
 | Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
 |---|---|---|---|
+| Bản đầu của hai dòng thay artboard chỉ trỏ §4–§8, bỏ sót §10 | Không đối chiếu §7 với §10: §7 còn checkbox "Trả thẻ về cột Đang làm" và hộp thoại "Để sau / Vẫn chuyển" mà §10 đã bỏ | Skill `code-review` | Thêm "chỗ nào mâu thuẫn thì §10 thắng" vào cả hai dòng |
 
 ## Kiểm chứng
 - `make lint` xanh.
