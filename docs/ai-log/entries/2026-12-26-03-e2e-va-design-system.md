@@ -26,7 +26,7 @@ Sửa ba chỗ tài liệu chưa khớp repo: E2E đang đi tay (chưa có test 
 - `.claude/agents/ui-reviewer.md` dòng 12: đối chiếu với `design-system.md` thay cho file artboard.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi yêu cầu sửa tài liệu kiểm thử cho đúng thực tế là E2E đang đi tay, chưa có test Playwright tự động, và đã đọc lại thay đổi trước khi gộp.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
