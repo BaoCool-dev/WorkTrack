@@ -1,9 +1,23 @@
-# Kết quả đo KPI-02 và KPI-03
+# Kết quả đo KPI
+
+## Kết quả mới nhất của KPI-02 và KPI-04 (đo lại ngày 26/12/2026, web thật)
+
+| Chỉ số | Kết quả | Kết luận | Chi tiết |
+|---|---|---|---|
+| KPI-02, kiểm thử theo kịch bản | 4/4 nhóm thử đúng mong đợi; 10 việc hoàn thành, 0 việc có tổng giờ bằng 0 | **Đạt trong kiểm thử theo kịch bản, từ khi có luật chặn** | mục 12 |
+| KPI-02, số vận hành (không tính việc thử) | Trước luật: 2/4 việc thiếu giờ. Sau luật: 0/1 | Báo riêng; sau luật mới có 1 việc, chưa đủ để kết luận | mục 12 |
+| KPI-04 | 86/90 lượt thành công dưới 10 giây (95,6%) | **Đạt** (mục tiêu từ 95%) | mục 11 |
+
+Mục 1–10 là các lần đo trước (24/12 và 25/12/2026), giữ nguyên số liệu và kết luận tại thời điểm đo. KPI-01 và KPI-03 không đo lại: xem mục 8 và mục 2.
+
+---
+
+# Lần đo trước, 24/12/2026: KPI-02 và KPI-03
 
 > KPI-03 đo lúc 17:26 ngày 24/12/2026 (giờ VN), máy local, commit `f6a76a5` (nhánh `fix/tat-jit-postgres`, `backend/` không có thay đổi chưa commit).
 > KPI-02 và số liệu AI đo lúc 17:29 ngày 24/12/2026 (giờ VN), CSDL của web thật, bản đang chạy `fa92294` (ghi nhận lúc 17:03 cùng ngày), migration `20261224080500`.
 
-## 1. Tóm tắt
+## 1. Tóm tắt (lần đo trước, 24/12/2026)
 
 | Chỉ số | Mục tiêu | Mẫu | Kết quả | Kết luận |
 |---|---|---|---|---|
@@ -48,7 +62,7 @@ Quy ước: dự kiến = SP × 240 phút; vượt dưới 20% là `warn`, từ 
 - Bảng "tính tay" được lập trong phiên làm việc có AI. Nhật ký `docs/ai-log/entries/2026-11-28-02-feature-reports.md` ghi việc 22 ban đầu là `warn`, sửa thành `bad` sau khi test đỏ. Vì vậy bảng chưa phải đối chứng độc lập cho tới khi sinh viên tự tính lại.
 - `docs/review/16-ke-hoach-tu-day-len.md` ghi công thức tuân thủ và làm lại trong code khác quyển. "Khớp 100%" là khớp công thức đang cài (việc không hạn vẫn nằm trong mẫu số), chưa phải khớp công thức trong quyển. Lần này không mở quyển để kiểm lại.
 
-## 3. KPI-02
+## 3. KPI-02 (lần đo trước, 24/12/2026, khi chưa có luật chặn)
 
 ### Hệ thống có chặn hoàn thành khi chưa ghi giờ không?
 
@@ -170,7 +184,7 @@ Mọi việc hoàn thành đều có lịch sử chuyển cột, không việc n
 - "Ngoài dự án mẫu" nhận ra qua mô tả dự án, chưa chắc đều là việc thật: có thể gồm việc tự tạo để thử.
 - Số liệu là ảnh chụp tại một thời điểm.
 
-## 4. AI phân rã (`task_kind = 'decompose'`)
+## 4. AI phân rã (`task_kind = 'decompose'`) (lần đo trước, 24/12/2026)
 
 | Model | Số lần gọi | Số lỗi | Thành công | p95 lần thành công | Thành công dưới 10 giây | Khoảng ngày |
 |---|---|---|---|---|---|---|
@@ -186,7 +200,7 @@ Mọi việc hoàn thành đều có lịch sử chuyển cột, không việc n
 
 ---
 
-# Bổ sung đêm 24/12/2026: KPI-01, KPI-02 sau PR #39, KPI-04
+# Lần đo trước, đêm 24/12/2026: KPI-01, KPI-02 sau PR #39, KPI-04
 
 > Số ở mục 1–4 là của lần đo trước, giữ nguyên. Mục 5–9 là phần thêm, bắt đầu ghi lúc 23:52 24/12/2026 (giờ VN).
 
@@ -217,7 +231,7 @@ Mọi việc hoàn thành đều có lịch sử chuyển cột, không việc n
   - `docs/testing/test-report.md:12`: người thực hiện là "Claude Code (chế độ tự chạy), người dùng soát lại", nên không thay được người dùng nghiệm thu.
   - `docs/review/nghiep-vu/admin-kich-ban.md`: kịch bản cho vai trò Admin.
 
-## 6. KPI-02 trên web thật sau PR #39
+## 6. KPI-02 trên web thật sau PR #39 (lần đo trước, 24/12/2026)
 
 ### Bản đang chạy (kiểm lúc 23:50 24/12/2026, giờ VN)
 
@@ -284,7 +298,7 @@ GROUP BY n.k, n.ten ORDER BY n.k;
 ROLLBACK;
 ```
 
-## 7. KPI-04: AI phân rã, 30 lượt (đo 23:51:55–23:57:59 ngày 24/12/2026, giờ VN)
+## 7. KPI-04: AI phân rã, 30 lượt (lần đo trước, 23:51:55–23:57:59 ngày 24/12/2026, giờ VN)
 
 **Không đạt:** 27/30 lượt thành công dưới 10 giây (**90%**), mục tiêu là từ 95% (`docs/review/10-tro-ly-ai.md:7`).
 
@@ -418,7 +432,7 @@ ROLLBACK;
 
 - Đã soạn phiếu trống 12 kịch bản: `uat-kanban.md`. **Chưa ai thực hiện, 0/12 có kết quả.**
 
-## 9. Tóm tắt đêm 24/12/2026
+## 9. Tóm tắt đêm 24/12/2026 (lần đo trước)
 
 | KPI | Kết quả | Kết luận |
 |---|---|---|
@@ -432,11 +446,11 @@ Ghi xong lúc 00:00 25/12/2026 (giờ VN). KPI-03 không đo lại, xem mục 2.
 
 ---
 
-# Bổ sung 25/12/2026: đo lại KPI-04 sau khi thêm gọi lại khi gặp 503
+# Lần đo trước, 25/12/2026: đo lại KPI-04 sau khi thêm gọi lại khi gặp 503
 
 > Số 27/30 = 90% ở mục 7 và mục 9 là của lần đo trước, giữ nguyên.
 
-## 10. KPI-04 đo lại, 30 lượt (00:23:32–00:29:39 ngày 25/12/2026, giờ VN)
+## 10. KPI-04 đo lại, 30 lượt (lần đo trước, 00:23:32–00:29:39 ngày 25/12/2026, giờ VN)
 
 **Vẫn không đạt:** 28/30 lượt thành công dưới 10 giây (**93,3%**), mục tiêu là từ 95%, tức ít nhất 29/30.
 
@@ -501,3 +515,79 @@ Ghi xong lúc 00:00 25/12/2026 (giờ VN). KPI-03 không đo lại, xem mục 2.
 
 - Mỗi đợt chỉ 30 lượt trong khoảng 6 phút, từ mạng máy local, chưa phải trên môi trường triển khai.
 - Tỷ lệ 503 của Gemini khác nhau giữa hai đợt (3/30 và 7/30), nên chênh lệch 90% và 93,3% không đo riêng tác dụng của gọi lại.
+
+---
+
+# Đo lại ngày 26/12/2026 trên worktrackvn.com: KPI-04 và KPI-02
+
+## 11. KPI-04: 3 đợt, 90 lượt (16:24:51–18:43:10 ngày 26/12/2026, giờ VN)
+
+**Đạt:** 86/90 lượt thành công dưới 10 giây (**95,6%**), mục tiêu là từ 95%.
+
+| Đợt | Thời gian | Đạt | Tỷ lệ | Lỗi 503 | p95 cả đợt | Lượt chậm nhất |
+|---|---|---|---|---|---|---|
+| 1 | 16:24:51–16:30:56 | 29/30 | 96,7% | 1 | 3.586 ms | 5.023 ms |
+| 2 | 17:30:57–17:37:01 | 27/30 | 90,0% | 3 | 4.157 ms | 5.502 ms |
+| 3 | 18:37:02–18:43:10 | 30/30 | 100% | 0 | 9.197 ms | **9.799 ms** |
+| **Cộng** | | **86/90** | **95,6%** | **4** | 5.767 ms | **9.799 ms** (9,8 giây) |
+
+### Bốn lượt không đạt
+
+Cả bốn đều là HTTP 503 `AI_UNAVAILABLE`. Không có lượt nào hỏng vì quá 10 giây hay vì hết hạn mức (429).
+
+| Đợt | Lượt | Giờ gọi | Thời gian (ms) |
+|---|---|---|---|
+| 1 | 28 | 16:30:28 | 1818 |
+| 2 | 6 | 17:31:59 | 4036 |
+| 2 | 10 | 17:32:49 | 2717 |
+| 2 | 20 | 17:34:54 | 2855 |
+
+### Cách đo
+
+- Gọi API của web thật, bản `e42e37e` (có gọi lại một lần khi gặp 503).
+- Cùng danh sách 30 yêu cầu với hai lần đo trước (`kpi4-30-yeu-cau.json`, SHA-256 bắt đầu bằng `ff18ba0f`). Các lượt cách nhau 12,5 giây, các đợt nghỉ 60 phút.
+- Lượt đạt là lượt thành công và dưới 10 giây. Lượt lỗi tính là không đạt. Tính cả 3 đợt, không bỏ lượt nào.
+- p95 lấy theo thứ hạng (nearest-rank), tính cả lượt lỗi.
+- Dữ liệu gốc để ngoài repo: `~/worktrack-e2e/do-lai-kpi/kpi04-tung-luot.json`.
+
+### Hạn chế
+
+- Kết quả sát ngưỡng: cần ít nhất 86/90 lượt để đạt 95%, thêm một lượt lỗi là không đạt. Xét riêng thì đợt 2 dưới 95%.
+- Đợt 3 có 2 lượt trên 9 giây (9.197 và 9.799 ms), gần giới hạn 10 giây.
+- Cả 3 đợt đo trong một buổi. Lỗi 503 có thể khác vào lúc khác.
+- Chỉ kiểm có trả về danh sách việc hợp lệ, không chấm chất lượng phân rã.
+
+## 12. KPI-02: kiểm thử theo kịch bản và số vận hành
+
+### Kiểm thử theo kịch bản (16:31:05–16:31:20 ngày 26/12/2026, giờ VN)
+
+**Đạt trong kiểm thử theo kịch bản, từ khi có luật chặn** (PR #39, deploy lúc 23:44:58 ngày 24/12/2026).
+
+| Nhóm thử | Mong đợi | Kết quả | Phản hồi |
+|---|---|---|---|
+| 10 việc gốc không ghi giờ, thử hoàn thành | bị chặn | **10/10 bị chặn**, việc vẫn ở "Chờ nghiệm thu" | 422 `TASK_HOURS_REQUIRED` |
+| 5 việc gốc ghi giờ trực tiếp, thử hoàn thành | được | **5/5 hoàn thành** | 200 |
+| 5 việc gốc chỉ có giờ ở việc con, thử hoàn thành | được | **5/5 hoàn thành** (giờ trực tiếp 0, tổng 30 phút) | 200 |
+| 3 việc đã hoàn thành, xóa bản ghi giờ cuối cùng | bị chặn | **3/3 bị chặn**, giờ vẫn còn 30 phút | 409 `TIME_LOG_LAST_ON_DONE` |
+
+- Đếm bằng SELECT trong dự án thử lúc 16:31:55 (giao dịch chỉ đọc): 20 việc gốc, 10 việc đã hoàn thành, **0 việc trong đó có tổng giờ bằng 0**.
+- Script gọi API bằng tài khoản Quản lý, trong một dự án tạo riêng tên "[Kiểm thử KPI-02] 26/12".
+- Mỗi việc không có giờ được thử cả kéo thả lẫn duyệt nghiệm thu (20 lần thử). Các việc có giờ dùng xen kẽ hai cách.
+- Xóa giờ thử trên 2 việc ghi giờ trực tiếp và 1 việc có giờ ở việc con.
+- Script và dữ liệu gốc để ngoài repo: `~/worktrack-e2e/kiem-chung-kpi02/`.
+
+### Số vận hành (đo riêng ngày 26/12/2026, không tính việc thử)
+
+| Giai đoạn | Việc gốc đã hoàn thành | Tổng giờ bằng 0 |
+|---|---|---|
+| Trước khi có luật chặn | 4 | **2** |
+| Sau khi có luật chặn | 1 | **0** |
+
+- 20 việc trong dự án thử **không** được gộp vào bảng này. Lần đo sau phải loại dự án thử, vì mô tả của nó không có nhãn `[Dùng thử]` hay `[Demo]` nên câu SQL ở mục 3 sẽ tính nó vào nhóm "Ngoài dự án mẫu".
+- Hai việc thiếu giờ có từ trước khi có luật, giữ nguyên, không sửa dữ liệu.
+
+### Hạn chế
+
+- Kiểm thử theo kịch bản chứng minh luật chặn hoạt động, không chứng minh người dùng ghi giờ đầy đủ khi làm việc thật.
+- Sau khi có luật mới có 1 việc vận hành hoàn thành, quá ít để suy rộng.
+- Chưa thử trên giao diện, chưa thử vai trò Thành viên và chưa thử hai người thao tác cùng lúc trên web thật.
