@@ -12,7 +12,7 @@ scope: README, CONTRIBUTING, CLAUDE.md, docs
      Thêm dòng "commit: none" ở phần đầu nếu việc này không tạo commit (vd. thiết kế, soạn báo cáo ngoài repo). -->
 
 ## Mục tiêu
-Cập nhật `README.md` và `CONTRIBUTING.md` cho khớp repo hiện tại, mọi câu kiểm được trong repo. Sau đó mở rộng sang `CLAUDE.md`, `docs/README.md`, `docs/setup.md`, `docs/deploy.md`. Không đổi code.
+Cập nhật `README.md` và `CONTRIBUTING.md` cho khớp repo hiện tại, mọi câu kiểm được trong repo. Sau đó mở rộng sang `CLAUDE.md`, `docs/README.md`, `docs/setup.md`, `docs/deploy.md`, `docs/design/README.md`, `docs/design/design-system.md`. Không đổi code.
 
 ## Prompt đã dùng
 > Cập nhật README.md và CONTRIBUTING.md cho khớp repo hiện tại. Chỉ sửa hai file này. Tạo nhánh docs/cap-nhat-readme-contributing từ origin/main mới nhất, mở PR, KHÔNG merge.
@@ -26,14 +26,18 @@ Người dùng đồng ý thêm entry này làm file thứ ba của PR (hook `co
 > - CLAUDE.md, docs/README.md, docs/setup.md: bỏ hoặc sửa các chỗ nhắc 13 artboard không còn trong repo.
 > Giữ nguyên mọi thứ khác, cập nhật entry nhật ký AI cho khớp. Không sửa code, không merge. […] [rút gọn]
 
+> Đồng ý thêm 2 file vào PR 44: docs/design/README.md và docs/design/design-system.md. Bỏ các chỗ nhắc artboard không có trong repo; câu yêu cầu mở artboard khi làm từng màn hình thì đổi thành bám theo design-system.md. Giữ nguyên quy tắc thiết kế khác. […] [rút gọn]
+
 ## Nội dung AI tạo ra
 - `README.md`: viết lại trạng thái, link web, tính năng theo CF, kiến trúc, cách chạy, kiểm thử, CI/CD, bảng tài liệu.
 - `CONTRIBUTING.md`: giữ cấu trúc và số mục; sửa cách gộp PR (merge commit), test tích hợp, E2E theo thực tế, nơi khai báo gói cốt lõi, bcrypt, và thay các ví dụ trỏ tới file/tên không tồn tại bằng tên có thật.
 - `docs/deploy.md`: "repo private" thành "repo public".
 - `CLAUDE.md` (§3, §7), `docs/README.md`, `docs/setup.md` (§8): bỏ các chỗ nhắc 13 artboard không có trong repo.
+- `docs/design/README.md`: bỏ danh sách file artboard, trỏ về `design-system.md`.
+- `docs/design/design-system.md`: phần đầu, tiêu đề §7, bảng §9 (bỏ tên file artboard, giữ màn hình, feature, vai trò) và cách gọi ở §10; không đổi quy tắc thiết kế.
 
 ## Phần tôi đã sửa / hoàn thiện
-[NGƯỜI DÙNG ĐIỀN]
+Tôi yêu cầu cập nhật tài liệu cho khớp repo hiện tại, quyết định phạm vi sửa, chọn bỏ các chỗ nhắc 13 artboard không còn dùng, và đã đọc lại README, CONTRIBUTING trước khi gộp.
 <!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
      Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
 
