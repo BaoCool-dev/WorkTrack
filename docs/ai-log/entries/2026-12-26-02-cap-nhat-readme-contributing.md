@@ -1,0 +1,41 @@
+---
+title: Cập nhật README và CONTRIBUTING cho khớp repo
+date: 2026-12-26
+tool: Claude Code
+model: claude-opus-5-6
+surface: terminal
+type: docs
+scope: README, CONTRIBUTING
+---
+<!-- type: code | test | docs | design | review | debug | research
+     surface: terminal | vscode | claude.ai | claude-design | khác
+     Thêm dòng "commit: none" ở phần đầu nếu việc này không tạo commit (vd. thiết kế, soạn báo cáo ngoài repo). -->
+
+## Mục tiêu
+Cập nhật `README.md` và `CONTRIBUTING.md` cho khớp repo hiện tại, mọi câu kiểm được trong repo. Không đổi code.
+
+## Prompt đã dùng
+> Cập nhật README.md và CONTRIBUTING.md cho khớp repo hiện tại. Chỉ sửa hai file này. Tạo nhánh docs/cap-nhat-readme-contributing từ origin/main mới nhất, mở PR, KHÔNG merge.
+> Nguyên tắc: mọi câu phải kiểm được trong repo. Không đoán số liệu; chỗ nào không chắc thì liệt kê cho tôi. Không ghi mật khẩu, IP máy chủ, thông tin cá nhân. Đọc đúng file cần, không quét cả repo.
+> README: Bỏ "Đang thiết lập dự án", ghi trạng thái thật. […] CONTRIBUTING: Giữ cấu trúc, số mục và mã metric. Đối chiếu từng quy tắc với code, CI, Makefile. […] Quy tắc nào code chưa tuân thủ thì báo tôi, không tự hạ chuẩn. [rút gọn]
+
+Người dùng đồng ý thêm entry này làm file thứ ba của PR (hook `commit-msg` yêu cầu).
+
+## Nội dung AI tạo ra
+- `README.md`: viết lại trạng thái, link web, tính năng theo CF, kiến trúc, cách chạy, kiểm thử, CI/CD, bảng tài liệu.
+- `CONTRIBUTING.md`: giữ cấu trúc và số mục; sửa cách gộp PR (merge commit), test tích hợp, E2E theo thực tế, nơi khai báo gói cốt lõi, bcrypt, và thay các ví dụ trỏ tới file/tên không tồn tại bằng tên có thật.
+
+## Phần tôi đã sửa / hoàn thiện
+[NGƯỜI DÙNG ĐIỀN]
+<!-- Người dùng tự viết: đã đọc gì, sửa gì, quyết định gì khác với AI, vì sao.
+     Bằng chứng khách quan: sau commit Human-Edit, chạy  ai_log.py human-diff <file này>  -->
+
+## Lỗi / ảo giác của AI
+| Mô tả | Nguyên nhân | Cách phát hiện | Cách sửa |
+|---|---|---|---|
+
+## Kiểm chứng
+- Độ phủ chạy lại: 91,3% (2471/2705); từ `e42e37e` tới `origin/main` chỉ đổi file trong `docs/`.
+- Script đối chiếu: mọi đường dẫn (trừ mẫu đặt tên) tồn tại, mọi lệnh `make` có trong `Makefile`.
+- `https://worktrackvn.com/` trả 200, `/healthz` trả `{"status":"ok"}`.
+- `make lint` xanh. `make test`: Go xanh; Vitest lần 1 đỏ 4/849, lần 2 đỏ 1/849 (`TimeLog.test.tsx`, không tìm thấy phần tử kịp thời gian chờ). PR không đổi code; chạy riêng file đó thì 30/30 xanh, tức test chập chờn; chưa sửa test này.
