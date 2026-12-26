@@ -17,7 +17,7 @@ GitHub: push main → CI (build, lint, test, gitleaks, docker) xanh → Deploy (
 
 ## Bước 1 — Cài VPS (15 phút)
 
-Từ máy bạn (repo private nên chép script lên bằng scp):
+Từ máy bạn (repo public; chép script lên bằng scp):
 
 ```bash
 cd ~/projects/worktrack

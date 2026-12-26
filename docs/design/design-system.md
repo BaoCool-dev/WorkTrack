@@ -1,8 +1,8 @@
 # docs/design/design-system.md — Hệ thống thiết kế WorkTrack
 
-> Nguồn: bản thiết kế **"WorkTrack – Thiết kế giao diện"** (Claude Design, cập nhật 18/11/2026), 13 artboard.
-> Bản HTML xuất ra đặt ở `docs/design/artboards/` — khi làm một màn hình, **mở đúng file artboard tương ứng** (bảng §9) và bám theo.
-> File này là luật; artboard là ví dụ. Hai bên lệch nhau → theo file này và ghi lại ở §10.
+> Nguồn: bản thiết kế **"WorkTrack – Thiết kế giao diện"** (Claude Design, cập nhật 18/11/2026).
+> Khi làm một màn hình, **bám theo file này** (bảng màn hình ở §9).
+> File này là luật. Bản thiết kế lệch với file này → theo file này và ghi lại ở §10.
 > Không tự đổi màu, font, cỡ chữ, bo góc. Thấy cần đổi → hỏi người dùng.
 
 ## 1. Token (Tailwind v4 — `frontend/src/app/styles/theme.css`)
@@ -195,7 +195,7 @@ Chú giải ba mức đặt trên thanh công cụ Kanban. Ngưỡng tính trong
 
 **Realtime** — `● Đang cập nhật tức thời` khi kết nối; mất kết nối → dải `warn`: "Mất kết nối cập nhật tức thời. Thay đổi của người khác sẽ không hiện ngay — đang kết nối lại…".
 
-## 7. Trạng thái bắt buộc (artboard 13)
+## 7. Trạng thái bắt buộc
 
 | Trạng thái         | Quy cách                                                                                                                                                                                                                                                                       |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -215,32 +215,32 @@ Chú giải ba mức đặt trên thanh công cụ Kanban. Ngưỡng tính trong
 - Chuyển động 120–200ms, chỉ để báo thay đổi trạng thái. Phím tắt: `N` tạo việc, `/` tìm kiếm (hiện dạng kbd).
 - WCAG AA; vùng bấm cao tối thiểu 40px; mọi ô nhập có `<label>`; nút chỉ có icon có `aria-label`; biểu đồ SVG có `role="img"` + `aria-label` mô tả số liệu; ký hiệu hình khối cho mức giờ.
 
-## 9. Bản đồ artboard → màn hình
+## 9. Bản đồ màn hình → feature
 
-| #   | Artboard (file trong `docs/design/`)                                         | Màn hình / feature                                          | Vai trò         |
-| --- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------- |
-| 01  | `artboards/01-design-foundation.html` — Nền tảng thiết kế                    | `shared/ui`                                                 | —               |
-| 13  | `artboards/13-screen-states.html` — Trạng thái & cảnh báo                    | `shared/ui` (EmptyState, ErrorState, Toast, Dialog, Banner) | Tất cả          |
-| 02  | `artboards/02-kanban-manager.html` — Bảng Kanban                             | `features/kanban` + app shell                               | Manager         |
-| 03  | `artboards/03-task-detail-logtime.html` — Chi tiết công việc + Log giờ       | `features/tasks`, `features/timesheet`                      | Manager, Member |
-| 04  | `artboards/04-member-board.html` — Bảng của Member (WIP 3/5)                 | `features/kanban` (biến thể Member), "Công việc của tôi"    | Member          |
-| 05  | `artboards/05-ai-decompose.html` — AI phân rã yêu cầu                        | `features/ai`                                               | Manager         |
-| 06  | `artboards/06-ai-assign-risk.html` — AI gợi ý nhân sự & cảnh báo trễ hạn     | `features/ai`                                               | Manager         |
-| 07  | `artboards/07-dashboard-project.html` — Dashboard dự án                      | `features/reports`                                          | Manager         |
-| 08  | `artboards/08-performance-reports.html` — Báo cáo hiệu suất                  | `features/reports`                                          | Manager         |
-| 09  | `artboards/09-dashboard-company-ceo.html` — Dashboard toàn công ty (chỉ xem) | `features/reports`                                          | CEO             |
-| 10  | `artboards/10-admin-users-departments.html` — Nhân sự & phòng ban            | `features/admin`                                            | Admin           |
-| 11  | `artboards/11-import-employees.html` — Import nhân sự từ Excel               | `features/admin` (Mở rộng)                                  | Admin           |
-| 12  | `artboards/12-project-settings.html` — Cấu hình dự án & Kanban               | `features/projects`                                         | Manager         |
+| #  | Màn hình                            | Feature                                                     | Vai trò         |
+| -- | ----------------------------------- | ----------------------------------------------------------- | --------------- |
+| 01 | Nền tảng thiết kế                   | `shared/ui`                                                 | —               |
+| 13 | Trạng thái & cảnh báo               | `shared/ui` (EmptyState, ErrorState, Toast, Dialog, Banner) | Tất cả          |
+| 02 | Bảng Kanban                         | `features/kanban` + app shell                               | Manager         |
+| 03 | Chi tiết công việc + Log giờ        | `features/tasks`, `features/timesheet`                      | Manager, Member |
+| 04 | Bảng của Member (WIP 3/5)           | `features/kanban` (biến thể Member), "Công việc của tôi"    | Member          |
+| 05 | AI phân rã yêu cầu                  | `features/ai`                                               | Manager         |
+| 06 | AI gợi ý nhân sự & cảnh báo trễ hạn | `features/ai`                                               | Manager         |
+| 07 | Dashboard dự án                     | `features/reports`                                          | Manager         |
+| 08 | Báo cáo hiệu suất                   | `features/reports`                                          | Manager         |
+| 09 | Dashboard toàn công ty (chỉ xem)    | `features/reports`                                          | CEO             |
+| 10 | Nhân sự & phòng ban                 | `features/admin`                                            | Admin           |
+| 11 | Import nhân sự từ Excel             | `features/admin` (Mở rộng)                                  | Admin           |
+| 12 | Cấu hình dự án & Kanban             | `features/projects`                                         | Manager         |
 
-Artboard dùng inline style và dữ liệu cứng: **chép bố cục, khoảng cách, câu chữ — không chép HTML**. Dựng lại bằng component `shared/ui` + token.
+Dựng giao diện bằng component `shared/ui` + token.
 
 ## 10. Điểm lệch trong bản thiết kế — đã quy ước
 
 | Điểm lệch                                                                              | Quy ước trong code                                                                                                                          |
 | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Nút trong artboard 13 cao 44px, nền tảng ghi 40px                                      | Dùng **40px** mọi nơi                                                                                                                       |
-| Artboard 13 tải font 500/700                                                           | Dùng đủ **400/500/600/700** theo thang §2 (quyết định 2026-12-15)                                                                           |
+| Nút trong bản thiết kế cao 44px, nền tảng ghi 40px                                     | Dùng **40px** mọi nơi                                                                                                                       |
+| Bản thiết kế tải font 500/700                                                          | Dùng đủ **400/500/600/700** theo thang §2 (quyết định 2026-12-15)                                                                           |
 | Nguyên tắc "màu nhấn chỉ cho nút/liên kết…" nhưng biểu đồ, thanh tiến độ dùng màu nhấn | Cho phép cho thanh dữ liệu trung tính (§3)                                                                                                  |
 | Đề bài cũ ghi biểu đồ Dự kiến xanh / Thực tế cam                                       | Theo thiết kế: Dự kiến `#5B82E8`, Thực tế `#1D4ED8`; số liệu bên phải tô theo mức giờ                                                       |
 | Sidebar cần phân cấp rõ hơn giữa tiêu đề nhóm và mục menu                              | **Đã bỏ từ 16/12/2026**: sidebar không còn tiêu đề nhóm 11px; phân cấp bằng ô icon và chữ đậm (§4)                                          |
@@ -249,7 +249,7 @@ Artboard dùng inline style và dữ liệu cứng: **chép bố cục, khoảng
 | Badge trạng thái bo 4px, chip đếm trạng thái trên Dashboard CEO bo 6px                 | Badge/chip đều **4px**                                                                                                                      |
 | Ngưỡng đúng 20% chưa rõ thuộc vàng hay đỏ                                              | ⚠ **Chưa chốt** — hỏi người dùng; tạm `< 20%` vàng, `≥ 20%` đỏ                                                                              |
 | Mã lỗi hiển thị dạng "WT-5031", API dùng mã chữ (`TASK_WIP_LIMIT`)                     | ⚠ **Chưa chốt** — xem `CLAUDE.md` §6                                                                                                        |
-| Hộp thoại Từ chối nghiệm thu (artboard 13) có checkbox "Trả thẻ về cột Đang làm…"      | Bỏ checkbox: server luôn trả về cột đầu `in_progress` và báo người nhận (`docs/decisions.md` mục C)                                         |
+| Hộp thoại Từ chối nghiệm thu (bản thiết kế) có checkbox "Trả thẻ về cột Đang làm…"     | Bỏ checkbox: server luôn trả về cột đầu `in_progress` và báo người nhận (`docs/decisions.md` mục C)                                         |
 | Toast chỉ có kiểu thành công (icon ✓), nhưng kéo thả bị chặn cũng báo bằng toast       | Thêm toast lỗi: nền `bad`, chữ trắng, icon tam giác cảnh báo, `role="alert"`, cùng vị trí/3 giây/một dòng (21/12/2026, R02) |
-| Còn việc con chưa xong: artboard 13 dùng hộp thoại "Để sau / Vẫn chuyển"               | Toast cảnh báo khi kéo + dòng nhắc `warn` ở khối Nghiệm thu, không chặn (`docs/decisions.md` mục C)                                         |
+| Còn việc con chưa xong: bản thiết kế dùng hộp thoại "Để sau / Vẫn chuyển"              | Toast cảnh báo khi kéo + dòng nhắc `warn` ở khối Nghiệm thu, không chặn (`docs/decisions.md` mục C)                                         |
 | §3 ghi biểu đồ nhiều nhóm sắp giảm dần                                                   | Ngoại lệ: biểu đồ dự án trên Dashboard công ty xếp **tăng dần theo tỷ lệ đúng hạn** (chưa có số liệu ở cuối), thanh vẫn là giờ, mỗi hàng ghi "Đúng hạn X%" (22/12/2026, SUS vòng 1) |
