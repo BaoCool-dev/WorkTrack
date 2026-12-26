@@ -11,7 +11,7 @@
 | Giám sát, điều khiển | Báo cáo gate từng nhánh `docs/gates/*.md` |
 | Phân tích | **Điều kiện kiểm thử** (test condition) cho từng chức năng, truy vết về yêu cầu (§3) |
 | Thiết kế | Test case mức cao, suy ra bằng **kỹ thuật cụ thể** (§4), có độ ưu tiên |
-| Hiện thực | Test tự động (Go, Vitest, Playwright), dữ liệu kiểm thử (`make seed`), môi trường |
+| Hiện thực | Test tự động (Go, Vitest); E2E đi tay trên trình duyệt qua Playwright MCP, ảnh trong `docs/testing/evidence/`, **chưa có** test Playwright tự động; dữ liệu kiểm thử (`make seed`), môi trường |
 | Thực thi | `scripts/test-cases.sh` — chạy thật, so sánh thực tế với mong đợi, ghi log, báo lỗi |
 | Kết thúc | `docs/testing/test-report.md` — tổng kết, lỗi còn mở, bài học (§8) |
 
