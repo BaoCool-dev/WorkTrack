@@ -1,18 +1,18 @@
 ---
-title: Cập nhật README và CONTRIBUTING cho khớp repo
+title: Cập nhật README, CONTRIBUTING và tài liệu liên quan cho khớp repo
 date: 2026-12-26
 tool: Claude Code
 model: claude-opus-5-6
 surface: terminal
 type: docs
-scope: README, CONTRIBUTING
+scope: README, CONTRIBUTING, CLAUDE.md, docs
 ---
 <!-- type: code | test | docs | design | review | debug | research
      surface: terminal | vscode | claude.ai | claude-design | khác
      Thêm dòng "commit: none" ở phần đầu nếu việc này không tạo commit (vd. thiết kế, soạn báo cáo ngoài repo). -->
 
 ## Mục tiêu
-Cập nhật `README.md` và `CONTRIBUTING.md` cho khớp repo hiện tại, mọi câu kiểm được trong repo. Không đổi code.
+Cập nhật `README.md` và `CONTRIBUTING.md` cho khớp repo hiện tại, mọi câu kiểm được trong repo. Sau đó mở rộng sang `CLAUDE.md`, `docs/README.md`, `docs/setup.md`, `docs/deploy.md`. Không đổi code.
 
 ## Prompt đã dùng
 > Cập nhật README.md và CONTRIBUTING.md cho khớp repo hiện tại. Chỉ sửa hai file này. Tạo nhánh docs/cap-nhat-readme-contributing từ origin/main mới nhất, mở PR, KHÔNG merge.
@@ -21,9 +21,16 @@ Cập nhật `README.md` và `CONTRIBUTING.md` cho khớp repo hiện tại, m�
 
 Người dùng đồng ý thêm entry này làm file thứ ba của PR (hook `commit-msg` yêu cầu).
 
+> Tôi đồng ý mở rộng phạm vi PR 44, chỉ sửa tài liệu:
+> - docs/deploy.md: sửa "repo private" thành public.
+> - CLAUDE.md, docs/README.md, docs/setup.md: bỏ hoặc sửa các chỗ nhắc 13 artboard không còn trong repo.
+> Giữ nguyên mọi thứ khác, cập nhật entry nhật ký AI cho khớp. Không sửa code, không merge. […] [rút gọn]
+
 ## Nội dung AI tạo ra
 - `README.md`: viết lại trạng thái, link web, tính năng theo CF, kiến trúc, cách chạy, kiểm thử, CI/CD, bảng tài liệu.
 - `CONTRIBUTING.md`: giữ cấu trúc và số mục; sửa cách gộp PR (merge commit), test tích hợp, E2E theo thực tế, nơi khai báo gói cốt lõi, bcrypt, và thay các ví dụ trỏ tới file/tên không tồn tại bằng tên có thật.
+- `docs/deploy.md`: "repo private" thành "repo public".
+- `CLAUDE.md` (§3, §7), `docs/README.md`, `docs/setup.md` (§8): bỏ các chỗ nhắc 13 artboard không có trong repo.
 
 ## Phần tôi đã sửa / hoàn thiện
 [NGƯỜI DÙNG ĐIỀN]

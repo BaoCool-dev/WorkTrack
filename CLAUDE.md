@@ -41,7 +41,6 @@ frontend/                     React app — đọc frontend/CLAUDE.md khi làm �
 docs/
   ai-log/                     Nhật ký sử dụng AI, mỗi việc 1 file (rubric M15–M18)
   design/design-system.md     Hệ thống thiết kế UI — bắt buộc khi làm giao diện
-  design/artboards/           13 artboard đã chốt (NN-ten-man-hinh.html)
   gates/                      Báo cáo cổng kiểm tra từng nhánh tính năng
   requirements/               UC, YCCN, business rules, bản cam kết (nguồn sự thật)
   testing/                    test-plan.md, traceability-matrix.md, evidence/
@@ -97,7 +96,7 @@ Plan được duyệt thì chép tóm tắt vào entry AI log, mục "Kế hoạ
 - **Lớn**: còn lại → đủ 4 bước.
 
 ### Plan gồm 4 bước
-1. **Product review**: vấn đề (ai gặp, ở màn nào); hành vi mong muốn theo từng vai trò liên quan; mock-up (artboard trong `docs/design/artboards/` hoặc phác ASCII); **Ngoài phạm vi**: những gì KHÔNG làm.
+1. **Product review**: vấn đề (ai gặp, ở màn nào); hành vi mong muốn theo từng vai trò liên quan; mock-up (phác ASCII, bám `docs/design/design-system.md`); **Ngoài phạm vi**: những gì KHÔNG làm.
 2. **Kiến trúc**: lớp/thư mục bị đụng; hợp đồng API (method, path, request, response, mã lỗi); data model và migration mới; **luật không được phá**: bảng *vai trò × hành động* (ai được làm, ai nhận 403/404), quy tắc §5 và dòng decisions.md liên quan (ghi số dòng).
 3. **Program design** (chỉ khi có API hoặc CSDL): type/struct mới, chữ ký hàm, call graph `handler → service → repo → query .sql`.
 4. **Lát dọc**: chia thành các lát UI–API–DB, mỗi lát chạy được một mình. Mỗi lát ghi sẵn **cách kiểm tra trước khi code**: tên test sẽ viết (có test 403 nếu đụng quyền, test tích hợp nếu đụng CSDL) và kịch bản bấm tay. Mỗi lát là một commit.

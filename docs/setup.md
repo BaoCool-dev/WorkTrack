@@ -129,7 +129,6 @@ Dùng agent qa-tester kiểm tra UC07 đã đủ test chưa.
 - [ ] Điền mục "Phần tôi đã sửa / hoàn thiện" trong 2 entry trên, và thêm entry `commit: none` cho các lần dùng AI trước đây (Claude Design, soạn Chương 1–4, form khảo sát).
 
 - [ ] Chép nội dung Chương 3–4 và bản cam kết sang Markdown trong `docs/requirements/` (xem README ở đó).
-- [ ] Xuất 13 artboard từ Claude Design ("WorkTrack – Thiết kế giao diện") vào `docs/design/`, giữ đúng tên file (xem `docs/design/README.md`). Claude Code không mở được link claude.ai, nên phải có bản xuất trong repo.
 - [ ] Chốt 2 điểm lệch thiết kế: mốc đúng 20% và cách hiển thị mã lỗi (`docs/design/design-system.md` §10).
 - [ ] Chốt: hệ số Story Point ↔ giờ, ma trận phân quyền, tên gói `application`, cấu hình JWT → cập nhật `CLAUDE.md` §6.
 - [ ] Xác nhận thư viện frontend đề xuất trong `frontend/CLAUDE.md`.

@@ -4,7 +4,7 @@
 |---|---|
 | `setup.md` | Cài công cụ, Claude Code, plugin, MCP |
 | `requirements/` | Use case, yêu cầu chức năng, quy tắc nghiệp vụ, bản cam kết |
-| `design/` | `design-system.md` + `artboards/` (13 màn hình đã chốt) |
+| `design/` | `design-system.md` — hệ thống thiết kế giao diện |
 | `ai-log/` | Nhật ký sử dụng AI: `entry-template.md`, `entries/YYYY-MM-DD-NN-<ten>.md` |
 | `gates/` | Báo cáo cổng kiểm tra: `<loai>-<ten-nhanh>.md` |
 | `testing/` | `test-plan.md`, `traceability-matrix.md`, `evidence/` (số đo KPI, kiểm thử tải) |
